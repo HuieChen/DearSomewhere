@@ -8,6 +8,9 @@ var origin:=Vector2.ZERO
 var travel:=Vector2.ZERO
 var active:=false
 var pending:Dictionary={}
+# A clipping taken with the scissors stays loose until the player picks a side.
+# It must not leak into an autosave, the undo stack or a different page.
+var loose:Dictionary={}
 var preview_sheet:ImageTexture
 var cache:Dictionary={}
 # CanvasItem keeps the texture RID in its drawing commands, not the resource.
@@ -112,7 +115,9 @@ func place_strip()->void:
 
 
 func layers()->Array:return office.leaf().layers
-func item()->Dictionary:return layers()[selected] if selected>=0 and selected<layers().size() else {}
+func item()->Dictionary:
+	if not loose.is_empty():return loose
+	return layers()[selected] if selected>=0 and selected<layers().size() else {}
 func vec(a:Array)->Vector2:return Vector2(a[0],a[1])
 func pair(p:Vector2)->Array:return [p.x,p.y]
 func points(a:Array)->PackedVector2Array:
@@ -190,6 +195,9 @@ func apply_cut(im:Image,mask:Dictionary,dims:Vector2,inverse:Image=null)->void:
 
 func cache_cut(key:String,im:Image)->Texture2D:
 	if not im.get_used_rect().has_area():return null
+	# Transparent pixels sampled next to the new edge should inherit the
+	# adjacent print colour. The original alpha still defines the hit mask.
+	im.fix_alpha_edges()
 	if cache.size()>=32:cache.erase(cache.keys()[0])
 	cache[key]=ImageTexture.create_from_image(im)
 	remember_alpha(cache[key].get_instance_id(),im)
@@ -263,6 +271,13 @@ func _draw()->void:
 	displayed=next_display
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	if before_text:return
+	if not loose.is_empty():
+		var sample:=texture(loose)
+		if sample:
+			displayed[picture_key(loose)]=sample
+			draw_set_transform_matrix(pose(loose))
+			draw_texture_rect(sample,rect(loose),false)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
 	if not pending.is_empty() and preview_sheet:
 		var d:=item()
 		draw_set_transform_matrix(pose(d))
@@ -285,7 +300,26 @@ func _draw()->void:
 			draw_polyline(PackedVector2Array([corner+Vector2(arm.x,0),corner,corner+Vector2(0,arm.y)]),Color("844227"),3.5*px,true)
 	elif stroke.size()>1:
 		if tool=="tape":Ribbon.paint(self,stroke,1.0,false,1.0)
+		elif tool=="free":trace_line(self,stroke)
 		else:draw_polyline(stroke,Color(color) if tool=="ink" else Color("aa493d"),width if tool=="ink" else 2,true)
+
+static func trace_line(surface:Control,line:PackedVector2Array)->void:
+	if line.size()<2:return
+	surface.draw_polyline(line,Color("fff2d4"),4,true)
+	surface.draw_polyline(line,Color("803c30"),1.8,true)
+	surface.draw_circle(line[0],4,Color("fff2d4"))
+	surface.draw_circle(line[0],2.5,Color("395c50"))
+	if line.size()>=4 and line[0].distance_to(line[-1])<24:
+		surface.draw_dashed_line(line[-1],line[0],Color("395c50"),1.8,4)
+
+# Let TextEdit handle the actual mouse drag, caret, selection and IME on
+# bare paper. Only visible scraps above the writing can intercept that click.
+func _has_point(at:Vector2)->bool:
+	if not Rect2(Vector2.ZERO,size).has_point(at):return false
+	if tool!="type" or active:return true
+	if not office.editor.get_rect().has_point(at):return true
+	var index:=pick_plane(at,false)
+	return index>=0 and not layers()[index].get("locked",false)
 
 func pick(at:Vector2)->int:
 	# The two paint passes straddle the text editor. A later back layer
@@ -328,21 +362,34 @@ func cancel()->void:
 
 func use(next:String)->void:
 	tool=next
+	if not cutting():loose={}
 	mouse_default_cursor_shape=CURSOR_CROSS if next in ["box","line","tear","free"] else CURSOR_ARROW
 	if next in ["box","line","tear","free"]:office.status.hide()
 	if next in ["ink","tape","type"]:selected=-1
 	cancel()
 
+func cutting()->bool:
+	return tool in ["box","line","tear","free"]
+
+func reset_page()->void:
+	release_hand()
+	loose={}
+	selected=-1
+	pending={}
+	preview_sheet=null
+	if cutting():tool="move"
+	mouse_default_cursor_shape=CURSOR_ARROW
+
 func change(op:String)->void:
 	var d:=item()
-	if d.is_empty() or (d.get("locked",false) and op!="lock"):return
+	if not loose.is_empty() or d.is_empty() or (d.get("locked",false) and op!="lock"):return
 	if d.has("ink") and (op=="reset" or (op=="opacity" and not is_tape(d))):return
 	office.record()
 	match op:
 		"larger","smaller":d.zoom=clampf(d.zoom*(1.15 if op=="larger" else .87),.24,3.0)
 		"left","right":d.angle+=.15 if op=="right" else -.15
 		"opacity":d.opacity=1.0 if d.get("opacity",1.0)<.6 else float(d.get("opacity",1))-.25
-		"reset":d.masks=[]
+		"reset":d.masks=[];office.menu="main"
 		"lock":d.locked=not d.get("locked",false)
 		"back":d.back=not d.get("back",false)
 		"group":
@@ -404,7 +451,7 @@ func touched_paper(d:Dictionary,a:Vector2,b:Vector2)->bool:
 	return false
 
 func outline(path:PackedVector2Array,zoom:float)->PackedVector2Array:
-	if path.size()<3 or path[0].distance_to(path[-1])*zoom>32:return PackedVector2Array()
+	if path.size()<3:return PackedVector2Array()
 	# Closing the last edge is implicit. A repeated start becomes a zero-length edge.
 	while path.size()>2 and path[0].distance_to(path[-1])*zoom<2.8:path.remove_at(path.size()-1)
 	if path.size()<=384:return path
@@ -439,6 +486,41 @@ func outline(path:PackedVector2Array,zoom:float)->PackedVector2Array:
 	for i in 384:sampled.append(reduced[roundi(i*(reduced.size()-1)/383.0)])
 	return sampled
 
+func cut_shape(kind:String,path:PackedVector2Array,d:Dictionary)->PackedVector2Array:
+	var empty:=PackedVector2Array()
+	if path.size()<2:return empty
+	var a:=path[0]
+	var b:=path[-1]
+	var zoom:=float(d.zoom)
+	if kind=="box":
+		var r:=Rect2(a,b-a).abs().intersection(rect(d))
+		if minf(r.size.x,r.size.y)*zoom<3:return empty
+		return PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)])
+	# The mask rasterizer clips against the real alpha and uses odd/even
+	# intersections. Overshoot at the notch of a heart is a valid contour.
+	var gap:=a.distance_to(b)
+	if is_loop(path,zoom):
+		return outline(path,zoom)
+	# An open stroke separates the two sides of the curve. Continue the
+	# ends outside the print and close out there, never across the picture.
+	var line:=outline(path,zoom) if path.size()>=3 else path.duplicate()
+	if line.size()<2 or gap*zoom<5:return empty
+	var reach:=vec(d.dims).length()+maxf(a.length(),b.length())+2
+	var along:=a.direction_to(b)*reach
+	var normal:=along.orthogonal()*2.0
+	line.insert(0,a-along)
+	line.append(b+along)
+	line.append(b+along+normal)
+	line.append(a-along+normal)
+	return outline(line,zoom)
+
+func is_loop(path:PackedVector2Array,zoom:float)->bool:
+	if path.size()<3:return false
+	var length:=0.0
+	for i in range(1,path.size()):length+=path[i].distance_to(path[i-1])
+	var gap:=path[0].distance_to(path[-1])
+	return length*zoom>=8 and (gap<=length*.27 or gap*zoom<=minf(length*zoom*.6,25))
+
 func prepare_cut()->void:
 	var d:=item()
 	if d.is_empty() or d.has("ink") or d.get("locked",false) or stroke.size()<2:return
@@ -447,13 +529,7 @@ func prepare_cut()->void:
 	for p in stroke:local.append(inverse*p)
 	var a:=local[0]
 	var b:=local[-1]
-	if tool=="box":
-		var r:=Rect2(a,b-a).abs().intersection(rect(d))
-		if a.distance_to(b)*d.zoom<5 and touched_paper(d,a,a):
-			r=crop_frame(d)
-		if r.size.x<5 or r.size.y<5:return
-		local=PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)])
-	elif tool in ["line","tear"]:
+	if tool in ["line","tear"]:
 		# A short slice across the print is enough. Both halves still have
 		# to contain visible paper before the player can commit the cut.
 		if a.distance_to(b)*d.zoom<9:return
@@ -468,15 +544,19 @@ func prepare_cut()->void:
 		local.append(local[-1]+normal*700)
 		local.append(local[0]+normal*700)
 	else:
-		local=outline(local,d.zoom)
-		if local.size()<3:return
-		var margin:=rect(d).grow(15.0/d.zoom)
-		for i in local.size():
-			if not margin.has_point(local[i]):return
-			for j in range(i+2,local.size()):
-				if i==0 and j==local.size()-1:continue
-				if Geometry2D.segment_intersects_segment(local[i],local[(i+1)%local.size()],local[j],local[(j+1)%local.size()]):return
-	if Geometry2D.triangulate_polygon(local).is_empty():return
+		if tool=="box" and a.distance_to(b)*d.zoom<5 and touched_paper(d,a,a):
+			var frame:=crop_frame(d)
+			local=PackedVector2Array([frame.position,frame.end])
+		var shape:=cut_shape(tool,local,d)
+		if shape.size()<3:return
+		if tool=="free" and not is_loop(local,d.zoom):
+			var hit:=false
+			for i in range(1,local.size()):
+				if touched_paper(d,local[i-1],local[i]):
+					hit=true
+					break
+			if not hit:return
+		local=shape
 	var path:=stored(local)
 	# Read the sheet once. Both halves use exactly the same cut boundary.
 	var inside:=cut_source(d)
@@ -517,9 +597,14 @@ func preview_cut(inside:Image,display_size:Vector2)->ImageTexture:
 	return ImageTexture.create_from_image(overlay)
 
 func confirm(outside:bool,both:bool)->void:
-	if pending.is_empty():return
-	office.record()
 	var d:=item()
+	if pending.is_empty() or d.is_empty():return
+	office.record()
+	if not loose.is_empty():
+		layers().append(d)
+		selected=layers().size()-1
+		office.remember_material(d.id)
+		loose={}
 	pending.outside=outside
 	if both:
 		var other:=d.duplicate(true)
@@ -546,7 +631,7 @@ func track(at:Vector2)->void:
 			var pivot:=vec(layer.at)
 			travel=travel.clamp((Vector2.ONE-pivot).min(Vector2.ZERO),(size-Vector2.ONE-pivot).max(Vector2.ZERO))
 	elif tool in ["box","line","tear"]:stroke=PackedVector2Array([origin,at])
-	elif stroke[-1].distance_to(at)>2.8:
+	elif not stroke.is_empty() and stroke[-1].distance_to(at)>(1.1 if tool=="free" else 2.8):
 		if tool=="free" and stroke.size()>=1600:
 			var shorter:=PackedVector2Array()
 			for i in range(0,stroke.size(),2):shorter.append(stroke[i])
@@ -557,8 +642,60 @@ func track(at:Vector2)->void:
 		office.back.queue_redraw()
 	queue_redraw()
 
+func start_cut(at:Vector2)->void:
+	var previous:=selected
+	if loose.is_empty() and not is_tape(item()):
+		var hit:=pick(at)
+		if hit>=0 and not layers()[hit].has("ink"):
+			if layers()[hit].get("locked",false):
+				office.message(office.t("先解锁这层。","Unlock this layer first."))
+				return
+			selected=hit
+	var d:=item()
+	var old:=pending
+	pending={}
+	preview_sheet=null
+	# Dragging a printed corner resizes the box from the opposite corner.
+	# Starting elsewhere draws a fresh rectangle, even after a preview.
+	if tool=="box" and not d.is_empty():
+		var frame:=crop_frame(d)
+		if previous==selected and not old.is_empty():frame=Rect2(vec(old.path[0]),vec(old.path[2])-vec(old.path[0]))
+		var tr:=pose(d)
+		for corner in [frame.position,frame.end,Vector2(frame.end.x,frame.position.y),Vector2(frame.position.x,frame.end.y)]:
+			if at.distance_to(tr*corner)<=8:
+				origin=tr*(2*frame.get_center()-corner)
+				break
+	if not office.is_story_job():
+		if previous!=selected or not old.is_empty():office.refresh()
+		office.status.hide()
+	stroke=PackedVector2Array([origin])
+	active=true
+	queue_redraw()
+
+func finish_cut()->void:
+	if item().is_empty():
+		# A rectangle may start on the margin of the letter, outside the image.
+		if stroke.size()>1:
+			for p in [stroke[0].lerp(stroke[-1],.5),stroke[-1]]:
+				var hit:=pick(p)
+				if hit>=0 and not layers()[hit].has("ink") and not layers()[hit].get("locked",false):
+					selected=hit
+					break
+	prepare_cut()
+	release_hand()
+	office.refresh()
+	if not pending.is_empty():office.status.hide()
+	elif item().is_empty():office.message(office.t("先选一张图，或在素材夹里直接裁。","Pick a print or cut in the album."))
+	elif tool=="free":office.message(office.t("圈住想留下的部分，或划过画片。","Trace a shape or slice across the print."))
+	elif tool=="box":office.message(office.t("在画片上拖出一个框。","Drag a box on the print."))
+	else:office.message(office.t("从画片中间划过。","Slice across the print."))
+
 func _gui_input(e:InputEvent)->void:
-	if office.review or tool=="type" or not pending.is_empty():return
+	if office.review:return
+	if not active and cutting() and e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_RIGHT and e.pressed:
+		office.pick_tool("move")
+		accept_event()
+		return
 	if active and e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_RIGHT and e.pressed:
 		release_hand()
 		accept_event()
@@ -573,10 +710,16 @@ func _gui_input(e:InputEvent)->void:
 		release_hand()
 		return
 	if e.pressed:
+		if office.editor.has_ime_text() or office.address.has_ime_text():return
 		origin=e.position;travel=Vector2.ZERO
-		if tool=="move":
+		if tool in ["type","move"]:
 			var previous:=selected
-			selected=pick(origin)
+			selected=pick_plane(origin,false) if tool=="type" else pick(origin)
+			if selected<0:
+				office.use_quill(office.PAGE.position+origin)
+				accept_event()
+				return
+			tool="move"
 			active=selected>=0 and not item().get("locked",false)
 			if previous!=selected:
 				office.refresh()
@@ -588,6 +731,7 @@ func _gui_input(e:InputEvent)->void:
 				queue_redraw()
 		elif tool=="tape":
 			samples.clear();track_tape(origin);active=true
+		elif cutting():start_cut(origin)
 		else:
 			stroke=PackedVector2Array([origin]);active=true
 	elif active:
@@ -609,15 +753,7 @@ func _gui_input(e:InputEvent)->void:
 			office.edited()
 		elif tool in ["tear","line"] and is_tape(item()):
 			if not separate():office.message(office.t("横着划过胶带。","Draw across the tape."))
-		elif tool!="move":
-			prepare_cut()
-			if not pending.is_empty():
-				office.status.hide()
-			elif tool=="free":
-				office.message(office.t("在纸片里圈一块，收笔时回到起点。","Draw a loop inside the paper."))
-			elif tool=="box":
-				office.message(office.t("在纸片上拖出一个框。","Drag a box on the paper."))
-			else:
-				office.message(office.t("从纸片中间划过。","Slice across the paper."))
+		elif cutting():
+			finish_cut()
+			return
 		release_hand()
-		if not pending.is_empty():office.refresh()

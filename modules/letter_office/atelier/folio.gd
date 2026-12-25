@@ -30,6 +30,8 @@ var section:=0
 var spread:=0
 var closed:=true
 var held:=""
+var cutting_tile:Dictionary={}
+var album_line:=PackedVector2Array()
 var lifted:TextureRect
 var grab_offset:=Vector2.ZERO
 var press_on_desk:=Vector2.ZERO
@@ -502,7 +504,7 @@ func _draw()->void:
 	if closed:
 		covers()
 		return
-	var labels:=[office.t("音乐","Mix"),office.t("杂志","Zine"),office.t("图版","Art"),office.t("纸片","Bits"),office.t("收藏","Stars"),office.t("最近","Last"),office.t("剪贴","Cuts")]
+	var labels:=[office.t("音乐","Mix"),office.t("杂志","Zine"),office.t("图版","Art"),office.t("纸片","Bits"),office.t("收藏","Stars"),office.t("最近","Last"),office.t("贴纸","Stickers")]
 	Ink.shadow(self,Rect2(8,7,460,451),2)
 	for i in 6:
 		var y:=52+i*66
@@ -564,6 +566,18 @@ func _draw()->void:
 	word(office.t("换一页","Shuffle"),Rect2(77,418,117,45),INK)
 	word(office.t("合上","Close"),Rect2(268,418,109,45),INK)
 	word("›",Rect2(400,416,55,47),INK,26)
+	if not cutting_tile.is_empty() and album_line.size()>1:
+		if office.front.tool=="box":
+			draw_set_transform_matrix(cutting_tile.pose)
+			var inv:Transform2D=cutting_tile.pose.affine_inverse()
+			var start:Vector2=inv*album_line[0]
+			var box:=Rect2(start,inv*album_line[-1]-start).abs().intersection(cutting_tile.area)
+			if box.has_area():
+				draw_rect(box,Color("fff2d4"),false,4,true)
+				draw_rect(box,Color("395c50"),false,2,true)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
+		else:
+			preload("leaves.gd").trace_line(self,album_line)
 	if absf(flip)>.001:
 		var side:=signf(flip)
 		var reach:=220.0*absf(flip)
@@ -589,12 +603,43 @@ func start_clip(at:Vector2)->void:
 	tooltip_text=""
 	for tile:Dictionary in tiles:
 		if tile.id!=held:continue
+		if office.menu=="cut" and office.front.cutting() and not office.front.is_tape(office.front.item()):
+			cutting_tile=tile
+			album_line=PackedVector2Array([at])
+			queue_redraw()
 		var spot:Vector2=tile.pose.affine_inverse()*at
 		var uv:Vector2=(spot-tile.area.position)/tile.area.size
 		var pixel:Vector2=tile.source.position+uv*tile.source.size
 		grab_offset=(pixel/tile.tex.get_size()-Vector2(.5,.5))*clipping_size(held,tile.tex)
 		break
 	office.audio.play("PAPER_PICK")
+
+# Trace on the tilted thumbnail, then project through the exact source
+# rectangle used to draw it. Never crop or alter the album original.
+func trace_album(at:Vector2)->void:
+	if office.front.tool=="free":
+		if album_line[-1].distance_to(at)>1.1:
+			if album_line.size()>=1600:
+				var shorter:=PackedVector2Array()
+				for i in range(0,album_line.size(),2):shorter.append(album_line[i])
+				album_line=shorter
+			album_line.append(at)
+	else:album_line=PackedVector2Array([album_line[0],at])
+	queue_redraw()
+
+func take_traced(at:Vector2)->void:
+	trace_album(at)
+	var trial:=PackedVector2Array()
+	var tile:=cutting_tile
+	var dims:=clipping_size(held,tile.tex)
+	var inv:Transform2D=tile.pose.affine_inverse()
+	if album_line.size()>2 or album_line[0].distance_to(at)>5:
+		for p:Vector2 in album_line:
+			var uv:Vector2=(inv*p-tile.area.position)/tile.area.size
+			if office.front.tool=="box":uv=uv.clamp(Vector2.ZERO,Vector2.ONE)
+			var point:Vector2=(tile.source.position+uv*tile.source.size)/tile.tex.get_size()
+			trial.append(office.PAGE.size*.5+(point-Vector2(.5,.5))*dims)
+	office.insert(held,office.PAGE.size*.5,trial)
 
 func move_clip(at:Vector2)->void:
 	if not is_instance_valid(lifted):
@@ -648,6 +693,8 @@ func turn(delta:int)->void:
 
 func cancel()->void:
 	_credit("")
+	cutting_tile={}
+	album_line.clear()
 	if turning:turning.kill()
 	if is_instance_valid(lifted):
 		lifted.hide()
@@ -695,6 +742,7 @@ func _gui_input(e:InputEvent)->void:
 			return
 		if corner!=0:
 			show_edge(corner*clampf(corner*(grab-mouse.x)/220.0,0,1))
+		elif not cutting_tile.is_empty():trace_album(mouse)
 		elif held!="":move_clip(get_transform()*mouse)
 		elif not closed:_credit(hit(mouse))
 		return
@@ -733,7 +781,10 @@ func _gui_input(e:InputEvent)->void:
 			return
 		if held!="":
 			var at:=get_transform()*mouse
-			if not is_instance_valid(lifted) and at.distance_to(press_on_desk)<7:
+			if not cutting_tile.is_empty():
+				if office.PAGE.has_point(at):office.insert(held,at-grab_offset-office.PAGE.position)
+				elif Rect2(Vector2.ZERO,size).has_point(mouse):take_traced(mouse)
+			elif not is_instance_valid(lifted) and at.distance_to(press_on_desk)<7:
 				office.insert(held,office.PAGE.size*.5)
 			elif office.PAGE.has_point(at):
 				office.insert(held,at-grab_offset-office.PAGE.position)

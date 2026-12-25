@@ -9,6 +9,7 @@ const Text=preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
 const Paper = preload("res://extensions/collage_letter/scripts/letter_paper.gd")
 const FONT = preload("res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf")
 const FolioPicture=preload("res://extensions/collage_letter/scripts/v3/folio_picture.gd")
+const Leaves=preload("res://modules/letter_office/atelier/leaves.gd")
 const CutStyle=preload("res://extensions/collage_letter/scripts/v3/cutout_style.gd")
 var data:Dictionary={}
 var state=State.FLAT
@@ -26,6 +27,8 @@ var held_depth:=0
 var cut_indices:Array=[]
 var turn=0.0
 var artwork:Texture2D
+var visible_art:BitMap
+var crop_grip:=Vector2.INF
 var tape_line:=PackedVector2Array()
 func setup(d:Dictionary,at:Vector2,dimensions:Vector2=Vector2(162,128)) -> void:
  data=d.duplicate(true);position=at;size=dimensions;pivot_offset=size/2
@@ -34,9 +37,61 @@ func setup(d:Dictionary,at:Vector2,dimensions:Vector2=Vector2(162,128)) -> void:
   # Old saves contain raw pointer samples. Keep the authored arrays intact.
   if not data.get("fitted_tape",false):
    tape_line=preload("res://modules/letter_office/tape_ribbon.gd").relax(tape_line)
- if data.has("asset_path"):artwork=FolioPicture.texture(data)
+ if data.has("asset_path"):_load_picture()
  source_ids=d.get("source_ids",[d.id]).duplicate()
  mouse_filter=Control.MOUSE_FILTER_STOP
+
+# Restore from the uncut source each time, including in the scrap drawer and
+# seal preview. Numbered commission fragments retain their original identity.
+func _load_picture()->void:
+ artwork=FolioPicture.texture(data)
+ visible_art=null
+ crop_grip=Vector2.INF
+ if not artwork or data.get("masks",[]).is_empty():return
+ var pixels:=artwork.get_image()
+ if not pixels or pixels.is_compressed() and pixels.decompress()!=OK:return
+ pixels.clear_mipmaps()
+ pixels.convert(Image.FORMAT_RGBA8)
+ var cutter:=Leaves.new()
+ for mask:Dictionary in data.masks:cutter.apply_cut(pixels,mask,artwork.get_size())
+ cutter.free()
+ visible_art=BitMap.new()
+ visible_art.create_from_image_alpha(pixels,.08)
+ crop_grip=_picture_grip(pixels.get_used_rect())
+ pixels.fix_alpha_edges()
+ pixels.generate_mipmaps()
+ artwork=ImageTexture.create_from_image(pixels)
+
+func set_picture_masks(masks:Array)->void:
+ if masks.is_empty():data.erase("masks")
+ else:data.masks=masks.duplicate(true)
+ _load_picture()
+ changed.emit(self)
+ queue_redraw()
+
+func _image_bounds()->Rect2:
+ var area:=Rect2(Vector2.ZERO,size)
+ if data.kind=="photo":area=Rect2(Vector2(7,7),size-Vector2(14,24))
+ return FolioPicture.fit(artwork,area)
+
+# The old rectangular handle can sit entirely outside a heart or a narrow
+# strip. Keep it on a visible edge without turning clear pixels into targets.
+func _picture_grip(bounds:Rect2i)->Vector2:
+ var area:=_image_bounds()
+ var unit:=area.size/Vector2(visible_art.get_size())
+ var visible_size:=Vector2(bounds.size)*unit
+ if minf(visible_size.x,visible_size.y)<18:return Vector2.INF
+ var best:=-1
+ var at:=Vector2.INF
+ for y in range(bounds.end.y-1,bounds.position.y-1,-2):
+  for x in range(bounds.end.x-1,bounds.position.x-1,-2):
+   if x+y<=best:break
+   if visible_art.get_bit(x,y):
+    best=x+y
+    at=area.position+(Vector2(x,y)+Vector2(.5,.5))*unit
+    break
+ return at
+
 func _ready() -> void:
  mouse_entered.connect(func():
   if state==State.FLAT:state=State.HOVERED;lift=0 if data.get("fragment",false) else 3;queue_redraw())
@@ -51,6 +106,7 @@ func _gui_input(e:InputEvent) -> void:
    state=State.HELD;start=get_global_transform()*e.position;held_scale=scale
    held_position=position;held_rotation=rotation;held_depth=z_index
    resizing=data.get("kind","")!="tape" and resizable and e.position.x>size.x-minf(14,size.x*0.25) and e.position.y>size.y-minf(14,size.y*0.25)
+   if visible_art:resizing=resizable and e.position.distance_to(crop_grip)<8
    lift=0 if data.get("fragment",false) else 8
    z_index=maxi(held_depth,3);picked.emit(self);queue_redraw();accept_event()
   elif e.button_index==MOUSE_BUTTON_RIGHT and e.pressed and not data.get("fragment",false):
@@ -108,10 +164,11 @@ func _draw() -> void:
  var r=Rect2(Vector2(0,-lift),size)
  if lift>0:draw_rect(Rect2(Vector2(4,6+lift),size),Color(0.22,0.15,0.1,0.16))
  if artwork:
-  if data.kind=="photo":
-   Paper.paint(self,r,1,true);draw_texture_rect(artwork,FolioPicture.fit(artwork,Rect2(r.position+Vector2(7,7),r.size-Vector2(14,24))),false)
+  var art_box:=_image_bounds()
+  art_box.position+=r.position
+  if data.kind=="photo" and visible_art==null:
+   Paper.paint(self,r,1,true);draw_texture_rect(artwork,art_box,false)
   else:
-   var art_box:=FolioPicture.fit(artwork,r)
    draw_texture_rect(artwork,Rect2(art_box.position+Vector2(3,4+lift*.3),art_box.size),false,Color(.25,.19,.12,.18))
    draw_texture_rect(artwork,art_box,false)
   draw_held_outline(r);return
@@ -166,11 +223,22 @@ func _draw() -> void:
    for y in range(4,int(size.y-5),8):draw_line(Vector2(x,y-lift),Vector2(x+(-4 if x>5 else 4),y+4-lift),Color("b3a98f"),1)
  draw_held_outline(r)
 func draw_held_outline(r:Rect2) -> void:
+ if visible_art:
+  if resizable and crop_grip.is_finite() and state in [State.HOVERED,State.HELD,State.DRAGGING]:
+   draw_circle(crop_grip,5,Color("fff4d8"))
+   draw_circle(crop_grip,3.5,Color("57746d"))
+  return
  if state in [State.HELD,State.DRAGGING]:
   draw_rect(r.grow(3),Color(0.28,0.39,0.37,0.45),false,1)
   if resizable:draw_circle(size-Vector2(5,5),4,Color("57746d"))
 
 func _has_point(point:Vector2)->bool:
+ if visible_art:
+  var area:=_image_bounds()
+  if not area.has_point(point):return false
+  var dims:=visible_art.get_size()
+  var cell:=Vector2i((point-area.position)/area.size*Vector2(dims))
+  return visible_art.get_bitv(cell.clamp(Vector2i.ZERO,dims-Vector2i.ONE))
  if data.get("kind","")=="tape" and data.has("path"):
   for i in range(1,tape_line.size()):
    var a:=tape_line[i-1]

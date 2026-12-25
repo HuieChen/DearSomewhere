@@ -17,6 +17,10 @@ var studio_texture: Texture2D
 var studio_overlay:TextureRect
 var typed_body := ""
 var typed_styles := ""
+var writer:TextEdit
+var handwritten:=false
+var _typewritten:=""
+var _old_styles:=""
 const CutStyle=preload("res://extensions/collage_letter/scripts/v3/cutout_style.gd")
 func _ready() -> void:
  mouse_filter=Control.MOUSE_FILTER_IGNORE;size=Vector2(1440,810)
@@ -25,8 +29,65 @@ func _draw() -> void:
  if custom_stock>=0:preload("res://modules/letter_office/studio/letter_paper.gd").paint(self,PAGE,custom_stock,true)
  elif paper_style in [1,3]:Desk.sheet(self,PAGE,paper_style==3)
  else:Paper.sheet(self,PAGE,paper_style)
- preload("res://modules/letter_office/type_slugs.gd").paint_mixed(self,typed_body,typed_styles,PAGE.position+Vector2(20,32),Vector2(15,24))
+ if not writer or writer.self_modulate.a==0:
+  preload("res://modules/letter_office/type_slugs.gd").paint_mixed(self,typed_body,typed_styles,PAGE.position+Vector2(20,32),Vector2(15,24))
 
+# One sheet, with the same shaped text below the movable scraps and in the fold.
+# A legacy typewritten draft keeps its original stops until its text changes.
+func install_writer(written:bool)->void:
+ handwritten=written
+ if not written:
+  _typewritten=typed_body
+  _old_styles=typed_styles
+ if read_only and not written:return
+ writer=TextEdit.new()
+ writer.name="CommissionText"
+ writer.position=PAGE.position
+ writer.size=PAGE.size
+ writer.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
+ var margins:=StyleBoxEmpty.new()
+ margins.content_margin_left=25
+ margins.content_margin_right=25
+ margins.content_margin_top=27
+ margins.content_margin_bottom=27
+ for key in ["normal","focus","read_only"]:writer.add_theme_stylebox_override(key,margins)
+ writer.add_theme_font_override("font",Piece.FONT)
+ writer.add_theme_font_size_override("font_size",21)
+ writer.add_theme_constant_override("line_spacing",4)
+ for key in ["font_color","font_readonly_color"]:writer.add_theme_color_override(key,Color("46372d"))
+ writer.add_theme_color_override("caret_color",Color("944f39"))
+ writer.add_theme_color_override("selection_color",Color("b88c7555"))
+ writer.text=typed_body
+ writer.editable=not read_only
+ if read_only:
+  writer.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  writer.focus_mode=Control.FOCUS_NONE
+ else:
+  writer.focus_entered.connect(_show_ink)
+  writer.focus_exited.connect(_show_ink)
+  writer.text_changed.connect(sync_writing)
+ add_child(writer)
+ move_child(writer,0)
+ if not read_only:_show_ink()
+
+func _show_ink()->void:
+ var focused:=writer.is_inside_tree() and writer.has_focus()
+ if focused:selected=null
+ writer.self_modulate.a=1.0 if handwritten or typed_body.is_empty() or focused else 0.0
+ queue_redraw()
+
+# The native text undo stack can take a draft all the way back to its old type.
+func sync_writing()->void:
+ if read_only or not writer or writer.has_ime_text() or typed_body==writer.text:return
+ typed_body=writer.text
+ handwritten=typed_body!=_typewritten
+ typed_styles="" if handwritten else _old_styles
+ _show_ink()
+ changed.emit()
+
+func _select_fragment(piece)->void:
+ if writer and writer.has_focus():writer.release_focus()
+ selected=piece
 
 func install_studio(encoded:String)->void:
  studio_texture=null
@@ -69,9 +130,9 @@ func add_fragment(d:Dictionary,at:Vector2=Vector2(545,355)):
  var dimensions:=fragment_dimensions(d)
  p.setup(d,at,dimensions);p.data.fragment=true;p.resizable=true;p.movable=not read_only
  if read_only:p.mouse_filter=Control.MOUSE_FILTER_IGNORE
- p.picked.connect(func(paper):selected=paper;picked.emit())
+ p.picked.connect(func(paper):_select_fragment(paper);picked.emit())
  p.changed.connect(func(_p):changed.emit())
- p.examined.connect(func(paper):selected=paper)
+ p.examined.connect(_select_fragment)
  p.dropped.connect(func(piece,release_at:Vector2):fragment_released.emit(piece,release_at);changed.emit())
  add_child(p);fragments.append(p);changed.emit();return p
 func placed() -> Array:
@@ -98,7 +159,7 @@ func remove_selected() -> void:
  if not is_instance_valid(selected):return
  fragments.erase(selected);selected.hide();selected.queue_free();selected=null;changed.emit()
 func lower_selected() -> void:
- if is_instance_valid(selected):move_child(selected,0);changed.emit()
+ if is_instance_valid(selected):move_child(selected,1 if writer else 0);changed.emit()
 
 func split_selected() -> bool:
  if not is_instance_valid(selected) or selected.data.has("asset_path") or selected.data.get("kind","")=="tape":return false

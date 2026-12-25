@@ -206,6 +206,8 @@ func surface_tools()->void:
 	editor.add_theme_color_override("selection_color",Color("b88c7555"))
 	editor.add_theme_constant_override("line_spacing",4)
 	sheet.add_child(editor)
+	editor.accessibility_name=t("在信纸上写字","Write on the letter")
+	editor.focus_entered.connect(release_desk_focus)
 	editor.text_changed.connect(typed)
 	front=Leaves.new();front.name="PaperLayers";front.office=self;front.size=PAGE.size;sheet.add_child(front)
 	front.tool="type"
@@ -219,6 +221,9 @@ func surface_tools()->void:
 	address.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	for id in ["normal","focus","read_only"]:address.add_theme_stylebox_override(id,StyleBoxEmpty.new())
 	ui.add_child(address)
+	address.focus_entered.connect(editor.release_focus)
+	folio.query.focus_entered.connect(editor.release_focus)
+	folio.focus_entered.connect(editor.release_focus)
 	address.text_changed.connect(func(value):
 		if not reading:
 			draft().recipient=value
@@ -234,6 +239,7 @@ func surface_tools()->void:
 	paginate.call_deferred()
 
 func initialize_job_actions()->void:
+	preload("commission_cut.gd").install(self)
 	action("SaveDraft",t("保存","Save"),Rect2(285,735,118,45),func():
 		if save_game():message(t("草稿已保存","Draft saved")),false)
 	action("ReturnPiece",t("放回原处","Put back"),Rect2(49,735,118,45),return_cut,false)
@@ -245,8 +251,7 @@ func initialize_job_actions()->void:
 
 func bind_page()->void:
 	menu="main"
-	front.release_hand()
-	front.selected=-1;front.pending={}
+	front.reset_page()
 	editor.add_theme_font_override("font",FACES[clampi(int(leaf().get("face",0)),0,FACES.size()-1)])
 	editor.text=leaf().text
 	editor.add_theme_font_size_override("font_size",int(leaf().point))
@@ -262,11 +267,15 @@ func bind_page()->void:
 	queue_redraw()
 
 func message(value:String)->void:
+	var hint:=controls.get_node_or_null("CutHint") if is_instance_valid(controls) else null
+	if hint:hint.hide()
 	status.text=value;status.show()
 	timer_notice+=1
 	var ticket:=timer_notice
 	await get_tree().create_timer(3.2).timeout
-	if is_inside_tree() and is_instance_valid(status) and ticket==timer_notice:status.text="";status.hide()
+	if is_inside_tree() and is_instance_valid(status) and ticket==timer_notice:
+		status.text="";status.hide()
+		if is_instance_valid(hint):hint.show()
 
 func record()->void:
 	if reading:return
@@ -384,14 +393,25 @@ func save_game()->bool:
 	else:changed_since_save=false
 	return ok
 
-func insert(id:String,at:Vector2)->void:
+func insert(id:String,at:Vector2,trace:=PackedVector2Array())->void:
 	if review:return
 	var tex:Texture2D=folio.texture(id)
 	if not tex:return
-	record()
 	var dims:Vector2=folio.clipping_size(id,tex)
 	at=folio.page_center(at,dims)
-	leaf().layers.append({"id":id,"at":[at.x,at.y],"dims":[dims.x,dims.y],"zoom":1.0,"angle":0.0,"masks":[]})
+	var print_layer:={"id":id,"at":[at.x,at.y],"dims":[dims.x,dims.y],"zoom":1.0,"angle":0.0,"masks":[]}
+	if menu=="cut" and front.cutting() and not front.is_tape(front.item()):
+		front.selected=-1
+		front.loose=print_layer
+		front.cancel()
+		status.hide()
+		if trace.size()>1:
+			front.stroke=trace
+			front.finish_cut()
+		audio.play("PAPER_SLIDE")
+		return
+	record()
+	leaf().layers.append(print_layer)
 	remember_material(id)
 	front.selected=leaf().layers.size()-1
 	menu="main";front.use("move");edited();audio.play("PAPER_SLIDE")
@@ -503,23 +523,38 @@ func stamps(page:=0)->void:
 	button(modal,t("取下邮票","Remove stamp"),Rect2(587,648,266,58),set_postage.bind(""),true).name="RemoveStamp"
 
 func mode(id:String)->void:
+	if editor.has_ime_text() or address.has_ime_text():return
 	menu=id
 	if id=="cut" and not front.is_tape(front.item()):
+		if front.selected<0:
+			var targets:=0
+			for i in leaf().layers.size():
+				var piece:Dictionary=leaf().layers[i]
+				if piece.has("ink") or piece.get("locked",false):continue
+				targets+=1
+				front.selected=i if targets==1 else -1
+			if targets==0 and folio.closed:
+				folio.closed=false
+				folio.turn(0)
 		front.use("box")
 	elif id=="cut":
 		front.use("tear")
 		message(t("横着划过胶带。","Draw across the tape."))
 	else:front.use("move")
-func focus_writer()->void:
+func release_desk_focus()->void:
 	address.release_focus()
 	folio.query.release_focus()
+	folio.release_focus()
+
+func focus_writer()->void:
+	release_desk_focus()
 	editor.grab_focus()
 
 func use_quill(at:Vector2)->void:
 	if at!=Vector2.INF and not PAGE.has_point(at):return
 	pick_tool("type")
 	if at==Vector2.INF or editor.has_ime_text():return
-	var spot:=Vector2i(at-PAGE.position-editor.position)
+	var spot:=Vector2i((at-PAGE.position-editor.position).clamp(Vector2.ZERO,editor.size-Vector2.ONE))
 	var caret:=editor.get_line_column_at_pos(spot,true)
 	if caret.y>=0:
 		editor.deselect()
@@ -527,7 +562,9 @@ func use_quill(at:Vector2)->void:
 		editor.set_caret_column(caret.x)
 
 func pick_tool(id:String)->void:
+	if editor.has_ime_text() or address.has_ime_text():return
 	menu="main"
+	status.hide()
 	front.use(id)
 	if id=="type" and not review:focus_writer()
 	if id=="tape":message(t("往回拖可以收短，松手贴好。","Pull back to shorten. Release to stick."))
@@ -538,7 +575,8 @@ func refresh()->void:
 	front.queue_redraw();back.queue_redraw()
 	var typing:bool=front.tool=="type" and not review
 	editor.editable=typing;editor.mouse_filter=Control.MOUSE_FILTER_STOP if typing else Control.MOUSE_FILTER_IGNORE
-	front.mouse_filter=Control.MOUSE_FILTER_IGNORE if typing or review else Control.MOUSE_FILTER_STOP
+	if not typing:editor.release_focus()
+	front.mouse_filter=Control.MOUSE_FILTER_IGNORE if review else Control.MOUSE_FILTER_STOP
 	address.editable=not review and not work().myself
 	sheet_frame.position=Vector2(223,111) if choosing() else PAGE.position
 	address.visible=not choosing()
@@ -588,20 +626,34 @@ func refresh()->void:
 		for tool in ["seal","spoon","candle","beads"]:
 			action("DeskSeal" if tool=="seal" else "Wax_"+tool,"",Tools.AREAS[tool],start_seal).accessibility_name=t("折信并盖火漆","Fold and seal")
 	row([["Undo","撤销","Undo",undo],["Redo","重做","Redo",undo.bind(true)],["SaveDraft","保存","Save",func():
-		if save_game():message(t("草稿已保存","Draft saved"))],["StationeryDrawer","换纸","Stationery",open_stationery]],735,49,118)
+		if not unfinished_cut() and save_game():message(t("草稿已保存","Draft saved"))],["StationeryDrawer","换纸","Stationery",open_stationery]],735,49,118)
 	if session.context=="bookshop":action("CampaignFinish",t("完成","Done"),Rect2(1128,731,202,54),preview_work)
 	else:action("CampaignFinish",t("写好了，选去向","Choose how to send"),Rect2(1087,729,284,58),preview_work)
 	if not front.pending.is_empty():
-		row([["Inside","剪下","Keep",front.confirm.bind(false,false)],["Outside","挖空","Hole",front.confirm.bind(true,false)],["Both","两片","Both",front.confirm.bind(false,true)],["Cancel","取消","Cancel",pick_tool.bind("move")]],66,35,124)
+		row([["Inside","剪下","Keep",front.confirm.bind(false,false)],["Outside","挖空","Hole",front.confirm.bind(true,false)],["Both","两片","Both",front.confirm.bind(false,true)],["Redraw","重画","Redraw",front.use.bind(front.tool)],["Cancel","取消","Cancel",pick_tool.bind("move")]],66,35,108)
+		controls.get_node("Inside").add_theme_stylebox_override("normal",StockUI.label_stock(Color("bed9c6"),Vector2(2,2)))
 	elif menu=="cut" and front.is_tape(front.item()):
 		row([["tear","撕开","Tear",front.use.bind("tear")],["Exit","返回","Back",pick_tool.bind("move")]],66,35,110)
 	elif menu=="cut":
-		row([["box","矩形","Box",front.use.bind("box")],["free","轮廓","Trace",front.use.bind("free")],["line","直切","Split",front.use.bind("line")],["tear","撕开","Tear",front.use.bind("tear")],["reset","还原","Reset",front.change.bind("reset")],["Exit","返回","Back",pick_tool.bind("move")]],66,35,89)
+		var tools:=[["box","矩形","Box",front.use.bind("box")],["free","自由裁剪","Freehand",front.use.bind("free")],["line","直切","Split",front.use.bind("line")],["tear","撕开","Tear",front.use.bind("tear")]]
+		if not front.item().get("masks",[]).is_empty():tools.append(["reset","还原","Reset",front.change.bind("reset")])
+		tools.append(["Exit","返回","Back",pick_tool.bind("move")])
+		row(tools,66,35,96)
+		if not status.visible:
+			var hint:=t("在画片上拖出一个框","Drag a box on a print")
+			if front.tool=="free":hint=t("沿轮廓画一圈，或一划剪开","Trace a shape or slice across")
+			elif front.tool!="box":hint=t("从画片上划过","Slice across the print")
+			if front.item().is_empty():hint=t("在素材夹或信纸的画片上裁剪","Cut a print in the album or on the letter")
+			var tip:=label(controls,hint,Rect2(624,66,450,45),18,Color("fff1d1"))
+			tip.name="CutHint"
+			tip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			tip.add_theme_color_override("font_outline_color",Color("53351f"))
+			tip.add_theme_constant_override("outline_size",4)
 	elif menu=="layers":
 		row([["up","向上","Up"],["down","向下","Down"],["back","字后","Text"],["opacity","透明","Fade"],["copy","复制","Copy"],["lock","锁定","Lock"],["group","编组","Pair"]].map(func(a):return a+[front.change.bind(a[0])]),66,35,76)
 		action("ExitLayer","×",Rect2(586,66,49,45),pick_tool.bind("move"))
 	elif front.selected>=0:
-		row([["smaller","－","−",front.change.bind("smaller")],["larger","＋","+",front.change.bind("larger")],["left","左旋","Left",front.change.bind("left")],["right","右旋","Right",front.change.bind("right")],["cut","剪裁","Cut",mode.bind("cut")],["layers","图层","Layer",mode.bind("layers")],["delete","删除","Del",front.change.bind("delete")]],66,35,76)
+		row([["smaller","－","−",front.change.bind("smaller")],["larger","＋","+",front.change.bind("larger")],["left","左旋","Left",front.change.bind("left")],["right","右旋","Right",front.change.bind("right")],["cut","裁剪","Cut",mode.bind("cut")],["layers","图层","Layer",mode.bind("layers")],["delete","删除","Del",front.change.bind("delete")]],66,35,76)
 		var cut:Button=controls.get_node("cut")
 		var layer:Dictionary=front.item()
 		if layer.get("locked",false) or (layer.has("ink") and not front.is_tape(layer)):
@@ -609,7 +661,7 @@ func refresh()->void:
 			cut.tooltip_text=t("先解锁这层","Unlock this layer first") if layer.get("locked",false) else t("笔迹不能剪","Ink cannot be cut")
 		action("Deselect","×",Rect2(586,66,49,45),pick_tool.bind("type"))
 	else:
-		row([["type","写字","Write",pick_tool.bind("type")],["move","移动","Move",pick_tool.bind("move")],["ink","画笔","Draw",pick_tool.bind("ink")],["tape","胶带","Tape",pick_tool.bind("tape")],["Typeface","字体","Font",typefaces],["Size","字号","Size",change_size]],66,35,93)
+		row([["type","写字","Write",pick_tool.bind("type")],["move","移动","Move",pick_tool.bind("move")],["cut","裁剪","Cut",mode.bind("cut")],["ink","画笔","Draw",pick_tool.bind("ink")],["tape","胶带","Tape",pick_tool.bind("tape")],["Typeface","字体","Font",typefaces],["Size","字号","Size",change_size]],66,35,80)
 	if front.tool=="ink":
 		for i in 4:
 			var tint:String=["364556","a03e2d","587757","dda340"][i]
@@ -712,8 +764,13 @@ func step_back()->bool:
 	if menu!="main" or front.selected>=0:pick_tool("type");return true
 	return false
 
+func unfinished_cut()->bool:
+	if front.pending.is_empty() and front.loose.is_empty():return false
+	message(t("先剪下画片，或取消裁剪。","Finish or cancel the cut first."))
+	return true
+
 func preview_work()->void:
-	if editor.has_ime_text() or address.has_ime_text() or review:return
+	if editor.has_ime_text() or address.has_ime_text() or review or unfinished_cut():return
 	if session.context!="bookshop" and not ready_to_pack():return
 	if not save_game():return
 	status.hide()

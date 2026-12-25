@@ -183,6 +183,8 @@ func prepare_commission()->void:
 		draft().atelier_page=true
 	composer.custom_stock=int(draft().get("custom_stock",-1))
 	composer.install_studio(str(draft().get("studio_png","")))
+	composer.install_writer(bool(draft().get("handwritten",false)))
+	composer.writer.accessibility_name=t("在委托信上写字","Write on the commissioned letter")
 	composer.restore(draft().get("pieces",[]))
 	composer.changed.connect(_edited_sheet)
 	composer.fragment_released.connect(_drop_on_drawer)
@@ -305,7 +307,7 @@ func commission_tools()->void:
 	status.add_theme_color_override("font_outline_color",Color("643c28"))
 	status.add_theme_constant_override("outline_size",4)
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	ui.accessibility_description=t("从左侧素材夹剪下纸片，贴到中间的信纸上。","Cut from the folio and arrange the pieces on the letter.")
+	ui.accessibility_description=t("点击信纸写字，从左侧素材夹剪下纸片来拼贴。","Click the sheet to write. Add clippings from the folio on the left.")
 
 func _first_source(literature:bool)->void:
 	for i in stocks.size():
@@ -704,6 +706,7 @@ func return_cut()->void:
 
 func _unhandled_key_input(event:InputEvent)->void:
 	if not event is InputEventKey or not event.pressed or event.echo or is_instance_valid(modal) or is_instance_valid(packing):return
+	if composer.writer.has_focus() or composer.writer.has_ime_text() or event.is_command_or_control_pressed() or event.alt_pressed:return
 	match event.keycode:
 		KEY_DELETE:return_cut()
 		KEY_D:
@@ -715,6 +718,10 @@ func _unhandled_key_input(event:InputEvent)->void:
 	get_viewport().set_input_as_handled()
 
 func _edited_sheet()->void:
+	if composer.typed_body!=draft().get("typed_body",""):
+		draft().typed_body=composer.typed_body
+		draft().typed_styles=composer.typed_styles
+		draft().handwritten=composer.handwritten
 	draft().erase("folding")
 	defer_save()
 
@@ -725,6 +732,14 @@ func cycle_paper()->void:
 
 func begin_packaging()->void:
 	if busy or packing!=null:return
+	if composer.writer.has_ime_text():return
+	composer.sync_writing()
+	# The commissioned envelope holds a single sheet. Keep the full draft
+	# editable when the scrollable text would be clipped in the printed copy.
+	if composer.handwritten and composer.writer.get_total_visible_line_count()*composer.writer.get_line_height()>Composer.PAGE.size.y-54:
+		status.text=t("这封委托信只有一页，请把文字收短些。","This job fits one sheet. Shorten the text before folding.")
+		composer.writer.grab_focus()
+		return
 	if tape_work.anchored:
 		status.text=t("先用刻刀割断卷筒上的胶带。","Cut the tape free from the roll first.");return
 	if not Source.CASES.has(active_letter()) and composer.typed_body.strip_edges().is_empty() and composer.placed().is_empty() and not composer.studio_texture:
@@ -746,6 +761,7 @@ func begin_packaging()->void:
 	copy.read_only=true;copy.paper_style=composer.paper_style;copy.typed_body=composer.typed_body
 	copy.typed_styles=composer.typed_styles
 	copy.custom_stock=composer.custom_stock;copy.set_studio_texture(composer.studio_texture)
+	copy.install_writer(composer.handwritten)
 	capture.add_child(copy);copy.restore(composer.serialize())
 	await RenderingServer.frame_post_draw
 	if not is_instance_valid(capture):return
@@ -812,6 +828,7 @@ func close_modal()->void:
 
 func step_back()->bool:
 	if busy:return true
+	if is_instance_valid(composer) and composer.writer.has_ime_text():return true
 	if stock_cut>=0:
 		_reset_stock()
 		return true
@@ -831,6 +848,8 @@ func defer_save()->void:delay.start()
 
 func save_game()->bool:
 	if is_instance_valid(composer):
+		if composer.writer.has_ime_text():return false
+		composer.sync_writing()
 		draft().pieces=composer.serialize();draft().paper_style=composer.paper_style;draft().custom_stock=composer.custom_stock
 	var ok:=write_state()
 	if not ok and is_instance_valid(status):status.text=t("纸张还没存好，请再试一次。","Could not save the page. Please try again.")
