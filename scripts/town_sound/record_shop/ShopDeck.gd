@@ -15,12 +15,20 @@ var spinning:=false
 var fraction:=0.0
 var tint:=Color("d0827b")
 var serial:=1
+var label_scan:Texture2D
+var label_rim:=PackedVector2Array()
+var label_uv:=PackedVector2Array()
 var arm_held:=false
 var _start:=Vector2.ZERO
 var _moved:=false
 var _case:=StyleBoxFlat.new()
 
 func _ready()->void:
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for i in 72:
+		var direction:=Vector2.from_angle(TAU*i/72.0)
+		label_rim.append(direction*39.0)
+		label_uv.append(direction*.48+Vector2(.5,.5))
 	mouse_default_cursor_shape=CURSOR_POINTING_HAND
 	focus_mode=FOCUS_ALL
 	focus_entered.connect(queue_redraw)
@@ -83,9 +91,12 @@ func _draw()->void:
 	draw_set_transform(CENTER,rotation_phase,Vector2.ONE*2.1)
 	Art.disc(self,Vector2.ZERO,false,false)
 	draw_circle(Vector2.ZERO,40,tint,true,-1,true)
-	draw_arc(Vector2.ZERO,37,0,TAU,96,Color("f7debf"),.75,true)
-	draw_string(get_theme_default_font(),Vector2(-34,-13),"S O L",HORIZONTAL_ALIGNMENT_CENTER,68,11,Color("fff1d7"))
-	draw_string(get_theme_default_font(),Vector2(-34,22),"Nº %03d"%serial,HORIZONTAL_ALIGNMENT_CENTER,68,10,Color("fff1d7"))
+	if label_scan:
+		draw_colored_polygon(label_rim,Color.WHITE,label_uv,label_scan)
+	else:
+		draw_arc(Vector2.ZERO,37,0,TAU,96,Color("f7debf"),.75,true)
+		draw_string(get_theme_default_font(),Vector2(-34,-13),"S O L",HORIZONTAL_ALIGNMENT_CENTER,68,11,Color("fff1d7"))
+		draw_string(get_theme_default_font(),Vector2(-34,22),"Nº %03d"%serial,HORIZONTAL_ALIGNMENT_CENTER,68,10,Color("fff1d7"))
 	draw_circle(Vector2.ZERO,4,INK)
 	draw_circle(Vector2(0,-1),3,Color("ece5df"))
 	draw_set_transform(Vector2.ZERO)

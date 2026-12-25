@@ -44,9 +44,11 @@ func run()->void:
 	finish()
 
 func exercise_deck(desk)->void:
-	check(desk.catalogue.size()==100,"full catalogue")
+	check(desk.catalogue.size()==500 and desk.tabs.size()==16,"full catalogue")
 	for n in desk.catalogue.size():
 		desk.deck.serial=n+1
+		check(desk._picture(n)!=null and desk.jackets.size()<=24,"art and cache %d"%n)
+		if n%10==0:await process_frame
 		if check(desk._load_track(),"load %d"%n):
 			check(absf(desk.catalogue[n].seconds-desk.player.stream.get_length())<.15,"duration %d"%n)
 	desk._select(0)
@@ -82,7 +84,7 @@ func exercise_deck(desk)->void:
 	await key(KEY_LEFT)
 	check(desk.page==4,"last page")
 	for i in range(1,8):
-		await click_at(Vector2(180+i*176,151))
+		await click_at(desk.tabs[i].get_global_rect().get_center())
 		check(desk.genre==desk.GENRES.keys()[i],"category %d"%i)
 	await shot("experiments")
 	check(desk.genre=="sonic" and desk.group.size()==6,"experimental selection")
@@ -93,9 +95,36 @@ func exercise_deck(desk)->void:
 	await shot("sonic")
 	check(desk.player.playing,"sleeve to platter")
 	await click_at(Vector2(741,850))
-	await click_at(Vector2(160,150))
+	await click_at(desk.tabs[0].get_global_rect().get_center())
 	await key(KEY_ESCAPE)
 	check(desk.table.visible and desk.genre=="sonic" and desk.player.playing,"return without replacing")
+	await click_at(Vector2(741,850))
+	for i in range(8,16):
+		await click_at(desk.tabs[i].get_global_rect().get_center())
+		check(desk.genre==desk.GENRES.keys()[i] and desk.page==0,"new category %d"%i)
+		await key(KEY_LEFT)
+		check(desk.page==(desk.group.size()-1)/desk.PAGE_SIZE,"last spread %d"%i)
+		if i==8:
+			await key(KEY_RIGHT)
+			await click_at(Vector2(196,329))
+			check(desk.deck.serial==101 and desk.cover.picture!=null,"side 101")
+			await click_at(Vector2(741,850))
+	await shot("last-rack")
+	var last=desk.rack.get_node("Sleeve%d"%(desk.group.size()-1))
+	await click_at(last.get_global_rect().get_center())
+	check(desk.deck.serial==500 and desk.cover.picture!=null,"side 500")
+	await click_at(Vector2(204,848))
+	await wait_for(.8)
+	check(desk.player.playing,"play last record")
+	await shot("last")
+	await click_at(Vector2(741,850))
+	await click_at(desk.tabs[8].get_global_rect().get_center())
+	await key(KEY_ESCAPE)
+	check(desk.genre=="popular" and desk.deck.serial==500 and desk.player.playing,"changing shelves preserves last record")
+	var opera:int=desk.GENRES.keys().find("opera")
+	await click_at(desk.tabs[opera].get_global_rect().get_center())
+	check(desk.deck.serial==89 and desk.deck.label_scan==null and desk.cover.picture!=null and "Roqueplan" in desk.cover.tooltip_text,"credited painting for Tosca")
+	await shot("painting")
 	desk._cue(1.0)
 	await wait_for(2)
 	check(not desk.player.playing and desk.deck.angle>1.55 and not desk.deck.spinning,"natural runout")

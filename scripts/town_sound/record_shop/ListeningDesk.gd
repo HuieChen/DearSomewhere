@@ -2,7 +2,6 @@ extends Control
 signal closed
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Art=preload("res://scripts/town_sound/record_shop/PackagingArtwork.gd")
-const Picker=preload("res://scripts/town_sound/record_shop/SleevePicker.gd")
 const Album=preload("res://scripts/town_sound/record_shop/AlbumCover.gd")
 const Deck=preload("res://scripts/town_sound/record_shop/ShopDeck.gd")
 const ROOT:="res://assets/record_library/"
@@ -10,7 +9,11 @@ const GENRES:={
 	"jazz":["爵士","Jazz","cc7671"],"blues":["蓝调","Blues","65889b"],
 	"rag":["拉格泰姆","Ragtime","b88454"],"dance":["圆舞曲","Waltzes","9882a6"],
 	"folk":["民谣","Folk","789482"],"classical":["古典","Classical","a2696f"],
-	"opera":["歌剧","Opera","925570"],"sonic":["声音实验","Sound lab","578e8d"]}
+	"opera":["歌剧","Opera","925570"],"sonic":["声音实验","Sound lab","578e8d"],
+	"accordion":["手风琴","Accordion","8b7557"],"winds":["木管乐","Woodwinds","617b56"],
+	"quartet":["四重唱／奏","Quartets","ac6950"],"strings":["弦乐","Strings","a78692"],
+	"brass":["管乐队","Bands","b08248"],"duet":["二重唱／奏","Duets","786799"],
+	"stage":["音乐剧","Musicals","9a4962"],"popular":["流行歌曲","Popular","668987"]}
 const JACKET:=Rect2(924,230,528,528)
 const PAGE_SIZE:=10
 var locale:="zh"
@@ -62,7 +65,7 @@ func _ready()->void:
 	player.finished.connect(_finished)
 	sound.focus_story_recording(player)
 	for key:String in GENRES:
-		var tab:=UI.paper_action(self,GENRES[key][int(locale=="en")],Rect2(98+tabs.size()*176,132,164,54),_section.bind(key))
+		var tab:=UI.paper_action(self,GENRES[key][int(locale=="en")],Rect2(65+tabs.size()%8*176,49+tabs.size()/8*74,164,54),_section.bind(key))
 		tab.name="Genre_"+key
 		tabs.append(tab)
 	UI.place(table,self,Rect2(0,0,1600,900))
@@ -123,7 +126,7 @@ func _section(key:String)->void:
 		if catalogue[i].genre==key:group.append(i)
 	for i in tabs.size():
 		var active:bool=GENRES.keys()[i]==key
-		tabs[i].position.y=151 if active else 132
+		tabs[i].position.y=49+i/8*74+(9 if active else 0)
 		tabs[i].add_theme_color_override("font_color",Color("a74949") if active else UI.ACTION_INK)
 	if rack.visible:
 		page=0
@@ -131,13 +134,36 @@ func _section(key:String)->void:
 	else:
 		_select(0)
 
+# An untrimmed label or an individually credited painting.
+# Keep two browsed spreads and a few recent selections.
+func _picture(index:int)->Texture2D:
+	if jackets.has(index):return jackets[index]
+	var row:Dictionary=catalogue[index]
+	var info:Dictionary=row.get("scan",row.get("painting",{}))
+	if info.is_empty():return null
+	var bank:=FileAccess.open(ROOT+"labels.bank",FileAccess.READ)
+	if not bank:return null
+	bank.seek(int(info.offset))
+	var data:=bank.get_buffer(int(info.length))
+	var image:=Image.new()
+	var code:=image.load_webp_from_buffer(data) if info.get("format","jpg")=="webp" else image.load_jpg_from_buffer(data)
+	if code!=OK:return null
+	image.generate_mipmaps()
+	if jackets.size()>=24:jackets.erase(jackets.keys()[0])
+	jackets[index]=ImageTexture.create_from_image(image)
+	return jackets[index]
+
+func _caption(row:Dictionary)->String:
+	var caption:String=row.title+"\n"+row.artist+" · "+row.label
+	if row.has("painting"):
+		caption+="\n"+t("配画 · ","Cover · ")+row.painting.artist+" — "+row.painting.title
+	return caption
+
 func _print(jacket:Control,index:int)->void:
 	var row:Dictionary=catalogue[index]
-	var art:=int(row.art)
-	if not jackets.has(art):
-		jackets[art]=ImageTexture.create_from_image(Picker._pixels(art))
-	jacket.picture=jackets[art]
-	jacket.stock=[Album.PAPER,Color("e9e5ef"),Color("e3ece5"),Color("f6e1d7")][index/25]
+	jacket.picture=_picture(index)
+	jacket.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	jacket.stock=[Album.PAPER,Color("e9e5ef"),Color("e3ece5"),Color("f6e1d7")][index%4]
 	jacket.album_title=row.title
 	jacket.artist=row.artist
 	jacket.imprint="%s   /   %03d"%[str(row.date).left(4),index+1]
@@ -159,12 +185,13 @@ func _select(index:int)->void:
 	_print(cover,number)
 	deck.spinning=false
 	deck.serial=number+1
+	deck.label_scan=cover.picture if row.has("scan") else null
 	deck.tint=Color(GENRES[genre][2])
 	deck.fraction=0
 	deck.rotation_phase=0
 	deck.queue_redraw()
 	count.text="%02d  /  %02d"%[selected+1,group.size()]
-	cover.tooltip_text=row.title+"\n"+row.artist+"\n"+t("点击翻唱片架，拖到转盘播放","Click to browse or drag to play")
+	cover.tooltip_text=_caption(row)+"\n"+t("点击翻唱片架，拖到转盘播放","Click to browse or drag to play")
 	_status()
 	switch.grab_focus()
 
@@ -191,7 +218,7 @@ func _fill_rack()->void:
 		_print(jacket,group[n])
 		var tile:=UI.ink_action(rack,"",Rect2(83+i%5*292,10+i/5*289,265,273),_select.bind(n))
 		tile.name="Sleeve%d"%n
-		tile.tooltip_text=jacket.album_title+"\n"+jacket.artist
+		tile.tooltip_text=_caption(catalogue[group[n]])
 		tile.accessibility_name=tile.tooltip_text
 		UI.place(jacket,tile,Rect2(14,1,512,512))
 		jacket.scale=Vector2.ONE*236/512

@@ -1731,7 +1731,7 @@ func _record_turntable()->void:
 	var workbench:=_workshop_target("RecordWorktable",make,Rect2(0,398,170,76),"records")
 	workbench.tooltip_text=make
 	UI.paper_action(stage,make,Rect2(22,480,191,52),workbench.pressed.emit).rotation=-.035
-	var listen:=_tr("听唱片 · 100 首完整录音","Listen · 100 full tracks")
+	var listen:=_tr("听唱片 · 500 张","Listen · 500 records")
 	var deck:=_surface_hotspot(stage,"RecordPlayer",listen,Rect2(0,741,357,142),_listen_in_shop)
 	deck.accessibility_name=listen
 	deck.tooltip_text=listen
