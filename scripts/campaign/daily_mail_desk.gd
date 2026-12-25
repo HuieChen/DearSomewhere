@@ -6,6 +6,7 @@ const Loupe = preload("res://scripts/ui/inspection_loupe.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
 const COUNTER = preload("res://assets/authoring/postal_sorting_20261208/sorting_counter_closeup.png")
 const FirstSeal = preload("res://scripts/campaign/first_letter_seal.gd")
+const FirstSheet = preload("res://scripts/campaign/first_letter_sheet.gd")
 const CounterProjection = preload("res://scripts/campaign/counter_projection.gd")
 const INK := Color("fff0cf")
 const LOUPE_REST := Rect2(Vector2(1230, 194), Loupe.DESK_SIZE)
@@ -35,6 +36,9 @@ var _keyboard_pickup_available_at:=0
 var _room_day:=0
 var _room_language:=""
 var _working_token:=""
+var _anne_cut:TextureRect
+var _anne_handling:=""
+var _anne_yaw:=0.0
 var _address_dust:Array[float]=[]
 var _address_trail:=""
 
@@ -44,6 +48,7 @@ class DeskLetter extends Button:
     var hover_motion:Tween
     var picked_up:=false
     var footprint:=PackedVector2Array()
+    var counter:Button
 
     func _has_point(point:Vector2)->bool:
         if footprint.is_empty():return Rect2(Vector2.ZERO,size).has_point(point)
@@ -56,6 +61,13 @@ class DeskLetter extends Button:
             change.connect(rest_pose)
         get_window().focus_exited.connect(_put_down)
 
+    # The wood leads to a physical object. Let that object respond to
+    # pointer and keyboard focus instead of tinting the entire hit area.
+    func follow_counter(table:Button)->void:
+        counter=table
+        for change:Signal in [table.mouse_entered,table.mouse_exited,table.focus_entered,table.focus_exited,table.button_down,table.button_up]:
+            change.connect(rest_pose)
+
     func _put_down()->void:
         if picked_up:return
         if hover_motion:hover_motion.kill()
@@ -67,7 +79,8 @@ class DeskLetter extends Button:
         if picked_up:return
         if hover_motion: hover_motion.kill()
         var pressed_now:=get_draw_mode() in [DRAW_PRESSED,DRAW_HOVER_PRESSED]
-        var raised:=(has_focus(true) or is_hovered()) and not pressed_now and not disabled
+        var indicated:=is_instance_valid(counter) and (counter.has_focus(true) or counter.is_hovered())
+        var raised:=(indicated or has_focus(true) or is_hovered()) and not pressed_now and not disabled
         var offset:=-8.0 if raised else (1.0 if pressed_now else 0.0)
         var depth:=Vector2(4,9) if raised else (Vector2(1,2) if pressed_now else Vector2(2,4))
         var duration:=.065 if pressed_now else .13
@@ -126,9 +139,79 @@ func _work_on_counter()->String:
     if not controller._morning_seen() or controller._awaiting_pickup():return ""
     var step:Dictionary=controller.journey.current_step()
     if step.get("place")!="post_office":return ""
-    if step.get("kind") in ["read","inspect"] or not controller.counter_work_label().is_empty():
+    if step.get("kind")=="inspect" or controller.reads_at_counter() or not controller.counter_work_label().is_empty():
         return controller.journey.token()
     return ""
+
+func _anne_state()->String:
+    if _working_token=="grandmother:3":return "folded"
+    return controller.journey.work("grandmother").get("answer",{}).get("handling","sealed")
+
+# The flap adds height, not a smaller envelope. Keep the same ratio of
+# folded sheet to envelope as in the interactive close-up.
+static func _anne_size(handling:String)->Vector2:
+    var closed:=FirstSeal.BODY.grow(3).size
+    var ratio:=AuthoredMail.envelope_size(AuthoredMail.sealed_for("grandmother")).y/closed.y
+    if handling=="inside":return FirstSeal.OPEN_IMAGE.size*ratio
+    if handling=="folded":return FirstSheet.FOLDED.size*(FirstSeal.BODY.size.y/FirstSheet.ENVELOPE.size.y)*ratio
+    return closed*ratio
+
+# Reprint just this item in its existing projection. Only the visible
+# paper catches a click, even when the fold is smaller than its envelope.
+func refresh_anne_letter()->void:
+    if not is_instance_valid(_anne_cut):return
+    var handling:=_anne_state()
+    if handling==_anne_handling:return
+    _anne_handling=handling
+    var face:=_anne_cut.get_parent() as Control
+    _anne_cut.size=_anne_size(handling)
+    _anne_cut.position=(face.size-_anne_cut.size)*.5
+    var atlas:=_anne_cut.texture as AtlasTexture
+    var lip:=_anne_cut.get_node_or_null("InsertEdge") as TextureRect
+    if lip!=null:lip.visible=handling=="inside"
+    _anne_cut.flip_v=handling=="folded"
+    match handling:
+        "folded":
+            atlas.atlas=Art.texture("grandmother_sheet")
+            atlas.region=FirstSheet.BACK
+        "inside":
+            atlas.atlas=Art.texture("grandmother_opened")
+            atlas.region=FirstSeal.OPEN_IMAGE
+            if lip==null:_show_insert_edge()
+        _:
+            atlas.atlas=Art.texture("grandmother_closed")
+            atlas.region=FirstSeal.BODY.grow(3)
+    for label in ["OutsideAddress","HoldForCollection"]:
+        face.get_node(label).visible=handling=="sealed"
+    if small:
+        var btn:=get_node("CounterWork_grandmother") as DeskLetter
+        var centre:=btn.position+btn.pivot_offset
+        btn.footprint.clear()
+        for uv:Vector2 in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN]:
+            var p:=(uv-Vector2(.5,.5))*_anne_cut.size
+            btn.footprint.append(CounterProjection.project(p,centre,_anne_yaw)-btn.position)
+        var print_view:=_anne_cut.get_viewport() as SubViewport
+        if print_view!=null:print_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+# The mouth and exposed edge use close-up paper coordinates. The rest
+# stays behind the envelope. No new interactive sheet or ink viewport.
+func _show_insert_edge()->void:
+    var ratio:=_anne_cut.size.y/FirstSeal.OPEN_IMAGE.size.y
+    var mouth_y:=(FirstSeal.MOUTH_Y-FirstSeal.OPEN_IMAGE.position.y)*ratio
+    var to_body:=FirstSeal.BODY.size.y/FirstSheet.ENVELOPE.size.y
+    var folded:=FirstSheet.FOLDED
+    var paper_top:=FirstSeal.BODY.position.y+(folded.position.y-FirstSheet.ENVELOPE.position.y)*to_body
+    var visible_size:=Vector2(folded.size.x*to_body,FirstSeal.MOUTH_Y-paper_top)*ratio
+    var sample:=AtlasTexture.new()
+    sample.atlas=Art.texture("grandmother_sheet")
+    sample.region=Rect2(FirstSheet.BACK.position,visible_size*FirstSheet.BACK.size.x/visible_size.x)
+    var edge:=TextureRect.new()
+    edge.name="InsertEdge"
+    edge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    edge.mouse_filter=MOUSE_FILTER_IGNORE
+    edge.texture=sample
+    var origin:=Vector2((_anne_cut.size.x-visible_size.x)*.5,mouth_y-visible_size.y)
+    UI.place(edge,_anne_cut,Rect2(origin,visible_size))
 
 # The far view uses fixed batch slots. Keep the projected paper and glass
 # where they are. Rebuild on a different batch, a restored item or new ink.
@@ -159,6 +242,7 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
         var table:=bare(Button.new())
         table.name="ApproachSortingTable"
         # This hit area covers the painted wood, not a paper label.
+        table.set_meta("owns_interaction_feedback",true)
         table.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
         table.mouse_default_cursor_shape=CURSOR_POINTING_HAND
         table.accessibility_name=controller.host._tr("走近分信柜台","Approach the sorting counter")
@@ -190,7 +274,9 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
     var first:SubViewport
     if small and spread_arrival and not pending.is_empty():
         var role:=AuthoredMail.sealed_for(pending[0])
-        first=CounterProjection.paper_target(AuthoredMail.envelope_size(role))
+        var print_size:=AuthoredMail.envelope_size(role)
+        if pending[0]=="grandmother" and working_id=="grandmother":print_size=_anne_size("inside")
+        first=CounterProjection.paper_target(print_size)
         add_child(first)
     for id:String in pending:
         if spread_arrival:
@@ -218,6 +304,9 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
             var offset:Vector2=(uv-Vector2(.5,.5))*Loupe.DESK_SIZE
             tool.footprint.append(CounterProjection.project(offset,centre,0.0)-tool.position)
         tool.pressed.connect(controller.take_counter_loupe)
+        var next:=get_node_or_null("CounterWork_"+working_id) as DeskLetter
+        if next==null:next=tool
+        next.follow_counter(get_node("ApproachSortingTable") as Button)
         return
     var close:=UI.tool_close(self,Vector2(1458,735),request_close)
     close.name="DeskClose"
@@ -254,6 +343,8 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null,working:=fa
         if ledger:role=AuthoredMail.COMMON_SHEET
         elif id=="maya_private":role="thanks_closed"
     var physical_size := Vector2(362,268) if parcel else AuthoredMail.envelope_size(role)
+    if working and id=="grandmother":
+        physical_size=_anne_size("inside" if small else _anne_state())
     var w:=physical_size.x
     var h:=physical_size.y
     var y:float=SLOT_DEPTH[index%4] if small else 476.0+[0,36,93,32][index%4]
@@ -287,8 +378,12 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null,working:=fa
             shadow = cut.duplicate() as TextureRect
             UI.place(shadow,btn,Rect2(2,4,w,h))
         UI.place(cut,face,Rect2(0,0,w,h))
-        var image_width := atlas.get_width()*h/atlas.get_height()
-        FirstSeal.add_address(face,Rect2((w-image_width)*.5,0,image_width,h),english)
+        var closed:=_anne_size("sealed")
+        FirstSeal.add_address(face,Rect2((face.size-closed)*.5,closed),english)
+        if working:
+            _anne_cut=cut
+            _anne_yaw=yaw
+            btn.accessibility_name=controller.host._tr("外婆的信","Grandma’s letter")
     else:
         var paper:=AuthoredMail.place(face,role,Rect2(0,0,w,h),false,english)
         if not small:
@@ -318,6 +413,7 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null,working:=fa
     # Keep focus on the paper itself in both pointer and keyboard navigation.
     btn.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     btn.track_contact(face,shadow)
+    if working and id=="grandmother":refresh_anne_letter()
     btn.pressed.connect(func():
         if lifting or controller.host.busy:return
         if working:

@@ -196,6 +196,12 @@ func open_desk()->void:
         return
     _show_pile()
 
+# Anne can put down the cord or the last letter before choosing where to
+# keep it. Neither is another pickup or an entry in the delivery register.
+func reads_at_counter()->bool:
+    var id:String=journey.current_id()
+    return not id.is_empty() and (journey.step_place("read",id)=="post_office" or journey.token(id) in ["grandmother:2","last_letter:2"])
+
 # The bare counter and the task sheet both return to the item Anne carried
 # back. Keep a deliberate click on a different envelope independent.
 func counter_work_label()->String:
@@ -217,7 +223,8 @@ func approach_sorting_counter(letter_id:String="")->void:
     var room:Node=host.stage.get_node_or_null("PostOfficeInterior")
     if host.busy or opening or is_instance_valid(host.modal) or room==null or room.transitioning or room.room_index!=0:return
     var current:Dictionary=journey.current_step()
-    var in_hand:bool=current.get("place")=="post_office" and current.get("kind") in ["inspect","read"] and _morning_seen() and not _awaiting_pickup()
+    var inspecting:bool=current.get("place")=="post_office" and current.get("kind")=="inspect"
+    var in_hand:bool=(inspecting or reads_at_counter()) and _morning_seen() and not _awaiting_pickup()
     if letter_id.is_empty() and (in_hand or not counter_work_label().is_empty()):
         open_current()
         return
@@ -947,6 +954,9 @@ var _slip_near:=false
 
 func _refresh_task_caption()->void:
     if not is_instance_valid(host.stage):return
+    if host.view=="post_office_room" and journey.token()=="grandmother:2" and not is_instance_valid(host.modal):
+        var pile:=host.stage.get_node_or_null("CounterMailPile") as DailyDesk
+        if pile!=null:pile.refresh_anne_letter()
     var button:=host.stage.find_child("OpenTasks",true,false) as TaskSlip.TaskPreview
     if button!=null:TaskSlip.refresh(button,self)
     _slip_stop=""
@@ -3464,7 +3474,8 @@ func _counter_direction()->String:
     if _awaiting_pickup():return host._tr("到左边柜台取信","Collect mail at the left counter")
     var step:Dictionary=journey.current_step()
     if token=="war_letter:1":return host._tr("回左边柜台看艾琳的信","Irene’s letter at the left counter")
-    if token=="grandmother:2" or (step.get("place","")=="post_office" and step.get("kind","")=="read"):
+    if token=="last_letter:2":return host._tr("回左边柜台收好信","Put the letter away at the left counter")
+    if reads_at_counter():
         return host._tr("回左边柜台看信","Read at the left counter")
     if not counter_work_label().is_empty() or (step.get("place","")=="post_office" and step.get("kind","")=="inspect"):
         return host._tr("回左边的分信柜台","Return to the left counter")

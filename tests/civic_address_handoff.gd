@@ -110,7 +110,7 @@ func check_counter_card(day:int,id:String)->void:
 
 func run()->void:
     var lang:="en" if "--english" in OS.get_cmdline_user_args() else "zh"
-    root.size=Vector2i(1280,720)
+    root.size=Vector2i(960,540) if "--small" in OS.get_cmdline_user_args() else Vector2i(1280,720)
     root.content_scale_size=Vector2i(1600,900)
     host=Host.new()
     host.allow_display_changes=false
@@ -134,8 +134,33 @@ func run()->void:
     if not verify(letter!=null,"physical mayor envelope on the counter"):quit(1);return
     var desk_address:=letter.find_child("CivicAddress",true,false) as Label
     verify(desk_address==null and letter.find_child("EnvelopeDust",true,false)!=null,"the counter holds a dusty envelope with its addressee hidden")
-    host.campaign.pick_desk_letter("mayor")
-    await settle(.55)
+    # Use the projected envelope, then its full-size counterpart. A direct
+    # controller call skips the desk that owns input during the save.
+    await click_at(letter.get_global_transform_with_canvas()*(letter.size*.5))
+    await wait_ready()
+    var desk:Control=host.modal
+    if not verify(is_instance_valid(desk) and desk.name=="DailyMailDesk","the small pink envelope opens sorting without collecting it"):quit(1);return
+    var large:=desk.get_node_or_null("DeskLetter_mayor") as Control
+    if not verify(large!=null and large.is_visible_in_tree() and not j.state.events.mayor.get("collected",false),"same letter still on the sorting desk"):quit(1);return
+    verify(large.find_child("EnvelopeDust",true,false)!=null and large.find_child("CivicAddress",true,false)==null,"no name on the enlarged envelope")
+    var home:=large.position
+    var point:=large.get_global_transform_with_canvas()*(large.size*.5)
+    var slot:String=j.path
+    var before:=FileAccess.get_sha256(slot)
+    # The existing save is a file, so it cannot be a parent directory.
+    j.path=slot+"/blocked.json"
+    await click_at(point)
+    await wait_ready()
+    j.path=slot
+    if not verify(is_instance_valid(desk) and host.modal==desk and is_instance_valid(large) and node("SaveFailureNotice")!=null,"rejected pickup can be retried on this same desk"):quit(1);return
+    verify(large.position.is_equal_approx(home) and not j.state.events.mayor.get("collected",false) and j.token()=="grandmother:1","failed lift returns to the original spot and keeps Anne's turn")
+    verify(not before.is_empty() and FileAccess.get_sha256(slot)==before,"saved mail is untouched on rejection")
+    await shot("counter-retry")
+    await click_at(point)
+    await wait_ready()
+    verify(node("SaveFailureNotice")==null,"retry clears the notice")
+    var saved:=JSON.parse_string(FileAccess.get_file_as_string(slot)) as Dictionary
+    verify(saved.get("events",{}).get("mayor",{}).get("collected",false),"the successful pickup reached the saved journey")
     if not verify(j.state.events.mayor.get("collected",false),"collecting at the counter places that letter in Anne's bag"):quit(1);return
     verify(node("SealedAddressWork")!=null and j.token()=="grandmother:1","pickup opens the brush without changing Anne's turn")
     host._close()

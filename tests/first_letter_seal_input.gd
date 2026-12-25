@@ -1,5 +1,62 @@
 extends "res://tests/five_day_playthrough.gd"
 ## Run through the actual post-office conversation and first letter using routed input.
+var sealed_width:=0.0
+
+func resume_at_counter(state:String,wood:=false)->bool:
+    await wait_ready()
+    if not verify(not is_instance_valid(host.modal),"put the letter down "+state):return false
+    if state=="sealed":
+        if not await click("ToWorkroom"):return false
+        await settle(.95)
+        if not verify(host.post_office_room_index==1 and host.campaign.task_room()==0,"Anne is directed back to the left counter"):return false
+        if not await click("ToCounter"):return false
+        await settle(.95)
+    var letter:=node("CounterWork_grandmother")
+    var table:=node("ApproachSortingTable")
+    if not verify(table!=null,"physical sorting table"):return false
+    if letter!=null:
+        var cut:=letter.find_child("AnneEnvelopeArt",true,false) as TextureRect
+        if not verify(cut!=null,"the paper is actually drawn"):return false
+        verify(not table.has_node("InteractionAccent"),"no full-wood keyboard rectangle "+state)
+        if state=="sealed":
+            sealed_width=cut.size.x
+            var motion:=InputEventMouseMotion.new()
+            motion.position=root.get_final_transform()*table.get_global_transform_with_canvas()*Vector2(322,145)
+            motion.global_position=motion.position
+            Input.parse_input_event(motion)
+            await settle(.22)
+            verify(table.is_hovered() and letter.get_node("LetterFace").position.y<0,"the actual item responds when approaching the wood")
+        elif state=="inside":
+            verify(absf(cut.size.x-sealed_width)<sealed_width*.05,"the flap opens without shrinking the envelope")
+        elif state in ["folded","reading"]:
+            verify(cut.size.x>sealed_width*.6 and cut.size.x<sealed_width*.65,"folded paper still fits inside the envelope")
+            verify(not letter._has_point(Vector2(letter.size.x*.5,3)),"empty space above folded paper does not take the click")
+            if state=="folded":
+                for press in 18:
+                    if table.has_focus(true):break
+                    await key(KEY_TAB)
+                await settle(.18)
+                verify(table.has_focus(true) and letter.get_node("LetterFace").position.y<0,"keyboard focus raises the folded sheet")
+    await shot("counter-"+state)
+    if wood:
+        await click_at(table.get_global_transform_with_canvas()*Vector2(322,145))
+    else:
+        if not verify(letter!=null and letter.is_visible_in_tree() and node("DeskLetter_grandmother")==null,"one physical letter "+state):return false
+        if state=="inside":
+            var other:=node("DeskLetter_mayor")
+            if not verify(other!=null,"unopened mail still has its own slot"):return false
+            await click_at(other.get_global_transform_with_canvas()*(other.size*.5))
+            await wait_ready()
+            if not verify(is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk","select other mail to see the full counter"):return false
+            letter=host.modal.get_node_or_null("CounterWork_grandmother") as Control
+            if not verify(letter!=null and letter.find_child("InsertEdge",true,false)!=null,"the open envelope shows the insert"):return false
+            verify(not host.campaign.journey.state.events.mayor.get("collected",false),"looking at the pile collects nothing")
+            await shot("inside-on-desk")
+        await click_at(letter.get_global_transform_with_canvas()*(letter.size*.5))
+    await wait_ready()
+    if not verify(is_instance_valid(host.modal) and host.modal.name=="CampaignPaper","return by hand "+state):return false
+    return verify(host.campaign.journey.token()==("grandmother:3" if state=="reading" else "grandmother:2"),"only resume "+state)
+
 func run()->void:
     var english := "--english" in OS.get_cmdline_user_args()
     var tap := "--tap" in OS.get_cmdline_user_args()
@@ -53,7 +110,7 @@ func run()->void:
     verify(journey.token()=="grandmother:2" and journey.state.events.grandmother.collected,"taking my own letter exposes the cord")
     verify(not is_instance_valid(host.modal.get_node_or_null("CampaignStationery/PaperStock")),"there is no card underneath the object")
     await key(KEY_ESCAPE)
-    host.campaign.open_current();await settle()
+    if not await resume_at_counter("sealed",true):quit(1);return
     verify(journey.token()=="grandmother:2","returning does not open Grandma’s seal")
     var seal=node("FirstLetterSeal")
     if not verify(is_instance_valid(seal),"button and string present"):
@@ -72,7 +129,7 @@ func run()->void:
     verify(seal.end_point.distance_to(seal.WINDING_CENTER)<=seal.STRING_END.distance_to(seal.WINDING_CENTER)+1 and not seal.armed,"pulling farther cannot stretch or unlock the actual cord")
     await gesture(fastener+Vector2(55,0),false)
     await key(KEY_ESCAPE)
-    host.campaign.open_current();await settle()
+    if not await resume_at_counter("partial"):quit(1);return
     verify(journey.token()=="grandmother:2" and node("FirstLetterSeal")!=null,"Esc and reentry leave an unfinished winding sealed")
     seal=node("FirstLetterSeal")
     cord_cues.clear()
@@ -139,7 +196,7 @@ func run()->void:
     verify(is_equal_approx(host.modal.title_label.modulate.a,1.0),"short pull restores the prompt")
     verify_saved_handling(journey,"inside")
     await key(KEY_ESCAPE)
-    host.campaign.open_current();await settle()
+    if not await resume_at_counter("inside"):quit(1);return
     verify(node("FirstLetterSheet")!=null and node("FirstLetterSeal")==null,"opened seal stays open on reentry")
     if english:
         verify(node("FirstLetterSheet").has_focus(),"the envelope insert keeps keyboard focus after reentry")
@@ -156,7 +213,7 @@ func run()->void:
     await shot("drawn-paper")
     verify_saved_handling(journey,"folded")
     await key(KEY_ESCAPE)
-    host.campaign.open_current();await settle()
+    if not await resume_at_counter("folded"):quit(1);return
     sheet=node("FirstLetterSheet")
     var fold:Vector2=sheet.get_global_transform()*Vector2(518,135)
     await gesture(fold,true)
@@ -214,8 +271,7 @@ func run()->void:
     await settle()
     await resume_from_cover()
     await wait_ready()
-    host.campaign.open_current()
-    await settle()
+    if not await resume_at_counter("reading"):quit(1);return
     if not verify(node("CampaignDocument")!=null and host.modal.page==1 and node("CampaignDocument").text==pages[1],"Continue returns both sheets to the saved reading position"):
         quit(1);return
     var previous_leaf:=node("Leaf_0") as Control

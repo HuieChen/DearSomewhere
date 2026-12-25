@@ -669,7 +669,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     # Reading belongs to the paper on the counter. The bag stays a
     # separate action, including for Anne's private mail.
     var counter_letter:bool=host.view=="post_office_room" and host.post_office_room_index==0 \
-        and (journey.token()=="grandmother:2" or (step.get("kind")=="read" and step.get("place")=="post_office")) \
+        and campaign.reads_at_counter() \
         and campaign._morning_seen() and not campaign._awaiting_pickup() \
         and (not step.has("pull_sheet") or journey.may_extract(journey.token()))
     var here:bool=campaign.can_inspect_here() or (host.view in host.SHOP_INTERIORS and host.view==step.get("place",""))

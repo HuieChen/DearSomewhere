@@ -17,6 +17,17 @@ func run()->void:
     j.new_journey()
     j.state.intro_seen=true
     fresh=j.state.duplicate(true)
+    if "--qa-private-mail" not in OS.get_cmdline_user_args():await check_shared_counter()
+    await check_last_letter()
+    await check_writer("--qa-private-mail" in OS.get_cmdline_user_args())
+    print("CARRIED_COUNTER ",checks," failures ",errors.size()," ",errors)
+    host.sound.shutdown()
+    host.queue_free()
+    await process_frame
+    quit(0 if errors.is_empty() else 1)
+
+func check_shared_counter()->void:
+    var j=host.campaign.journey
     for pair:Array in [["portfolio",1],["music_found",1],["theo",1],["theo",2],["war_letter",1],["old_quarrel",2],["old_quarrel",4],["old_quarrel",6],["maya_private",1],["solmere",6],["rae",0],["radio",1],["radio",2],["music_home",1],["dog_gift",2],["cover_letter",3]]:
         setup_step(pair[0],pair[1])
         host._post_office_room(0)
@@ -71,14 +82,40 @@ func run()->void:
             verify(host.modal is PaperScreen and host.modal.expected_token==tag,"bare wood resumes the same task "+tag)
             host._close()
             await settle(.25)
-    await check_writer()
-    print("CARRIED_COUNTER ",checks," failures ",errors.size()," ",errors)
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
-    quit(0 if errors.is_empty() else 1)
 
-func check_writer()->void:
+func check_last_letter()->void:
+    setup_step("last_letter",2)
+    var j=host.campaign.journey
+    j.state.events.music_home.done=true
+    j.state.events.music_home.step=j.event("music_home").steps.size()
+    host._post_office_room(1)
+    await wait_ready()
+    if not verify(host.campaign.task_room()==0,"putting away the letter points left"):return
+    await switch_room(false)
+    await shot("last-letter-counter")
+    for how:String in ["envelope","wood","task"]:
+        if how=="task":
+            if not await click("OpenTasks"):return
+            verify(node("TasksToBag")!=null and node("FindMail_last_letter")==null,"private mail stays out of the work list")
+            if not await click("FollowTask"):return
+        elif how=="wood":
+            await click_at(node("ApproachSortingTable").get_global_transform_with_canvas()*Vector2(322,145))
+        else:
+            var letter:=node("CounterWork_last_letter")
+            if not verify(letter!=null and letter.is_visible_in_tree(),"Anne can pick the letter up again"):return
+            await click_at(letter.get_global_transform_with_canvas()*(letter.size*.5))
+        await wait_ready()
+        if not verify(node("Choice_bag")!=null and node("Choice_attic")!=null,"return to both choices via "+how):return
+        await key(KEY_ESCAPE)
+        await wait_ready()
+        verify(j.token()=="last_letter:2" and not j.state.flags.has("last_letter_place") and not is_instance_valid(host.modal),"putting it down makes no choice")
+    if not await click("CounterMagnifier"):return
+    if not verify(node("DailyMailDesk")!=null and node("DeskClose")!=null,"the magnifier still opens the table"):return
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    verify(j.token()=="last_letter:2","the magnifier doesn't file a private letter")
+
+func check_writer(older_save:=false)->void:
     setup_step("somewhere",0)
     var j=host.campaign.journey
     for prior:String in j.event("somewhere").after:
@@ -86,6 +123,26 @@ func check_writer()->void:
     j.state.evidence.performance=true
     j.state.evidence.notebook=true
     j.state.flags.journal_clasp_released=true
+    # Old saves made between writing and mailing must resume as a draft.
+    var draft:=""
+    if older_save:
+        var legacy:Dictionary=j.state.events.somewhere
+        j.state.events.music_home.done=true
+        j.state.events.music_home.step=j.event("music_home").steps.size()
+        legacy.step=1
+        draft="One more line" if host.preferences.values.language=="en" else "还有一句话"
+        legacy.choices["0"]={"text":draft,"recipient":"Somewhere"}
+        if not verify(j.save() and j.load_journey() and j.token()=="somewhere:0","unfinished old sequence restores editable writing"):return
+        host._post_office_room(0)
+        await wait_ready()
+        var table:=node("ApproachSortingTable")
+        if not verify(table!=null and node("CounterWork_last_letter")==null and node("DeskLetter_music_home")==null,"empty left counter after putting private mail away"):return
+        await click_at(table.get_global_transform_with_canvas()*Vector2(322,145))
+        if not verify(node("DailyMailDesk")!=null and node("DeskClose")!=null,"empty wood opens the sorting surface"):return
+        await shot("empty-desk")
+        if not await click("DeskClose"):return
+        await wait_ready()
+        verify(j.token()=="somewhere:0" and node("CounterMagnifier")!=null and host.campaign.task_room()==1,"looking at the clear table leaves the letter at the right desk")
     var private_path:="user://postal_writing_desk.json"
     var private_digest:=FileAccess.get_sha256(private_path) if FileAccess.file_exists(private_path) else ""
     host._post_office_room(1)
@@ -99,6 +156,9 @@ func check_writer()->void:
         await settle(.45)
         var editor:=node("LetterText") as TextEdit
         if verify(editor!=null and host.modal is PaperScreen and host.modal.expected_token=="somewhere:0","the tray opens Anne's final letter"):
+            if older_save:
+                verify(editor.text==draft,"the legacy text appears on the actual page")
+                await shot("legacy-letter")
             var line:="Rae and Grandma" if host.preferences.values.language=="en" else "外婆和 Rae 跳了支舞。"
             editor.text=line
             editor.text_changed.emit()
