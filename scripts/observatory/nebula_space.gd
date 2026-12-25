@@ -8,7 +8,9 @@ var vertices:=0
 var bounds:=AABB()
 var panorama:ShaderMaterial
 var loaded_id:=""
-var phase:=0.0
+const SHAPE_FILE:="res://data/observatory/flight_shapes.json"
+const FAMILIES:=["pillar","cliff","web","veil","shell","ring","bubble","wings","cluster","dark","fan"]
+var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(SHAPE_FILE))
 var target_frame:=Basis.IDENTITY
 var dust_view:SubViewport
 var dust_ink:ShaderMaterial
@@ -143,23 +145,13 @@ func build(entry:Dictionary)->void:
 		var rotation:=Basis.from_euler(Vector3(aim.y,-aim.x,0))
 		target_frame=Basis(rotation.x,rotation.y,-rotation.z)
 		dust_ink.set_shader_parameter("survey",texture)
-		dust_screen.material_override.set_shader_parameter("survey",texture)
 		var aspect:=image.get_width()/float(image.get_height())
 		# Reuse a small level of the uploaded photograph for the palette and relief.
 		var level:=maxi(0,image.get_mipmap_count()-8)
 		var depth_image:=Image.create_from_data(maxi(1,image.get_width()>>level),maxi(1,image.get_height()>>level),true,image.get_format(),image.get_data().slice(image.get_mipmap_offset(level)))
 		image=null
-		var palette:Image=depth_image.duplicate()
-		palette.resize(8,8,Image.INTERPOLATE_LANCZOS)
-		var hue:=Color.BLACK
-		for y in 8:
-			for x in 8:hue+=palette.get_pixel(x,y)
-		var peak:=maxf(.001,maxf(hue.r,maxf(hue.g,hue.b)))
-		var pigment:=Vector3(hue.r,hue.g,hue.b)/peak
-		dust_ink.set_shader_parameter("cool_ink",Vector3(.24,.42,.86).lerp(pigment*.72,.32))
-		dust_ink.set_shader_parameter("warm_ink",Vector3(1.0,.49,.38).lerp(pigment*.92,.42))
-		phase=.19+float(i)*.371
-		_make_stars(i)
+		_configure_field(depth_image,aspect)
+		_make_stars(i,depth_image)
 		var sheet:=MeshInstance3D.new();var grid:=PlaneMesh.new()
 		grid.orientation=PlaneMesh.FACE_Z
 		grid.size=Vector2(181,181/aspect)
@@ -184,7 +176,45 @@ func build(entry:Dictionary)->void:
 			_build_science_volume()
 		elif loaded_id=="eta_carinae":
 			_build_cliffs(texture,depth_image)
-	bounds=AABB(Vector3(-180,-180,-180),Vector3(360,360,360))
+	bounds=AABB(Vector3(-180,-180,-180),Vector3(360,360,540))
+
+# The axis, centre in the photograph, minor/major ratio and feature count
+# are authored per chart. Find actual contrasting colour regions in its mip
+# rather than tinting every cloud blue/orange from a single average.
+func _configure_field(image:Image,aspect:float)->void:
+	var profile:Array=profiles[loaded_id]
+	var angle:=deg_to_rad(float(profile[1]))
+	var anchor:=Vector2(profile[2],profile[3])
+	var palette:=image.duplicate() as Image
+	palette.resize(28,28,Image.INTERPOLATE_LANCZOS)
+	var a:=Vector3.ZERO
+	var b:=Vector3.ZERO
+	var best:=0.0
+	for y in range(2,26):
+		for x in range(2,26):
+			var c:=palette.get_pixel(x,y)
+			var score:float=c.s*sqrt(c.v)
+			if score>best:
+				best=score
+				a=Vector3(c.r,c.g,c.b)/maxf(c.v,.01)
+	best=0.0
+	for y in range(2,26):
+		for x in range(2,26):
+			var c:=palette.get_pixel(x,y)
+			var ink:=Vector3(c.r,c.g,c.b)/maxf(c.v,.01)
+			var score:=a.distance_to(ink)*sqrt(c.v)*(.45+c.s)
+			if score>best:
+				best=score
+				b=ink
+	dust_ink.set_shader_parameter("family",FAMILIES.find(profile[0]))
+	dust_ink.set_shader_parameter("axis",Vector2.from_angle(angle))
+	dust_ink.set_shader_parameter("anchor",anchor)
+	dust_ink.set_shader_parameter("flattening",float(profile[4]))
+	dust_ink.set_shader_parameter("features",float(profile[5]))
+	dust_ink.set_shader_parameter("phase",float(loaded_id.hash()%10007)*TAU/10007.0)
+	dust_ink.set_shader_parameter("aspect_photo",aspect)
+	dust_ink.set_shader_parameter("mineral",a)
+	dust_ink.set_shader_parameter("ion",b)
 func _build_science_volume()->void:
 	var definition:Array=SCIENCE_MODELS[loaded_id]
 	var path:="res://assets/observatory_20261207/"+loaded_id+"_science_volume.json"
@@ -207,6 +237,7 @@ func _build_science_volume()->void:
 	dust_ink.set_shader_parameter("volume_center",SCIENCE_CENTER)
 	dust_ink.set_shader_parameter("volume_width",float(definition[2])*float(dataset.axis_length))
 	dust_ink.set_shader_parameter("volume_pigment",Vector3(tone.r,tone.g,tone.b))
+	dust_ink.set_shader_parameter("filament_core",loaded_id=="crab")
 
 func _build_cliffs(texture:Texture2D,relief:Image)->void:
 	# One continuous erosion front follows the warm/cool boundary of the
@@ -314,11 +345,32 @@ func _make_volume()->void:
 	dust_screen.material_override=pigment
 	add_child(dust_screen)
 
-func _make_stars(index:int)->void:
+func _make_stars(index:int,image:Image)->void:
 	# Sparse knots of light sit at real depths in the banks, never in the eye.
 	# The survey stars on the celestial sphere have no translation parallax.
 	var random:=RandomNumberGenerator.new()
 	random.seed=73133+index*971
+	var seeds:Array[Vector2]=[]
+	var colors:Array[Color]=[]
+	var profile:Array=profiles[loaded_id]
+	var cluster_count:=18 if profile[0]=="cluster" else 7
+	var knots:=image.duplicate() as Image
+	knots.resize(80,80,Image.INTERPOLATE_LANCZOS)
+	# Spread the stars around luminous knots lifted from this chart. Pick
+	# bright points in separate neighbourhoods, retaining their apparent hues.
+	for j in cluster_count:
+		var best:=-1.0
+		var point:=Vector2i.ZERO
+		for k in 20:
+			var candidate:=Vector2i(random.randi_range(9,70),random.randi_range(9,70))
+			var value:=knots.get_pixelv(candidate).get_luminance()
+			if value>best:
+				point=candidate
+				best=value
+		var source:=knots.get_pixelv(point)
+		var uv:=Vector2(point)/79.0-Vector2(profile[2],profile[3])
+		seeds.append(uv*Vector2(153,-153))
+		colors.append(source.lightened(.48))
 	starfield=MultiMeshInstance3D.new()
 	starfield.name="DustLights"
 	var stars:=MultiMesh.new()
@@ -331,12 +383,20 @@ func _make_stars(index:int)->void:
 	for i in stars.instance_count:
 		var z:=random.randf_range(0,FIELD_PERIOD)
 		var theta:=random.randf_range(0.0,TAU)
-		var near_lane:=i%4==0
-		var radius:=random.randf_range(1.8,11.0) if near_lane else random.randf_range(8.0,56.0)
+		var near_lane:=i%5==0
+		var radius:=random.randf_range(3.0,22.0) if near_lane else sqrt(random.randf())*148.0
 		var spot:=route_local(z)+Vector3(cos(theta)*radius,sin(theta)*radius*.82,0)
-		var width:=random.randf_range(.018,.069) if near_lane else random.randf_range(.036,.18)
-		stars.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*width),target_frame*spot))
+		var width:=random.randf_range(.025,.086) if near_lane else random.randf_range(.036,.20)
 		var tone:=Color("99c8ff").lerp(Color("ffce9b"),random.randf())
+		if i<cluster_count*54:
+			var k:=i%cluster_count
+			var core:=seeds[k]
+			var depth:=fposmod(170.+k*137.65,FIELD_PERIOD)
+			var spread:=random.randf_range(1.6,12.0)
+			spot=Vector3(core.x,core.y,depth)+Vector3(random.randfn(),random.randfn(),random.randfn())*spread
+			tone=colors[k].lerp(tone,.46)
+			width=random.randf_range(.31,.56) if i<cluster_count else random.randf_range(.019,.116)
+		stars.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*width),target_frame*spot))
 		tone.a=random.randf_range(.46,.97)
 		stars.set_instance_color(i,tone)
 	var ink:=ShaderMaterial.new()
@@ -353,7 +413,7 @@ func _make_stars(index:int)->void:
 func exposure_quality(full:bool)->void:
 	dust_view.size=PHOTO_DUST if full else LIVE_DUST
 	dust_view.get_child(0).size=Vector2(dust_view.size)
-	dust_ink.set_shader_parameter("samples",56 if full else 28)
+	dust_ink.set_shader_parameter("samples",88 if full else 40)
 	dust_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func expose_motion(tangent:Vector3,speed:float)->void:
@@ -384,24 +444,18 @@ func pose(yaw:float,pitch:float,zoom:float,station:float,offset:Vector3)->void:
 	var veil:=.04+.11*smoothstep(0,108,station)+.72*reveal
 	if structure:veil*=1.0-.62*reveal*(1.0-smoothstep(221,286,station))
 	dust_screen.material_override.set_shader_parameter("veil",lerpf(veil,1.0,measured))
-	dust_ink.set_shader_parameter("entrance_z",clampf(station,-128,160))
-	# The local origin wraps, but the colour and spacing of distant banks
-	# continue to change. Retracing the route restores the same folds.
-	var drift:=maxf(station-260.0,0.0)
-	dust_ink.set_shader_parameter("phase",phase+.00075*drift*smoothstep(0.0,140.0,drift))
+	# Only the camera rig wraps. The density field always samples the full
+	# itinerary. Star instances are recycled outside the visible range.
+	var block:=floori((station+128.0)/FIELD_PERIOD)
+	starfield.material_override.set_shader_parameter("block_index",float(block))
 
 	camera.fov=clampf(zoom,MIN_FOV,MAX_FOV)
 	camera.rotation=Vector3(pitch,-yaw,0.0)
 	var local:=target_frame.inverse()
-	dust_ink.set_shader_parameter("eye",local*camera.position)
+	dust_ink.set_shader_parameter("eye",route_local(station)+local*offset)
 	dust_ink.set_shader_parameter("view_right",local*camera.basis.x)
 	dust_ink.set_shader_parameter("view_up",local*camera.basis.y)
 	dust_ink.set_shader_parameter("view_forward",local*(-camera.basis.z))
 	dust_ink.set_shader_parameter("lens",tan(deg_to_rad(camera.fov)*.5))
 	dust_ink.set_shader_parameter("aspect",float(dust_view.size.x)/dust_view.size.y)
-	var resolve:ShaderMaterial=dust_screen.material_override
-	resolve.set_shader_parameter("look",local*camera.basis)
-	resolve.set_shader_parameter("lens",tan(deg_to_rad(camera.fov)*.5))
-	resolve.set_shader_parameter("inside",smoothstep(109,196,station)*(1.0-.64*measured))
-	resolve.set_shader_parameter("bank_phase",wrapf(station,0.0,FIELD_PERIOD)*TAU/FIELD_PERIOD)
 	dust_view.render_target_update_mode=SubViewport.UPDATE_ONCE

@@ -45,6 +45,11 @@ var station_goal:=0.0
 var station_velocity:=0.0
 var forward_held:=false
 var back_held:=false
+var left_held:=false
+var right_held:=false
+var lateral_speed:=0.0
+const STRAFE_SPEED:=18.0
+const STRAFE_LIMIT:=84.0
 var press_seconds:=0.0
 var pointer_travel:=false
 var drag_span:=0.0
@@ -175,6 +180,9 @@ func _load_target()->void:
 			route_offset=Vector3(saved_offset[0],saved_offset[1],saved_offset[2])
 	station_goal=station
 	station_velocity=0.0
+	lateral_speed=0.0
+	left_held=false
+	right_held=false
 	powered_time=0.0
 	drive_direction=0
 	gliding=false
@@ -183,12 +191,12 @@ func _load_target()->void:
 
 func _camera()->void:
 	travel=space.route_position(station)+route_offset
-	var local_station:=wrapf(station,Space.FIELD_PERIOD,Space.FIELD_PERIOD*2) if station>Space.FIELD_PERIOD*2 else station
-	var tangent:Vector3=(space.route_local(local_station+0.4)-space.route_local(local_station-0.4)).normalized()
+	var tangent:Vector3=(space.route_local(station+0.4)-space.route_local(station-0.4)).normalized()
 	# The mount tracks the player's chosen sky direction, independent
 	# of the flight path. Parallax comes solely from translation.
 	space.pose(yaw,pitch,distance,station,route_offset)
-	space.expose_motion(space.target_frame*tangent,station_velocity)
+	var velocity:Vector3=space.target_frame*(tangent*station_velocity+Vector3.RIGHT*lateral_speed)
+	space.expose_motion(velocity.normalized(),velocity.length())
 	_request_render()
 func _request_render()->void:
 	render.render_target_update_mode=SubViewport.UPDATE_ONCE
@@ -199,7 +207,7 @@ func _update_title()->void:
 	if fixed_mount:
 		travel_hint.text=t("定点观测 · 拖动寻星 · 滚轮调节倍率","Mount fixed · Drag to aim · Wheel to zoom")
 	else:
-		travel_hint.text=t("拖动环顾 · 长按前行 · 滚轮或 W / S 往返","Drag to look · Hold to fly · Wheel or W / S to move")
+		travel_hint.text=t("拖动环顾 · 长按前行 · 滚轮或 W / S 往返 · A / D 横移","Drag to look · Hold to fly · Wheel or W / S to travel · A / D to strafe")
 
 func toggle_mount()->void:
 	if not _enabled() or ui_hidden or is_instance_valid(selector) or is_instance_valid(explanation):return
@@ -239,20 +247,27 @@ func _input(event:InputEvent)->void:
 		if not _enabled():return
 		if ui_hidden or is_instance_valid(selector) or is_instance_valid(explanation):
 			request_close()
-		elif gliding or dragging or forward_held or back_held:
+		elif gliding or dragging or forward_held or back_held or left_held or right_held:
 			_stop_travel()
 		else:return
 		get_viewport().set_input_as_handled()
 		return
 	if not event is InputEventKey:return
-	# Accept logical W/S even when the desktop supplies an unrelated scan code;
-	# retain physical-key access for players using a different keyboard layout.
-	var code:Key=event.keycode if event.keycode in [KEY_W,KEY_S] else event.physical_keycode
-	if code not in [KEY_W,KEY_S]:return
+	const TRAVEL_KEYS=[KEY_W,KEY_A,KEY_S,KEY_D]
+	var code:Key=event.keycode if event.keycode in TRAVEL_KEYS else event.physical_keycode
+	if code not in TRAVEL_KEYS:return
 	if fixed_mount or not _enabled() or is_instance_valid(selector) or is_instance_valid(explanation):return
 	if event.pressed and (event.alt_pressed or event.ctrl_pressed or event.meta_pressed):return
 	get_viewport().set_input_as_handled()
 	if event.echo:return
+	if code==KEY_A or code==KEY_D:
+		if code==KEY_A:left_held=event.pressed
+		else:right_held=event.pressed
+		if event.pressed:
+			gliding=true
+			# Preserve a small impulse even on a press and release between draws.
+			if absf(lateral_speed)<.01:lateral_speed=(int(right_held)-int(left_held))*3.0
+		return
 	var was_moving:=forward_held or back_held
 	if code==KEY_W:forward_held=event.pressed
 	else:back_held=event.pressed
@@ -274,7 +289,8 @@ func _glide(delta:float)->void:
 		press_seconds+=delta
 		pointer_travel=press_seconds>=.28
 	var axis:=int(forward_held or pointer_travel)-int(back_held)
-	if axis==0 and not gliding:return
+	var side:=int(right_held)-int(left_held)
+	if axis==0 and side==0 and not gliding:return
 	if drive_direction!=axis:
 		if drive_direction!=0 and absf(station_velocity)>1.0:
 			# Bring the target within a short coast. The initial braking
@@ -291,7 +307,21 @@ func _glide(delta:float)->void:
 	var response:=TRAVEL_RESPONSE if axis!=0 else 22.0
 	var decay:=exp(-response*dt)
 	var before:=station
+	var was_lateral:=lateral_speed
+	var across:Vector3=space.target_frame.x
 	for i in steps:
+		# Use the chart's fixed transverse axis even while looking back. Saved
+		# offsets in the other two dimensions remain untouched.
+		if side!=0 or lateral_speed!=0.0:
+			var x:=route_offset.dot(across)
+			var limit:=STRAFE_LIMIT*lerpf(.32,1.0,smoothstep(55.0,200.0,station))
+			var brake:=smoothstep(0.0,10.0,limit-x*side)
+			var target:=side*STRAFE_SPEED*brake
+			var rate:=8.0 if side!=0 else 15.0
+			var change:=(target-lateral_speed)*(1.0-exp(-rate*dt))
+			route_offset+=across*(target*dt-change/rate)
+			lateral_speed+=change
+			if absf(lateral_speed)<.01:lateral_speed=0.0
 		if axis!=0:
 			var t:=powered_time+dt*.5
 			powered_time+=dt
@@ -309,17 +339,20 @@ func _glide(delta:float)->void:
 	if settled:
 		station=station_goal
 		station_velocity=0.0
-	if station!=before or (settled and gliding):
+	if station!=before or lateral_speed!=0.0 or was_lateral!=0.0 or (settled and gliding):
 		dirty=true
 		_camera()
-	if settled and axis==0 and gliding:
+	if settled and axis==0 and side==0 and lateral_speed==0.0 and gliding:
 		gliding=false
 		persist()
 
 func _stop_travel()->bool:
 	pointer_travel=false
 	dragging=false
-	if not forward_held and not back_held and not gliding:return true
+	if not forward_held and not back_held and not left_held and not right_held and not gliding:return true
+	left_held=false
+	right_held=false
+	lateral_speed=0.0
 	forward_held=false
 	back_held=false
 	station_goal=station

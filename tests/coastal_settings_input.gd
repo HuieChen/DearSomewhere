@@ -28,14 +28,15 @@ func _run()->void:
 		var listen:=game.modal.get_node_or_null("Listen") as AudioStreamPlayer
 		_check(listen!=null and listen.playing and listen.bus=="Master","listen button plays a real sample on the selected device")
 		var buses:={"master":"Master","sfx":game.sound.SFX_BUS,"music":game.sound.MUSIC_BUS,"ambience":game.sound.AMBIENT_BUS}
+		var gains:={"master":.50,"music":.35,"sfx":.65,"ambience":.80}
 		for name:String in buses:
 			var channel:=AudioServer.get_bus_index(buses[name])
 			var slider:=game.modal.controls[name] as Slider
 			slider.value=0
 			_check(AudioServer.is_bus_mute(channel),name+" reaches silence")
-			slider.value=.5
+			slider.value=gains[name]
 			slider.drag_ended.emit(true)
-			_check(not AudioServer.is_bus_mute(channel) and absf(db_to_linear(AudioServer.get_bus_volume_db(channel))-.5)<.01,name+" gain applied")
+			_check(not AudioServer.is_bus_mute(channel) and absf(db_to_linear(AudioServer.get_bus_volume_db(channel))-gains[name])<.01,name+" gain applied")
 			_check(listen!=null and listen.playing and listen.bus==buses[name],name+" routed preview")
 		var field_before:Dictionary=game.modal.field.snapshot()
 		await _button(Vector2(1380,340),true);await _button(Vector2(1380,340),false);await _step(3)
@@ -55,6 +56,14 @@ func _run()->void:
 		_check(not is_instance_valid(game.modal),"close returns to the title")
 		await _open_settings()
 		_check(game.modal.controls.text_speed.text=="Slow","re-entry restores saved text speed")
+		var disk:=FileAccess.get_file_as_string(game.preferences_path)
+		var decoded:Variant=JSON.parse_string(disk)
+		var saved:Dictionary=decoded.get("values",{}) if decoded is Dictionary else {}
+		for name:String in buses:
+			var channel:=AudioServer.get_bus_index(buses[name])
+			_check(is_equal_approx(saved.get(name,-1.0),gains[name]),name+" saved to disk")
+			_check(is_equal_approx((game.modal.controls[name] as Slider).value,gains[name]),name+" restored on screen")
+			_check(not AudioServer.is_bus_mute(channel) and absf(db_to_linear(AudioServer.get_bus_volume_db(channel))-gains[name])<.01,name+" independent gain after re-entry")
 		await _key(KEY_ESCAPE);await create_timer(0.20).timeout
 		_check(not is_instance_valid(game.modal),"Esc closes Settings after re-entry")
 		game.queue_free();await process_frame;await process_frame
