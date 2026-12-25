@@ -8,7 +8,7 @@ class Run extends "res://scripts/campaign/five_day_state.gd":
 const OPTIONS:={
     "returned_mayor:2":["ask","decline"],
     "maya_truth:2":["listen","acknowledge"],"old_quarrel:2":["intact","hold","contact","edit"],
-    "old_quarrel:5":[[0],[1],[0,1],[2],[0,2],[1,2],[0,1,2]],
+    "old_quarrel:5":[[0],[1],[0,1],[2],[0,2],[1,2],[0,1,2],[3],[0,3],[1,3],[0,1,3],[2,3],[0,2,3],[1,2,3],[0,1,2,3]],
     "dog_gift:1":["garden","desk"],"cover_letter:1":[[],[0],[1],[0,1]],
     "last_letter:2":["bag","attic"],"performance:0":["keep","rae","later"]
 }
@@ -66,7 +66,7 @@ func _initialize()->void:
     if not game.new_journey():quit(1);return
     walk({})
     print("CHOICE_GRID branches=",seen.size()," reloads=",reloads," error=",fault)
-    quit(0 if seen.size()==11520 and fault.is_empty() else 1)
+    quit(0 if seen.size()==20736 and fault.is_empty() else 1)
 
 # Use the real JSON reader's type checks and chapter migration. This is an
 # in-memory round trip. Process restarts are covered by choice_relaunch.gd.

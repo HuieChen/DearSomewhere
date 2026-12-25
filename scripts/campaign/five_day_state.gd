@@ -1064,9 +1064,27 @@ func _restore_mayor_receipt()->void:
 # Restored chapter slots may have been written before the current route,
 # even when the top-level save has previously been migrated. The snapshot
 # is a private deep copy. Do not touch any other suspended day.
+# The original three short sentences have no equivalents in the full letter.
+# Keep their numbers off the live manuscript. A fourth line unambiguously
+# identifies an unversioned draft made after the full text was restored.
+const QUARREL_INK:="full_letter_v1"
+
+func _restore_quarrel_draft()->void:
+    var mail:Dictionary=state.events.old_quarrel
+    if mail.done or int(mail.step)!=5 or mail.choices.has("5") or state.flags.has("quarrel_strikes"):return
+    var checkpoint:Dictionary=mail.work.get("5",{})
+    var draft:Dictionary=checkpoint.get("answer",{})
+    if not draft.has("strikes") or draft.get("ink_text")==QUARREL_INK:return
+    var marks:Variant=draft.strikes
+    if not marks is Array or (3 not in marks and 3.0 not in marks):
+        checkpoint.previous_ink=marks
+        draft.strikes=[]
+    draft.ink_text=QUARREL_INK
+
 func _restore_active_chapter()->void:
     state.day=int(state.day)
     _restore_mayor_receipt()
+    _restore_quarrel_draft()
     if state.events.theo.done and int(state.events.theo.step)==4:
         state.events.theo.step=event("theo").steps.size()
     # Recover the older two-write pickup interruption without opening the

@@ -145,3 +145,14 @@ func inspect_redaction(paper:Control,language:String)->void:
     await settle()
     await click("Sentence_2")
     verify(not node("Sentence_2").marked and node("Sentence_0").marked,"restore just one sentence after reopening")
+    await click("Sentence_0")
+    for line in [3,0,1,2]:
+        await click("Sentence_"+str(line))
+        if line not in [3,2]:continue
+        var expected:Array=[3] if line==3 else [3,0,1,2]
+        verify(disk.load_journey(),"read fresh marks")
+        var reopened:Dictionary=disk.work("old_quarrel").answer
+        verify(reopened.strikes.map(func(v):return int(v))==expected,"only chosen bands survive "+str(expected))
+        verify(disk.validate(disk.current_step(),reopened)=="","valid marks "+str(expected))
+        for n in 4:
+            verify(node("Sentence_"+str(n)).marked==(n in expected),"visible mark "+str(n))

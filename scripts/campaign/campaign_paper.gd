@@ -108,6 +108,8 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
     event_id=waiting_id if waiting_mail else controller.journey.current_id()
     expected_token=controller.journey.token(event_id)
     answer=controller.journey.work(event_id).get("answer",{}).duplicate(true)
+    if expected_token=="old_quarrel:5":
+        answer.ink_text=controller.journey.QUARREL_INK
     if step.has("card_cue_seconds") and answer.get("card_recording", "") != CARD_RECORDING_ID:
         answer.erase("card_listened")
         answer.erase("card_match")
