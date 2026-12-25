@@ -98,81 +98,52 @@ func _draw()->void:
 # The application keeps its legible proofreading marks. Only Naonao's sheet
 # uses this pen. A tap works like a full stroke, or swipe from either end.
 class InkPen extends Button:
-    const SOURCE:="res://assets/faefever_v2/props/pen.png"
-    var face:TextureRect
+    const Tools=preload("res://modules/letter_office/desk_tools.gd")
+    const REST_TIP:=Vector2(10,103)
+    var face:Control
     var held:=false
     var pressing:=false
     var lines:Array=[]
 
-    const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
-    const STOCK:=&"manuscript_pen"
-
-    # Preserve the original alpha and the original mip chain. The bitmap
-    # worker touches only pixels. Upload once on the main thread per room.
-    static func _mips(image:Image)->Image:
-        image.generate_mipmaps()
-        return null
-
-    static func prepare(room:Node)->void:
-        if room.has_meta(STOCK) or not FileAccess.file_exists(SOURCE):return
-        var tree:=room.get_tree()
-        Bitmap.prepare_image(SOURCE,false,Rect2i(),_mips)
-        while Bitmap.preparing(SOURCE):await tree.process_frame
-        if not Bitmap.queued(SOURCE):return
-        var raw:=Bitmap.take_image(SOURCE,false)
-        if raw and is_instance_valid(room) and room.is_inside_tree():
-            room.set_meta(STOCK,ImageTexture.create_from_image(raw))
-
-    func lay_on_desk(desk:Control,english:bool,room:Node)->void:
+    func lay_on_desk(desk:Control,english:bool)->void:
         name="ManuscriptPen"
-        accessibility_name="Ink pen" if english else "钢笔"
-        accessibility_description="Tap or swipe a sentence. Repeat to undo." if english else "点一下或划过整句。再点一次撤回。"
+        set_meta("owns_interaction_feedback",true)
+        accessibility_name="Quill" if english else "羽毛笔"
+        accessibility_description="Tap or swipe the words. Repeat to undo." if english else "点一下或划过气话。再点一次撤回。"
         mouse_default_cursor_shape=CURSOR_POINTING_HAND
-        var ui=preload("res://scripts/ui/paper_ui.gd")
-        var texture:Texture2D=room.get_meta(STOCK) if room.has_meta(STOCK) else null
-        # A directly resumed draft may be the first thing in the room.
-        if not texture and FileAccess.file_exists(SOURCE):
-            var raw:=Bitmap.take_prepared(SOURCE,false,Rect2i(),_mips).pixels
-            if raw:
-                texture=ImageTexture.create_from_image(raw)
-                room.set_meta(STOCK,texture)
-        if not texture and ResourceLoader.exists(SOURCE):
-            texture=load(SOURCE) as Texture2D
-        if texture:
-            preload("res://scripts/campaign/daily_mail_desk.gd").bare(self)
-            ui.place(self,desk,Rect2(900,291,188,78))
-            var cropped:=AtlasTexture.new()
-            cropped.atlas=texture
-            cropped.region=Rect2(328,45,1566,646)
-            cropped.filter_clip=true
-            face=TextureRect.new()
-            face.texture=cropped
-            face.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-            face.flip_h=true
-            face.flip_v=true
-            face.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-            face.mouse_filter=MOUSE_FILTER_IGNORE
-            face.z_index=7
-            ui.place(face,self,Rect2(Vector2.ZERO,size))
-            mouse_entered.connect(func():
-                if not held:face.position=Vector2(0,-4))
-            mouse_exited.connect(func():
-                if not held:face.position=Vector2.ZERO)
-        else:
-            text="Black out" if english else "涂黑"
-            ui.apply_button_style(self)
-            ui.place(self,desk,Rect2(900,305,188,50))
+        preload("res://scripts/campaign/daily_mail_desk.gd").bare(self)
+        add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+        preload("res://scripts/ui/paper_ui.gd").place(self,desk,Rect2(855,270,296,113))
+        face=Control.new()
+        face.name="OfficeQuill"
+        face.mouse_filter=MOUSE_FILTER_IGNORE
+        face.z_index=7
+        face.rotation=.96
+        face.scale=Vector2.ONE*1.18
+        face.position=REST_TIP
+        add_child(face)
+        face.draw.connect(Tools.pen.bind(face,-Tools.NIB))
+        mouse_entered.connect(func():
+            if not held:face.position=REST_TIP-Vector2(0,4))
+        mouse_exited.connect(func():
+            if not held:face.position=REST_TIP)
+
+    func _has_point(point:Vector2)->bool:
+        var local:=face.get_transform().affine_inverse()*point+Tools.NIB
+        return Geometry2D.is_point_in_polygon(local,PackedVector2Array(Tools.VANES)) or \
+            Geometry2D.get_closest_point_to_segment(local,Tools.NIB,Vector2(27,153)).distance_to(local)<18 or \
+            Geometry2D.get_closest_point_to_segment(local,Vector2(23,159),Vector2(77,15)).distance_to(local)<27
 
     func at_tip(where:Vector2)->void:
         held=true
-        if face:face.position=where-global_position-Vector2(0,size.y)
-        else:modulate=Color("f4cc90")
+        face.position=get_global_transform_with_canvas().affine_inverse()*where
+        face.rotation=.30
 
     func put_back()->void:
         held=false
         pressing=false
-        if face:face.position=Vector2.ZERO
-        else:modulate=Color.WHITE
+        face.position=REST_TIP
+        face.rotation=.96
 
     func _gui_input(event:InputEvent)->void:
         if event.is_action_pressed("ui_accept",false):
@@ -231,6 +202,7 @@ func use_pen(tool:InkPen,english:bool)->void:
     mouse_default_cursor_shape=CURSOR_POINTING_HAND
     blackout=Control.new()
     blackout.name="OpaqueInk"
+    blackout.z_index=2
     blackout.mouse_filter=MOUSE_FILTER_IGNORE
     add_child(blackout)
     blackout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

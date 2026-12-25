@@ -3,7 +3,7 @@ extends RefCounted
 const Atmosphere=preload("res://scripts/rebuild/street_atmosphere.gd")
 const PAINT=preload("res://scripts/rebuild/room_light.gdshader")
 const ROOM_COLORS=[Color("fff9f0"),Color.WHITE,Color("f4d4b7"),Color("abb0bf")]
-# The harbor, hat and curved curtains share a single painting. Grade it as a whole.
+# Grade the shop under lamplight. The view behind the drapes follows the sky.
 const TAROT_COLORS=[Color("fff9f0"),Color.WHITE,Color("f4d4b7"),Color("848da9")]
 const SKY_COLORS=[Color("d5e1ff"),Color.WHITE,Color("ffae83"),Color("39446d")]
 const BULBS={
@@ -45,7 +45,8 @@ static func attach(node:CanvasItem,room:String,minute:int)->void:
     var mat:=ShaderMaterial.new()
     mat.shader=PAINT
     node.set_meta("room_palette",TAROT_COLORS if room=="tarot_shop" else ROOM_COLORS)
-    # Only these two paintings have daylight baked into the glass.
+    mat.set_shader_parameter("sorting_window",room=="sorting_counter")
+    mat.set_shader_parameter("harbor_window",room=="tarot_shop")
     mat.set_shader_parameter("postal_windows",room=="post_office")
     mat.set_shader_parameter("loft_windows",room=="postal_loft")
     var lamps:Array=BULBS.get(room,[])

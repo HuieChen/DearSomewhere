@@ -6,7 +6,6 @@ const Leaf=preload("res://scripts/puzzles/leaf.gd")
 const CASES={
     "offer:0":["A2","repair","拼好红单","Mend the flyer","红色广告单的右下角印着一支铅笔。","A pencil is printed in the bottom right corner of the red flyer."],
     "cici_forward:0":["H1","register","查转递簿","Route register","孔纸上的四个字母对应转递登记 47。","The four windows match forwarding record 47."],
-    "maya_fracture:0":["R1","archive","找演出节目单","Find the programme","票根和节目单都指向周四晚场。","The stub and the programme agree on Thursday’s late show."],
 }
 var paper:Control
 var note_paper:Control
@@ -27,7 +26,6 @@ var repair_failed:=false
 const SCENES={
     "repair":preload("res://scripts/puzzles/repair.gd"),
     "register":preload("res://scripts/puzzles/register.gd"),
-    "archive":preload("res://scripts/puzzles/archive.gd"),
 }
 
 static func finding(token:String,answer:Dictionary,en:bool)->String:
@@ -91,8 +89,6 @@ func open_leaf(parent_paper,info:Array)->void:
     viewing.clip_contents=true
     UI.place(viewing,self,Rect2(100,120,1400,610))
     leaf=SCENES[item[1]].new()
-    if item[0]=="R1" and paper.controller.host.get("_interior_id")=="bookstore":
-        leaf.set("room_image",paper.controller.host._interior_texture)
     leaf.name="Object"+item[0]
     UI.place(leaf,viewing,Rect2(Vector2.ZERO,viewing.size))
     var state:Dictionary=paper.answer.get("leaf",{})
@@ -176,7 +172,7 @@ func checkpoint(data:Dictionary,complete:bool)->bool:
     if complete:
         paper.answer.case_verified=true
         if item[0]=="H1":paper.answer.exterior_restored=true
-        if item[0] in ["A2","R1"] and 0 not in paper.answer.seen:
+        if item[0]=="A2" and 0 not in paper.answer.seen:
             paper.answer.seen.append(0)
     if item[0]=="A2" and not paper.kept_letter:
         var running:=not _pending_move.is_empty()
@@ -240,7 +236,6 @@ func filed()->void:
 
 func _done_label()->String:
     match item[0]:
-        "R1":return paper._tr("收好节目单","Keep programme")
         "H1":return paper._tr("核对迁出日期","Check move date")
     return paper._tr("放回原件","Put back")
 

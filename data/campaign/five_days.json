@@ -1969,7 +1969,7 @@
         {
           "kind": "sequence",
           "place": "postal_loft",
-          "title": "收好原来的层次",
+          "title": "依次收好三封信",
           "actions": [
             "叠回年轻时的纸",
             "包入中年信纸",
@@ -1977,25 +1977,25 @@
           ],
           "title_en": "Put the letters back in order",
           "actions_zh": [
-            "折好第一封信",
-            "用第二张信纸包好",
-            "把信放回信封"
+            "收好年轻时的信",
+            "收好中年时的信",
+            "收好晚年时的信"
           ],
           "actions_en": [
-            "Fold the first letter",
-            "Wrap it in the next sheet",
-            "Put both back in the envelope"
+            "Put away the first letter",
+            "Put away the second letter",
+            "Put away the last letter"
           ]
         }
       ],
-      "memory": "我把三张纸照原来的折痕叠回去，一起放进了那只信封。",
+      "memory": "外婆在三个不同的年纪，给自己写了三封信。我按原来的顺序把它们收好了。",
       "after": [
         "war_letter",
         "cici_forward"
       ],
       "minute": 780,
       "title_en": "Grandma's letters to herself",
-      "memory_en": "I followed the old creases and put all three sheets back in the same envelope."
+      "memory_en": "Grandma wrote to herself at three different ages. I put the three letters back in order."
     },
     {
       "id": "blank",
@@ -2349,18 +2349,18 @@
     {
       "id": "old_quarrel",
       "day": 4,
-      "title": "迟到二十年的争吵",
+      "title": "几年前的争吵",
       "steps": [
         {
           "kind": "inspect",
           "place": "post_office",
           "title": "一封旧退件",
           "pages": [
-            "寄件人：闹闹。收件人：Xanni。内容关乎二十年前的一次演出。"
+            "寄件人：闹闹。收件人：Xanni。说的是几年前的一场演出。"
           ],
           "title_en": "An old returned letter",
           "pages_en": [
-            "From Naonao, to Xanni. It's about a show twenty years ago."
+            "From Naonao, to Xanni. It's about a show a few years ago."
           ]
         },
         {
@@ -2382,7 +2382,7 @@
             {
               "speaker": "闹闹",
               "zh": "是的，那是几年前我和Xanni产生矛盾的时候，写给她的一封信。过去这么久我已经记不清我具体写了什么，我只记得那时我实在太生气了，在那封信里也有些口不择言。",
-              "en": "Yes, I wrote it to Xanni when we fell out. I can't remember exactly what I wrote. I just remember how angry I was. I'm sure I said things I shouldn't have.",
+              "en": "Yes, I wrote it to Xanni a few years ago when we fell out. I can't remember exactly what I wrote. I just remember how angry I was. I'm sure I said things I shouldn't have.",
               "source_id": "c20_0777"
             },
             {
@@ -2415,8 +2415,8 @@
             },
             {
               "id": "edit",
-              "label": "私自打开并划改",
-              "label_en": "Open it and cross out lines"
+              "label": "私拆，涂掉气话",
+              "label_en": "Open it and black out the harsh words"
             }
           ],
           "flag": "quarrel_route",
@@ -2463,31 +2463,59 @@
         {
           "kind": "strike",
           "place": "post_office",
-          "title": "用笔涂掉要删的句子",
+          "title": "用羽毛笔涂掉气话",
           "sentences": [
-            "我当时真的很生气。",
-            "不知道你现在还记不记得。",
-            "我其实一直想问你，那天你到底为什么没有来？"
+            "难道我是你可以随意对待的对象吗？",
+            "你是不是根本不在乎我的心情！",
+            "你连我明天有没有钱吃饭都不在乎！",
+            "我还能指望你什么呢！"
           ],
           "flag": "quarrel_strikes",
           "when": {
             "key": "quarrel_route",
             "value": "edit"
           },
-          "title_en": "Black out a line with the pen",
+          "title_en": "Black out the harsh words",
           "sentences_en": [
-            "I was so angry with you.",
-            "Do you ever think about it?",
-            "I’ve wanted to ask you this for years. Why didn’t you come?"
+            "Do you think you can just treat me any way you like?",
+            "You don’t give a damn how I feel!",
+            "You don’t even care if I can afford to eat tomorrow!",
+            "What the hell can I count on you for?"
           ],
           "pull_sheet": "cici_sheet",
           "letter_pages": [
-            "Xanni：\n\n这封信我写了又删，删了又写，最后还是决定寄给你。\n\n还记得二十年前那场演出吗？\n\n那天我提前很久就到了会场，一直在门口等你。我还记得那天特别冷，后来又下起了雨。我本来以为你很快就会来，结果等到演出开始，也没看到你。\n\n我当时真的很生气。\n\n我们之前明明说好了要一起去，我甚至还特意帮你留了位置。后来演出结束了，我一个人回去，路上越想越觉得不对劲。",
-            "其实我最在意的不是你没来，而是你连一句话都没有告诉我。\n\n后来我们因为这件事吵了一架。说实话，那时候我也说了不少不好听的话。现在想想，可能我们两个都有点倔，谁也不肯先低头。\n\n这些年过去了，我偶尔还是会想起那天。\n\n不知道你现在还记不记得。\n\n我其实一直想问你，那天你到底为什么没有来？\n\n……"
+            "给Xanni：\n\n问候的话以后再说。我想你知道我找你是来说什么的。\n\n那天我在会场门口等了你很久，我相信你会来，所以我甚至错过了整场演出。但你为什么什么都没有和我说，如果你有事的话为什么不提前和我说？难道我是你可以随意对待的对象吗？你是不是根本不在乎我的心情！",
+            "哦对了，还有垫款的事你也从来没有提过，你连我明天有没有钱吃饭都不在乎！\n\n我还能指望你什么呢！\n\n再见吧！\n\n闹闹"
           ],
           "letter_pages_en": [
-            "Xanni,\n\nI keep crossing things out and starting again. This time I’m sending it.\n\nDo you remember that show twenty years ago?\n\nI got there early and waited by the door. I still remember the cold. Then it started raining. I kept thinking you’d be there in a minute, right up until the show started without you.\n\nI was so angry with you.",
-            "We’d said we’d go together. I’d saved you a seat. I walked home on my own afterward, still trying to make sense of it.\n\nI could’ve lived with you missing the show. You could’ve told me, though.\n\nI know what I said when we fought about it. Some of it was ugly. Maybe we were both too stubborn to say sorry first.\n\nI still think about that day sometimes.\n\nDo you ever think about it?\n\nI’ve wanted to ask you this for years. Why didn’t you come?\n\n…"
+            "Xanni,\n\nLet’s skip the pleasantries. You know why I’m writing.\n\nI waited outside the hall so long I missed the whole show. I was sure you’d come. Why didn’t you tell me? If something came up, why couldn’t you let me know? Do you think you can just treat me any way you like? You don’t give a damn how I feel!",
+            "Oh, and you haven’t said a word about the money I put up for you. You don’t even care if I can afford to eat tomorrow!\n\nWhat the hell can I count on you for?\n\nGoodbye!\n\nNaonao"
+          ],
+          "draft": [
+            "给Xanni：",
+            "问候的话以后再说。我想你知道我找你是来说什么的。",
+            "那天我在会场门口等了你很久，我相信你会来，所以我甚至错过了整场演出。",
+            "但你为什么什么都没有和我说，如果你有事的话为什么不提前和我说？",
+            "难道我是你可以随意对待的对象吗？",
+            "你是不是根本不在乎我的心情！",
+            "哦对了，还有垫款的事你也从来没有提过，",
+            "你连我明天有没有钱吃饭都不在乎！",
+            "我还能指望你什么呢！",
+            "再见吧！",
+            "闹闹"
+          ],
+          "draft_en": [
+            "Xanni,",
+            "Let’s skip the pleasantries. You know why I’m writing.",
+            "I waited outside the hall so long I missed the whole show. I was sure you’d come.",
+            "Why didn’t you tell me? If something came up, why couldn’t you let me know?",
+            "Do you think you can just treat me any way you like?",
+            "You don’t give a damn how I feel!",
+            "Oh, and you haven’t said a word about the money I put up for you.",
+            "You don’t even care if I can afford to eat tomorrow!",
+            "What the hell can I count on you for?",
+            "Goodbye!",
+            "Naonao"
           ]
         },
         {
@@ -2495,9 +2523,8 @@
           "place": "post_office",
           "title": "重新封装",
           "actions": [
-            "折回信纸",
             "放回原信封",
-            "封好折口"
+            "合上封舌"
           ],
           "when": {
             "key": "quarrel_route",
@@ -2505,7 +2532,6 @@
           },
           "title_en": "Reseal the letter",
           "actions_en": [
-            "Fold the letter",
             "Put it back in the original envelope",
             "Seal the flap"
           ]
@@ -2553,7 +2579,7 @@
         "maya_truth"
       ],
       "minute": 660,
-      "title_en": "An argument twenty years late",
+      "title_en": "An argument from a few years ago",
       "memory_en": "Xanni took the letter. She said they made up ages ago."
     },
     {
@@ -3392,7 +3418,7 @@
           "title": "南星寄给邻镇朋友的礼盒",
           "columns": 6,
           "rows": 4,
-          "packing_inserts": [[0, 1, 1, 2], [4, 3, 2, 1]],
+          "packing_inserts": [[0, 0, 1, 3], [4, 3, 2, 1]],
           "items": [
             {
               "id": "bone",
@@ -3428,6 +3454,13 @@
               "w": 1,
               "h": 1,
               "label_en": "Dog treats · Beef jerky"
+            },
+            {
+              "id": "pad",
+              "label": "折好的软垫",
+              "w": 2,
+              "h": 1,
+              "label_en": "Folded cushion"
             }
           ],
           "title_en": "A parcel for Star South’s friend"

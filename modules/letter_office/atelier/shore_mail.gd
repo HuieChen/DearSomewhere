@@ -6,6 +6,7 @@ const Audio=preload("res://extensions/collage_letter/scripts/audio_manager.gd")
 const Letter=preload("sea_collage.gd")
 const Bottle=preload("bottle.gd")
 signal scrap_taken(key:String,word:String)
+signal letter_read
 
 class ShoreSounds extends Audio:
 	func _ready()->void:
@@ -322,6 +323,7 @@ func return_tab()->Button:
 	return back
 
 func offer_scraps()->void:
+	letter_read.emit()
 	if keepable.is_valid():
 		card.enable_scraps(scrap_taken.emit,keepable.call(card.data.letter_id))
 

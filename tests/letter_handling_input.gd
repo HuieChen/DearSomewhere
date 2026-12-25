@@ -1,6 +1,7 @@
 extends "res://tests/five_day_playthrough.gd"
 
 func run() -> void:
+    root.unfocusable=true
     var english := "--qa-language=en" in OS.get_cmdline_user_args()
     root.size = Vector2i(1280,720) if english else Vector2i(1600,900)
     root.content_scale_size = Vector2i(1600,900)
@@ -13,6 +14,10 @@ func run() -> void:
     var state = campaign.journey
     state.path = "user://desk/letter.json"
     state.new_journey()
+    const Paper=preload("res://scripts/campaign/campaign_paper.gd")
+    var seal:Dictionary=state.event("old_quarrel").steps[6]
+    verify(Paper.sequence_actions("old_quarrel:6",seal,{"actions":["折回信纸"]}).is_empty(),"a retired fold cannot skip inserting the letter")
+    verify(Paper.sequence_actions("old_quarrel:6",seal,{"actions":["折回信纸","放回原信封"]})==["放回原信封"],"an old insert now goes straight to the flap")
     verify(campaign._resident_after_work("bookseller").is_empty(),"Maya does not remember unsent mail")
     state.state.events.maya_private.done = true
     verify(campaign._resident_after_work("bookseller").size()==3,"Maya has a life after the private letter")
@@ -55,14 +60,21 @@ func run() -> void:
     await key(KEY_ENTER)
     verify(root.gui_get_focus_owner()==node("SequenceTarget"),"keyboard pickup brings the second handhold into focus")
     await key(KEY_ENTER)
-    var insert_deadline:=Time.get_ticks_msec()+1200
-    while paper.answer.get("actions",[]).size()<2 and Time.get_ticks_msec()<insert_deadline:
-        await process_frame
-    verify(paper.answer.get("actions",[]).size()==2,"keyboard inserts the folded sheet")
+    await _wait_for_step(2)
+    if not verify(paper.answer.get("actions",[]).size()==2 and node("LetterHandling").crease,"keyboard inserts the folded sheet"):
+        quit(1)
+        return
     await click("SequenceAction")
+    verify(node("LetterHandling").held,"pick up only the flap once the insert has been saved")
     await click("SequenceTarget")
+    await _wait_for_step(3)
+    if not verify(paper.answer.get("actions",[]).size()==3 and node("LetterHandling").postage,"the flap closes before the stamp is picked up"):
+        await shot("maya-flap-stuck")
+        quit(1)
+        return
     await shot("maya_postage")
     await _drag_to(node("SequenceTarget").get_global_rect().get_center())
+    await _wait_for_step(4)
     var ready:=node("LetterHandling")
     if not verify(ready!=null and ready.dispatching and not state.state.events.maya_private.done and state.token()=="maya_private:1","adding the stamp leaves the letter ready to post"):
         quit(1)
@@ -93,12 +105,15 @@ func run() -> void:
     state.state.events.future_self.collected = true
     state.state.events.future_self.step = work_step
     paper = _desk()
-    await click("SequenceAction")
-    await click("SequenceTarget")
-    await settle(.25)
-    await click("SequenceAction")
-    await click("SequenceTarget")
-    await settle(.25)
+    for i in 2:
+        hand=node("LetterHandling")
+        if not verify(hand!=null and hand.inserting and hand.packing_step==i,"each envelope step takes a separate letter"):
+            quit(1)
+            return
+        verify(node("LetterPeriod")!=null and node("LetterPeriod").get_parent()==hand.moving_art,"the date travels with the letter")
+        await click("SequenceAction")
+        await click("SequenceTarget")
+        await _wait_for_step(i+1)
     hand = node("LetterHandling")
     if not verify(is_instance_valid(hand) and hand.inserting and is_instance_valid(hand.reusable_envelope) and hand.reusable_envelope.face.get_meta("authored_role") == "ordinary_closed","the final insert uses the supplied ordinary envelope"):
         quit(1)
@@ -107,6 +122,8 @@ func run() -> void:
     await click("SequenceAction")
     verify(hand.reusable_envelope.fold_position > .9,"picking up the paper lifts the original triangular flap")
     await shot("younger_self_held")
+    var room:float=hand.envelope_bounds.end.y-hand.envelope_mouth.y
+    verify(hand.insert_bounds.size.y+6<room,"a seated letter cannot protrude through the bottom seam")
     await click("SequenceTarget")
     await wait_ready()
     verify(state.token() != "future_self:%d" % work_step or state.state.events.future_self.done,"placing the paper into the opening advances the story")
@@ -189,6 +206,17 @@ func _desk() -> Control:
     page.size = Vector2(1600,900)
     page.configure(host.campaign,host.campaign.journey.current_step())
     return page
+
+func _wait_for_step(expected:int)->void:
+    # answer.actions is updated before the async write. The old hand is still
+    # on screen and locked until the verified checkpoint installs its successor.
+    var until:=Time.get_ticks_msec()+3500
+    while Time.get_ticks_msec()<until:
+        var current:=node("LetterHandling")
+        if is_instance_valid(current) and current.packing_step==expected and not current.committing:
+            return
+        await process_frame
+    verify(false,"new handle ready for step "+str(expected))
 
 func _drag_to(destination: Vector2) -> void:
     var source: Vector2 = root.get_final_transform()*node("SequenceAction").get_global_rect().get_center()

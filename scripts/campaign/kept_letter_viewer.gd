@@ -112,6 +112,7 @@ func _preference_changed(key:String, value:Variant)->void:
         var previous_focus:=find_child(focus_name,true,false) as Control if not focus_name.is_empty() else null
         if previous_focus and previous_focus.focus_mode!=FOCUS_NONE:previous_focus.grab_focus()
         return
+    if letter_id=="future_self":_show_letters()
     var object:=area.get_child(0) as Control
     if object is Seal:
         object.offer_untying(english)
@@ -175,6 +176,7 @@ func _build() -> void:
         child.queue_free()
     area.scale=Vector2(.9,.9)
     area.position=Vector2(344,182)
+    if letter_id=="future_self":_show_letters()
     # The last unfolded frame and the first readable sheet occupy the same desk space.
     if letter_id=="grandmother" or phase==Phase.FOLDED:
         area.scale=Vector2.ONE
@@ -256,11 +258,11 @@ func _build() -> void:
         var finish:Button
         if not manuscripts.is_empty():
             var more:=sheet_index<manuscripts.size()-1
-            var caption:String=host._tr("展开下一张","Next sheet") if more else host._tr("收好信纸","Put away")
+            var caption:String=host._tr("拆下一封","Next letter") if more else host._tr("收好信纸","Put away")
             finish=UI.paper_action(area,caption,Rect2(footer+Vector2(112,0),Vector2(177,40)),_finish_sheet)
             finish.name="AtticFinishSheet"
             UI.fit_action(finish,23)
-            finish.accessibility_name=host._tr("展开下一张","Unfold next sheet") if more else host._tr("收好信纸","Gather the pages")
+            finish.accessibility_name=host._tr("拆下一封","Open next letter") if more else host._tr("收好信纸","Gather the pages")
             stack.page_actions.append(finish)
         var reply:Control
         if letter_id=="solmere":
@@ -278,6 +280,39 @@ func _build() -> void:
             if not manuscripts.is_empty():paragraph_anchor=_paragraph()
             refresh.call(i)
             host.sound.play("sheet_turn",-3.0))
+
+# These are three letters in one pocket. Page arrows only turn pages of the
+# open letter. The next folded letter is handled separately at the end.
+func _show_letters()->void:
+    if has_node("LettersByAge"):
+        var old:Node=$LettersByAge
+        remove_child(old)
+        old.queue_free()
+    if phase==Phase.SEALED:return
+    var bundle:=Control.new()
+    bundle.name="LettersByAge"
+    bundle.mouse_filter=MOUSE_FILTER_IGNORE
+    UI.place(bundle,self,Rect2(1190,196,322,554))
+    for n in manuscripts.size():
+        var active:=n==sheet_index
+        var stock:=Control.new()
+        stock.mouse_filter=MOUSE_FILTER_IGNORE
+        UI.place(stock,bundle,Rect2(-34 if active else 0,175*n,274,143))
+        stock.rotation_degrees=[-3.0,2.0,-1.5][n]
+        var rect:=Rect2(0,0,274,143)
+        UI.paper_leaf(stock,rect,Mail.letter_tint(letter_id,n))
+        var words:=Mail.period_name(n,english)
+        var caption:=UI.label(stock,words,Rect2(6,45,262,48),26,Color("4b3426"))
+        caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        caption.add_theme_font_override("font",UI.ACTION_FONT)
+        caption.mouse_filter=MOUSE_FILTER_IGNORE
+        stock.draw.connect(func():
+            stock.draw_rect(Rect2(4,5,274,143),Color("38271655")))
+        if active:
+            var label:=UI.label(stock,host._tr("第 %d 封","Letter %d")%(n+1),Rect2(6,87,262,32),19,Color("74452d"))
+            label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+            label.mouse_filter=MOUSE_FILTER_IGNORE
+        else:stock.self_modulate=Color(.9,.9,.9)
 
 func _finish_sheet()->void:
     if phase!=Phase.READING or page!=pages.size()-1:return

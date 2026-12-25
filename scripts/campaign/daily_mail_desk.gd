@@ -95,7 +95,7 @@ class DeskLetter extends Button:
         hover_motion.tween_property(shadow,"position",depth,duration)
         hover_motion.tween_property(shadow,"modulate:a",.21 if raised else .31,duration)
 
-static func counter(parent:Control)->void:
+static func counter(parent:Control,minute:int)->void:
     var wood := TextureRect.new()
     wood.name = "PostalCounter"
     wood.texture = COUNTER
@@ -103,6 +103,7 @@ static func counter(parent:Control)->void:
     wood.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
     wood.mouse_filter = Control.MOUSE_FILTER_IGNORE
     UI.place(wood,parent,Rect2(0,0,1600,900))
+    preload("res://scripts/rebuild/room_light.gd").attach(wood,"sorting_counter",minute)
 
 static func bare(button:Button)->Button:
     var empty := StyleBoxEmpty.new()

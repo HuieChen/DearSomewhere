@@ -595,7 +595,7 @@
   "old_quarrel:0": {
     "question": ["旧邮戳和旁边的缩写，能帮谁想起这场演出？", "Who might remember the show from the postmark and the initials beside it?"],
     "title": [
-      "二十年前的退件",
+      "几年前的退件",
       "An old returned letter"
     ],
     "pages": [
@@ -606,12 +606,12 @@
           "Returned · Show correspondence"
         ],
         "ink": [
-          "N. → X.　／　二十年前",
-          "N. → X. / twenty years ago"
+          "N. → X.　／　几年前",
+          "N. → X. / a few years ago"
         ],
         "note": [
-          "背面留着 N. 和 X. 两个缩写，邮戳早了二十年。",
-          "The back carries two initials, N. and X., and a postmark from twenty years ago."
+          "背面留着 N. 和 X. 两个缩写，邮戳是几年前的。",
+          "The back carries two initials, N. and X., and a postmark from a few years ago."
         ]
       }
     ]

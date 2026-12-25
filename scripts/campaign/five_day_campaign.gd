@@ -247,7 +247,7 @@ func _show_pile(take_loupe:=false,approached_letter:="")->void:
     desk.name="DailyMailDesk"
     host.modal=desk
     UI.place(desk,host,Rect2(0,0,1600,900))
-    DailyDesk.counter(desk)
+    DailyDesk.counter(desk,int(host.core.state.minute))
     desk.configure(self)
     var tool:=Paper.Desk.new()
     UI.place(tool,desk,Rect2(Vector2.ZERO,desk.size))
@@ -763,6 +763,7 @@ func setup(value:Control)->void:
     host=value
     journey.path=host.core.save_path.get_basename()+"_five_days.json"
     journey.task_marked.connect(_task_hud_completed)
+    journey.slip_earned.connect(func(word:String):preload("res://scripts/campaign/heirloom_words.gd").arrived(self,word))
     music=AudioStreamPlayer.new()
     music.bus="SolmereAmbience"
     host.sound.add_child(music)
@@ -1083,7 +1084,6 @@ func mount(spread_arrival:bool=false)->void:
         if journey.token() in ["old_quarrel:2","old_quarrel:5"] and not host.stage.has_meta("quarrel_stock"):
             var sheet:Dictionary=AuthoredMail.CATALOG.data[journey.event("old_quarrel").steps[5].pull_sheet]
             _hold_paper_texture(host.stage,AuthoredMail.ROOT+str(sheet.get("cutout",sheet.file)),"quarrel_stock")
-            preload("res://scripts/campaign/manuscript_stroke.gd").InkPen.prepare(host.stage)
         if journey.token()=="rae:0" and not host.stage.has_meta("rae_stock"):
             # The four torn faces share the same scan. Keep only its texture
             # in this room, without creating a scrap or recording a find.

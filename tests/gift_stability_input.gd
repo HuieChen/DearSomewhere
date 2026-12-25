@@ -156,7 +156,7 @@ func verify_carton() -> void:
     for item: Dictionary in layout.items:
         var piece := node("Packed_"+str(item.id))
         var cell: Array = saved[item.id]
-        verify(piece != null and piece.position.is_equal_approx(Vector2(cell[0], cell[1]) * pitch), "sealing shows the saved slot for "+str(item.id))
+        verify(piece != null and piece.position.is_equal_approx((Vector2(cell[0], cell[1]) + (Vector2.ONE*3.0/paper.cell_size if paper.event_id=="dog_gift" else Vector2.ZERO)) * pitch), "sealing shows the saved slot for "+str(item.id))
         if piece != null:
             var leaf := piece.get_child(0) as Control
             verify(is_equal_approx(leaf.rotation, PI*.5 if bool(cell[2]) else 0.0), "sealing preserves the rotation of "+str(item.id))
@@ -359,7 +359,7 @@ func gift() -> void:
     if not verify(await open_packing(5,"dog_gift",2),"the gift carton opens on day five"):return
     check_counter()
     await shot("gift-open")
-    verify(host.modal.pieces.size()==5 and node("GiftTissue")!=null,"a lined carton and five actual gifts")
+    verify(host.modal.pieces.size()==6 and node("FoldedCushion")!=null and node("GiftTissue")!=null,"a lined carton and five actual gifts")
     var rope:=node("KnottedRope") as TextureRect
     verify(rope!=null and rope.texture!=null and rope.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"the knotted rope keeps its aspect")
     if rope!=null and rope.texture!=null:
@@ -379,7 +379,7 @@ func gift() -> void:
     await interrupted_pickup("treat")
     await interrupted_pickup("frame",false,true)
     var original_photo:=node("GlazedPhotograph").get_instance_id()
-    await try_turns(["bone","frame","knot","treat"],"gift-rotated")
+    await try_turns(["bone","frame","knot","treat","pad"],"gift-rotated")
     await put("frame",Vector2(4,0),true)
     await same_slot("frame",Vector2(4,0),true)
     verify(node("CampaignFinish").visible,"an exposed frame can be tested right now")
@@ -441,11 +441,21 @@ func gift() -> void:
     await put("knot",Vector2(3,2))
     verify(node("CampaignFinish").visible,"test the partial carton without sending it")
     await click("CampaignFinish")
-    verify(j.token()=="dog_gift:2" and not j.state.events.dog_gift.choices.has("2"),"all five pieces are required to finish")
-    await put("treat",Vector2(0,0))
+    verify(j.token()=="dog_gift:2" and not j.state.events.dog_gift.choices.has("2"),"all six pieces are required to finish")
+    await put("treat",Vector2(3,3))
     await click("CampaignFinish")
     verify(j.token()=="dog_gift:2" and ("滚" in node("CampaignNotice").text or "rolls" in node("CampaignNotice").text),"a corner cannot hold a rolling ball")
     await shot("gift-ball-rolls")
+    await click("PackReset")
+    await put("frame",Vector2(1,0))
+    await put("toy",Vector2(4,1))
+    await put("knot",Vector2(1,2))
+    await put("pad",Vector2(4,0))
+    await put("bone",Vector2(0,3))
+    await put("treat",Vector2(3,3))
+    await click("CampaignFinish")
+    verify(j.token()=="dog_gift:2" and ("漏" in node("CampaignNotice").text or "gap" in node("CampaignNotice").text),"a flush but broken cradle is not secure")
+    await shot("gift-gap")
     await click("PackReset")
     await put("knot",Vector2(1,0))
     await put("treat",Vector2(3,3))
@@ -455,6 +465,36 @@ func gift() -> void:
     await click("CampaignFinish")
     verify(j.token()=="dog_gift:2" and ("滑" in node("CampaignNotice").text or "slides" in node("CampaignNotice").text),"an isolated frame still slides")
     await put("toy",Vector2(2,1))
+    var pad:=node("Pack_pad")
+    var grip:=root.get_final_transform()*pad.get_global_transform()*Vector2(42,18)
+    var down:=InputEventMouseButton.new()
+    down.button_index=MOUSE_BUTTON_LEFT
+    down.pressed=true
+    down.position=grip
+    down.global_position=grip
+    Input.parse_input_event(down)
+    await settle(.08)
+    var wheel:=down.duplicate() as InputEventMouseButton
+    wheel.button_index=MOUSE_BUTTON_WHEEL_UP
+    wheel.button_mask=MOUSE_BUTTON_MASK_LEFT
+    Input.parse_input_event(wheel)
+    await settle(.08)
+    verify(pad.size.y>pad.size.x and (root.get_final_transform()*pad.get_global_transform()*Vector2(39,42)).distance_to(grip)<1,"wheel turns around the actual pickup point")
+    var target:=root.get_final_transform()*node("PackingBox").get_global_transform()*Vector2(105,108)
+    var move:=InputEventMouseMotion.new()
+    move.button_mask=MOUSE_BUTTON_MASK_LEFT
+    move.position=target
+    move.global_position=target
+    Input.parse_input_event(move)
+    await settle(.1)
+    verify(node("PackingFootprint").visible and node("PackingFootprint").blocked.is_empty(),"vertical pad fits before release")
+    await shot("gift-tuck")
+    down.pressed=false
+    down.position=target
+    down.global_position=target
+    Input.parse_input_event(down)
+    await settle(.45)
+    verify(host.modal.answer.positions.get("pad")==[1,1,true],"rotated cushion tucks under the rope")
     await key(KEY_ESCAPE)
     await wait_ready()
     if not await open_current():return
@@ -473,7 +513,7 @@ func gift() -> void:
     await settle(.25)
     verify(j.token()=="dog_gift:3","a supported frame advances to the sealing sequence")
     verify_carton()
-    verify(node("Packed_knot")!=null and node("Packed_treat")!=null and node("GiftTissue")!=null,"same five gifts and spacers before sealing")
+    verify(node("Packed_knot")!=null and node("Packed_treat")!=null and node("Packed_pad")!=null and node("GiftTissue")!=null,"same five gifts, cushion and spacers before sealing")
     verify(node("Packed_treat").find_children("*","Label",true,false).is_empty(),"the sealed packet has no floating caption")
     await shot("gift-lid")
     await do_sealing_action()

@@ -35,7 +35,7 @@ static func solve(step:Dictionary,variant:int=0)->Dictionary:
             if step.items[0].id == "cv":
                 positions = {"cv":[1,0,false], "portfolio":[3,0,false], "attachments":[2,3,true], "process_template":[4,3,false], "contact_slip":[0,0,false]}
             else:
-                positions = {"bone":[0,3,false], "toy":[2,1,false], "frame":[4,0,true], "knot":[1,0,false], "treat":[3,3,false]}
+                positions = {"bone":[0,3,false], "toy":[2,1,false], "frame":[4,0,true], "knot":[1,0,false], "treat":[3,3,false], "pad":[1,1,true]}
             return {"positions":positions}
     return {}
 # Exercise both orders from a new journey, including a handoff just before
@@ -250,20 +250,22 @@ func run()->void:
                 elif expected=="dog_gift:2":
                     var previous := {"bone":[0,3,false], "toy":[2,1,false], "frame":[4,0,true]}
                     check(State.recover_packing(current,previous)==previous,"preserve all moves in a legacy partial gift")
-                    check(State.gift_test(current,previous)=="unpacked","the two new objects remain on the counter")
+                    check(State.gift_test(current,previous)=="unpacked","the new objects remain on the counter")
                     var corner_ball:={"bone":[1,1,true], "toy":[2,2,false], "frame":[4,0,true]}
                     check(State.recover_packing(current,corner_ball)==corner_ball,"legacy bottom ball stays where the player left it")
+                    corner_ball.bone=[0,3,false]
+                    corner_ball.pad=[1,1,true]
                     corner_ball.toy=[2,1,false]
                     corner_ball.knot=[1,0,false]
                     corner_ball.treat=[3,3,false]
-                    check(state.validate(current,{"positions":corner_ball}).is_empty() and State.gift_test(current,corner_ball).is_empty(),"one shift lets the rope and packet fit the legacy gift")
-                    var rolling := {"bone":[0,3,false], "toy":[1,0,false], "frame":[3,0,false], "knot":[3,2,false], "treat":[0,0,false]}
+                    check(state.validate(current,{"positions":corner_ball}).is_empty() and State.gift_test(current,corner_ball).is_empty(),"repack a legacy gift with the pad")
+                    var rolling := {"bone":[0,3,false], "toy":[1,0,false], "frame":[3,0,false], "knot":[3,2,false], "treat":[3,3,false], "pad":[1,2,false]}
                     check(state.validate(current,{"positions":rolling}).is_empty() and State.gift_test(current,rolling)=="roll","the rope must touch the ball along an edge")
-                    var loose := {"bone":[0,3,false], "toy":[1,1,false], "frame":[3,1,false], "knot":[1,0,false], "treat":[4,0,false]}
+                    var loose := {"bone":[0,3,false], "toy":[1,1,false], "frame":[3,1,false], "knot":[1,0,false], "treat":[3,3,false], "pad":[4,0,false]}
                     check(state.validate(current,{"positions":loose}).is_empty(),"a loose frame can still fit")
                     check(State.gift_test(current,loose)=="pivot","a ball without a crosswise wall leaves the frame free to turn")
                     check(not state.submit(expected,{"positions":loose},current.place).is_empty(),"submitting directly cannot bypass the shake test")
-                    var alternate := {"bone":[5,0,true], "toy":[3,1,false], "frame":[1,1,true], "knot":[1,0,false], "treat":[0,3,false]}
+                    var alternate := {"bone":[1,3,false], "toy":[2,0,false], "frame":[4,0,true], "knot":[1,0,true], "treat":[0,3,false], "pad":[2,2,false]}
                     check(state.validate(current,{"positions":alternate}).is_empty() and State.gift_test(current,alternate).is_empty(),"a different box orientation also protects the gift")
             if current.kind=="sort":
                 for option:Dictionary in current.options:

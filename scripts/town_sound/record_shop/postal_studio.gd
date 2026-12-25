@@ -46,6 +46,7 @@ const LEVELS:Array[float]=[0.0,.25,.5,.75,1.0,1.25,1.5]
 var _revision:=0
 var _pending_edit:Dictionary={}
 var _playing_mix:=false
+var room_art:TextureRect
 
 func _ready() -> void:
 	name = "PostalRecordStudio"
@@ -62,7 +63,7 @@ func _ready() -> void:
 	player.finished.connect(func():
 		shelf_track=""
 		if is_instance_valid(shelf_status):_shelf_note(""))
-	var room_art:=TextureRect.new()
+	room_art=TextureRect.new()
 	room_art.texture=load("res://scripts/rebuild/authored_bitmap.gd").texture("res://assets/authoring/coastal_shop_interiors_20261206/record_store.webp")
 	room_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	room_art.size=size;room_art.mouse_filter=MOUSE_FILTER_IGNORE

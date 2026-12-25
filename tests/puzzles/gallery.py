@@ -10,7 +10,6 @@ ART = ROOT / "assets/authoring"
 CASES = {
     "A2":("修补红单",["campaign_mail_20261204/cutouts/zhou_ad.png"],"finish"),
     "H1":("查转递簿",["campaign_mail_20261204/ordinary_closed.png"],"mid"),
-    "R1":("书店旧装订",["coastal_shop_interiors_20261206/bookstore.webp"],"mid"),
 }
 
 def picture(path, inline=False):

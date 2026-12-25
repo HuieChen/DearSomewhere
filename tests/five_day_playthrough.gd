@@ -1074,10 +1074,10 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 if sent.get("dispatched",false)==true and journey.token()!=token:
                     _route_log(str("DISPATCHED ",token," ",current.outbox_item))
         "pack":
-            var positions := {"cv":[1,0], "portfolio":[3,0], "attachments":[2,3], "process_template":[4,3], "contact_slip":[0,0], "bone":[0,3], "toy":[2,1], "frame":[4,0], "knot":[1,0], "treat":[3,3]}
+            var positions := {"cv":[1,0], "portfolio":[3,0], "attachments":[2,3], "process_template":[4,3], "contact_slip":[0,0], "bone":[0,3], "toy":[2,1], "frame":[4,0], "knot":[1,0], "treat":[3,3], "pad":[1,1]}
             var spacing: float=host.modal.cell_size*host.modal.area.scale.x
             for item:Dictionary in current.items:
-                if item.id in ["attachments", "frame"]:
+                if item.id in ["attachments", "frame", "pad"]:
                     await click("Pack_"+str(item.id))
                     await click("PackRotate")
                 var piece:=node("Pack_"+str(item.id))

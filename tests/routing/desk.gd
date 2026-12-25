@@ -41,7 +41,7 @@ func _ready()->void:
     sound.settings_path="user://solmere-practice/sound.cfg"
     add_child(sound)
     ledger.restore()
-    Daily.counter(self)
+    Daily.counter(self,720)
     render()
 
 func writing(parent:Control,words:String,r:Rect2,pt:int=30,ink:Color=UI.INK)->Label:

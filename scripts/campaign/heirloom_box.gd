@@ -294,7 +294,12 @@ func move_strip(a:int,b:int)->void:
 
 func try_latch()->void:
     if state.words.size()!=9 or Words.initials(state)!=Words.PASSWORD:
-        message.text=tr2("还有空着的字窗。","Some windows are empty.") if state.words.size()<9 else tr2("锁舌顶住了。","The latch catches.")
+        if state.words.size()<Words.WORDS.size():
+            var next:=Words.trail(host.campaign.journey,host.preferences.values.language=="en")
+            message.text=tr2("还缺 %d 张。","%d still missing.")%(Words.WORDS.size()-state.words.size())
+            if not next.is_empty():message.text+="\n"+next
+        else:
+            message.text=tr2("锁舌顶住了。","The latch catches.")
         var latch:Control=page.find_child("KeepsakeLatch",true,false)
         var x:=latch.position.x
         var tween:=latch.create_tween()

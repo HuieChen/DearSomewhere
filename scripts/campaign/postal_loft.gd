@@ -27,9 +27,9 @@ const OBJECTS := [
 ]
 const PHOTO_PLANES := {
     "childhood_photo": [Vector2(366,186),Vector2(484,183),Vector2(486,253),Vector2(367,257)],
-    "young_photo": [Vector2(1139,350),Vector2(1217,348),Vector2(1233,380),Vector2(1149,383)],
+    "young_photo": Rect2(1115,352,74,32),
     "departure_photo": [Vector2(188,405),Vector2(259,395),Vector2(239,421),Vector2(171,433)],
-    "rae_photo": [Vector2(1123,391),Vector2(1184,388),Vector2(1182,412),Vector2(1127,414)]
+    "rae_photo": Rect2(1115,389,50,21)
 }
 
 var controller: Node
@@ -38,9 +38,37 @@ var hinted_target: RoomTarget
 var hint_time := 0.0
 var evening_complete := false
 var evening_items: Dictionary[int, Button] = {}
-const SELF_LETTERS := [Vector2(1224,348),Vector2(1285,345),Vector2(1290,366),Vector2(1232,372)]
-const UNSIGNED_LETTERS := [Vector2(985,394),Vector2(1061,389),Vector2(1068,411),Vector2(991,416)]
-const LAST_LETTER := [Vector2(958,357),Vector2(1011,353),Vector2(1018,376),Vector2(968,382)]
+# Positions in the 1600 × 900 room. The drawer fronts and the long
+# edge of the writing desk define one plane for all the loose stock.
+const SELF_LETTERS := Rect2(1198,346,54,20)
+const UNSIGNED_LETTERS := Rect2(983,393,73,19)
+const LAST_LETTER := Rect2(958,359,54,21)
+const WRITING_PAPER := Rect2(1069,393,36,18)
+
+static func desk_plane(item:Rect2)->PackedVector2Array:
+    var across:=Vector2(1,-.019)*item.size.x
+    var towards:=Vector2(.51,1)*item.size.y
+    var far:=item.position
+    return PackedVector2Array([far,far+across,far+across+towards,far+towards])
+
+static func photo_plane(id:String)->PackedVector2Array:
+    if PHOTO_PLANES[id] is Rect2:return desk_plane(PHOTO_PLANES[id])
+    return PackedVector2Array(PHOTO_PLANES[id])
+
+static func shade_paper(art:Polygon2D,clock_minute:int)->void:
+    const Light=preload("res://scripts/rebuild/room_light.gd")
+    art.self_modulate=Light.color_at(clock_minute,Light.ROOM_COLORS)
+    var shade:=Polygon2D.new()
+    shade.name="ContactShadow"
+    shade.polygon=art.polygon
+    shade.position=Vector2(0,1.4)
+    shade.antialiased=true
+    shade.show_behind_parent=true
+    shade.color=Color("321b1460")
+    art.add_child(shade)
+
+func _desk_tint(art:Polygon2D)->void:
+    shade_paper(art,int(controller.host.core.state.minute))
 
 # Photographs and loose letters supply their own drawn vertices. Baked props
 # have no separate silhouette, so their target is a small glint on the painting.
@@ -173,7 +201,7 @@ func configure(value: Node) -> void:
 
     # Leave the painted striped envelope, anonymous bundle and photographs accessible.
     if not controller.journey.state.events.somewhere.done:
-        var corners:=PackedVector2Array([Vector2(1075,396),Vector2(1120,393),Vector2(1124,413),Vector2(1081,416)])
+        var corners:=desk_plane(WRITING_PAPER)
         var stationery:=Polygon2D.new()
         var stock:=preload("res://scripts/campaign/task_slip.gd").texture("plain")
         stationery.texture=stock
@@ -181,6 +209,8 @@ func configure(value: Node) -> void:
         var extent:=stock.get_size()
         stationery.uv=PackedVector2Array([Vector2.ZERO,Vector2(extent.x,0),extent,Vector2(0,extent.y)])
         add_child(stationery)
+        stationery.name="AnneStationeryArt"
+        _desk_tint(stationery)
         var label:String=controller.host._tr("Anne 的信纸","Anne’s stationery")
         var target:=_hotspot("PersonalStationery",label,_bounds(corners).grow(4),
             func():preload("res://scripts/campaign/personal_sheet.gd").open(controller),stationery)
@@ -190,9 +220,10 @@ func configure(value: Node) -> void:
         _hotspot("AtticFirstLetter",controller.host._tr("给 Anne · 外婆","For Anne · Grandma"),Rect2(1018,348,91,46),
             func():preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(controller.host))
     if controller.journey.state.flags.get("last_letter_place","")=="attic":
-        var corners := PackedVector2Array(LAST_LETTER)
+        var corners := desk_plane(LAST_LETTER)
         var letter_bounds := _bounds(corners)
         var letter := Mail.ordinary_on_surface(self,corners,2)
+        _desk_tint(letter)
         _hotspot("AtticKeptLetter",controller.host._tr("外婆的最后一封信","Grandma’s last letter"),letter_bounds,func():
             preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(controller.host,"last_letter")
             if is_instance_valid(controller.host.modal):
@@ -226,16 +257,16 @@ func configure(value: Node) -> void:
     _hotspot("JournalPhotographs",controller.host._tr("翻看照片","Look through the photographs"),Rect2(203,801,134,77),
         func():preload("res://scripts/ui/kept_photo_collection.gd").show_collection(controller.host))
     if day>=3 and controller.journey.available("anonymous") and not controller.journey.state.events.anonymous.done:
-        var corners := PackedVector2Array(UNSIGNED_LETTERS)
+        var corners := desk_plane(UNSIGNED_LETTERS)
         var bundle := _bounds(corners)
-        _stack_on_surface(corners)
+        var unsigned:=_stack_on_surface(corners)
         _hotspot("AtticUnsignedLetters",controller.host._tr("三封无署名的信","Three unsigned letters"),bundle.grow(6),func():
             if not controller.journey.select("anonymous"):
                 controller.host._show_save_problem(controller.localized_error(controller.journey.last_error))
                 return
-            controller.host._change_scene(controller.return_from_loft.bind(true)))
+            controller.host._change_scene(controller.return_from_loft.bind(true)),unsigned.back())
     if controller.journey.available("future_self") and controller.journey.state.evidence.has("attic_key"):
-        var corners := PackedVector2Array(SELF_LETTERS)
+        var corners := desk_plane(SELF_LETTERS)
         var letters := _letter("AtticSelfLetters","future_self",corners,controller.host._tr("给将来的我","For my future self"))
         if day==3: evening_items[0]=letters
     var unlocked:int=controller.journey.attic_unlocked_day()
@@ -267,8 +298,9 @@ func _stack_on_surface(corners: PackedVector2Array) -> Array[Polygon2D]:
     var stack: Array[Polygon2D] = []
     for age: int in [2,1,0]:
         var edge := corners.duplicate()
-        for i: int in edge.size(): edge[i] += Vector2(-age*4,age*2)
+        for i: int in edge.size(): edge[i] += Vector2(-age*1.45,age*.82)
         stack.append(Mail.ordinary_on_surface(self,edge,age))
+        _desk_tint(stack.back())
     return stack
 
 func _bounds(corners: PackedVector2Array) -> Rect2:
@@ -286,10 +318,11 @@ func _letter(id:String,event_id:String,corners:PackedVector2Array,title:String)-
                 controller.host.modal.tree_exited.connect(art.show,CONNECT_ONE_SHOT),stack.back())
 
 func _photo_on_surface(hotspot_id: String, title: String, id: String, index := -1, night := -1) -> void:
-    var corners := PackedVector2Array(PHOTO_PLANES[id])
+    var corners := photo_plane(id)
     var bounds := Rect2(corners[0],Vector2.ZERO)
     for corner in corners:bounds = bounds.expand(corner)
     var photo := PhotoView.place_on_surface(self,id,corners.duplicate())
+    if PHOTO_PLANES[id] is Rect2:_desk_tint(photo)
     var rest := photo.position
     var button := _hotspot(hotspot_id,title,bounds.grow(5),func():
         if lifting_photo or is_instance_valid(controller.host.modal):return

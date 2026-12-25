@@ -1,6 +1,6 @@
-## 2026-12-15 · 现行三处夹页
+## 2026-12-26 · 现行两处夹页
 
-当前入口与复测说明见[五日接入表](../../docs/puzzle_integration_map.md)和[夹页复测记录](../../docs/testing/MAIL_FOLIOS_20261215.md)。当前只保留 A2、H1、R1。用单独的 QA 存档和图形窗口运行以下用例。没有用真实玩家的档案。
+当前只保留 A2、H1。第三天书店直接读节目单和访谈，旧进度不再触发寻找节目单。见[收信与书店复测](../../docs/testing/LETTER_POCKETS_20261226.md)。用单独的 QA 存档和图形窗口运行以下用例。没有用真实玩家的档案。
 
 - 中文用 `tests/puzzles/folio_route.gd --layouts --original-papers --width=1600 --qa-pace --repeat-forwarding`。英文用 `--layouts --original-papers --english --qa-pace`。在四种窗口尺寸切换语言，逐次检查旧记录和新提交。用 `verify_frames.py` 检查截图尺寸和 PNG 校验码。
 - 快速拖动、掉落和取消见 `folio_release.gd`。用 `postal_rules.gd` 检查四块纸面无重叠且完整覆盖原图，覆盖六种先后顺序、八种正倒组合、六种部分拼合进度和单片旧档。用 `folio_release.gd` 从工具边缘抓取、轻微滑动、试错放和跨缝贴带。少读字路线另用 `--only=A2 --only=H1 --guided --english`，检查静音时的分级提示与辅助完成。
@@ -12,7 +12,7 @@
 - 用 `--only=H1 --qa-pace --layouts --repeat-forwarding` 检查中英文四种尺寸。对照 `start` 和 `finish`，看原信封、两张号签与下格前沿。比较封口折线和火漆在入格前后的尺寸及位置，避免用信封与衬底的色差估算遮挡。确认黄纸折线不会出现在左数第二个孔里。
 - 快速输入测试在两格的左、中、右和号签取点，误投 74 后先向 47 的格内拖一次，再恢复到误投后的进度向 47 号签拖一次。完成时两个格口都应失去悬停标识。另跑 `--only=H1 --guided --english` 检查完整辅助路径。
 
-### 本次三处入口实测
+### 2026-12-15 历史三处入口实测
 
 以 `7af2e7c8` 加本次修改，在隔离 Godot 4.7.2 图形窗口运行。导入餐车预加载所需的盘子、勺子和锅铲后核对源文件和导入纹理 MD5，避免早期增量包缺失纹理导致中断。最终测试增量 SHA-256 为 `73d263f1c26685a5081455febe74a8ccb859fad17b667751fc2c7b437d4a0ca5`。
 

@@ -60,10 +60,11 @@ func run() -> void:
         verify(paper.title_label.get_global_rect().end.y <= piece.get_global_rect().position.y,"title sits above the loose pieces")
         var grip := piece.size*Vector2(.26,.38)
         var start := piece.get_global_transform_with_canvas()*grip
-        var cell:Vector2 = paper.area.get_global_transform_with_canvas()*(paper.grid_origin+grip+Vector2(4,3))
+        var col:=1 # Both boxes have a left liner.
+        var cell:Vector2 = paper.area.get_global_transform_with_canvas()*(paper.grid_origin+grip+Vector2(4+col*paper.cell_size,3))
         if job=="dog_gift":await shot("dog_gift-before")
         await drag_object(start,cell)
-        verify(paper.answer.positions.get(first.id)==[0,0,false],"mouse release fits the object in the box")
+        verify(paper.answer.positions.get(first.id)==[col,0,false],"mouse release fits the object in the box")
         await shot(job+"-fitted")
         piece=node("Pack_"+str(first.id))
         var loose:Vector2 = paper.area.get_global_transform_with_canvas()*Vector2(118,180)
@@ -73,12 +74,13 @@ func run() -> void:
         piece=node("Pack_"+str(first.id))
         piece.grab_focus()
         await key(KEY_ENTER)
+        if col:await key(KEY_RIGHT)
         var guide = node("PackingFootprint")
         verify(guide.visible and guide.size==Vector2(first.w,first.h)*paper.cell_size,"preview covers the whole object")
         verify(guide.blocked.is_empty(),"clear cells accept the object")
         await key(KEY_ENTER)
         var placed:Dictionary = paper.answer.positions.duplicate(true)
-        verify(placed.get(first.id)==[0,0,false],"accepted position saved")
+        verify(placed.get(first.id)==[col,0,false],"accepted position saved")
         var contact_count := contacts.size()
         await key(KEY_ENTER)
         verify(contacts.size()==contact_count,"remaining on the same cells makes no new contact sound")
@@ -98,7 +100,7 @@ func run() -> void:
         if job=="dog_gift":
             node("Pack_frame").grab_focus()
             await key(KEY_ENTER)
-            for i in 3:await key(KEY_LEFT)
+            await key(KEY_RIGHT)
             await key(KEY_DOWN)
             await key(KEY_ENTER)
             verify(contacts.back()=="wood_piece.wav","the fitted frame makes a wooden contact")
@@ -108,7 +110,7 @@ func run() -> void:
         if verify(journey.load_journey(),"valid journey reloads from disk"):
             var saved:Dictionary = journey.work(job).answer.positions
             var pos:Array = saved.get(first.id,[])
-            verify(saved.size()==placed.size() and pos.size()==3 and int(pos[0])==0 and int(pos[1])==0 and pos[2]==false and not saved.has(second.id),"reloading restores only committed placements")
+            verify(saved.size()==placed.size() and pos.size()==3 and int(pos[0])==col and int(pos[1])==0 and pos[2]==false and not saved.has(second.id),"reloading restores only committed placements")
     host.sound.shutdown()
     host.queue_free()
     await process_frame

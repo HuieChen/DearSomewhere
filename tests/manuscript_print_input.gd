@@ -53,6 +53,7 @@ func run()->void:
                 verify(line.get_theme_font("font")==preload("res://scripts/rebuild/character_handwriting.gd").font_for(writer,lang=="en"),"the amended sentence stays in its author’s hand")
                 var width:=line.get_theme_font("font").get_string_size(line.text,HORIZONTAL_ALIGNMENT_LEFT,-1,line.get_theme_font_size("font_size")).x
                 verify(width<=line.size.x,"the full sentence fits on the paper")
+            await shot(id+"-full")
             var sentence:=node("Sentence_0")
             if not verify(is_instance_valid(sentence),"revisable manuscript open"):quit(1);return
             var span:Vector2=sentence.text_span()
@@ -81,7 +82,7 @@ func run()->void:
 
 func inspect_redaction(paper:Control,language:String)->void:
     var pen:=node("ManuscriptPen")
-    if not verify(pen!=null and is_instance_valid(pen.face),"the pen from the prop library is on the desk"):return
+    if not verify(pen!=null and is_instance_valid(pen.face),"the letter office quill is on the desk"):return
     var row:=node("Sentence_0")
     verify(row.marked and row.text=="" and row.original_words!=row.accessibility_name and row.tooltip_text=="","nothing legible or spoken under the first band")
     if DisplayServer.get_name()!="headless":
@@ -94,9 +95,12 @@ func inspect_redaction(paper:Control,language:String)->void:
             for dy in [-6.0,0.0,6.0]:
                 var probe:Vector2=row.global_position+Vector2(lerpf(band.x,band.y,.1+dx*.13),row.size.y*.5+dy)
                 var sample:=pixels.get_pixelv(Vector2i(probe*scale_to_window))
-                if sample.v>.32:opaque=false
+                if sample.v>.32:
+                    if opaque: print("unexpected ink colour ",probe," ",sample)
+                    opaque=false
         verify(opaque,"the entire ink band is dark above and below the baseline")
     verify(not pen.get_global_rect().intersects(node("ReadEnclosedLetter").get_global_rect()),"pen clears Read")
+    verify(pen.size.x>=280,"the quill is long enough to pick up at desk scale")
     verify(not pen.get_global_rect().intersects(node("LoupeDock").get_global_rect()),"pen clears lens")
     await click("Sentence_0")
     verify(not row.marked and row.text==row.original_words,"tap restores the exact original")
@@ -118,6 +122,7 @@ func inspect_redaction(paper:Control,language:String)->void:
     verify(disk.load_journey(),"re-open saved manuscript from disk")
     var saved:Array=disk.work("old_quarrel").get("answer",{}).get("strikes",[])
     verify(saved.size()==2 and int(saved[0])==0 and int(saved[1])==2,"only the committed line numbers survive")
+    await shot("blackout")
     await click("ReadEnclosedLetter")
     var alt:="zh" if language=="en" else "en"
     for locale:String in [language,alt]:

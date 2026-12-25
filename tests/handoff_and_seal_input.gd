@@ -38,9 +38,15 @@ func run()->void:
         journey.state.events.old_quarrel.choices["2"]={"choice":"edit"}
         journey.state.events.old_quarrel.choices["5"]={"strikes":[0]}
         await launch(false,-1)
-        for i in 2:
-            await apply_gesture(false)
-        if verify(journey.token()=="old_quarrel:6" and host.modal.answer.actions.size()==2,"folded and inserted"):
+        await apply_gesture(false)
+        if verify(journey.token()=="old_quarrel:6" and host.modal.answer.actions.size()==1,"inserted without folding the envelope"):
+            var hand:=node("LetterHandling")
+            verify(hand.reusable_envelope!=null and hand.fold_clip==null,"the seal reuses the open pocket")
+            var rect:Rect2=hand.reusable_envelope.bounds
+            hand._pose_fold(.45)
+            verify(hand.reusable_envelope.bounds==rect and hand.fold_clip==null,"closing moves only the flap")
+            await shot("quarrel-flap")
+            hand._pose_fold(0.0)
             await retry_end(false)
     print("HANDOFF_SEAL %s checks=%d failures=%d"%[en_locale,checks,errors.size()])
     host.sound.shutdown()
@@ -76,7 +82,7 @@ func retry_end(talking:bool)->void:
     verify(not journey.last_error.is_empty() and previous==FileAccess.get_sha256(slot),"failed save preserves the previous file")
     verify(not host.busy and journey._letter_write==null,"failed attempt releases the desk")
     if not talking:
-        verify(original.answer.actions.size()==2 and not original.locked and node("SequenceAction")!=null,"flap can be sealed again")
+        verify(original.answer.actions.size()==1 and not original.locked and node("SequenceAction")!=null,"flap can be sealed again")
     await apply_gesture(talking)
     var restored:=StateCheck.new()
     restored.path=slot
@@ -86,4 +92,4 @@ func retry_end(talking:bool)->void:
     if talking:
         verify(node("DailyMailDesk")!=null,"letters appear only after the handoff")
     else:
-        verify(restored.state.events.old_quarrel.choices["6"].actions.size()==3,"all three physical actions persist")
+        verify(restored.state.events.old_quarrel.choices["6"].actions==journey.event("old_quarrel").steps[6].actions,"only insert and flap actions persist")

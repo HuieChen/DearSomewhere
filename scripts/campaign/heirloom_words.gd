@@ -7,18 +7,24 @@ const DAYS := [1,1,2,2,3,3,4,4,5]
 # the suitcase. Do not displace another task or spill the clue onto a new page.
 const HINTS := [
     ["读完外婆的信，去镇上走走。","After Grandma’s letter, walk into town."],
-    ["餐车的三明治票根上有什么？","Look at the food truck’s sandwich ticket."],
+    ["点餐车旁的小立牌，吃完收起票根。","Use the sandwich sign. Keep the ticket."],
     ["唱片店那张旧唱片，还能放吗？","Can you play the shop’s old record?"],
     ["拿放大镜看看箱盖上的印记。","Try the lens on the suitcase lid."],
     ["封一封信，或把自己做的唱片上架。","Seal a letter or file a record you made."],
-    ["回信和漂流信里，夹了什么能取下来？","What’s tucked into replies or sea mail?"],
-    ["去观景台的长椅上坐坐。","Try the bench at the lookout."],
+    ["拆一封漂流信，看看海上捎来了什么。","Open a bottle of sea mail."],
+    ["点观景台的长椅，坐一会儿。","Click the lookout bench and sit a while."],
     ["阁楼的枕头底下露出了一角纸。","Paper peeks out under the loft pillow."],
-    ["在浅滩上，跟着潮水的起落呼吸。","Breathe with the tide in the shallows."]
+    ["点浅滩，按住深呼吸，圈满松开。","At the shore, breathe. Release at a full ring."]
 ]
 const PASSWORD := "SOMEWHERE"
 # Only a completed action supplies a provenance. Old slips keep their original blank back.
 const SOURCES := {
+    "card_sound":["Hear","音乐贺卡里的怪兽叫声","The roar on the musical card"],
+    "rae_recording":["Hear","Rae 带来的那晚的录音","Rae’s recording of the performance"],
+    "sent_reply":["Exchange","替南星寄出的回函","The reply sent for Star South"],
+    "opened_bottle":["Exchange","从漂流瓶里拆出的信","A letter opened at the shore"],
+    "resealed":["Make","重新封好的旧信","An old letter resealed"],
+    "fourth_night":["Rest","第四晚在阁楼睡下","A fourth night in the loft"],
     "walk":["Wander","镇上的邮路","The town mail route"],
     "ticket":["Eat","餐车的三明治票根","Sandwich ticket from the food truck"],
     "old_disc":["Hear","唱片店的旧录音","Old recording at the record shop"],
@@ -88,18 +94,61 @@ static func write(journey, data:Dictionary) -> bool:
     else:journey.state.heirloom=previous
     return false
 
-static func earn(controller, word:String, source:String="") -> bool:
-    if not controller.active() or word not in WORDS:return false
-    var j=controller.journey
-    var data:=read(j)
-    if word in data.words:return true
-    if int(j.state.day)<DAYS[WORDS.find(word)]:return false
+# Add only proven actions to the active chapter. Bookmarks, picking up a
+# recording without hearing it and opening a shop are not completed acts.
+static func _add(data:Dictionary,word:String,source:String,day:int)->void:
     if word=="Eat":data.erase("lunch_waiting")
     data.words.append(word)
     data.order.append(word)
     if SOURCES.has(source) and SOURCES[source][0]==word:
         if not data.get("origins") is Dictionary:data.origins={}
-        data.origins[word]={"source":source,"day":int(j.state.day)}
+        data.origins[word]={"source":source,"day":day}
+
+static func _answer(state:Dictionary,id:String,index:int)->Dictionary:
+    var record:Dictionary=state.events.get(id,{})
+    if int(record.get("step",0))<=index:return {}
+    var answer:Variant=record.get("choices",{}).get(str(index))
+    return answer if answer is Dictionary else {}
+
+static func reconcile(journey)->Array[String]:
+    var state:Dictionary=journey.state
+    var day:=int(state.day)
+    var data:=read(journey)
+    var added:Array[String]=[]
+    var acts:Dictionary={}
+    if "Hear" not in data.words:
+        if _answer(state,"music_found",0).get("card_listened")==true:acts.card_sound=1
+        elif day==5 and _answer(state,"music_home",1).get("card_listened")==true:acts.card_sound=5
+        elif day==5 and float(_answer(state,"performance",1).get("elapsed",0))>=12:acts.rae_recording=5
+    if day>=2 and "Observe" not in data.words:
+        if 0 in _answer(state,"tarot_damage",0).get("seen",[]):acts.tarot_carton=2
+        elif day>=4 and 0 in _answer(state,"rae",0).get("seen",[]):acts.show_program=4
+    if day>=2 and "Exchange" not in data.words and _answer(state,"returned_mayor",3).get("dispatched")==true:
+        acts.sent_reply=2
+    if day>=4 and "Make" not in data.words:
+        var seal:Array=_answer(state,"old_quarrel",6).get("actions",[])
+        if "放回原信封" in seal and ("合上封舌" in seal or "封好折口" in seal):acts.resealed=4
+        elif _answer(state,"maya_private",1).get("dispatched")==true:acts.sealed_letter=4
+        elif day==5 and _answer(state,"cover_letter",3).get("dispatched")==true:acts.sealed_letter=5
+    if day==5 and "Rest" not in data.words and state.get("chapter_saves",{}).has("4") and 1 in state.get("attic",{}).get("4",[]):
+        acts.fourth_night=4
+    for source:String in acts:
+        var word:String=SOURCES[source][0]
+        _add(data,word,source,acts[source])
+        added.append(word)
+    if not added.is_empty():state.heirloom=data
+    return added
+
+static func earn(controller, word:String, source:String="") -> bool:
+    if not controller.active() or word not in WORDS:return false
+    var j=controller.journey
+    var data:=read(j)
+    if word in data.words:return true
+    # The studio and correspondence are available before their suggested day.
+    # A real seal, pressing or enclosure can be a one-off, so never discard it.
+    var made_early:bool=word in ["Make","Exchange"] and SOURCES.has(source) and SOURCES[source][0]==word
+    if not made_early and int(j.state.day)<DAYS[WORDS.find(word)]:return false
+    _add(data,word,source,int(j.state.day))
     if not write(j,data):
         controller.host._show_save_problem(controller.localized_error(j.last_error))
         return false

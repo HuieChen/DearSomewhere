@@ -840,6 +840,7 @@ func open_coast()->void:
 	if not is_instance_valid(bottle) and session.context=="personal_compose":
 		coast.scrap_taken.connect(_reply_from_sea)
 		coast.keepable=_available_scraps
+	coast.letter_read.connect(func():keepsake_action.emit("Exchange","opened_bottle"))
 	coast.open(Text.locale,day,close_coast,true,audio)
 	queue_redraw()
 

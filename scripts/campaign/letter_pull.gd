@@ -105,7 +105,7 @@ func configure(envelope_role: String, sheet_role: String, en: bool, already_open
     front = _piece(texture,region,lip,lip_uv)
     # The ordinary envelope's lip is unprinted stock. The wax and folds
     # belong above it until the flap swings behind the insert.
-    if _wax_cover:move_child(flap,-1)
+    # Above the lip while closing, behind the paper once lifted.
     if envelope_role=="rae_closed":
         var lower_ink:=face.find_child("RaeSignature",true,false).get_parent().duplicate() as Control
         lower_ink.get_node("RaeDedication").free()
@@ -227,6 +227,9 @@ func set_language(en:bool) -> void:
     english=en
     _update_grip()
 
+func _stroke_distance()->float:
+    return maxf(1.0,sheet.size.y-30) if is_instance_valid(sheet) else 144.0
+
 func _pose(value: float) -> void:
     fold_position = value
     var hinge := clampf(value,0.0,1.0)
@@ -239,14 +242,15 @@ func _pose(value: float) -> void:
     flap.visible = lining.visible
     front.visible = lining.visible
     var open_height := .40 if is_instance_valid(flap_inside) else .82
+    flap.z_index=1 if hinge<.5 else 0
     flap.scale.y = cos(hinge*PI)*lerpf(1.0,open_height,hinge)
     if is_instance_valid(flap_inside):
         flap_inside.visible = hinge >= .5
     flap.position.y = bounds.position.y + bounds.size.y * .03 * hinge
     flap.modulate = Color.WHITE.darkened(.12*sin(hinge*PI))
     if is_instance_valid(sheet):
-        sheet.visible = value > .45
-        sheet.position = Vector2(bounds.get_center().x-sheet.size.x*.5,bounds.position.y+22-69*hinge-144*progress)
+        sheet.visible = value >= .5
+        sheet.position = Vector2(bounds.get_center().x-sheet.size.x*.5,bounds.position.y-47*smoothstep(.5,1.0,hinge)-_stroke_distance()*progress)
         sheet.rotation = -.035*progress
 
 func _gui_input(event: InputEvent) -> void:
@@ -260,7 +264,7 @@ func _gui_input(event: InputEvent) -> void:
             down_at = event.position
             furthest = 0.0
             # Regrabbing a returning insert keeps the point under the finger.
-            grip_rise = progress*144.0 if opened else minf(fold_position,1.0)*62.0 + progress*110.0
+            grip_rise = progress*_stroke_distance() if opened else minf(fold_position,1.0)*62.0 + progress*110.0
             dragging = true
             grab_focus()
             if not opened:_pose(maxf(fold_position,.045))
@@ -277,7 +281,7 @@ func _gui_input(event: InputEvent) -> void:
     elif event is InputEventMouseMotion and dragging:
         furthest = maxf(furthest,down_at.distance_to(event.position))
         var rise := maxf(grip_rise+down_at.y-event.position.y,0)
-        var value := 1.0+rise/144.0 if opened else minf(rise/62.0,1.0)+maxf(rise-62.0,0)/110.0
+        var value := 1.0+rise/_stroke_distance() if opened else minf(rise/62.0,1.0)+maxf(rise-62.0,0)/110.0
         _pose(clampf(value,0.0,2.0))
         accept_event()
 

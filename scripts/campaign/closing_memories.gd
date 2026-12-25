@@ -29,7 +29,8 @@ static func room_view(game,side:String)->Control:
 	game.RoomLight.attach(wall,"postal_loft",int(game.core.state.minute))
 	for id:String in Loft.PHOTO_PLANES:
 		if game.campaign.journey.state.evidence.has(id):
-			Prints.place_on_surface(room,id,PackedVector2Array(Loft.PHOTO_PLANES[id]))
+			var print_art:=Prints.place_on_surface(room,id,Loft.photo_plane(id))
+			if Loft.PHOTO_PLANES[id] is Rect2:Loft.shade_paper(print_art,int(game.core.state.minute))
 	room.scale=Vector2.ONE*1.76
 	room.position=Vector2(-18,-98) if side=="LoftLeft" else Vector2(-1194,-188)
 	return frame

@@ -271,7 +271,7 @@ func _apply_preference(key:String,_value:Variant) -> void:
 
 func _refresh_cover_language()->void:
 	if not is_instance_valid(stage):return
-	var names:Dictionary={"NewShift":["开始","Start"],"ContinueShift":["章节","Chapter"],"OpenSettings":["设置","Settings"],"QuitGame":["退出","Exit"]}
+	var names:Dictionary={"NewShift":["开始","Start"],"ContinueShift":["章节","Chapter"],"StayALittleLonger":["再待一会儿","Stay a While"],"OpenSettings":["设置","Settings"],"QuitGame":["退出","Exit"]}
 	for id:String in names:
 		var button=stage.get_node_or_null(id)
 		if button==null:continue
@@ -789,12 +789,15 @@ func _title() -> void:
 	var resume:=_cover_button("chapter","ContinueShift",Rect2(Vector2(425,2284)*logical_scale,Vector2(1832,495)*logical_scale),_tr("章节","Chapter"),_chapter_select)
 	var options:=_cover_button("setting","OpenSettings",Rect2(Vector2(425,3016)*logical_scale,Vector2(1832,495)*logical_scale),_tr("设置","Settings"),_settings_page)
 	var exit_button:=_cover_button("exit","QuitGame",Rect2(Vector2(6522,3616)*logical_scale,Vector2(680,417)*logical_scale),_tr("退出游戏","Exit"),_request_quit)
-	_refresh_cover_language()
 	var menu:Array=[start,resume,options,exit_button]
 	if Bookshop.Library.unlocked(campaign.journey):
-		var stay:=UI.paper_action(stage,_tr("再待一会儿","Stay a Little Longer"),Rect2(125,796,337,62),Bookshop.visit.bind(self))
-		stay.name="StayALittleLonger"
-		menu.insert(3,stay)
+		# Keep the original three-tag cover until the last letter has flown.
+		var stay:=_cover_button("chapter","StayALittleLonger",start.get_rect(),_tr("再待一会儿","Stay a While"),Bookshop.visit.bind(self))
+		stay.print_both_languages=true
+		menu.insert(2,stay)
+		for row in 4:
+			menu[row].position.y=338.0+row*135.0
+	_refresh_cover_language()
 	for i:int in range(menu.size()):
 		menu[i].focus_neighbor_top=menu[i].get_path_to(menu[posmod(i-1,menu.size())])
 		menu[i].focus_neighbor_bottom=menu[i].get_path_to(menu[(i+1)%menu.size()])
@@ -823,7 +826,7 @@ func _reveal_cover(page:Control,logo:TextureRect,menu:Array)->void:
 		item_fade.tween_property(menu[i],"position:y",target_y,.48).set_delay(.12+float(i)*.09)
 		item_fade.parallel().tween_property(menu[i],"modulate:a",1.0,.48).set_delay(.12+float(i)*.09)
 
-func _cover_button(element:String,id:String,area:Rect2,label:String,action:Callable,unavailable:bool=false)->Button:
+func _cover_button(element:String,id:String,area:Rect2,label:String,action:Callable,unavailable:bool=false)->CoverPaperButton:
 	var button:=CoverPaperButton.new();button.name=id;button.disabled=unavailable
 	UI.place(button,stage,area)
 	var texture:Texture2D=COVER_PIECES[element]
@@ -2070,6 +2073,7 @@ func _open_sea_mail()->void:
 	_remember_tool_opener("sea")
 	var overlay:=_overlay(false,0)
 	overlay.set_script(preload("res://modules/letter_office/atelier/shore_mail.gd"))
+	overlay.letter_read.connect(func():preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,"Exchange","opened_bottle"))
 	overlay.open(preferences.values.language,int(campaign.journey.state.get("day",1)),_close.bind(true))
 
 func _quickbar_action(action:String) -> void:
@@ -2417,6 +2421,8 @@ func _open_workshop(kind:String)->void:
 	overlay.closed.connect(_close.bind(true))
 	overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),campaign.free_visit(),
 		campaign.round_postmarks() if kind=="seated" else [],campaign.heard_round_visits() if kind=="seated" else [])
+	if kind=="records":
+		RoomLight.attach(overlay.desk.room_art,"record_store",int(core.state.minute))
 	overlay.desk.keepsake_action.connect(func(word:String,source:String):preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,word,source))
 
 func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Button:

@@ -3,6 +3,9 @@ extends Button
 ## visual so the hit rectangle stays still during hover, focus and press.
 signal paper_hovered
 const START_INK := Color("5c9fae")
+const PAINTED_ENGLISH_INK := Color("9bccd5")
+# An extra tag borrows paper from the atlas but has no painted English title.
+var print_both_languages:=false
 var art:TextureRect
 var translated_ink:Label
 var blank_ink:ShaderMaterial
@@ -38,7 +41,7 @@ func configure(texture:Texture2D,region:Rect2,label:String)->void:
 
 func localize(locale:String, label:String, is_exit:bool=false, custom_ink:bool=false)->void:
 	text=label
-	if locale!="zh" and not custom_ink:
+	if locale!="zh" and not custom_ink and not print_both_languages:
 		art.material=null
 		if is_instance_valid(translated_ink):translated_ink.hide()
 		return
@@ -94,6 +97,8 @@ void fragment() {
 			translated_ink.rotation=-.16
 	art.material=blank_ink
 	translated_ink.text=label
+	if print_both_languages:
+		translated_ink.add_theme_color_override("font_color",START_INK if locale=="zh" else PAINTED_ENGLISH_INK)
 	if custom_ink:
 		translated_ink.add_theme_font_override("font",PaperUI.ACTION_FONT)
 		translated_ink.add_theme_color_override("font_color",Color("2e6472"))

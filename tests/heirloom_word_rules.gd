@@ -53,6 +53,22 @@ func _initialize() -> void:
     for bad_origin: Variant in [null,[],{"source":"tide","day":4},{"source":"pressed_record","day":"4"},{"source":"pressed_record","day":2.5}]:
         check(Words.back_of({"origins":{"Make":bad_origin}}, "Make", false)[0].is_empty(), "do not invent a mark for damaged metadata")
     j.state.day = 5
+    var early:=TestHost.new()
+    early.journey.state.day=1
+    check(Words.earn(early,"Make","sealed_letter") and Words.earn(early,"Exchange","opened_bottle"),"early workshop and shore actions are kept")
+    check(early.journey.state.heirloom.origins.Make.day==1,"do not postdate the first letter")
+    var at_once:=TestJourney.new()
+    at_once.state={"day":1,"events":{"music_found":{"step":1,"choices":{"0":{"card_listened":true}}}}}
+    check(Words.reconcile(at_once)==["Hear"],"the sound earns its strip on the day it is heard")
+    at_once.state.day=2
+    at_once.state.events.returned_mayor={"step":4,"choices":{"3":{"dispatched":true}}}
+    check(Words.reconcile(at_once)==["Exchange"],"the outgoing reply earns a strip when actually posted")
+    var missed:=TestJourney.new()
+    missed.state={"day":5,"events":{"performance":{"step":2,"choices":{"1":{"kept":true}}}}}
+    check(Words.reconcile(missed).is_empty(),"keeping the recording without listening does not count")
+    missed.state.events.performance.choices["1"]={"elapsed":12}
+    check(Words.reconcile(missed)==["Hear"],"listen through the performance")
+    check(Words.reconcile(missed).is_empty(),"reconciliation is idempotent")
     var es := ["Eat","Exchange","Exhale"]
     for first: String in es:
         for second: String in es:

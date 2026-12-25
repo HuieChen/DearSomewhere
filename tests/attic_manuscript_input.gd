@@ -60,7 +60,8 @@ func run()->void:
     await click("AtticSelfLetters")
     if not verify(node("CampaignPaper")!=null,"taking the envelope again lets Anne put the same sheets away"):quit(1);return
     for i in 3:
-        await click("SequenceAction");await click("SequenceTarget");await settle(.45)
+        await shot("put-back-"+str(i))
+        await click("SequenceAction");await click("SequenceTarget");await settle(.55)
     if node("CampaignFinish")!=null:await click("CampaignFinish")
     verify(j.state.events.future_self.done,"three folded sheets returned to the envelope")
     while not j.day_complete() and errors.is_empty():solve_current()

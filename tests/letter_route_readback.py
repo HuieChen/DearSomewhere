@@ -12,7 +12,6 @@ DATA = Path(__file__).resolve().parents[1] / "data" / "campaign"
 CASES = {
     "offer:0": "repair_done",
     "cici_forward:0": "mail_route_verified",
-    "maya_fracture:0": "rehearsal_archive_found",
 }
 
 

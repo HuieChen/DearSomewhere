@@ -18,9 +18,6 @@ func inspect_insert(token:String)->bool:
     if token not in Folio.CASES or inspected.has(token):return true
     _prefix=_lang+"-"+Folio.CASES[token][0]
     if not verify(node("Object"+Folio.CASES[token][0])!=null,"physical object opens directly "+token):return false
-    if token=="maya_fracture:0" and host.view=="bookstore":
-        if not verify(host._interior_texture!=null and node("ObjectR1").room_image==host._interior_texture,
-                "the programme uses the current bookshop without reloading the room"):return false
     await shot(_prefix+"-entry")
     if not await solve_insert(token):return false
     inspected[token]=true
@@ -107,19 +104,20 @@ func run()->void:
 func check_original_papers()->void:
     var j=host.campaign.journey
     const Photos=preload("res://scripts/campaign/grandma_photos.gd")
-    for id:String in ["food_application","maya_truth"]:
-        var visiting:=id=="maya_truth"
-        var step:=int(visiting)
+    for id:String in ["food_application","maya_fracture","maya_truth"]:
+        var visiting:=id.begins_with("maya_")
+        var step:=int(id=="maya_truth")
         var token:=id+":"+str(step)
         var event:Dictionary=j.event(id)
         prepare_event(j,event,id,step)
         if visiting:
-            j.state.flags.maya_letter_permission=true
-            j.state.flags.maya_letter_read=true
-            j.state.events.maya_fracture.done=true
-            j.state.events.maya_fracture.step=2
-            Photos.restore_earned(j.state)
-            verify("maya_photo" in Photos.owned(j.state),"Maya's original print is still in the bag")
+            if id=="maya_truth":
+                j.state.flags.maya_letter_permission=true
+                j.state.flags.maya_letter_read=true
+                j.state.events.maya_fracture.done=true
+                j.state.events.maya_fracture.step=2
+                Photos.restore_earned(j.state)
+                verify("maya_photo" in Photos.owned(j.state),"Maya's original print is still in the bag")
             host._shop_room("bookstore")
             await wait_ready()
         else:
@@ -139,7 +137,22 @@ func check_original_papers()->void:
         for lang in [false,true]:
             verify(Folio.finding(token,prior,lang).is_empty(),"no old observation "+token)
         await shot(id+"-before")
-        if visiting:
+        if id=="maya_fracture":
+            verify(not Folio.CASES.has(token) and node("EvidenceFolio")==null,"no programme search on an old save")
+            await inspect_detail()
+            if not await click("PageNext"):return
+            await settle(.31)
+            var ink:=node("DocumentInk") as RichTextLabel
+            if not verify(is_instance_valid(ink),"the interview comes out of the programme"):return
+            var source:Dictionary=j.event(id).steps[0]
+            var original:String=(source.pages_en if _lang=="en" else source.pages)[1]
+            verify(ink.text==original.split("\n\n",true,1)[1],"unabridged interview")
+            verify(ink.get_content_height()<=ink.size.y,"the interview fits")
+            await shot("maya-interview")
+            await click("LoupeDock")
+            await click_at(ink.get_global_rect().position+Vector2(70,ink.get_content_height()-12))
+            verify(1 in host.modal.answer.seen,"the transcript is under the glass")
+        elif visiting:
             for index in 2:
                 var line:=node("ComparisonText"+str(index)) as RichTextLabel
                 if not verify(is_instance_valid(line),"interview copy "+str(index)):return
@@ -374,18 +387,6 @@ func solve_insert(token:String)->bool:
         else:
             await move_keys(["copy","row1","mail","tray0"])
         verify(_leaf.d.get("word","")=="PIER" and _leaf._result=="","wrong tray keeps copied letters")
-    elif code=="R1":
-        await move_keys(["lamp"])
-        verify(not _leaf.d.get("read",false),"partial impressions do not register the full number")
-        await move_keys(["lamp"])
-        verify(_leaf.d.get("read",false),"the visible ledger number is registered")
-        await move_keys(["stub","shelf"])
-        if pace_checks:
-            await move_keys(["book2"])
-            verify("B-72" in _leaf.message() and "B-27" in _leaf.message(),"only compare with the number already revealed under the lamp")
-            await shot(_prefix+"-other-book")
-            await move_keys(["shelf_return"])
-        await move_keys(["book1"])
     if "--layouts" in OS.get_cmdline_user_args():
         await check_resizing(folio)
     await shot(_prefix+"-mid")
@@ -435,21 +436,6 @@ func solve_insert(token:String)->bool:
             await shot(_prefix+"-taped")
             await move_keys(["proof0","proof1"])
         "H1":await move_keys(["tray1"])
-        "R1":
-            if pace_checks:
-                await move_keys(["peel"])
-                verify(("编号对上" if _lang=="zh" else "number matches") in _leaf.prompt(),"match the jacket before opening")
-                await move_keys(["open","voucher"])
-                verify(_leaf.d.get("voucher",false) and not _leaf.d.get("l",false),"take the folded slip before the ticket")
-                await shot(_prefix+"-slip-first")
-                await move_keys(["left","l","slot_l","r","slot_r","carry","unfold"])
-                verify(("折痕" if _lang=="zh" else "fold") in _leaf.message() and not ("晚场" if _lang=="zh" else "late show") in _leaf.message(),"first fold invites looking under the second, no show given away")
-                await shot(_prefix+"-one-fold")
-                await move_keys(["unfold","early","file"])
-                verify(not _leaf.d.get("filed",false) and _leaf._result.is_empty(),"a wrong performance never files the receipt")
-                await move_keys(["late","file","seal"])
-            else:
-                await move_keys(["peel","open","left","voucher","l","slot_l","r","slot_r","carry","unfold","unfold","late","file","seal"])
     await settle(.45)
     await shot(_prefix+"-finish")
     verify(folio.detail.get_line_count()<=3,"result fits "+code)
@@ -465,19 +451,6 @@ func solve_insert(token:String)->bool:
     verify(copy.load_journey() and copy.work(id).get("answer",{}).get("case_verified",false),"disk proof "+code)
     verify(Folio.finding(token,host.modal.answer,_lang=="en") in host.campaign._observed_facts(id,_lang=="en"),"recorded fact "+code)
     await shot(_prefix+"-back")
-    if code=="R1" and not continuous:
-        if not await click("PageNext"):return false
-        await settle(.31)
-        var ink:=node("DocumentInk") as RichTextLabel
-        if not verify(is_instance_valid(ink),"the interview comes out of the programme"):return false
-        var source:Dictionary=j.event(id).steps[0]
-        var original:String=(source.pages_en if _lang=="en" else source.pages)[1]
-        verify(ink.text==original.split("\n\n",true,1)[1],"one title and the unabridged interview")
-        verify(ink.get_content_height()<=ink.size.y,"the last line of the interview fits without scrolling")
-        await shot(_prefix+"-interview")
-        await click("LoupeDock")
-        await click_at(ink.get_global_rect().position+Vector2(70,ink.get_content_height()-12))
-        verify(1 in host.modal.answer.seen,"the last line of the transcript is under the glass")
     if code=="A2" and not continuous:
         await click("LoupeDock")
         await click_at(node("InspectMark").get_global_rect().get_center())

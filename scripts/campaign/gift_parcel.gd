@@ -91,6 +91,32 @@ static func gift_spacer(parent:Control,rect:Rect2)->void:
         stripe.size.y=inside.size.y*.17
     swatch(parent,stripe,BAND)
 
+# A folded quilt with a turned hem and a running stitch. Keep the same
+# drawing under the pointer and inside the scaled sealing view.
+static func soft_pad(parent:Control,rect:Rect2)->Control:
+    var cloth:=Control.new()
+    cloth.name="FoldedCushion"
+    parent.add_child(cloth)
+    cloth.size=rect.size
+    cloth.draw.connect(func():
+        var w:=cloth.size.x
+        var h:=cloth.size.y
+        for i in 3:
+            var seam:=StyleBoxFlat.new()
+            seam.set_corner_radius_all(10)
+            seam.bg_color=[Color("546d6b"),Color("a5c1af"),Color("7da69b")][i]
+            cloth.draw_style_box(seam,Rect2(1,10-i*4,w-2,h-11))
+        for x in [13,w-19]:
+            cloth.draw_rect(Rect2(x,3,6,h-13),Color("e5dcad"))
+            cloth.draw_rect(Rect2(x, h-10,6,6),Color("b3b592"))
+        for y in [9,h-18]:
+            cloth.draw_dashed_line(Vector2(24,y),Vector2(w-24,y),Color("d4e1c1"),1.7,4)
+        for x in [w*.32,w*.5,w*.68]:
+            cloth.draw_circle(Vector2(x,h*.43),3,Color("628b81"))
+            cloth.draw_circle(Vector2(x,h*.43+2),1.5,Color("c2d1ad"))
+    )
+    return cloth
+
 static func dog_treat(parent:Control,rect:Rect2,english:bool)->Control:
     const Paper=preload("res://scripts/ui/paper_ui.gd")
     # A printed beef motif on a closed packet, never a loose piece of meat.

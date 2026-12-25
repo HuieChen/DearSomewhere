@@ -2,7 +2,6 @@ extends SceneTree
 ## Two button events can arrive in the same frame without an intervening
 ## motion. Use the real page controls and viewport, including at reduced scale.
 const Register = preload("res://scripts/puzzles/register.gd")
-const Archive = preload("res://scripts/puzzles/archive.gd")
 const Repair = preload("res://scripts/puzzles/repair.gd")
 var page
 var en := false
@@ -156,10 +155,6 @@ func run() -> void:
     sweep(point("copy"), point("row1"))
     check(not page.d.has("row"), "button cannot be dragged to a different control")
 
-    await mount(Archive)
-    var handle := point("handle")
-    sweep(handle, handle - Vector2(132,0))
-    check(page.d.get("read",false), "desk light follows the pull")
     await mount(Repair)
     sweep(point("tongs"), point("scrap"))
     check(page.d.get("clean", false), "pick up flake with tweezers")

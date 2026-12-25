@@ -270,6 +270,7 @@ func run()->void:
     host._title()
     await settle(1.1)
     await click("StayALittleLonger")
+    await settle(.55)
     verify(host.view=="bookshop_free","free room")
     await shot("free")
     if node("Guest0"):

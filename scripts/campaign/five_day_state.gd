@@ -19,6 +19,8 @@ const DELIVERY_MILESTONES := {
 const PublicRoute=preload("res://scripts/puzzles/public_route.gd")
 const PERSONAL_LETTERS := ["grandmother","last_letter","somewhere"]
 
+const Keepsakes=preload("res://scripts/campaign/heirloom_words.gd")
+signal slip_earned(word:String)
 signal task_marked(key: String)
 
 # Impressions live in the transaction that earned them. Reopening an object,
@@ -723,7 +725,10 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
     state.minute=progress_minute()
     if (not location_snapshot.is_empty() or expected_token=="somewhere:0") and state.has("exploration"):
         state.exploration.minute=state.minute
-    if save_with_mark("step:"+expected_token):return ""
+    var earned_words:=Keepsakes.reconcile(self)
+    if save_with_mark("step:"+expected_token):
+        for word:String in earned_words:slip_earned.emit(word)
+        return ""
     state=before
     return last_error
 
@@ -770,6 +775,9 @@ static func _packing_side_contact(a: Rect2i, b: Rect2i) -> bool:
 static func _packing_end_contact(a: Rect2i, b: Rect2i) -> bool:
     return (a.end.y == b.position.y or b.end.y == a.position.y) and maxi(a.position.x, b.position.x) < mini(a.end.x, b.end.x)
 
+static func _edge(a:Rect2i,b:Rect2i)->bool:
+    return _packing_side_contact(a,b) or _packing_end_contact(a,b)
+
 static func gift_test(step: Dictionary, positions: Dictionary) -> String:
     # Posting still requires every item, even when a partial trial felt firm.
     for item: Dictionary in step.items:
@@ -802,6 +810,11 @@ static func gift_support(step: Dictionary, positions: Dictionary) -> String:
     # edge, since touching only a corner leaves space for it to move.
     if needs_knot and (not layout.has("knot") or not (_packing_side_contact(layout.toy,layout.knot) or _packing_end_contact(layout.toy,layout.knot))):
         return "roll"
+    # The rope and folded pad form a continuous cradle. A diagonal gap
+    # leaves the end of the roll free, even in a visually full carton.
+    if layout.has("pad"):
+        if not _edge(layout.toy,layout.pad):return "pad"
+        if layout.has("knot") and not _edge(layout.knot,layout.pad):return "gap"
     return ""
 
 func validate(step:Dictionary,answer:Dictionary)->String:
@@ -928,7 +941,10 @@ func sleep()->bool:
     if state.get("exploration") is Dictionary:
         state.exploration["location"]="post_office"
         state.exploration["minute"]=540
-    if save():return true
+    var earned_words:=Keepsakes.reconcile(self)
+    if save():
+        for word:String in earned_words:slip_earned.emit(word)
+        return true
     state=before;return false
 
 func has_save()->bool:return FileAccess.file_exists(path) or FileAccess.file_exists(path+".bak")
@@ -1106,6 +1122,8 @@ func _restore_active_chapter()->void:
     _restore_entrusted_mail()
     for day:String in state.attic:state.attic[day]=state.attic[day].map(func(value:Variant):return int(value))
     Photos.restore_earned(state)
+    if state.evidence.get("last_photo") in ["外婆。","Grandma."]:state.evidence.last_photo=Photos.info("last_photo").note
+    Keepsakes.reconcile(self)
     state["location"]=str(state.get("location","post_office"));state["room"]=clampi(int(state.get("room",0)),0,1)
     state.minute=progress_minute()
 
@@ -1206,8 +1224,11 @@ func _finish_letter(job:LetterWrite)->void:
             # Only starting or loading a journey should reset the book's place.
             state.flags.assign(job.snapshot.flags)
             job.snapshot.flags=state.flags
+            var previous_words:Array=state.get("heirloom",{}).get("words",[])
             state=job.snapshot
             if earned:task_marked.emit(key)
+            for word:String in state.get("heirloom",{}).get("words",[]):
+                if word not in previous_words:slip_earned.emit(word)
         "send":
             state=job.snapshot
             task_marked.emit("step:somewhere:0")

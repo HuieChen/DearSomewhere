@@ -63,6 +63,9 @@ static func period_finish(period: int, envelope: bool = false) -> ShaderMaterial
         finish.set_shader_parameter("wax_dye", wax)
     return finish
 
+static func period_name(period:int,en:bool)->String:
+    return ["In my youth","In middle age","In later life"][period] if en else ["年轻时","中年时","晚年时"][period]
+
 static func letter_tint(id:String, page:int=0)->Color:
     match id:
         "future_self":

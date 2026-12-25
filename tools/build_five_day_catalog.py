@@ -114,8 +114,8 @@ add(3,'cici_forward','多次退回的信',[
     talk('community_center', 'cici', '还好你记得！我都以为这封信寄丢了。')
 ], '信封上叠了好几层退件签。还好，我认出了 cici 的名字。')
 add(3,'future_self','外婆写给未来的自己',[
-    read('post_office','套在一起的信纸','年轻时：我想有自己的工作，也想有钱到远一点的地方去。','中年时：每天都有必须先做的事。家人很重要，可我也想有一点自己的时间。','晚年时：想再学鼓，和朋友见面，看看海，也许还能去旅行。'),
-    sequence('收好原来的层次','叠回年轻时的纸','包入中年信纸','放回晚年信封')
+    read('post_office','三个年纪的三封信','年轻时：我想有自己的工作，也想有钱到远一点的地方去。','中年时：每天都有必须先做的事。家人很重要，可我也想有一点自己的时间。','晚年时：想再学鼓，和朋友见面，看看海，也许还能去旅行。'),
+    sequence('依次收好三封信','收好年轻时的信','收好中年时的信','收好晚年时的信')
 ], '外婆写给自己的信，藏着不同年纪的愿望。')
 add(3,'blank','一封空白信',[
     inspect('post_office', '信封里的线索', '信封外沾着上周三的环镇线票角，终点站。背面留着杯底印。'),
@@ -138,14 +138,14 @@ add(4,'maya_truth','没有被刊出的部分',[
     inspect('bookstore','并排核对','原稿：演出方扣下报酬，家中缺药。离开是当时必须作出的选择。','公开稿：删掉处境，只留下「缺少勇气」。\n后来来信承认了删改，却不能替 Maya 决定是否释怀。'),
     choice('bookstore','Anne 的回应',[('listen','先听 Maya 说完'),('acknowledge','承认删改造成了伤害')],flag='maya_response')
 ], '喜欢外婆，不等于替她改掉伤害别人的事实。')
-add(4,'old_quarrel','迟到二十年的争吵',[
-    inspect('post_office','一封旧退件','寄件人：闹闹。收件人：Xanni。内容关乎二十年前的一次演出。'),
+add(4,'old_quarrel','几年前的争吵',[
+    inspect('post_office','一封旧退件','寄件人：闹闹。收件人：Xanni。说的是几年前的一场演出。'),
     talk('chess_stall','闹闹','那次我们为缺席和报酬吵过。后来已经和好了。信竟然还在。'),
-    choice('post_office','如何处理旧信',[('intact','完整交给 Xanni'),('contact','先征询闹闹'),('hold','先留在待处理格'),('edit','私自打开并划改')],flag='quarrel_route'),
+    choice('post_office','如何处理旧信',[('intact','完整交给 Xanni'),('contact','先征询闹闹'),('hold','先留在待处理格'),('edit','私拆，涂掉气话')],flag='quarrel_route'),
     talk('chess_stall','闹闹','给她吧。她现在看见，大概会想起当年的我们。',when={'key':'quarrel_route','value':'contact'}),
     choice('post_office','待处理格',[('resume','现在继续转交')],when={'key':'quarrel_route','value':'hold'}),
-    step('strike','post_office','保留划改痕迹',sentences=['你那天为什么没有出现？','报酬的事，你一句也没有解释。','我不想再见你。'],flag='quarrel_strikes',when={'key':'quarrel_route','value':'edit'}),
-    sequence('重新封装','折回信纸','放回原信封','封好折口',when={'key':'quarrel_route','value':'edit'}),
+    step('strike','post_office','用羽毛笔涂掉气话',sentences=['难道我是你可以随意对待的对象吗？', '你是不是根本不在乎我的心情！', '你连我明天有没有钱吃饭都不在乎！', '我还能指望你什么呢！'],draft=['给Xanni：', '问候的话以后再说。我想你知道我找你是来说什么的。', '那天我在会场门口等了你很久，我相信你会来，所以我甚至错过了整场演出。', '但你为什么什么都没有和我说，如果你有事的话为什么不提前和我说？', '难道我是你可以随意对待的对象吗？', '你是不是根本不在乎我的心情！', '哦对了，还有垫款的事你也从来没有提过，', '你连我明天有没有钱吃饭都不在乎！', '我还能指望你什么呢！', '再见吧！', '闹闹'],letter_pages=['给Xanni：\n\n问候的话以后再说。我想你知道我找你是来说什么的。\n\n那天我在会场门口等了你很久，我相信你会来，所以我甚至错过了整场演出。但你为什么什么都没有和我说，如果你有事的话为什么不提前和我说？难道我是你可以随意对待的对象吗？你是不是根本不在乎我的心情！', '哦对了，还有垫款的事你也从来没有提过，你连我明天有没有钱吃饭都不在乎！\n\n我还能指望你什么呢！\n\n再见吧！\n\n闹闹'],flag='quarrel_strikes',when={'key':'quarrel_route','value':'edit'}),
+    sequence('重新封装','放回原信封','合上封舌',when={'key':'quarrel_route','value':'edit'}),
     talk('record_store','Xanni','我们后来都说开了。旧信也可以留着，不必假装那场争吵没有发生。',variants={'flag':'quarrel_route','value':'edit','lines':['这些线是谁划的？这是我们之间的信。','我会收下，但请不要替我们删掉那时候的话。']})
 ], '旧争吵的信送到了。是否改动，留在信上，也留在收信人的反应里。')
 add(4,'maya_private','Maya 的私人信件',[
@@ -181,7 +181,7 @@ add(4,'radio','Arthur 的收音机',[
 add(5,'dog_gift','南星的礼盒',[
     talk('community_center', 'cici', '邻镇回信了，狗也能报名。南星想给那边的一位朋友寄点东西。'),
     choice('community_center','挑一张合照',[('garden','院子里的合照'),('desk','办公桌旁的合照')],flag='dog_photo'),
-    pack('南星寄给邻镇朋友的礼盒', [('bone', '骨头', 3, 1), ('toy', '玩具', 2, 2), ('frame', '相框', 3, 2)]),
+    pack('南星寄给邻镇朋友的礼盒', [('bone', '骨头', 3, 1), ('toy', '胶球', 2, 2), ('frame', '相框', 3, 2), ('knot', '绳结玩具', 3, 1), ('treat', '一小袋牛肉干', 1, 1), ('pad', '折好的软垫', 2, 1)], packing_inserts=[[0,0,1,3],[4,3,2,1]]),
     sequence('封好礼盒','合盖','绕好纸带','贴收件签'),
     talk('community_center', 'cici', '收件签贴好了？好，我替南星记下寄件号。')
 ], '南星寄给邻镇朋友的礼盒已经封好交寄。')

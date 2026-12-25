@@ -54,6 +54,7 @@ var keyboard_packing := false
 var pointer_placement := false
 var packing_drag_start := Vector2.ZERO
 var moving_piece := false
+var turned_in_hand:=false
 var pieces:Dictionary={}
 var packing_guide: PackingGuide
 # A closed parcel keeps its saved contents, never a previous visit's undo stack.
@@ -152,7 +153,10 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
             shelving.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
             shelving.mouse_filter=MOUSE_FILTER_IGNORE
             # The close-up keeps the upright shelf's painted grain and proportions.
+            shelving.name="ParcelShelfBackdrop"
             UI.place(shelving,self,Rect2(0,0,1600,900))
+            # AtlasTexture preserves the panorama UVs, including the awning.
+            preload("res://scripts/rebuild/room_light.gd").attach(shelving,"post_office",int(controller.host.core.state.minute))
         elif at_post_office_counter and expected_token=="returned_mayor:3":
             # Keep the approved reply and its paw print on the same walnut
             # surface as personal letters without touching the player's draft.
@@ -164,7 +168,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
             table.scale=Vector2(1600,900)/Office.SURFACE.size
             table.draw.connect(Office.draw_surface.bind(table))
         elif at_post_office_counter:
-            MailDesk.counter(self)
+            MailDesk.counter(self,int(controller.host.core.state.minute))
         else:
             # Looking at an object in hand never moves the visit to a different room.
             var backdrop:=ColorRect.new()
@@ -1750,7 +1754,7 @@ func _handle_first_sheet(handling:String)->void:
 # slip must not rewrite legacy answers or mark the item as dispatched.
 static func sequence_actions(token:String, page:Dictionary, saved:Dictionary)->Array:
     var actions:Array=saved.get("actions",[])
-    if token=="portfolio:2":
+    if token in ["portfolio:2","old_quarrel:6"]:
         # Older saves counted a redundant fold and insertion before sealing.
         return actions.filter(func(action:String): return action in page.actions)
     return actions
@@ -1813,7 +1817,7 @@ func _sequence() -> void:
     notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     notice.visible=not notice.text.is_empty()
     var actions:=sequence_actions(expected_token,step,answer)
-    if expected_token=="portfolio:2":answer.actions=actions
+    if expected_token in ["portfolio:2","old_quarrel:6"]:answer.actions=actions
     if event_id=="cover_letter" and preview_cover:
         _cover_draft(false)
         return
@@ -1970,8 +1974,11 @@ func _packed_carton(parent: Control) -> void:
     # A posted three-piece gift is a historical snapshot. Keep its original
     # spacers and positions, without adding new objects to a sealed carton.
     if event_id=="dog_gift" and positions.has("frame") and not positions.has("knot") and not positions.has("treat"):
-        layout.items=layout.items.filter(func(item):return item.id not in ["knot","treat"])
+        layout.items=layout.items.filter(func(item):return item.id not in ["knot","treat","pad"])
         layout.packing_inserts=[[0,0,4,1],[0,1,1,2],[4,3,2,1]]
+    elif event_id=="dog_gift" and not positions.has("pad"):
+        layout.items=layout.items.filter(func(item):return item.id!="pad")
+        layout.packing_inserts=[[0,1,1,2],[4,3,2,1]]
     # Older completed cartons may have been packed before the inserts.
     if not controller.journey.validate(layout, saved).is_empty() and not positions.is_empty():
         layout.erase("packing_inserts")
@@ -1993,14 +2000,14 @@ func _packed_carton(parent: Control) -> void:
         piece.name = "Packed_" + str(item.id)
         piece.mouse_filter = MOUSE_FILTER_IGNORE
         piece.z_index = 2
-        UI.place(piece, tray, Rect2(Vector2(cell.position) * units, footprint))
+        UI.place(piece, tray, Rect2(Vector2(cell.position) * units + (Vector2.ONE * 3.0 * units / cell_size if event_id=="dog_gift" else Vector2.ZERO), footprint))
         piece.scale = Vector2.ONE * units / cell_size
         _packing_piece_art(piece, item, footprint, bool(saved_position[2]))
 
 func _draw_packing_box(tray: Control, layout: Dictionary, units: float, open_lid: bool) -> void:
     var art := preload("res://scripts/campaign/gift_parcel.gd")
     art.packing_tray(tray, open_lid)
-    var lined:bool=event_id=="dog_gift" and layout.items.size()==5
+    var lined:bool=event_id=="dog_gift" and layout.items.size()>=5
     if lined:art.gift_lining(tray)
     for insert: Rect2i in State.packing_inserts(layout):
         var bounds:=Rect2(Vector2(insert.position) * units, Vector2(insert.size) * units)
@@ -2044,8 +2051,9 @@ func _change_packing(undo: bool) -> void:
 
 func _packing()->void:
     pieces.clear()
+    turned_in_hand=false
     if event_id=="dog_gift":
-        # The five loose silhouettes fit both orientations with equal scale
+        # The six loose silhouettes fit both orientations with equal scale
         # on the wood and in the box. Keep the first day's desk unchanged.
         cell_size=63.0
         grid_origin=Vector2(398,108)
@@ -2138,8 +2146,8 @@ func _sync_packing() -> void:
     const CENTRES := {
         "cv":Vector2(45,163), "portfolio":Vector2(263,163), "attachments":Vector2(24,350),
         "process_template":Vector2(179,350), "contact_slip":Vector2(309,350),
-        "bone":Vector2(37,145), "toy":Vector2(207,345), "frame":Vector2(258,145),
-        "knot":Vector2(35,338), "treat":Vector2(324,345)
+        "bone":Vector2(37,145), "toy":Vector2(199,343), "frame":Vector2(232,145),
+        "knot":Vector2(35,338), "treat":Vector2(359,156), "pad":Vector2(328,337)
     }
     var pack_hint:=area.get_node("PackingHint") as Label
     pack_hint.set_meta("rejected_piece","")
@@ -2151,6 +2159,7 @@ func _sync_packing() -> void:
         var dimensions:=Vector2(item.h,item.w) if bool(pos[2]) else Vector2(item.w,item.h)
         var footprint := dimensions * cell_size - Vector2.ONE * 6
         var at:Vector2=grid_origin+Vector2(pos[0],pos[1])*cell_size if int(pos[0])>=0 else CENTRES[item.id]-footprint*.5
+        if event_id=="dog_gift" and int(pos[0])>=0:at+=Vector2(3,3)
         var piece:Button=pieces[item.id]
         var leaf:Control=piece.get_meta("packing_leaf")
         if piece.has_meta("packing_motion"):
@@ -2185,9 +2194,9 @@ func _sync_packing() -> void:
         finish_button.visible=frame_in
         finish_button.disabled=not frame_in
         finish_button.text=_tr("试晃一下","Test the packing")
-        pack_hint.text=_tr("装好礼物，别让相框磕着。","Pack the gifts. Keep the glass safe.")
+        pack_hint.text=_tr("把空隙填满，别让相框磕着。","Fill the gaps and protect the glass.")
         if frame_in:
-            pack_hint.text=_tr("相框稳了吗？","Is the frame secure?") if packed==step.items.size() else _tr("先晃晃看，哪里没垫稳？","Give it a shake. What’s loose?")
+            pack_hint.text=_tr("相框稳了吗？","Is the frame secure?") if packed==step.items.size() else _tr("把空隙填满，试试哪里还会动。","Fill the gaps. Give the box a shake.")
         pack_hint.add_theme_font_size_override("font_size",20 if controller.host.preferences.values.language=="en" else 23)
     elif not finish_button.disabled:_packed_mark(pack_hint)
     if finish_button.visible:UI.fit_action(finish_button,23)
@@ -2250,12 +2259,17 @@ func _shake_gift_box() -> bool:
             notice.text=_tr("相框在滑。","The frame slides.") if gift_trials[issue]==1 else _tr("相框在滑，用球抵住。","The frame slides. Brace it with the ball.")
         "roll":
             notice.text=_tr("球会滚。","The ball rolls.") if gift_trials[issue]==1 else _tr("球会滚，用绳结挡住。","The ball rolls. Wedge it with the rope.")
+        "pad":
+            notice.text=_tr("球撞着硬边了。","The ball hits a hard edge.") if gift_trials[issue]==1 else _tr("把软垫挪到球边上。","Slide the cushion up to the ball.")
+        "gap":
+            notice.text=_tr("绳结和垫子之间漏了个口。","There’s a gap between the rope and cushion.") if gift_trials[issue]==1 else _tr("让软垫挨着绳结，围住球。","Nestle the ball where the cushion meets the rope.")
         "pivot":
             notice.text=_tr("相框还在转，贴紧箱壁。","The frame turns. Rest it against the box.")
         _:
             return false
     _packing_note()
-    var piece:Button=pieces["toy" if issue=="roll" else "frame"]
+    var moving_id:="pad" if issue in ["gap","pad"] else ("toy" if issue=="roll" else "frame")
+    var piece:Button=pieces[moving_id]
     if piece.has_meta("packing_motion"):
         var previous:Tween = piece.get_meta("packing_motion")
         if previous.is_running():previous.kill()
@@ -2270,7 +2284,8 @@ func _shake_gift_box() -> bool:
         motion.tween_property(piece, "rotation", -.013, .10)
         motion.tween_property(piece, "rotation", 0.0, .14)
     else:
-        var drift:=_gift_travel("toy" if issue=="roll" else "frame")
+        var drift:=_gift_travel(moving_id)
+        if moving_id=="pad" and drift.length()<4:drift=Vector2.DOWN*3
         if issue=="scrape":
             var bone:=Rect2(pieces.bone.get_meta("resting_position"),pieces.bone.size)
             var frame:=Rect2(home,piece.size)
@@ -2340,7 +2355,7 @@ func _preview_placement(cell: Vector2i) -> void:
                 occupied.append(State.packing_rect(item,placed))
     if selected.is_empty():return
     var previous:Array = answer.positions.get(selected_item,[-1,-1,false])
-    var attempt := [cell.x,cell.y,previous[2]]
+    var attempt := [cell.x,cell.y,bool(previous[2])!=turned_in_hand]
     var footprint := State.packing_rect(selected,attempt)
     var partner:=_swap_partner(selected,attempt)
     if not partner.is_empty():occupied.erase(footprint)
@@ -2379,6 +2394,8 @@ func _piece_art(piece: Control, id: String, dimensions: Vector2) -> void:
         knot.texture=preload("res://scripts/campaign/desk_props.gd").knot()
         knot.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         art=knot
+    elif id=="pad":
+        art=preload("res://scripts/campaign/gift_parcel.gd").soft_pad(piece,box)
     elif id=="treat":
         art=preload("res://scripts/campaign/gift_parcel.gd").dog_treat(piece,box,controller.host.preferences.values.language=="en")
     elif id=="frame":
@@ -2511,6 +2528,10 @@ func _select_piece(id: String) -> void:
     if locked or not drag_item.is_empty():return
     selected_item = id
     pointer_placement = not keyboard_packing
+    if event_id=="dog_gift" and pieces[id].size.x!=pieces[id].size.y:
+        var tip:=area.get_node("PackingHint") as Label
+        if tip.get_meta("rejected_piece","")!=id:
+            tip.text=_tr("拖着时滚动滚轮，也可以转向。","Scroll while holding an item to turn it.") if not keyboard_packing else _application_hint()
     if event_id=="portfolio" and finish_button.disabled:
         var hint:=area.get_node_or_null("PackingHint") as Label
         # Catching the same sheet on the rebound must not erase why it bounced.
@@ -2532,6 +2553,7 @@ func _piece_input(input: InputEvent, id: String) -> void:
         keyboard_packing = false
         _select_piece(id)
         drag_item = id
+        turned_in_hand=false
         drag_origin = input.position
         var held: Control = pieces[id]
         packing_drag_start = held.get_global_transform_with_canvas() * input.position
@@ -2556,6 +2578,9 @@ func _cancel_packing_drag() -> void:
     moving_piece = false
     pointer_placement = false
     if not is_instance_valid(piece):return
+    if turned_in_hand:
+        turned_in_hand=false
+        _sync_packing()
     piece.position = piece.get_meta("resting_position")
     piece.rotation = 0.0
     piece.z_index = 2
@@ -2648,12 +2673,29 @@ func _input(input: InputEvent) -> void:
                 return
     if drag_item.is_empty():return
     var piece: Control = pieces[drag_item]
+    if event_id=="dog_gift" and ((input is InputEventKey and input.pressed and not input.echo and input.keycode==KEY_R) or (input is InputEventMouseButton and input.pressed and input.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN])):
+        get_viewport().set_input_as_handled()
+        if piece.size.x==piece.size.y:return
+        var grip:=piece.position+drag_origin
+        var leaf:Control=piece.get_meta("packing_leaf")
+        var was_turned:=leaf.rotation>0.1
+        drag_origin=Vector2(drag_origin.y,piece.size.x-drag_origin.x) if was_turned else Vector2(piece.size.y-drag_origin.y,drag_origin.x)
+        piece.size=Vector2(piece.size.y,piece.size.x)
+        piece.pivot_offset=piece.size*.5
+        leaf.position=Vector2.ZERO if was_turned else Vector2(piece.size.x,0)
+        leaf.rotation=0.0 if was_turned else PI*.5
+        piece.position=grip-drag_origin
+        turned_in_hand=not turned_in_hand
+        moving_piece=true
+        sound.play("paper",-7.0)
+        _preview_placement(_drop_cell(piece.position))
+        return
     if input is InputEventMouseMotion:
         moving_piece = moving_piece or input.position.distance_to(packing_drag_start) > 5.0
         if moving_piece:
             piece.scale = Vector2.ONE
             piece.position = area.get_global_transform_with_canvas().affine_inverse() * input.position - drag_origin
-            _preview_placement(Vector2i(((piece.position-grid_origin)/cell_size).round()))
+            _preview_placement(_drop_cell(piece.position))
         get_viewport().set_input_as_handled()
     elif input is InputEventMouseButton and input.button_index == MOUSE_BUTTON_LEFT and not input.pressed:
         if input.canceled:
@@ -2668,18 +2710,27 @@ func _input(input: InputEvent) -> void:
             piece.position=local-drag_origin
             if Rect2(-68, 53, 438, 378).has_point(local):
                 var previous: Array = answer.positions.get(selected_item, [-1, -1, false])
-                _set_piece([-1, -1, previous[2]], true)
+                var orientation:=bool(previous[2])!=turned_in_hand
+                turned_in_hand=false
+                _set_piece([-1, -1, orientation], true)
             else:
-                _place_piece(Vector2i(((local - drag_origin - grid_origin) / cell_size).round()))
+                _place_piece(_drop_cell(piece.position))
             get_viewport().set_input_as_handled()
         else:
             # Let the GUI release mouse capture after a click. Otherwise the
             # next hover is sent to the selected paper instead of the box.
             piece.position = piece.get_meta("resting_position")
 
+func _drop_cell(at:Vector2)->Vector2i:
+    # Release and preview resolve the same centred footprint.
+    var margin:=Vector2(3,3) if event_id=="dog_gift" else Vector2.ZERO
+    return Vector2i(((at-grid_origin-margin)/cell_size).round())
+
 func _place_piece(cell: Vector2i) -> void:
     var previous: Array = answer.positions.get(selected_item, [-1, -1, false])
-    _set_piece([cell.x, cell.y, previous[2]])
+    var orientation:=bool(previous[2])!=turned_in_hand
+    turned_in_hand=false
+    _set_piece([cell.x,cell.y,orientation])
 
 func _set_piece(pos: Array, on_tray := false) -> void:
     if locked:return
@@ -2840,27 +2891,67 @@ func _strikes()->void:
     var pen
     if event_id=="old_quarrel":
         pen=Stroke.InkPen.new()
-        pen.lay_on_desk(area,english,controller.host.stage)
+        pen.lay_on_desk(area,english)
         finish_button.disabled=strikes.is_empty()
     var role:String=step.get("pull_sheet",AuthoredMail.COMMON_SHEET)
-    var paper:=AuthoredMail.place_reading_sheet(area,role,Rect2(10,-17,960,445),
+    var paper:=AuthoredMail.place_reading_sheet(area,role,Rect2(-19,-62,876,538),
         AuthoredMail.letter_tint(event_id),true)
     area.get_node("Authored_"+role).name="Manuscript"
-    var line_spacing:=minf(101.0,(paper.size.y-80)/float(step.sentences.size()))
     title_label.hide()
     var sentences:=_labels("sentences")
-    LetterInk.margin_art(area,paper,event_id,0)
+    var draft:=_labels("draft")
     var writer:String=LetterInk.AUTHORS[event_id]
-    var font:Font=LetterInk.Hand.font_for(writer,controller.host.preferences.values.language=="en")
-    var longest:=1.0
-    for sentence:String in sentences:
-        longest=maxf(longest,font.get_string_size(sentence,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x)
-    var print_size:=mini(23,floori(23.0*(paper.size.x-72.0)/longest))
-    for i:int in step.sentences.size():
-        var row:=Rect2(paper.position+Vector2(28,45+i*line_spacing),Vector2(paper.size.x-56,line_spacing-14))
+    var font:Font=LetterInk.Hand.font_for(writer,english)
+    var tint:=Color(str(LetterInk.Hand.profile(writer)[2]))
+    var text_width:=paper.size.x-76.0
+    var print_size:=25 if english else 24
+    # Line breaks follow the ink width. A revisable phrase always keeps its own
+    # row and index, even when the surrounding prose wraps in another language.
+    var rows:Array[String]=[]
+    for phrase:String in draft:
+        if phrase in sentences:
+            while print_size>18 and font.get_string_size(phrase,HORIZONTAL_ALIGNMENT_LEFT,-1,print_size).x>text_width:
+                print_size-=1
+    for phrase:String in draft:
+        var line:=""
+        # Keep Chinese clauses together, including the question mark.
+        if not english and phrase.length()>1 and font.get_string_size(phrase,HORIZONTAL_ALIGNMENT_LEFT,-1,print_size).x>text_width:
+            var cut:=phrase.find("，")
+            if cut>0 and phrase.ends_with("。"):cut=phrase.rfind("，")
+            if cut>0:
+                rows.append(phrase.left(cut+1))
+                rows.append(phrase.substr(cut+1))
+                continue
+        for word:String in phrase.split(" " if english else "",false):
+            var next:=line+(" " if english and not line.is_empty() else "")+word
+            if not line.is_empty() and font.get_string_size(next,HORIZONTAL_ALIGNMENT_LEFT,-1,print_size).x>text_width:
+                rows.append(line)
+                line=word
+            else:line=next
+        rows.append(line)
+    var line_spacing:float=(paper.size.y-59.0)/rows.size()
+    for n in rows.size():
+        var words:=rows[n]
+        var i:=sentences.find(words)
+        var row:=Rect2(paper.position+Vector2(36,27+n*line_spacing),Vector2(text_width,line_spacing))
+        if i<0:
+            var ink:=Label.new()
+            ink.name="QuarrelText"+str(n)
+            ink.text=words
+            ink.mouse_filter=MOUSE_FILTER_IGNORE
+            ink.add_theme_font_override("font",font)
+            ink.add_theme_font_size_override("font_size",print_size)
+            ink.add_theme_color_override("font_color",tint)
+            ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+            if n==rows.size()-1:ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+            UI.place(ink,area,row)
+            continue
+        row.size.x=ceilf(font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,print_size).x)+36
+        row.position.x-=18
         var button:=preload("res://scripts/campaign/manuscript_stroke.gd").new()
         MailDesk.bare(button)
-        button.text=str(sentences[i])
+        button.set_meta("owns_interaction_feedback",true)
+        button.text=words
         button.marked=i in strikes
         button.name="Sentence_"+str(i)
         button.accessibility_name=button.text
@@ -2890,7 +2981,7 @@ func _strikes()->void:
             else:answer.strikes=previous
             button.queue_redraw())
 
-    finish_button.text=_tr("就用这一稿","Keep this draft")
+    finish_button.text=_tr("放回信封","Put back")
 
 func _recipient_label(data:Dictionary,index:int)->String:
     var names:Array=data.get("recipients_en",data.recipients) if controller.host.preferences.values.language=="en" else data.recipients

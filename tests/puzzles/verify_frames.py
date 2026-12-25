@@ -21,7 +21,7 @@ def shape(path):
 def verify(directory, primary):
     count = 0
     other = "en" if primary == "zh" else "zh"
-    for case in ("A2", "H1", "R1"):
+    for case in ("A2", "H1"):
         for w,h in ((1920,1080),(1600,900),(1366,768),(960,540)):
             for suffix in ("", "-" + other):
                 path = directory / f"{primary}-{case}-width-{w}{suffix}.png"

@@ -3,6 +3,8 @@ render_mode unshaded;
 
 // Select the authored pigments, never a rectangle over the painting.
 uniform bool postal_windows = false;
+uniform bool sorting_window = false;
+uniform bool harbor_window = false;
 uniform bool loft_windows = false;
 uniform vec4 bulb_a;
 uniform vec4 bulb_b;
@@ -79,6 +81,23 @@ void fragment() {
     float pool = max(ellipse(UV,bulb_a,5.5),ellipse(UV,bulb_b,5.5));
     // Distant light lifts toward the horizon, including on the blank loft sky.
     float height = loft_windows ? smoothstep(.03,.22,UV.y) : smoothstep(.15,.58,UV.y);
+    if (harbor_window) {
+        // Follow the inside curves of the curtains in the shop painting.
+        // Stop the cast at the brim of the hat in front of the left jamb.
+        float y = clamp((UV.y-.092)/.45,0.0,1.0);
+        float west = max(.326,.363-.047*pow(y,1.45));
+        float east = min(.596,.563+.043*pow(y,1.33));
+        west += .052*smoothstep(.455,.514,UV.y);
+        float edge = min(min(UV.x-west,east-UV.x),min(UV.y-.092,.542-UV.y));
+        glass = smoothstep(-.004,.009,edge);
+    }
+    if (sorting_window) {
+        // The counter is a separate painting. Its sea view is framed by
+        // two green mullions and a sill, so the panorama UVs do not apply.
+        vec2 jamb = smoothstep(vec2(.352,.762),vec2(.355,.765),UV.xx);
+        glass = (jamb.x-jamb.y)*(1.0-smoothstep(.096,.100,UV.y));
+        height = smoothstep(.015,.11,UV.y);
+    }
     vec3 sky = mix(sky_tint.rgb,room_tint.rgb,height*.26);
     vec3 lit = ink * mix(room_tint.rgb,sky,glass);
     // Reuse the star's painted silhouette. Its saturated yellow pigment
