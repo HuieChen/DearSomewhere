@@ -701,7 +701,9 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             mail_ids.append(str(item.id))
     if not active_id.is_empty() and active_id not in campaign.State.PERSONAL_LETTERS:
         var facts:Array=campaign._observed_facts(active_id,host.preferences.values.language=="en")
-        if not facts.is_empty():
+        # Some addresses are already the task itself. Keep the full record
+        # in the journal without printing the same line twice here.
+        if not facts.is_empty() and rows[0]!=str(facts.back()) and not rows[0].begins_with(str(facts.back())+" · "):
             rows.append(str(facts.back()))
             mail_ids.append("")
     # The suitcase is optional. A direction for it can point the opposite

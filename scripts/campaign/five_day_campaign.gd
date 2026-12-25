@@ -83,17 +83,17 @@ const ROUND_LEADS := {
         "社区中心的值班台旁边，南星一听见纸袋响就抬头。","Star South’s by the community centre desk."],
     "mayor:1": ["哪儿有「社区值班」的柜台？","Where is the community duty desk?",
         "值班台在社区中心。","The duty desk is at the community center."],
-    "offer:1": ["谁认得右下角那支笔？","Who might recognise the pen in the corner?",
+    "offer:1": ["这张广告单是给谁的？","Who’s this flyer for?",
         "拿红纸去餐车，问问咸鱼。","Show the red flyer to Xianyu at the food truck."],
     "returned_mayor:1": ["这枚爪印，昨天在哪儿签过？","Where did I see this paw print yesterday?",
         "就在社区中心，昨天签收的地方。","At the community centre duty desk."],
     "cat_letter:1": ["海阶居民楼，豆包家收。","Doubao’s family, Sea Steps.",
         "去海阶居民楼找闹闹。","Find Naonao at the Sea Steps flats."],
-    "food_application:1": ["菜单只剩一角。谁认得它？","Who would recognise this scrap of menu?",
+    "food_application:1": ["谁认得这张菜单？","Who would recognise this scrap of menu?",
         "带着菜单去集市。","Take the menu to the market."],
-    "war_letter:2": ["把信交给棋摊的 Arthur。","Take the letter to Arthur at the chess stall.",
-        "树下的棋摊。","The chess stall under the tree."],
-    "blank:1": ["环镇线","Town Loop","去公交站。","Go to the bus stop."],
+    # These two stops are already on the folded slip. No second destination to reveal.
+    "war_letter:2": ["把信交给棋摊的 Arthur。","Take the letter to Arthur at the chess stall."],
+    "blank:1": ["环镇线 · 公交站","Town Loop · Bus stop"],
     "anonymous:1": [SORTING_NOTES[0][0],SORTING_NOTES[0][1],
         "望远镜，栏杆……去观景台。","Binoculars and a railing. Try the lookout."],
     "anonymous:2": [SORTING_NOTES[1][0],SORTING_NOTES[1][1],
@@ -2275,7 +2275,7 @@ const WITNESS_NOTES := {
 }
 const OPEN_LEADS := {
     "offer:1":"Maya", "returned_mayor:1":"咸鱼", "food_application:1":"咸鱼",
-    "cici_forward:2":"咸鱼", "old_quarrel:1":"Maya", "rae:1":"Maya"
+    "old_quarrel:1":"Maya", "rae:1":"Maya"
 }
 
 # A later detail (e.g. ducks drawn in Maya's shop) must not displace
@@ -2310,22 +2310,43 @@ func _witness_task(token:String,work:Dictionary,brief:bool)->String:
 func _card_plan_heard()->bool:
     return journey.state.events.music_home.choices.get("0",{}).get("heard",false)
 
+# A voluntary second look after arrival. The folded slip should not
+# signal a correct guess just because Anne walks past the right door.
+const AT_THE_STOP := {
+    "mayor:1":["把公函给值班的人看看。","Show the letter to whoever’s on duty."],
+    "returned_mayor:1":["问问值班的人还记不记得这枚爪印。","Ask at the desk about the paw print."],
+    "offer:1":["拿广告单问问这里的人。","Show the flyer to someone here."],
+    "food_application:1":["摊边还有谁在等吃的？","Who else is waiting for food at the stall?"],
+    "cici_forward:2":["问问值班的人认不认识这个名字。","Ask at the desk about the name under the label."],
+    "anonymous:1":["把信拿给栏杆边的人看看。","Show the letter to someone by the railing."],
+    "anonymous:2":["在取餐口问问那份预留餐。","Ask at the window about the meal set aside."],
+    "old_quarrel:1":["拿着旧信，问问谁还记得那场演出。","Show the old letter and ask about the concert."],
+    "visible:1":["报名表上填的是哪个项目？","Which programme is on the form?"],
+    "solmere:1":["先把信给值班的人看看。","Show the letter to the person on duty first."],
+    "rae:1":["拿节目单问问，谁去听了那一场？","Show the programme and ask who went."],
+}
+
 # An optional next stop, never filed as something Anne has witnessed.
 func route_suggestion()->String:
     var token:String=journey.token()
-    if not ROUND_LEADS.has(token) or not _morning_seen() or not has_mail_to_present() or _awaiting_pickup():return ""
+    var leads:Array=ROUND_LEADS.get(token,[])
+    if leads.size()<4 or not _morning_seen() or not has_mail_to_present() or _awaiting_pickup():return ""
+    if token=="cat_letter:1" and at("residential"):return ""
     var work:Dictionary=journey.work(journey.current_id())
     var heard:=_heard_referrals(token,work)
     var witness:=_route_witness(token,heard)
     if not witness.is_empty() and witness!=OPEN_LEADS.get(token,""):
         return "" # This account already locates the next stop.
+    if token=="offer:1" and at("food_truck"):return host._tr("把广告单给咸鱼看看。","Show Xianyu the flyer.")
+    if token in AT_THE_STOP and at(journey.current_step().place):
+        return AT_THE_STOP[token][int(host.preferences.values.language=="en")]
     if token=="music_home:2" and _card_plan_heard():return ""
     if token=="anonymous:3":
         if journey.current_step().place=="tarot_shop":
             if host.view=="tarot_shop":return host._tr("问问那块蓝布。","Ask about the blue cloth.")
             return host._tr("去塔罗店问问那块蓝布。","Ask about the blue cloth at the tarot shop.")
         if work.get("read_shop_note",false):return ""
-    return ROUND_LEADS[token][2+int(host.preferences.values.language=="en")]
+    return leads[2+int(host.preferences.values.language=="en")]
 
 func round_question()->String:
     var token:String=journey.token()
@@ -2455,7 +2476,7 @@ func map_letter_note()->String:
             var lead:=_relay_line(turns)
             return host._tr(lead.zh,lead.en)
     # The morning card belongs to a later handoff. Visit the lookout first.
-    if journey.token()=="music_home:0":return host._tr("沿海边的小路去观景台。","Follow the seaside path to the lookout.")
+    if journey.token()=="music_home:0":return host._tr("去观景台打听那张贺卡。","Ask about the card at the lookout.")
     # The next piece of mail may still be on the counter. Don't describe
     # its marks to someone who hasn't collected it.
     if _awaiting_pickup():
@@ -2482,6 +2503,8 @@ func map_letter_note()->String:
         "recipe:3":return host._tr("回餐车找咸鱼拿照片。","Get the photo from Xianyu at the food truck.")
         "radio:1","radio:2":return host._tr("回邮局柜台，查西区 B 架 17 号箱。","At the post office counter, check crate 17 on shelf B in the west section.")
         "radio:3":return host._tr("把收音机带给树下棋摊的 Arthur。","Take the radio to Arthur at the chess table.")
+        "dog_gift:2":
+            if not at("post_office"):return host._tr("回邮局帮南星装礼盒。","Pack Star South’s gift at the post office.")
         "dog_gift:4":return host._tr("回社区中心，把寄件号报给 cici。","Take the tracking number to the community centre so Cici can write it down for Star South.")
         "returned_mayor:3":
             if at("post_office") and host.post_office_room_index==1:
@@ -2521,7 +2544,7 @@ func map_letter_note()->String:
         return host._tr("回邮局 · %s","Post office · %s") % host._tr(str(current.title),str(current.title_en))
     match journey.token():
         "portfolio:0":return host._tr("去海阶居民楼找周晓六，问问她想把哪几页作品寄出去。","Find Saturday at the Sea Steps flats and ask which pages she wants to send.")
-        "xanni:0":return host._tr("今天的走访还剩唱片店。","The record shop is still on today’s round.")
+        "xanni:0":return host._tr("去唱片店打听外婆的事。","Ask about Grandma at the record shop.")
         "music_found:0":
             if at("chess_stall"):return host._tr("捡起棋摊旁地上那张对折的卡片。","Pick up the folded card on the ground by the chess table.")
             return host._tr("回邮局前，先去树下的棋摊。","Stop by the chess table under the tree before heading back.")
@@ -2529,7 +2552,10 @@ func map_letter_note()->String:
         "recipe:0":return host._tr("去餐车问问咸鱼。","Catch up with Xianyu at the food truck.")
         "tarot_damage:0":return host._tr("到塔罗店，当面看看包裹。","Stop by the tarot shop to check the parcel together.")
         "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("到书店找 Maya。","Call on Maya at the bookshop.")
-        "radio:0":return host._tr("树下棋摊也在今天的路线上。","The chess corner is on today’s round.")
+        "radio:0":
+            if journey.heard_mail_detail("radio"):
+                return host._tr("今天没听见收音机响。去棋摊问问 Arthur。","The radio’s quiet today. Ask Arthur at the chess table.")
+            return host._tr("去树下的棋摊找 Arthur。","Meet Arthur at the chess table.")
         "dog_gift:0":return host._tr("早班先去社区中心，看看南星。","Check on Star South at the community center.")
         "cover_letter:0":return host._tr("去居民楼看看周晓六的求职信。","Check on Saturday’s application at the residences.")
     return ""
@@ -3591,7 +3617,7 @@ func _short_task(full:String)->String:
             "music_found:1":
                 if journey.work("music_found").get("answer",{}).get("seen",[]).is_empty():
                     return host._tr("在柜台看贺卡","Check the card")
-    if token=="music_home:0":return host._tr("去观景台","Visit the lookout")
+    if token=="music_home:0":return host._tr("去观景台问贺卡","Lookout\nAsk about the card")
     if at("post_office") and theo_at_counter() and counter_conversation_pending():return host._tr("和 Theo 聊聊","Talk to Theo")
     if at("post_office") and counter_conversation_pending():return host._tr("和 Mossner 聊聊","Talk to Mossner")
     if token=="offer:0" and _awaiting_pickup():
@@ -3607,7 +3633,7 @@ func _short_task(full:String)->String:
         if at("post_office") and host.post_office_room_index==1:return host._tr("窗下分信格 · 写信","Write at the tray")
         return host._tr("邮局右间 · 分信格","Post office · Right room")
     if token=="food_application:2" and _needs_food_stash():
-        return host._tr("地上的红色薯条盒","Red fry carton on the ground") if at("chess_stall") else host._tr("跟 Siri 去棋摊","Follow Siri to the chess stall")
+        return host._tr("地上掉了什么？","What fell here?") if at("chess_stall") else host._tr("跟 Siri 去棋摊","Follow Siri to the chess stall")
     if token=="music_found:0":
         if at("chess_stall"):return host._tr("拾起地上的贺卡","Pick up the card")
         return host._tr("去树下的棋摊","Chess table\nUnder the tree")
@@ -3655,6 +3681,7 @@ func _short_task(full:String)->String:
     if token=="blank:1" and has_mail_to_present():return host._tr("环镇线 · 公交站","Town Loop · Bus stop")
     if token=="war_letter:2" and has_mail_to_present():return host._tr("棋摊找 Arthur","Arthur · Chess stall")
     if token in ROUND_LEADS and has_mail_to_present():
+        if token=="music_home:2" and _card_plan_heard() and at("chess_stall"):return full
         var note:=_witness_task(token,journey.work(journey.current_id()),true)
         if not note.is_empty():return note
         if token=="music_home:2" and _card_plan_heard():return host._tr("带贺卡去棋摊","Chess table\nBring the card")
@@ -3665,12 +3692,14 @@ func _short_task(full:String)->String:
     match token:
         # Only the small preview needs a two-line form. The expanded
         # checklist and the map retain the complete spoken words.
+        "xanni:0":return host._tr("去唱片店打听外婆的事","Record shop\nAsk about Grandma")
         "solmere:2":return host._tr("唱片店\n给 Xanni 看","Record shop\nShow Xanni")
         "solmere:3":return host._tr("书店\n给 Maya 看","Bookshop\nShow Maya")
         "solmere:4":return host._tr("餐车\n给咸鱼看","Food truck\nShow Xianyu")
         "solmere:5":return host._tr("棋摊\n给 Arthur 看","Chess table\nShow Arthur")
         "solmere:6":return host._tr("贴到邮局公开栏","Post office\nNoticeboard")
         "dog_gift:0":return host._tr("社区中心看南星","Community center\nSee Star South")
+        "dog_gift:2":return host._tr("回邮局帮南星装礼盒","Post office\nPack the gift")
         "dog_gift:4":return host._tr("社区中心\n给 cici 寄件号","Community center\nTracking ID")
         "cat_letter:5":return host._tr("告诉闹闹","Tell Naonao") if at("residential") else host._tr("海阶居民楼\n找闹闹","Sea Steps\nFind Naonao")
         "food_application:3":return host._tr("餐车\n交清单给咸鱼","Food truck\nList for Xianyu")
@@ -3690,7 +3719,9 @@ func _short_task(full:String)->String:
         "theo:4":return host._tr("跟 Theo 去唱片店","Record shop\nMeet Theo")
         "theo:5":return host._tr("唱片店\n找 Theo 聊聊","Record shop\nTalk to Theo")
         "radio:3":return host._tr("带收音机回棋摊","Chess table\nBring the radio")
-        "radio:0":return host._tr("去树下的棋摊","Visit the chess table")
+        "radio:0":
+            if journey.heard_mail_detail("radio"):return host._tr("去棋摊\n问问收音机","Chess table\nAsk about\nthe radio")
+            return host._tr("去棋摊找 Arthur","Chess table\nMeet Arthur")
         "portfolio:0","cover_letter:0":return host._tr("居民楼找周晓六","Sea Steps flats\nMeet Saturday")
         "tarot_damage:0":return host._tr("塔罗店验包裹","Tarot shop\nCheck the parcel")
         "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("书店找 Maya","Bookshop\nMeet Maya")
@@ -3777,6 +3808,11 @@ func _task_summary()->String:
         return host._tr("把信交给闹闹。","Give Naonao the letter.")
     if journey.token()=="mayor:1" and at(place) and journey.work(id).get("asked","")=="cici":
         return host._tr("再把公函递给 cici。","Show cici the letter again.")
+    if journey.token()=="mayor:4" and at("community_center"):
+        if journey.bone_given():return host._tr("请南星签收公函","Get the signature")
+        return host._tr("把骨头给南星","Give Star South the bone")
+    if journey.token()=="music_home:2" and at("chess_stall") and _card_plan_heard():
+        return host._tr("给小浣熊看贺卡","Show the raccoon the card")
     if has_mail_to_present():
         var note:=_witness_task(journey.token(),journey.work(id),false)
         if not note.is_empty():return note
@@ -3823,6 +3859,9 @@ func _task_summary()->String:
         return host._tr("拿起柜台上的放大镜。","Pick up the lens on the counter.")
     if at(place) and current.kind=="talk":
         match journey.token():
+            "radio:3":return host._tr("把收音机交给 Arthur","Give Arthur the radio")
+            "dog_gift:4":return host._tr("把寄件号报给 cici","Give cici the tracking ID")
+            "performance:0":return host._tr("问 Rae 拿录音","Ask Rae for the recording")
             "food_application:3":return host._tr("把清单交给咸鱼","Give Xianyu the list")
             "theo:3":return host._tr("把生日卡交给 Theo","Give Theo his card")
             "tarot_damage:2":return host._tr("和夏透明说说缺的牌","Ask Xia Touming about the missing card")
@@ -3835,7 +3874,7 @@ func _task_summary()->String:
                 return host._tr("把信给 %s 看" % reader,"Show %s the letter" % EN_SPEAKERS.get(reader,reader))
             "dog_gift:0":return host._tr("问 cici 南星怎么样了","Ask cici about Star South")
             "cover_letter:0":return host._tr("和晓六看求职信","Read Saturday’s draft together")
-        if journey.token() in ["cat_letter:5","cici_forward:2","radio:3","dog_gift:4","performance:0"]:
+        if journey.token() in ["cat_letter:5","cici_forward:2"]:
             return map_letter_note()
         return _satchel_action(current)
     var lead:=map_letter_note()

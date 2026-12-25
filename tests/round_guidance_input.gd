@@ -75,6 +75,87 @@ func check_pointer(recipient:Control,point:Vector2)->void:
     await process_frame
     verify(root.gui_get_hovered_control()==recipient,"pointer reaches "+str(recipient.name)+" at "+str(point))
 
+func check_local_hints()->void:
+    var c=host.campaign
+    var locale:String=host.preferences.values.language
+    for token:String in c.AT_THE_STOP:
+        setup_step(token.get_slice(":",0),int(token.get_slice(":",1)))
+        var place:String=c.journey.current_step().place
+        var before:String=c._short_task(c._task_summary())
+        var next_stop:String=c.ROUND_LEADS[token][2+int(locale=="en")]
+        var state:Dictionary=c.journey.state.duplicate(true)
+        host.core.state.location=place
+        host._world(place)
+        await wait_ready()
+        var here:String=c.route_suggestion()
+        verify(c.at(place) and here!=next_stop and not here.is_empty(),"arrival changes only the optional lead "+token)
+        verify(c.TaskSlip._row_text(here,locale).size()==1,"local answer stays on the same ruling "+token)
+        verify(before==c._short_task(c._task_summary()),"walking past a door does not give the game away "+token)
+        if token=="old_quarrel:1":
+            if await click("OpenTasks"):
+                await settle(.32)
+                if await click("AskForDirection"):
+                    await settle(.34)
+                    verify(node("PendingTask1").text==here,"the chess stall clue stays local")
+                    await shot("at-the-board")
+                await key(KEY_ESCAPE)
+        verify(state==c.journey.state,"arrival gives no question, delivery or evidence credit "+token)
+
+func check_flyer()->void:
+    setup_step("offer",1)
+    var c=host.campaign
+    var cook:String=host._tr("咸鱼","Xianyu")
+    var truck:String=host._tr("餐车","food truck")
+    verify(truck in c.route_suggestion(),"a newcomer can still ask at the truck")
+    for stop:String in ["food_truck","residential"]:
+        host.core.state.location=stop
+        host._world(stop)
+        await wait_ready()
+        var before:Dictionary=c.journey.state.duplicate(true)
+        if not await click("OpenTasks"):return
+        await settle(.35)
+        if not await click("AskForDirection"):return
+        await settle(.33)
+        var hint:Label=node("PendingTask1")
+        if verify(hint!=null,"local flyer clue at "+stop):
+            verify(c.at(stop) and hint.text==c.route_suggestion() and truck not in hint.text,"no detour "+stop)
+            verify((cook in hint.text)==(stop=="food_truck") and host._tr("晓六","Saturday") not in hint.text,"no answer on paper "+stop)
+        await shot("flyer-"+stop)
+        await key(KEY_ESCAPE)
+        verify(before==c.journey.state,"asking does not deliver the flyer "+stop)
+    setup_step("cat_letter",1)
+    verify(c.route_suggestion().is_empty() and host._tr("闹闹","Naonao") in c._task_summary(),"only one local handoff to Naonao")
+
+func check_handoffs()->void:
+    var c=host.campaign
+    var j=c.journey
+    for item:Array in [
+        ["mayor",4,"community_center","骨头","bone"],
+        ["radio",3,"chess_stall","交给","Give"],
+        ["dog_gift",4,"community_center","寄件号","tracking ID"],
+        ["music_home",2,"chess_stall","贺卡","card"],
+        ["performance",0,"lookout","录音","recording"]]:
+        setup_step(item[0],item[1])
+        if item[0]=="music_home":j.state.events.music_home.choices["0"]={"heard":true}
+        var destination:String=c.map_letter_note()
+        host.core.state.location=item[2]
+        host._world(item[2])
+        await wait_ready()
+        var tag:String="handoff-"+item[0]
+        await check_slip(tag,item[3],item[4])
+        var local:String=c._task_summary()
+        verify(local!=destination and c._short_task(local)==local,"on arrival, no trip back to the same stop "+tag)
+        if item[0]=="mayor":
+            j.state.flags.mayor_bone_given=true
+            var resume:String=c._task_summary()
+            verify(host._tr("签收","signature") in resume and host._tr("骨头","bone") not in resume,"after a bone only the signature is pending")
+    setup_step("dog_gift",2)
+    host.core.state.location="community_center"
+    host._world("community_center")
+    await wait_ready()
+    await check_slip("gift-next","装礼盒","Pack")
+    verify(host._tr("邮局","post office") in c._task_summary(),"gift has an action and a destination")
+
 func check_theo_return()->void:
     # Stage the interruption at the shop. Commit the photograph through
     # the normal save path, then come back to the street with that save.
@@ -166,6 +247,9 @@ func run()->void:
     await check_slip("uncollected","取下一封信","next letter")
     verify(host._tr("右下角","bottom right") not in host.campaign.map_letter_note(),"no coordinates for an uncollected flyer")
     await cross_fountain()
+    await check_local_hints()
+    await check_flyer()
+    await check_handoffs()
     await check_theo_return()
     setup_step("food_application",2)
     host.core.state.location="chess_stall"
@@ -173,6 +257,8 @@ func run()->void:
     await wait_ready()
     verify(is_instance_valid(node("StashAtTree")),"physical carton is available")
     await check_slip("chess","薯条盒","carton")
+    var glance:String=host.campaign._short_task(host.campaign._task_summary())
+    verify(host._tr("地上","fell") in glance and host._tr("薯条盒","carton") not in glance,"point to the ground, keep the object for the expanded slip")
     for index in 3:
         setup_step("maya_fracture" if index==0 else "maya_truth",index)
         host._shop_room("bookstore")

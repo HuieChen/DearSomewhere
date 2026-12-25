@@ -8,8 +8,6 @@ func checkpoint(token:String,heard:Array=[])->void:
     setup_step(id,int(index))
     var c=host.campaign
     var record:Dictionary=c.journey.state.events[id]
-    if token=="cici_forward:2":
-        record.choices["1"]={"entry":2,"boundary":3,"door":2,"peeled":true}
     var field:="heard_directions" if token in c.NEW_ANONYMOUS_WITNESSES else "heard_referrals"
     record.work[index]={field:heard}
 
@@ -93,6 +91,38 @@ func offer_detour()->void:
         verify(c.route_suggestion().is_empty() and c.map_letter_notes().size()==2,"both accounts survive, no circular hint")
     await settle(.36)
     await shot("address")
+
+func confirmed_places()->void:
+    var c=host.campaign
+    checkpoint("xanni:0")
+    var why:String=host._tr("外婆","Grandma")
+    verify(why in c.map_letter_note() and why in check_ink("visit Xanni"),"remember why Anne is going to the record shop")
+    checkpoint("radio:0")
+    var radio:String=host._tr("收音机","radio")
+    verify(radio not in c.map_letter_note() and radio not in check_ink("before the soup run"),"no unheard radio story")
+    c.journey.state.heard_town_news={"mail/radio":true}
+    verify(radio in c.map_letter_note() and radio in check_ink("after the soup run"),"recall the quiet chess table only after hearing Xianyu")
+    await settle(.34)
+    await shot("radio-story")
+    checkpoint("cici_forward:2",["咸鱼"])
+    verify(host._tr("社区中心","community centre") in c._task_summary() and c.route_suggestion().is_empty(),"the lunch run already places cici at the desk")
+    checkpoint("cat_letter:1")
+    var j=c.journey
+    j.state.events.cat_letter.choices["0"]={"seen":[0]}
+    j.state.evidence.attic_key="阁楼钥匙"
+    var address:String=c._task_summary()
+    var before:Dictionary=j.state.duplicate(true)
+    check_ink("Doubao")
+    if not await click("OpenTasks"):return
+    await settle(.38)
+    var copies:=0
+    for line:Label in node("TaskSlip").find_children("*","Label",true,false):
+        if line.text==address:copies+=1
+    verify(copies==1 and address in c._observed_facts("cat_letter",host.preferences.values.language=="en"),"one address here, original evidence in the journal")
+    verify(node("AskForDirection")!=null and node("AskForSuitcase")!=null and node("NextTaskPage")==null,"one page holds both optional hints")
+    await shot("doubao")
+    await key(KEY_ESCAPE)
+    verify(before==j.state,"deduplication leaves the evidence unchanged")
 
 func wednesday()->void:
     var c=host.campaign
@@ -208,6 +238,7 @@ func run()->void:
     counter_sweep()
     witness_cases()
     await offer_detour()
+    await confirmed_places()
     await wednesday()
     await remembered_card()
     checkpoint("xanni:1")
