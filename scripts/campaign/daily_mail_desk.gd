@@ -345,7 +345,7 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null,working:=fa
         await lift.finished
         lifting=false
         if not is_inside_tree() or controller.host.modal!=self:return
-        controller.pick_desk_letter(id)
+        await controller.pick_desk_letter(id)
         # A rejected write leaves this very same desk on screen. Restore its
         # original slot immediately so repeated attempts cannot drift upwards.
         if is_inside_tree() and controller.host.modal==self and is_instance_valid(btn):

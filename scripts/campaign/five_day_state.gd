@@ -1135,12 +1135,13 @@ class LetterWrite:
     var location:Dictionary
     var event_id:String
     var step_key:String
+    var place:="post_office"
     var error:=""
     var saved:=false
     var finished:=false
 
     func write(script:Script)->void:
-        if operation in ["arrival","table"]:
+        if operation in ["arrival","table","stash"]:
             error=script._store_checked(slot,snapshot,recovered)
             saved=error.is_empty()
             return
@@ -1151,8 +1152,10 @@ class LetterWrite:
         match operation:
             "draft":
                 saved=copy.remember("somewhere","answer",message)
-            "unfold","handoff","seal","flyer":
-                error=copy.submit(step_key,message,"post_office",location)
+            "pickup":
+                saved=copy.collect_mail(event_id,message.batch,location)
+            "unfold","handoff","seal","flyer","conversation":
+                error=copy.submit(step_key,message,place,location)
                 saved=error.is_empty()
             "send":
                 error=copy.submit("somewhere:0",message,"post_office")
@@ -1184,7 +1187,7 @@ func _finish_letter(job:LetterWrite)->void:
     if not job.saved:return
     recovered_backup=false
     match job.operation:
-        "table":
+        "table","stash":
             # A forced close can join this job before its coroutine resumes.
             # Only advance this draft, never replace unrelated live progress.
             var progress:Dictionary=state.events[job.event_id]
@@ -1193,9 +1196,12 @@ func _finish_letter(job:LetterWrite)->void:
         "draft":
             if token()=="somewhere:0":
                 state.events.somewhere.work=job.snapshot.events.somewhere.work
-        "unfold","handoff","seal","flyer":
+        "unfold","handoff","seal","flyer","conversation","pickup":
             var key:="step:"+job.step_key
-            var earned:bool=not key in state.get("task_marks",{}).get(str(int(state.day)),[])
+            if job.operation=="pickup" and job.step_key!="grandmother:1":
+                key="pickup:"+job.event_id
+            var day:=str(int(state.day))
+            var earned:bool=key in job.snapshot.get("task_marks",{}).get(day,[]) and not key in state.get("task_marks",{}).get(day,[])
             state=job.snapshot
             if earned:task_marked.emit(key)
         "send":
@@ -1217,12 +1223,15 @@ func _begin_snapshot(operation:String,id:String="",answer:Dictionary={})->Letter
     job.slot=path
     job.snapshot=state.duplicate(true)
     job.recovered=recovered_backup
-    if operation=="table":
+    if operation in ["table","stash"]:
         job.event_id=id
         var progress:Dictionary=job.snapshot.events[id]
         job.step_key=str(int(progress.step))
         if not progress.work.has(job.step_key):progress.work[job.step_key]={}
-        progress.work[job.step_key].answer=answer.duplicate(true)
+        if operation=="stash":
+            progress.work[job.step_key].merge(answer.duplicate(true),true)
+        else:
+            progress.work[job.step_key].answer=answer.duplicate(true)
     _letter_write=job
     job.task=WorkerThreadPool.add_task(job.write.bind(get_script()),true,"Journey "+operation)
     return job
@@ -1237,27 +1246,50 @@ func remember_table(tree:SceneTree,id:String,expected:String,answer:Dictionary,e
     elif not available(id) or state.events[id].done:return false
     return await finish_arrival(tree,_begin_snapshot("table",id,answer))
 
+# The board may be a few gestures ahead of the verified slot. Keep its
+# entire layout + undo history together and never let a late move clear a win.
+func remember_stash(tree:SceneTree,fields:Dictionary)->bool:
+    while _letter_write!=null:
+        await tree.process_frame
+    if token()!="food_application:2" or work("food_application").get("stash_recovered",false):return false
+    return await finish_arrival(tree,_begin_snapshot("stash","food_application",fields))
+
+func file_pickup(tree:SceneTree,id:String,batch:Array,location:Dictionary)->bool:
+    while _letter_write!=null:
+        await tree.process_frame
+    var job:=LetterWrite.new()
+    job.operation="pickup"
+    job.event_id=id
+    job.step_key=token(id)
+    job.message={"batch":batch.duplicate()}
+    return await _file_step(tree,job,location)
+
 # The handoff, flyer, unfolding and resealing each commit with the location.
 # Use the normal validation and backup path on a detached journey.
 const COUNTER_WRITES:={"grandmother:0":"handoff","grandmother:2":"unfold",
     "offer:0":"flyer","old_quarrel:6":"seal"}
 
-func file_counter(tree:SceneTree,expected:String,answer:Dictionary,location:Dictionary)->String:
+func file_step(tree:SceneTree,expected:String,answer:Dictionary,location:Dictionary,place:String)->String:
     while _letter_write!=null:
         await tree.process_frame
-    if not COUNTER_WRITES.has(expected) or token()!=expected:return "这一步已经变化，请重新查看。"
+    if token()!=expected or (not COUNTER_WRITES.has(expected) and current_step().get("kind")!="talk"):
+        return "这一步已经变化，请重新查看。"
     var job:=LetterWrite.new()
+    job.message=answer.duplicate(true)
+    job.step_key=expected
+    job.operation=COUNTER_WRITES.get(expected,"conversation")
+    job.place=place
+    if await _file_step(tree,job,location):return ""
+    return job.error if not job.error.is_empty() else "暂时无法写入旅程记录。"
+
+func _file_step(tree:SceneTree,job:LetterWrite,location:Dictionary)->bool:
     job.slot=path
     job.snapshot=state.duplicate(true)
-    job.message=answer.duplicate(true)
     job.location=location.duplicate(true)
     job.recovered=recovered_backup
-    job.step_key=expected
-    job.operation=COUNTER_WRITES[expected]
     _letter_write=job
-    job.task=WorkerThreadPool.add_task(job.write.bind(get_script()),true,"Counter "+expected)
-    if await finish_arrival(tree,job):return ""
-    return job.error if not job.error.is_empty() else "暂时无法写入旅程记录。"
+    job.task=WorkerThreadPool.add_task(job.write.bind(get_script()),true,"Journey "+job.operation)
+    return await finish_arrival(tree,job)
 
 func finish_arrival(tree:SceneTree,job:LetterWrite)->bool:
     while not job.finished and not WorkerThreadPool.is_task_completed(job.task):

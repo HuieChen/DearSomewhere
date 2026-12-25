@@ -257,11 +257,22 @@ func pick_desk_letter(id:String)->void:
     var batch:Array=DailyDesk.BATCHES[int(journey.state.day)-1]
     var personal_pickup:bool=id=="grandmother" and journey.token(id)=="grandmother:1"
     var location:=_location_snapshot() if personal_pickup else {}
-    if not journey.collect_mail(id,batch,location):
+    var desk:Control=host.modal
+    if not is_instance_valid(desk):return
+    var mode:=desk.process_mode
+    desk.process_mode=Node.PROCESS_MODE_DISABLED
+    host.busy=true
+    var picked:bool=await journey.file_pickup(get_tree(),id,batch,location)
+    if not is_inside_tree():return
+    host.busy=false
+    if is_instance_valid(desk):desk.process_mode=mode
+    if not picked:
+        host._window_close_deferred=false
         var retry:String=host._tr("没能保存。信件还在桌上，请重新拿取。","Couldn’t save. Your mail is still on the desk. Pick it up again.")
         host._show_save_problem(retry,journey.last_error)
         return
     host._clear_save_problem()
+    if host._window_close_deferred:host._close_window_after_save.call_deferred()
     host.sound.play("paper")
     if personal_pickup:
         # The committed step refreshes the counter once the letter is out.
@@ -2914,8 +2925,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                     answer["heard_letter_office"]=true
                 if asked_mossner:answer["asked_mossner"]=true
                 if not new_details.is_empty():answer["heard_mail"]=new_details
-                if first_handoff:
-                    error=await complete_counter(dialogue,expected,answer)
+                if first_handoff or current.get("kind")=="talk":
+                    error=await complete_filed_step(dialogue,expected,answer,str(current.get("place","post_office")))
                 else:
                     error=complete(expected,answer,str(current.place))
                 if error.is_empty():return
@@ -3012,12 +3023,12 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
     _after_committed_step(expected,true)
     return ""
 
-func complete_counter(sheet:Control,expected:String,answer:Dictionary)->String:
-    if not at("post_office"):return "请回到这封信所对应的地点。"
+func complete_filed_step(sheet:Control,expected:String,answer:Dictionary,place:="post_office")->String:
+    if not at(place):return "请回到这封信所对应的地点。"
     var mode:=sheet.process_mode
     sheet.process_mode=Node.PROCESS_MODE_DISABLED
     host.busy=true
-    var error:String=await journey.file_counter(get_tree(),expected,answer,_location_snapshot())
+    var error:String=await journey.file_step(get_tree(),expected,answer,_location_snapshot(),place)
     if not is_inside_tree():return "这一步已经变化，请重新查看。"
     host.busy=false
     if is_instance_valid(sheet):sheet.process_mode=mode
@@ -4015,7 +4026,7 @@ func localized_error(message:String)->String:
 func open_attic()->void:
     if host.busy:return
     if host.view!="post_office_room" or not journey.state.evidence.has("attic_key"):return
-    host._change_scene(_build_loft)
+    host._change_scene(_build_loft.bind(false),false,"","",true)
 
 func go_downstairs()->void:
     if host.busy or host.view!="postal_loft":return
@@ -4028,7 +4039,7 @@ func return_from_loft(open_unsigned:bool=false)->void:
     if not is_inside_tree():return
     if persist() and open_unsigned:open_current(true)
 
-func _build_loft()->void:
+func _build_loft(save_here:=true)->void:
     host._new_stage("postal_loft")
     # Reading tonight's pages gives tomorrow's envelopes a head start.
     # An immediate bedtime still uses the regular scene handoff.
@@ -4040,7 +4051,7 @@ func _build_loft()->void:
     UI.place(loft,host.stage,Rect2(0,0,1600,900));loft.configure(self)
     host._hud("postal_loft",false)
     host.sound.set_location("post_office",int(host.core.state.minute),true)
-    persist()
+    if save_here:persist()
 
 func _sleep()->void:
     if host.busy or host.view!="postal_loft" or is_instance_valid(host.modal) or not journey.can_sleep():return

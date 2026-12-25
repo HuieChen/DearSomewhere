@@ -25,7 +25,9 @@ func click(id:String)->bool:
     var page:Dictionary=pages[index]
     var speaker:=node("Speaker") as Label
     var spoken:=node("SpokenLine") as RichTextLabel
-    verify(speaker.text==page.speaker and spoken.get_parsed_text().strip_edges()==str(page.text).strip_edges(),"original speaker and ink on page %d"%index)
+    # The authored cast ID is localised, the on-screen name is always Siri.
+    var displayed:String="Siri" if page.speaker in ["小浣熊","Raccoon"] else page.speaker
+    verify(speaker.text==displayed and spoken.get_parsed_text().strip_edges()==str(page.text).strip_edges(),"original speaker and ink on page %d"%index)
     verify(not journey.heard_mail_detail("music_home") and not journey.state.evidence.has("arthur_thursday"),"no note before the exchange ends")
     print("STASH_DIALOGUE ",language," optional=",asked," page=",index," ",speaker.text," ",spoken.get_parsed_text())
     if speaker.text in ["海鸥","Gull"]:await shot("gull")
@@ -201,7 +203,45 @@ func play_stash()->void:
     await quick_key(KEY_Z,true)
     await quick_key(KEY_Z,true)
     verify(board.positions==board.START and board.undo.disabled,"rapid undo matches rapid keys")
+    if not await check_overlapping_moves(board):return
+    if not await open_stash_carton():return
+    board=node("StashBoard")
+    verify(board.positions[6]==8 and board.history.size()==2,"reloaded both gestures from the deferred close")
+    await quick_key(KEY_Z,true)
+    await quick_key(KEY_Z,true)
+    verify(board.positions==board.START,"reloaded undo chain ends at the original arrangement")
     await complete_by_click(board)
+
+# Hold an actual arrival at its acknowledgement boundary for several frames.
+# This exercises a slow writer without relying on the host disk being slow.
+func check_overlapping_moves(board)->bool:
+    var limit:=Time.get_ticks_msec()+5000
+    while board.writing and Time.get_ticks_msec()<limit:await process_frame
+    if not verify(not board.writing,"previous undo finished"):return false
+    var file:String=journey.path
+    var gate=journey.begin_arrival(host.campaign._location_snapshot())
+    if not verify(gate!=null,"single writer is available"):return false
+    node("StashPiece6").grab_focus()
+    var frame:=Engine.get_frames_drawn()
+    await quick_key(KEY_LEFT)
+    await quick_key(KEY_UP)
+    await quick_key(KEY_Z,true)
+    verify(board.writing and board.positions[6]==12 and board.history.size()==1,"two moves and undo are visible while waiting")
+    await quick_key(KEY_UP)
+    var archived:Dictionary=journey.work("food_application")
+    verify(archived.get("stash_layout",[])==board.START and archived.get("stash_undo",[]).is_empty(),"unverified moves are not published")
+    await quick_key(KEY_ESCAPE)
+    verify(board.close_pending and node("StashBoard")==board and host.busy,"dismissal waits for the latest position")
+    if DisplayServer.get_name()!="headless":verify(Engine.get_frames_drawn()>frame,"drawing continues during pending save")
+    verify(await journey.finish_arrival(self,gate),"arrival finished before the latest board")
+    limit=Time.get_ticks_msec()+5000
+    while node("StashBoard")!=null and Time.get_ticks_msec()<limit:await process_frame
+    if not verify(not host.busy and host.modal==null and journey._letter_write==null,"close drains queued moves before leaving"):return false
+    var loaded=journey.get_script().new()
+    loaded.path=file
+    if not verify(loaded.load_journey(),"deferred save is readable on disk"):return false
+    var checkpoint:Dictionary=loaded.work("food_application")
+    return verify(checkpoint.stash_layout[6]==8 and checkpoint.stash_undo.size()==2,"last position and undo are on disk together")
 
 func complete_by_click(board)->void:
     # Piece ID, then the target grid cell on the newly exposed leading edge.

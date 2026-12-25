@@ -1503,7 +1503,7 @@ func _ease_in_leaf(offset:Vector2,turn:bool)->void:
     landing.chain().tween_callback(func():turning_page=false)
 
 func _table_inspection()->bool:
-    return not waiting_mail and not kept_letter and expected_token in ["music_found:1","war_letter:0"]
+    return not waiting_mail and not kept_letter and expected_token in ["mayor:0","food_application:0","music_found:1","war_letter:0"]
 
 func _page(direction:int,animate:=true)->void:
     if table_saving:
@@ -3457,7 +3457,7 @@ func _submit()->void:
     if expected_token=="somewhere:0":
         error=await controller.complete_last_letter(self,submitted,str(step.place))
     elif State.COUNTER_WRITES.has(expected_token):
-        error=await controller.complete_counter(self,expected_token,submitted)
+        error=await controller.complete_filed_step(self,expected_token,submitted)
     else:
         error=controller.complete(expected_token,submitted,str(step.place))
     if not error.is_empty():

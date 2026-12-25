@@ -18,6 +18,11 @@ var pieces: Array[Button] = []
 var held := -1
 var press_position := Vector2.ZERO
 var finished := false
+var writing := false
+var close_pending := false
+var queued:Dictionary = {}
+var committed_positions:Array
+var committed_history:Array
 var selected := -1
 var landing:Dictionary = {}
 var history:Array = []
@@ -74,6 +79,8 @@ func configure(owner_campaign) -> void:
             for i in range(saved.size()-1,maxi(-1,saved.size()-HISTORY_LIMIT-1),-1):
                 if not valid_layout(saved[i]):break
                 history.push_front(saved[i].map(func(cell):return int(cell)))
+    committed_positions = positions
+    committed_history = history
     var host = campaign.host
     var english:bool = host.preferences.values.language == "en"
     # Set the final width and face before shaping the title. An auto-wrapped
@@ -129,7 +136,7 @@ func configure(owner_campaign) -> void:
     for action:Button in [undo,reset]:
         action.add_theme_stylebox_override("disabled",UI.label_stock(Color("e2d6c5df"),UI.ACTION_INSET))
         action.add_theme_color_override("font_disabled_color",Color("736957"))
-    var close := UI.paper_close(self,Rect2(995,65,54,53),host._dismiss_modal.bind(true))
+    var close := UI.paper_close(self,Rect2(995,65,54,53),_leave)
     close.name = "StashClose"
     close.accessibility_name = host._tr("离开藏食处","Leave the hiding place")
     pieces[0].grab_focus(true)
@@ -223,8 +230,20 @@ func _gui_input(event:InputEvent) -> void:
             _move(selected,offset.sign(),absi(offset.x)+absi(offset.y))
         else:_deselect()
 
+func _leave() -> void:
+    if finished:return
+    if writing:
+        close_pending = true
+        _cancel_grip()
+    else:
+        campaign.host._dismiss_modal(true)
+
 func _input(event:InputEvent) -> void:
-    if finished:
+    if writing and event.is_action_pressed("ui_cancel") and held < 0 and pending_target == Vector2i.ZERO:
+        _leave()
+        get_viewport().set_input_as_handled()
+        return
+    if finished or close_pending:
         # The bag has been saved. Keep the outgoing tray in charge until
         # the conversation takes over, including rapid Escape and clicks.
         if event is InputEventKey or event is InputEventMouseButton:get_viewport().set_input_as_handled()
@@ -313,17 +332,9 @@ func _move(index:int,dir:Vector2i,requested:int) -> void:
         return
     var dest := cell_at(int(positions[index]))+dir*amount
     if index==0 and dest==Vector2i(1,4):
-        if not _save({"stash_recovered":true,"stash_undo":[]}):
-            _cancel_grip(index)
-            return
         finished = true
         _refresh()
-        note.hide()
-        campaign.host.sound.play("letter_slide")
-        var tween := create_tween()
-        tween.tween_property(pieces[0],"position",ORIGIN+Vector2(dest)*CELL+Vector2(0,32),.32).set_trans(Tween.TRANS_SINE)
-        tween.tween_property(pieces[0],"modulate:a",0.0,.18)
-        tween.tween_callback(campaign._after_food_stash)
+        _queue_save({"stash_layout":positions,"stash_recovered":true,"stash_undo":[]})
         return
     var next := positions.duplicate()
     next[index] = dest.x+4*dest.y
@@ -345,7 +356,7 @@ func _commit(next:Array,rewind:=false) -> bool:
     else:
         stack.append(positions)
         if stack.size()>HISTORY_LIMIT:stack.pop_front()
-    if not _save({"stash_layout":next,"stash_undo":stack}):return false
+    if campaign.journey.token()!=TOKEN or close_pending:return false
     _settle_art()
     positions = next
     history = stack
@@ -361,13 +372,55 @@ func _commit(next:Array,rewind:=false) -> bool:
         motion.tween_property(moving_art,"position",art_rest,.11)
     for i in moved:pieces[i].position = _position(i)
     _refresh()
+    _queue_save({"stash_layout":positions,"stash_undo":history})
     return true
 
-func _save(fields:Dictionary) -> bool:
-    if campaign.journey.token()!=TOKEN:return false
-    var saved:bool = campaign.journey.remember_fields(EVENT,fields)
-    goal.text = goal_text if saved else campaign.host._tr("没能保存，请再试一次。","Couldn’t save. Try that move again.")
-    return saved
+# Render the gesture immediately. Each move allocates a new layout and stack,
+# so a single pending snapshot can include even the fastest sequence of keys.
+# Never let the bag leave or the tray close ahead of the verified snapshot.
+func _queue_save(fields:Dictionary) -> void:
+    queued = fields
+    if writing:return
+    writing = true
+    var host = campaign.host
+    host.busy = true
+    var saved := true
+    while not queued.is_empty():
+        var current := queued
+        queued = {}
+        saved = await campaign.journey.remember_stash(get_tree(),current)
+        if not is_inside_tree():return
+        if not saved:
+            queued = {}
+            break
+        committed_positions = current.stash_layout
+        committed_history = current.stash_undo
+    writing = false
+    host.busy = false
+    if not saved:
+        host._window_close_deferred = false
+        close_pending = false
+        finished = false
+        _settle_art()
+        _cancel_grip()
+        positions = committed_positions
+        history = committed_history
+        for i in pieces.size():pieces[i].position = _position(i)
+        _refresh()
+        goal.text = host._tr("没能保存，请再试一次。","Couldn’t save. Try that move again.")
+        return
+    goal.text = goal_text
+    if host._window_close_deferred:
+        host._close_window_after_save.call_deferred()
+    if finished:
+        note.hide()
+        host.sound.play("letter_slide")
+        var tween := create_tween()
+        tween.tween_property(pieces[0],"position",ORIGIN+Vector2(1,4)*CELL+Vector2(0,32),.32).set_trans(Tween.TRANS_SINE)
+        tween.tween_property(pieces[0],"modulate:a",0.0,.18)
+        tween.tween_callback(campaign._after_food_stash)
+    elif close_pending:
+        host._dismiss_modal(true)
 
 func _undo() -> void:
     if finished or held >= 0 or history.is_empty():return

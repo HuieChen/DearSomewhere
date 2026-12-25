@@ -3767,7 +3767,7 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 		# keeps input and window-close requests guarded until that write ends.
 		await get_tree().process_frame
 		if not is_inside_tree():return
-		if campaign.active() and (view=="world" or (from_street and view=="post_office_room")):
+		if campaign.active() and (view in ["world","postal_loft"] or (from_street and view=="post_office_room")):
 			arrival_save=campaign.journey.begin_arrival(campaign._location_snapshot())
 		if arrival_save==null:_save()
 		else:_refresh_time_of_day()

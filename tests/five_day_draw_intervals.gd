@@ -9,8 +9,27 @@ extends "res://tests/full_flow_responsiveness.gd"
 # include OS scheduling and do not purport to measure GPU execution time.
 var process_marks:=PackedInt64Array()
 var predraw_marks:=PackedInt64Array()
+# A job can begin on input and finish on the very next process_frame.
+# Record it before the acknowledgement coroutine runs, as well as at draw.
+# Keep these in RAM so the trace cannot compete with the save under test.
+var observe_jobs:=false
+var last_task:=-1
 func note_process()->void:
     process_marks.append(Time.get_ticks_usec())
+    if observe_jobs:note_job()
+func note_job()->void:
+    if not is_instance_valid(host) or not is_instance_valid(host.campaign):return
+    if not is_instance_valid(host.campaign.journey):return
+    var job=host.campaign.journey._letter_write
+    if job==null or job.task==last_task:return
+    last_task=job.task
+    var key:String=job.step_key
+    if job.operation=="stash":
+        var board=node("StashBoard")
+        if board!=null:key="exit" if board.finished else str(board.history.size())
+    elif job.operation=="table":key=job.event_id+":"+key
+    elif job.operation=="arrival":key=host.view
+    actions.append([Time.get_ticks_usec(),segment,"checkpoint",job.operation,key,samples.size()])
 func note_draw()->void:
     predraw_marks.append(Time.get_ticks_usec())
 
@@ -50,6 +69,7 @@ func run()->void:
         root.unfocusable=true
         root.mode=Window.MODE_WINDOWED
         root.size=Vector2i(width,width*9/16)
+    observe_jobs="--qa-checkpoints" in OS.get_cmdline_user_args()
     started_us=Time.get_ticks_usec()
     process_frame.connect(note_process)
     RenderingServer.frame_pre_draw.connect(note_draw)
@@ -61,6 +81,7 @@ func play_one_visit(language:String,choice:String,check_map:bool,toured:Array[in
     return await super.play_one_visit(language,choice,check_map,toured)
 func sample()->void:
     var now:=Time.get_ticks_usec()
+    if observe_jobs:note_job()
     if root.size!=previous_size:
         previous_size=root.size
         actions.append([now,segment,"window",str(previous_size)])
