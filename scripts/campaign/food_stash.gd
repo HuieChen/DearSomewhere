@@ -26,6 +26,9 @@ var committed_history:Array
 var selected := -1
 var landing:Dictionary = {}
 var history:Array = []
+var suggest:Button
+var suggested_step:=Vector2i.ZERO
+var guide:=SlideGuide.new()
 var undo:Button
 var reset:Button
 var note:Control
@@ -128,12 +131,15 @@ func configure(owner_campaign) -> void:
         b.focus_entered.connect(_focus_piece.bind(i))
         b.focus_exited.connect(_deselect)
         pieces.append(b)
+    suggest = UI.paper_action(self,host._tr("提示一步","One hint"),Rect2(1088,500,160,56),_request_step)
+    suggest.name = "StashOneHint"
+    set_process(false)
     undo = UI.paper_action(self,host._tr("退一步","Undo"),Rect2(1088,577,160,56),_undo)
     undo.name = "StashUndo"
     undo.accessibility_name = host._tr("撤销上一步","Undo last move")
     reset = UI.paper_action(self,host._tr("重新摆放","Start over"),Rect2(1088,654,160,56),_reset)
     reset.name = "StashReset"
-    for action:Button in [undo,reset]:
+    for action:Button in [suggest,undo,reset]:
         action.add_theme_stylebox_override("disabled",UI.label_stock(Color("e2d6c5df"),UI.ACTION_INSET))
         action.add_theme_color_override("font_disabled_color",Color("736957"))
     var close := UI.paper_close(self,Rect2(995,65,54,53),_leave)
@@ -141,6 +147,36 @@ func configure(owner_campaign) -> void:
     close.accessibility_name = host._tr("离开藏食处","Leave the hiding place")
     pieces[0].grab_focus(true)
     _refresh()
+
+func _request_step()->void:
+    if finished or close_pending or held>=0 or is_processing():return
+    _deselect()
+    _settle_art()
+    guide.begin(positions)
+    hint.text=campaign.host._tr("让我想想……","Let me think…")
+    set_process(true)
+
+func _process(_delta:float)->void:
+    if close_pending or finished or held>=0:
+        set_process(false)
+        return
+    if not guide.advance():return
+    set_process(false)
+    var step:=guide.next()
+    var index:=positions.find(step.x)
+    if index<0:
+        hint.text=campaign.host._tr("试试退一步，给袋子腾个空。","Try undoing a move to make room for the bag.")
+        return
+    var dir:=cell_at(step.y)-cell_at(step.x)
+    pieces[index].grab_focus(true)
+    _select(index)
+    if dir not in landing.values():return
+    suggested_step=dir
+    var direction:int=[Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN].find(dir)
+    hint.text=campaign.host._tr("试试把%s往%s挪一格。","Try sliding the %s one space %s.") % [
+        pieces[index].accessibility_name.to_lower(),campaign.host._tr(["左","右","上","下"][direction],["left","right","up","down"][direction])]
+    if GAP in landing and index==0:hint.text=campaign.host._tr("把面包袋往下滑出缺口。","Slide the bag out through the gap.")
+    queue_redraw()
 
 func _position(index:int) -> Vector2:
     return ORIGIN + Vector2(cell_at(int(positions[index]))) * CELL
@@ -160,20 +196,39 @@ func _draw() -> void:
 
     if selected < 0:return
     var chosen := Rect2(_position(selected),pieces[selected].size).grow(-3)
-    if held < 0:draw_rect(chosen,Color("6d513625"),true)
+    if suggested_step!=Vector2i.ZERO:
+        var mark:=StyleBoxFlat.new()
+        mark.bg_color=Color("fff2b894")
+        mark.border_color=Color("a34c32")
+        mark.set_border_width_all(3)
+        mark.set_corner_radius_all(18)
+        draw_style_box(mark,chosen)
+    elif held < 0:draw_rect(chosen,Color("6d513625"),true)
     for rect:Rect2 in landing:
+        if landing[rect] == suggested_step:
+            var mid:=rect.get_center()
+            var along:=Vector2(suggested_step)
+            var side:=along.orthogonal()
+            draw_circle(mid,20,Color("fff0bb"),true,-1,true)
+            draw_arc(mid,19,0,TAU,36,Color("a34c32"),3,true)
+            draw_line(mid-along*10,mid+along*9,UI.ACTION_INK,3.5,true)
+            draw_polyline(PackedVector2Array([mid+side*8,mid+along*9,mid-side*8]),UI.ACTION_INK,3.5,true)
+            continue
         if rect == GAP:continue
         draw_circle(rect.get_center(),12,Color("fff1c9"),true,-1,true)
         draw_circle(rect.get_center(),8,UI.ACTION_INK,true,-1,true)
 
 func _refresh() -> void:
+    suggest.disabled = finished
     undo.disabled = history.is_empty() or finished
     reset.disabled = positions == START or finished
-    for action:Button in [undo,reset]:
+    for action:Button in [suggest,undo,reset]:
         action.mouse_default_cursor_shape = CURSOR_ARROW if action.disabled else CURSOR_POINTING_HAND
     _deselect()
 
 func _deselect() -> void:
+    set_process(false)
+    suggested_step = Vector2i.ZERO
     selected = -1
     pending_target = Vector2i.ZERO
     mouse_default_cursor_shape = CURSOR_ARROW
@@ -434,3 +489,85 @@ func _reset() -> void:
     if _commit(START.duplicate()):
         pieces[0].grab_focus(true)
         hint.text = campaign.host._tr("已重新摆放，可以退一步恢复","Board reset. Undo to restore your moves.")
+
+# Find a single legal slide from the actual tray, including restored games.
+# Three bits per occupied origin encode only the shape. Interchangeable
+# cartons and uprights therefore share a search state, never a save ID.
+class SlideGuide:
+    const SHAPES:=[Vector2i.ZERO,Vector2i.ONE,Vector2i(1,2),Vector2i(2,1),Vector2i(2,2)]
+    var edges:Array[Array]=[]
+    var masks:Array[int]=[]
+    var start:=0
+    var queue:Array[int]=[]
+    var cursor:=0
+    var previous:Dictionary[int,int]={}
+    var path:Dictionary[int,int]={}
+
+    func _prepare()->void:
+        for shape in SHAPES:
+            for cell in 20:
+                var at:=Vector2i(cell%4,cell>>2)
+                var mask:=0
+                for y in shape.y:
+                    for x in shape.x:mask|=1<<(cell+x+4*y)
+                masks.append(mask)
+                var options:Array[Vector2i]=[]
+                for dir:Vector2i in ARROWS.values():
+                    if not Rect2i(0,0,4,5).encloses(Rect2i(at+dir,shape)):continue
+                    var offset:=dir.x+dir.y*4
+                    var moved:=(mask<<offset) if offset>0 else (mask>>(-offset))
+                    options.append(Vector2i(cell+offset,moved & ~mask))
+                edges.append(options)
+
+    func begin(layout:Array)->void:
+        if edges.is_empty():_prepare()
+        start=0
+        for i in layout.size():start|=SHAPES.find(SIZES[i])<<(3*int(layout[i]))
+        queue.clear()
+        previous.clear()
+        cursor=0
+        if not path.has(start):
+            previous[start]=0
+            queue.append(start)
+
+    func advance()->bool:
+        # The tray remains interactive; any selection cancels this request.
+        var until:=Time.get_ticks_usec()+2200
+        while cursor<queue.size():
+            var board:=queue[cursor]
+            cursor+=1
+            if ((board>>(13*3))&7)==4:
+                path[board]=board ^ (4<<(13*3)) ^ (4<<(17*3))
+                while board!=start:
+                    var parent:=previous[board]
+                    path[parent]=board
+                    board=parent
+                queue.clear()
+                previous.clear()
+                return true
+            var occupied:=0
+            for cell in 20:
+                var tag:=(board>>(cell*3))&7
+                if tag:occupied|=masks[tag*20+cell]
+            for cell in 20:
+                var tag:=(board>>(cell*3))&7
+                if not tag:continue
+                for edge:Vector2i in edges[tag*20+cell]:
+                    if occupied & edge.y:continue
+                    var dest:=board ^ (tag<<(3*cell)) ^ (tag<<(3*edge.x))
+                    if previous.has(dest):continue
+                    previous[dest]=board
+                    queue.append(dest)
+            if Time.get_ticks_usec()>=until:return false
+        return true
+
+    func next()->Vector2i:
+        var step:=Vector2i(-1,-1)
+        if not path.has(start):return step
+        var dest:=path[start]
+        for cell in 20:
+            var mask:=7<<(3*cell)
+            if not ((dest ^ start)&mask):continue
+            if start & mask:step.x=cell
+            else:step.y=cell
+        return step

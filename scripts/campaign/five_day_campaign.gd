@@ -2398,7 +2398,7 @@ const PASSING_WORDS := {
         "next":"xanni:0","speaker":"周晓六",
         "zh":"这几张就拜托你带回邮局装箱啦。对了，Xanni 说我画唱片店的橱窗时漏了一个人。你外婆常站在那儿听歌。",
         "en":"Could you pack these at the post office? Xanni says I left someone out of my drawing of the record shop window. Your grandma used to stand there listening.",
-        "note":["外婆常站的\n唱片店橱窗","Grandma at the\nrecord shop"]},
+        "note":["外婆听歌的\n那扇橱窗","Where Grandma\nstopped to listen"]},
     "xanni:0":{
         "next":"music_found:0","speaker":"Anne",
         "zh":"这照片背面还有字……咦，唱针都抬起来了，怎么还有声音？好像在树下的棋摊那边。",
@@ -2413,7 +2413,7 @@ const PASSING_WORDS := {
         "next":"recipe:0","speaker":"Anne",
         "zh":"刚才路过餐车，听见锅里噼里啪啦的。咸鱼又在试什么新菜呢？",
         "en":"I heard something sizzling at the food truck. I wonder what Xianyu’s cooking up.",
-        "note":["餐车里的滋滋声","That sizzle at\nthe food truck"]},
+        "note":["谁的锅在响？","Whose pan is\nsizzling?"]},
     "recipe:3":{
         "next":"tarot_damage:0","speaker":"Anne",
         "zh":"照片我得收好，别让塔罗店那个包裹给压着了。说好今天跟夏透明一起拆的。",
@@ -2428,7 +2428,7 @@ const PASSING_WORDS := {
         "next":"maya_truth:0","speaker":"Mossner",
         "zh":"Maya 一早就从书店打了电话。昨天你们聊起的那篇访谈，她找着两份。",
         "en":"Maya rang from the bookshop first thing. She has two copies of that interview you asked about yesterday.",
-        "note":["书店的两份访谈","Two copies at\nthe bookshop"]},
+        "note":["Maya 找到了\n两份访谈","Maya found\ntwo copies"]},
     "old_quarrel:7":{
         "next":"maya_private:0","speaker":"Xanni",
         "zh":"对了，Maya 刚来找过你。她攥着封信，等了一会儿，又带回书店去了。",
@@ -2438,12 +2438,12 @@ const PASSING_WORDS := {
         "next":"radio:0","speaker":"Anne",
         "zh":"说起录音，今天从棋摊经过，倒没听见 Arthur 的收音机响。",
         "en":"Speaking of music, I didn’t hear Arthur’s radio when I passed the chess table today.",
-        "note":["棋摊怎么这么静？","Why so quiet at\nthe chess table?"]},
+        "note":["Arthur 的收音机\n今天没响","Arthur’s radio\nwent quiet"]},
     "morning:5":{
         "next":"dog_gift:0","speaker":"Mossner",
         "zh":"刚才社区中心来了电话。cici 一说邻镇回信了，南星就在听筒那头叫个不停。",
         "en":"Cici called from the community centre. As soon as she said the next town had written back, all I could hear was Star South barking.",
-        "note":["社区中心的来电","A call from the\ncommunity centre"]},
+        "note":["听筒那头的\n狗叫声","Barking on\nthe phone"]},
     "dog_gift:0":{
         "next":"dog_gift:4","speaker":"cici",
         "zh":"等你在邮局寄好了，回来把寄件号念给我听听。我就记在留下那张的背面。",
@@ -2453,7 +2453,7 @@ const PASSING_WORDS := {
         "next":"music_home:0","speaker":"cici",
         "zh":"你们那儿有张会叫的贺卡吗？观景台那边有人来问。还隔着电话学了一声，吓我一跳。",
         "en":"Have you got a card that growls? Someone called from the lookout about it. Did the growl down the phone, too. Made me jump!",
-        "note":["观景台有人问贺卡","A call about a\ngrowling card"]},
+        "note":["谁在打听\n会叫的贺卡？","A card that\ngrowls?"]},
     "music_home:2":{
         "next":"cover_letter:0","speaker":"小浣熊",
         "zh":"晓六说她写求职信也写得想大叫。我刚从海阶楼下过，她还在那儿擦了写，写了擦。",

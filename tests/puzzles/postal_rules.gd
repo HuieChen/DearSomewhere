@@ -88,6 +88,13 @@ func _test()->void:
         check(r.d.dry and r.d.clean and not r.d.get("joined",false),"blot first and recover wrong orientation")
         _tap(r,["turn","corner","gap","tape","gap","proof1"])
         check(not receipt and r._mask()==1 and not r.d.get("fixed",false),"one fragment is not the whole repair")
+        _tap(r,["peak","peak_gap"])
+        check(r._mask()==1 and r._turned(1),"the inverted print needs one turn")
+        _tap(r,["turn"])
+        check(not r._turned(1),"the turn straightens the letters")
+        r.undo_one()
+        check(r._turned(1) and r._mask()==1,"undo restores the tilt without losing the other piece")
+        _tap(r,["turn"])
         _tap(r,["peak","peak_gap","margin","margin_gap","tape","gap","proof0"])
         check(not receipt and r.d.fixed,"a false identification keeps the repair")
         r.free()
@@ -156,6 +163,11 @@ func _test()->void:
         receipt=false
         saved={"clean":true,"dry":true,"tool":"corner","turned":true}
         r=_new(Repair,lang)
+        var old_face:=r.d.duplicate(true)
+        r.reset_leaf()
+        check(r.d.is_empty() and r._turned(1),"a fresh reset lays the print upside down")
+        r.undo_one()
+        check(r.d==old_face and not r._turned(1),"undo reset returns the exact upright legacy cut")
         _tap(r,["turn","gap"])
         check(r._mask()==1,"a rotated unjoined legacy corner keeps its tool")
         fail=true

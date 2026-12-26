@@ -151,7 +151,12 @@ func run()->void:
         for event:Dictionary in journey.catalog.events:
             journey.state.events[event.id].done=int(event.day)<day
             journey.state.events[event.id].collected=false
+        # The private letter is already upstairs before the first welcome.
+        journey.state.events.grandmother.done=true
+        journey.state.events.grandmother.collected=true
+        journey.state.events.grandmother.step=journey.event("grandmother").steps.size()
         var id:String=journey.current_id()
+        if day==1:verify(journey.token()=="mayor:0","first assignment is the pink letter")
         verify(not id.is_empty() and int(journey.event(id).day)==day,"exercise an authored task from day %d"%day)
         host.campaign._refresh_task_caption()
         await process_frame
@@ -174,11 +179,8 @@ func run()->void:
         await key(KEY_ESCAPE)
         var old_ink:=preview.text
         var tick:=hud.get_node("TaskHudCompletionTick") as Control
-        if day==1:
-            verify(journey.submit("grandmother:0",{"heard":true},"post_office").is_empty(),"day 1 can save the handoff")
-        else:
-            journey.state.briefings[str(day)]=true
-            verify(journey.save_with_mark("briefing"),"day %d can save the morning briefing"%day)
+        journey.state.briefings[str(day)]=true
+        verify(journey.save_with_mark("briefing"),"day %d can save the morning briefing"%day)
         verify(tick.visible and preview.text==old_ink,"day %d checks the old assignment first"%day)
         await settle(1.15)
         verify(not tick.visible and preview.text!=old_ink and not preview.text.is_empty(),"day %d shows the new assignment in the same slip"%day)
@@ -193,9 +195,9 @@ func run()->void:
             await shot("after-handoff-%d-%s"%[day,locale])
         await key(KEY_ESCAPE)
         if day==1:
-            var anne_task:String=hud.get_meta("current_task")
+            var pink_task:String=hud.get_meta("current_task")
             verify(journey.collect_mail("offer",["offer"]),"another envelope can be collected first")
-            verify(tick.visible and host.campaign.task_hud_checks.front()!=anne_task,"collecting the flyer does not check off Anne’s letter")
+            verify(tick.visible and host.campaign.task_hud_checks.front()!=pink_task,"collecting the flyer does not check off the pink letter")
             await settle(1.15)
     journey.state.day=3
     journey.state.briefings["3"]=true

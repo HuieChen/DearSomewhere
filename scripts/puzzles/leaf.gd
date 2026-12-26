@@ -137,6 +137,16 @@ func solve(text:String)->void:
 func message()->String:
     return prompt() if _feedback.is_empty() else _feedback
 
+# Temporary pencil marks live in paper coordinates and never become hit areas.
+func pencil_loop(mid:Vector2,radii:Vector2)->void:
+    var line:=PackedVector2Array()
+    for i in 57:
+        var t:=i*TAU/52.0-1.15
+        var drift:=Vector2(1.3*sin(t*3.0),1.6*cos(t*2.0)) + Vector2(.05*i-1.4,0)
+        line.append(mid+Vector2.from_angle(t)*radii+drift)
+    draw_polyline(line,Color("fff1bfd9"),5.5,true)
+    draw_polyline(line,Color("a64e30"),2.6,true)
+
 func help_next()->void:
     cancel_hand()
     var steps:=hints()
@@ -144,6 +154,7 @@ func help_next()->void:
         _showing_hint=true
         _feedback=steps[_stage]
         _stage+=1
+        queue_redraw()
         audio.call("flip")
         changed.emit()
     else:

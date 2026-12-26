@@ -357,6 +357,10 @@ func solve_insert(token:String)->bool:
         verify(not _leaf.d.get("fixed",false),"one piece cannot unlock the evidence")
     elif code=="H1":
         if pace_checks:
+            await shot(_prefix+"-hole-hint")
+            for n in 2:await click("Hint")
+            verify(_leaf._stage==3 and _leaf.d.is_empty(),"register hint leaves the pattern to the player")
+            await shot(_prefix+"-initial-hint")
             await move_keys(["card","mark4","copy"])
             verify("MI··" in _leaf.message() and not _leaf.d.has("word") and not "PIER" in _leaf.message(),"partial letters, no guessed destination")
             await shot(_prefix+"-partial")
@@ -415,6 +419,16 @@ func solve_insert(token:String)->bool:
     match code:
         "A2":
             verify(_leaf._mask()==4 and _leaf._index("margin")==-1,"the bottom edge survives reopening")
+            verify(_leaf._turned(1),"loose upper print stays inverted after reopening")
+            await move_keys(["peak","peak_gap"])
+            verify(_leaf._mask()==4 and _leaf._turned(1),"wrong orientation keeps earlier progress")
+            await shot(_prefix+"-orientation")
+            for n in 3:await click("Hint")
+            verify(_leaf._stage==3 and _leaf._mask()==4 and _leaf._turned(1),"visual hints do not move the piece")
+            await shot(_prefix+"-turn-hint")
+            await move_keys(["turn"])
+            await settle(.28)
+            verify(not _leaf._turned(1),"half turn puts the white print upright")
             var space:Transform2D=_leaf.get_global_transform_with_canvas()
             var upper:Vector2=_leaf._transform(1,false)*Vector2(477,35)
             var peak_gap:Vector2=_leaf.BASE+Vector2(477,35)*_leaf.Z

@@ -248,6 +248,12 @@ func paint()->void:
             draw_arc(centre,RADIUS+1.5,0,TAU,40,Color("28584dcc"),2.2,true)
         hot("hole"+str(i),Rect2(centre-Vector2.ONE*24,Vector2.ONE*48),true)
 
+    if _showing_hint and not _aligned() and not _ready_word() and held.is_empty():
+        pencil_loop(a+_hole(0),Vector2(32,31))
+        if _stage>=3:
+            # The P can already be under the first hole on a reversed card.
+            if (a+_hole(0)).distance_to(MARKS[0])>48:
+                pencil_loop(MARKS[0],Vector2(23,24))
     if moving_mail:_moving_return()
 
 func preview(key:String,at:Vector2)->void:

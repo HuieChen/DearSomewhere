@@ -164,6 +164,12 @@ func run() -> void:
     sweep(stain,stain+Vector2(12,4))
     check(page.d.get("dry",false),"a shaky tap still blots with the selected tool")
     await process_frame
+    sweep(point("peak"),point("peak_gap"))
+    check(page._mask()==0 and page._turned(1),"upside-down print stays loose")
+    button(point("turn"),true)
+    button(point("turn"),false)
+    await create_timer(.27).timeout
+    check(not page._turned(1),"turn button rotates the loose fragment")
     var a2:Vector2=point("peak")
     var to_peak:Vector2=point("peak_gap")
     button(a2,true)

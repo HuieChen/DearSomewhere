@@ -99,10 +99,54 @@ func run()->void:
             j.state.events[id].choices[index]["lead"]=target
             verify(line["en" if en else "zh"] in c._letter_history(en),"the line is available between errands "+target)
         verify(c._heard_round_line(target)==line,"next scene remembers the actual line "+source)
+    if "--qa-folded-leads" in OS.get_cmdline_user_args():await _folded_leads(en)
     if errors.is_empty():await _pause_xanni(en)
     print("CLUE_MEMORY ",en," ",checks," / ",errors.size()," ",errors)
     if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
     else:quit(1)
+
+# Use the in-game slip at street scale, including replay after forgetting a lead.
+func _folded_leads(en:bool)->void:
+    var c=host.campaign
+    var j=c.journey
+    for source:String in ["portfolio:0","theo:5","morning:3","morning:4","rae:2","morning:5","dog_gift:4"]:
+        var line:Dictionary=c.PASSING_WORDS[source]
+        var target:String=line.next
+        setup_step(target.get_slice(":",0),int(target.get_slice(":",1)))
+        if source.begins_with("morning:"):j.state.flags[source]=true
+        else:j.state.events[source.get_slice(":",0)].choices[source.get_slice(":",1)]={"heard":true,"lead":target}
+        host.core.state.location="residential"
+        j.state.location="residential"
+        host._world("residential")
+        await wait_ready()
+        await settle(1.1)
+        var slip:=node("OpenTasks")
+        if not verify(slip!=null and slip.is_visible_in_tree(),"visible slip "+target):continue
+        var ink:=""
+        for row:Label in slip.rows:ink+=row.text
+        print("POCKET ",target," folded ",ink," | full ",c._task_summary())
+        verify(ink.replace(" ","")==str(line.note[int(en)]).replace("\n","").replace(" ",""),"clue fits "+target)
+        verify(line["en" if en else "zh"] in c.map_letter_note(),"map preserves the full exchange "+target)
+        var title:="day-%d-"%int(j.state.day)+target.get_slice(":",0)
+        await shot(title)
+        var before:Dictionary=j.state.duplicate(true)
+        if not await click("OpenTasks"):return
+        await settle(.6)
+        var full:=node("CurrentTask") as Label
+        if verify(full!=null,"one continuous quotation "+target):
+            verify(full.text==c.map_letter_note() and full.get_line_count()==full.get_visible_line_count(),"entire clue fits together "+target)
+            verify(node("NextTaskPage")==null and node("FollowTask")!=null and node("FollowTask").get_rect().encloses(full.get_rect()),"one continuous link "+target)
+        await shot(title+"-open")
+        if source=="portfolio:0" and node("FollowTask")!=null:
+            if not await click("FollowTask"):return
+            await settle(.6)
+            await shot(title+"-map")
+            verify(host.modal!=null and host.modal.name=="MapInspection","recall opens the map")
+            await key(KEY_ESCAPE)
+            await settle(.45)
+        await key(KEY_ESCAPE)
+        await settle(.4)
+        verify(j.state==before and host.modal==null,"no task progress on reading "+source)
 
 # Exercise the real dialogue and close handler, including a v1 reply bookmark.
 func _pause_xanni(en:bool)->void:

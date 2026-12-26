@@ -127,6 +127,53 @@ func stash_route()->void:
     verify(not host.sound.has_pending_playbacks(),"retire game audio before the fixture frees its host")
     await settle(.15)
 
+func play_suggestions(board)->void:
+    var peek:=node("StashOneHint")
+    if not verify(peek!=null,"optional hint in tray"):return
+    verify(not board.TRAY.intersects(peek.get_rect()) and not peek.get_rect().intersects(board.undo.get_rect()),"clear of tray and undo")
+    await shot("untouched")
+    # Interrupt a search, deliberately move a different piece and continue.
+    await tap(peek.get_global_rect().get_center())
+    await tap(board.pieces[1].get_global_rect().get_center())
+    verify(not board.is_processing() and board.selected==1,"fresh input supersedes a hint")
+    await quick_key(KEY_DOWN)
+    await settle(.28)
+    if not verify(board.positions[1]==4,"alternative opening move"):return
+    var clock:=Time.get_ticks_msec()
+    for i in 65:
+        var before:Array=board.positions.duplicate()
+        var history:Array=board.history.duplicate(true)
+        var now:=Time.get_ticks_msec()
+        if not await click("StashOneHint"):return
+        while board.is_processing() and Time.get_ticks_msec()-now<9000:await process_frame
+        if not verify(board.positions==before and board.history==history,"hint neither moves nor stores anything"):return
+        var offset:Vector2i=board.suggested_step
+        if not verify(offset in board.landing.values() and offset.length_squared()==1,"one reachable step "+str(i)):return
+        var target:Rect2=board.landing.find_key(offset)
+        check_note(board)
+        if i==0 or i==10 or target==board.GAP:
+            print("STEP ",i," ",board.hint.text," ms=",Time.get_ticks_msec()-now)
+            await shot("suggest-"+str(i))
+        await tap(board.get_global_transform_with_canvas()*target.get_center())
+        await settle(.19)
+        if target==board.GAP:
+            print("TRAY_EXIT ",i+1," steps in ",Time.get_ticks_msec()-clock,"ms")
+            await settle(.85)
+            verify(node("StashBoard")==null and journey.work("food_application").get("stash_recovered",false),"exit goes through ordinary save")
+            return
+        if not verify(board.positions!=before and board.suggested_step==Vector2i.ZERO,"player commits the indicated move"):return
+        if i==2:
+            await click("StashUndo")
+            verify(board.positions==before,"undo and ask again")
+        if i==5:
+            var saved:Array=board.positions.duplicate()
+            await click("StashClose")
+            await settle(.4)
+            if not await open_stash_carton():return
+            board=node("StashBoard")
+            verify(board.positions==saved and board.suggested_step==Vector2i.ZERO,"re-open preserves only actual moves")
+    verify(false,"suggested steps converge on the exit")
+
 func play_stash()->void:
     await start_route("food_application",2,2)
     if "--observe" in OS.get_cmdline_user_args():
@@ -134,6 +181,9 @@ func play_stash()->void:
         root.title="Dear Somewhere – Stash input"
     if not await travel("chess_stall") or not await open_stash_carton():return
     var board=node("StashBoard")
+    if "--qa-one-hint" in OS.get_cmdline_user_args():
+        await play_suggestions(board)
+        return
     if "--observe" in OS.get_cmdline_user_args():
         await observe_window(board)
         return

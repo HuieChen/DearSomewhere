@@ -86,8 +86,18 @@ func _active()->int:
         if not _placed(j):return j
     return -1
 
+# Only a fresh cut starts inverted. An older partial repair without an
+# orientation key was laid out upright and must reopen that way.
+func _turned(i:int)->bool:
+    return d.get(TURNS[i],i==1 and d.is_empty())
+
+func _commit(before:Dictionary,remember:bool)->bool:
+    if remember and before.is_empty() and not d.is_empty() and not d.has(TURNS[1]):
+        d[TURNS[1]]=true
+    return super._commit(before,remember)
+
 func _angle(i:int)->float:
-    return TILTS[i]+PI*int(d.get(TURNS[i],false))+(_target_angle if _spinning==i else 0.0)
+    return TILTS[i]+PI*int(_turned(i))+(_target_angle if _spinning==i else 0.0)
 
 func _transform(i:int,home:bool,delta:=Vector2.ZERO)->Transform2D:
     if home:return Transform2D(0,Vector2.ONE*Z,0,BASE)
@@ -175,7 +185,7 @@ static func draw_tape(canvas:CanvasItem,progress:float,base:=Vector2.ZERO,zoom:=
 # Use the very same grip and tolerance on motion and on release. Preview
 # the actual print lying flat, without marking the puzzle or playing a snap.
 func _at_join(i:int,at:Vector2)->bool:
-    if not d.get("clean",false) or d.get(TURNS[i],false):return false
+    if not d.get("clean",false) or _turned(i):return false
     if i==0 and not d.get("dry",false):return false
     return (LOOSE[i]+at-grab).distance_to(BASE+CENTRES[i]*Z)<=56.0
 
@@ -323,6 +333,20 @@ func paint()->void:
             ink(r,[tr2("邮票","A stamp"),tr2("铅笔","A pencil"),tr2("唱针","A stylus")][i],24,SEAL)
             hot("proof"+str(i),r)
 
+    if _showing_hint and not d.get("fixed",false) and held.is_empty():
+        if not d.get("clean",false):
+            pencil_loop(FLAKE,Vector2(56,60))
+            if _stage>=2:pencil_loop(_tool_rect(1).get_center(),Vector2(90,36))
+        elif _mask()==ALL:
+            if _stage>=2:pencil_loop(_tool_rect(2).get_center(),Vector2(84,39))
+        elif _turned(_active()):
+            var box:=_bounds(_active(),false)
+            if _stage>=3:pencil_loop(Vector2(891,30),Vector2(96,23))
+            else:pencil_loop(box.get_center(),box.size*Vector2(.52,.55))
+        elif not d.get("dry",false) and (_active()==0 or d.get("tool","") not in PIECES):
+            pencil_loop(_stain_at(),Vector2(47,40))
+            if _stage>=2:pencil_loop(_tool_rect(0).get_center(),Vector2(90,40))
+
 func _track_drag()->void:
     # A shaky tap with a selected blotter should not lift the wet paper.
     if not _dragging and _down=="corner" and d.get("tool","")=="blot" and not d.get("dry",false):
@@ -352,7 +376,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
         var previous:=_angle(i)
         if is_instance_valid(_rotation):_rotation.kill()
         _spinning=i
-        d[TURNS[i]]=not d.get(TURNS[i],false)
+        d[TURNS[i]]=not _turned(i)
         d.tool=PIECES[i]
         _target_angle=0
         _target_angle=previous-_angle(i)
@@ -408,7 +432,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
         if _placed(i):return
         if not d.get("clean",false) or (i==0 and not d.get("dry",false)):
             note(prompt())
-        elif d.get(TURNS[i],false):
+        elif _turned(i):
             d.tool=tool
             note(tr2("这片倒了，转半圈。","This piece is upside down. Turn it halfway."))
         elif (not drag and dest==GAPS[i]) or (drag and _at_join(i,at)):
@@ -434,7 +458,11 @@ func prompt()->String:
     if not d.get("clean",false):return tr2("夹掉断口上的纸屑。","Lift the scrap off the torn edge.")
     if _mask()==ALL:return tr2("贴好接缝。","Tape the seams.")
     var i:=_active()
-    if d.get(TURNS[i],false):return tr2("这片倒了，转半圈。","This piece is upside down. Turn it halfway.")
+    if i==1 and _turned(i):
+        if d.get("tool","") not in PIECES and _mask()==1:
+            return tr2("金线接上了。再看看上面那行白字。","The stripe lines up. Now look at the white letters.")
+        return tr2("上面那行白字，能接着读下去吗？","Can you read the white letters across the tear?")
+    if _turned(i):return tr2("这片倒了，转半圈。","This piece is upside down. Turn it halfway.")
     if not d.get("dry",false) and (i==0 or d.get("tool","") not in PIECES):
         return tr2("用吸水纸压住湿墨。","Blot the wet ink.")
     if d.get("tool","") in PIECES:return _clue(i)
@@ -453,7 +481,7 @@ func hints()->Array:
     if not d.get("clean",false):
         return [tr2("看断边上翘起的纸角。","Look for the curled edge at the tear."),tr2("用镊子夹住翘起的部分。","Grip it with the tweezers."),tr2("点镊子，再点断边上的纸屑。","Tap the tweezers, then the flake.")]
     var i:=_active()
-    if d.get(TURNS[i],false):
+    if _turned(i):
         return [tr2("留意碎片的朝向。","Check which way up the piece is."),_clue(i),tr2("点「转半圈」把它转正。","Tap Turn 180° to turn it upright.")]
     if not d.get("dry",false) and (i==0 or d.get("tool","") not in PIECES):
         return [tr2("湿墨沾在金线上。","Look for wet ink on the gold stripe."),tr2("中间那片需要吸水纸。","Blot the middle piece."),tr2("先点吸水纸，再点那块墨渍。","Tap the blotter, then the stain.")]
@@ -464,7 +492,7 @@ func assist()->void:
     if not d.get("clean",false):d.tool="tongs";act("scrap",Vector2.ZERO,false)
     elif _mask()!=ALL:
         var i:=_active()
-        if d.get(TURNS[i],false):act("turn",Vector2.ZERO,false)
+        if _turned(i):act("turn",Vector2.ZERO,false)
         elif not d.get("dry",false) and (i==0 or d.get("tool","") not in PIECES):
             d.tool="blot"
             act("corner",Vector2.ZERO,false)

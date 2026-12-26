@@ -550,6 +550,7 @@ class MailLine extends Button:
         draw_polyline(PackedVector2Array([tip+Vector2(0,-6),tip+Vector2(6,0),tip+Vector2(0,6)]),ink,2.6,true)
 
 class TaskSheet extends TextureRect:
+    var quote_rows:=0
     var used_rows:=0
     var links:Array[int]=[]
     var revealed_rows:Array[int]=[]
@@ -560,6 +561,9 @@ class TaskSheet extends TextureRect:
     static func ruling(i:int)->Rect2:
         var origin:=Vector2(770 if i==0 else 769,[395,520,651][i])
         return Rect2(origin-REGIONS.clipped.position,Vector2(404,76))
+
+    func quote_area()->Rect2:
+        return ruling(0).merge(ruling(quote_rows-1))
 
     func fit_sheet(original:Texture2D,slots:int)->void:
         stock_sheet=original
@@ -582,6 +586,16 @@ class TaskSheet extends TextureRect:
         # Continue the supplied paper or ruling behind non-interactive rows.
         if fold:
             draw_texture_rect_region(stock_sheet,Rect2(0,548-fold,558,88),Rect2(0,548,558,88))
+        if quote_rows>1:
+            # One resident's sentence is one note. Extend the original paper
+            # between the rulings, keeping the clip and navigation untouched.
+            var area:=quote_area()
+            draw_texture_rect_region(stock_sheet,area.grow(4),Rect2(74,303,420,21))
+            var tint:=UI.ink_focus(Color("d8aa543b"))
+            tint.set_corner_radius_all(12)
+            draw_style_box(tint,area)
+            if 0 in links:draw_circle(Vector2(ROW_CHECK_X-REGIONS.clipped.position.x,area.get_center().y),12,Color("fff2cc"))
+            return
         for i in (used_rows if fold else ROW_CHECK_Y.size()):
             if i in links:continue
             var y:float=ROW_CHECK_Y[i]-REGIONS.clipped.position.y
@@ -730,6 +744,23 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         var pieces:=_row_text(text,str(host.preferences.values.language))
         for part in pieces.size():
             slots.append({"entry":entry,"text":pieces[part],"first":part==0})
+    # A lone recalled line can use the full height of the paper instead of
+    # breaking one quotation into tasks across pages. Keep pagination for lists.
+    var quote_rows:=0
+    if rows.size()==1 and not journey.current_id().is_empty():
+        var spoken:Dictionary=campaign._heard_round_line(journey.token())
+        if not spoken.is_empty() and rows[0]==campaign._map_quote(spoken.speaker,host._tr(spoken.zh,spoken.en)):
+            # A remembered remark is a lead, not a second copy of the mail.
+            # Let the whole line open the same map as the footer.
+            mail_ids[0]=""
+            var text:=TextParagraph.new()
+            text.width=ROW_LABEL_WIDTH-3
+            text.break_flags=TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+            text.add_string(rows[0],UI.ACTION_FONT,CHECKLIST_INK,str(host.preferences.values.language))
+            var extent:=text.get_size().y+3*text.get_line_count()
+            if slots.size()>1 and extent<=314:
+                quote_rows=2 if extent<=185 else 3
+                slots=[{"entry":0,"text":rows[0],"first":true}]
     var page_size:=ROW_TOP.size()
     var page_count:=ceili(float(slots.size())/page_size)
     page_index=clampi(page_index,0,page_count-1)
@@ -741,10 +772,11 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var visible_rows:=mini(page_size, slots.size()-first)
     var paper:=TaskSheet.new()
     paper.name="TaskSlip"
+    paper.quote_rows=quote_rows
     paper.used_rows=visible_rows
     paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
     root.add_child(paper)
-    paper.fit_sheet(texture("clipped"),slots.size())
+    paper.fit_sheet(texture("clipped"),maxi(slots.size(),quote_rows))
     UI.reading_scale(paper,1.22)
     var captions:Array[Label]=[]
     for i in visible_rows:
@@ -758,6 +790,9 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
         caption.add_theme_font_override("font",UI.ACTION_FONT)
         caption.add_theme_constant_override("line_spacing",3)
+        if quote_rows>1:
+            caption.size.y=paper.quote_area().size.y-8
+            caption.position.y=paper.quote_area().position.y+4
         caption.clip_text=true
         caption.text=slot.text
         if entry==ask_row or entry==box_row:
@@ -936,9 +971,11 @@ static func _link_row(paper:TaskSheet,i:int,id:String,description:String)->MailL
     pick.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var region:Rect2=REGIONS.clipped
     var target:=TaskSheet.ruling(i)
+    if paper.quote_rows>1:target=paper.quote_area()
     UI.place(pick,paper,target)
     paper.links.append(i)
     pick.circle=Vector2(ROW_CHECK_X,ROW_CHECK_Y[i])-region.position-pick.position
+    if paper.quote_rows>1:pick.circle.y=target.size.y*.5
     pick.add_theme_stylebox_override("pressed",UI.ink_focus(Color("42675434")))
     pick.add_theme_stylebox_override("focus",UI.ink_focus(Color("8d68412b")))
     pick.add_theme_stylebox_override("hover",UI.ink_focus(Color("8d684119")))
