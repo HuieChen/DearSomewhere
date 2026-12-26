@@ -693,6 +693,8 @@ func run()->void:
                 var j=host.campaign.journey
                 verify(j.token()=="offer:1" and host.campaign.at("community_center"),"no second unwrapping")
                 verify("Sign" in preload("res://scripts/campaign/heirloom_words.gd").read(j).words,"signed receipt earns Sign")
+                verify(node("BonePurchaseReply")==null,"the cook’s voice stays at the truck")
+                verify(host._tr("海阶","Sea Steps") in host.campaign.map_letter_note(),"the clue travels in the bag")
                 await shot("after-paw")
                 print("POCKET_ROUTE ",errors)
                 if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
@@ -895,6 +897,19 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
     # Inspect the stored step after every interaction, without changing live state.
     var resumed=load("res://scripts/campaign/five_day_state.gd").new();resumed.path=journey.path
     verify(resumed.load_journey() and resumed.token()==journey.token(),"stored continuation "+token)
+    if "--qa-clue-led" in OS.get_cmdline_user_args():
+        var lead:Dictionary=host.campaign.PASSING_WORDS.get(token,{})
+        if not lead.is_empty():
+            var heard:Dictionary=resumed.state.events[token.get_slice(":",0)].choices[token.get_slice(":",1)]
+            verify(heard.get("lead","")==lead.next,"resident clue survived reload "+token)
+        if token=="offer:1":
+            verify(not resumed.delivery_record(token).is_empty() and resumed.token()=="portfolio:0","Saturday received the flyer before asking for help")
+            verify(host.campaign.at("residential") and host._tr("晓六","Saturday") in host.campaign._task_summary(),"continue with Saturday here")
+            await shot("handoff-saturday")
+        var reminder:Dictionary=host.campaign._heard_round_line(resumed.token())
+        if not reminder.is_empty() and not host.campaign.at(resumed.step_place()) and not is_instance_valid(host.modal):
+            verify(reminder[language] in host.campaign.map_letter_note(),"map recalls the actual words "+resumed.token())
+            print("REMEMBER ",resumed.token()," ",host.campaign._short_task(host.campaign._task_summary()).replace("\n"," "))
     if token=="old_quarrel:2":
         var recorded:Dictionary=resumed.state.events.old_quarrel.choices.get("2",{})
         verify(recorded.get("choice","")==quarrel_choice,"the requested response survives a fresh read")
