@@ -672,7 +672,8 @@ func run()->void:
         host.queue_free();await process_frame;quit(1);return
     if "--qa-preface-only" in OS.get_cmdline_user_args():
         print("PREFACE ",errors)
-        host.queue_free();await process_frame;quit(int(not errors.is_empty()));return
+        root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+        return
     var toured:Array[int]=[]
     var check_map:bool="--qa-visit-all-stops" in OS.get_cmdline_user_args()
     var rounds:=0
@@ -694,9 +695,8 @@ func run()->void:
                 verify("Sign" in preload("res://scripts/campaign/heirloom_words.gd").read(j).words,"signed receipt earns Sign")
                 await shot("after-paw")
                 print("POCKET_ROUTE ",errors)
-                host.queue_free()
-                await process_frame
-                quit(int(not errors.is_empty()))
+                if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+                else:quit(1)
                 return
         _route_log(str("VISIT_COMMITTED ",rounds," ",prior," -> ",host.campaign.journey.token()," finished=",host.campaign.journey.state.finished))
     if errors.is_empty():
@@ -727,6 +727,8 @@ func check_early_flyer()->bool:
     await settle(.35)
     await shot("kept-flyer")
     if not verify(node("FiledInBag")!=null and not is_instance_valid(host.modal),"explicit storage confirmation after commit"):return false
+    var note:=node("FiledInBag") as Label
+    verify(note.size.y<=82 and note.get_global_rect().end.y<900 and note.get_line_count()==1,"mailbag caption fits in the scene")
     var reread=preload("res://scripts/campaign/five_day_state.gd").new()
     reread.path=j.path
     return verify(reread.load_journey() and reread.token()=="mayor:1" and reread.work("offer").get("pocketed",false),"early flyer survives a real save and reload")

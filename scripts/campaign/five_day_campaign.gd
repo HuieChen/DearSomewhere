@@ -3412,13 +3412,15 @@ func mail_kept(id:String)->void:
         host.stage.remove_child(old)
         old.queue_free()
     var item:String=host._bag_mail_label(id,journey.event(id))
-    var text:String=host._tr("已收进邮袋 · ","In the mailbag · ")+item
+    var text:String=host._tr("%s收好了，随时可以在邮袋里查看。","%s stowed. Open the bag to look again.")%item.replace("\n"," ").strip_edges()
     var slip:=UI.label(host.stage,text,Rect2(478,780,644,58),24,UI.INK)
     slip.name="FiledInBag"
+    slip.autowrap_mode=TextServer.AUTOWRAP_OFF
     slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
     slip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     slip.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     slip.add_theme_stylebox_override("normal",UI.label_stock(Color("fff0ce"),Vector2(20,6)))
+    slip.size=Vector2(644,58)
     slip.z_index=12
     var fade:=slip.create_tween()
     fade.tween_interval(2.1)
