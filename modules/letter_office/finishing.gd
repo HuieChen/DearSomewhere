@@ -2,6 +2,7 @@ extends RefCounted
 # One finishing controller owns hit tests, persistent physical state and draw order.
 # Port of Solmere's original September finishing controller. The workshop supplies
 # the paper preview, room, sound, and durable draft. Coordinates are in its 1440x810 space.
+const Light=preload("res://scripts/ui/lamplight.gd")
 const Tools=preload("res://modules/letter_office/desk_tools.gd")
 const Art=preload("res://modules/letter_office/seaside_art.gd")
 var g: Control
@@ -381,10 +382,44 @@ func draw_grain(index:int,center:Vector2,clip:=PackedVector2Array())->void:
 		for vertex in part:uv.append((vertex-base)/BEADS_SIZE)
 		g.draw_polygon(part,PackedColorArray([Color.WHITE]),uv,art)
 
+# Use the wick rather than the candle sprite's centre. The moving match
+# has a small reach; only the seated flame can light the whole envelope.
+func wick_light()->float:
+	if not candle:return 0.0
+	return smoothstep(0.0,.46,burn_age)*(.96+.025*sin(time*5.0)+.015*sin(time*8.7))
+
+func _cast_light()->void:
+	if match_lit:
+		Light.pool(g,match_pos,Vector2(132,107),Color("ffae48",.28))
+	var light:=wick_light()
+	if light<=0.0:return
+	var centre:=WICK+Vector2(7*sin(time*4.3),-42)
+	Light.pool(g,Vector2(1260,126),Vector2(1100,840),Color("20152f",.38*light))
+	Light.pool(g,centre,Vector2(748,605),Color("ec792a",.44*light))
+	Light.pool(g,centre,Vector2(235,246),Color("ffd264",.47*light))
+	Light.pool(g,centre,Vector2(96,113),Color("fff49c",.53*light))
+	# Keep the reflection behind the brass holder, and the shadow away
+	# from the hand. The pool of light falls short of the stamp handle.
+	Light.pool(g,WICK+Vector2(3,162),Vector2(262,64),Color("ffa44f",.38*light))
+	Light.pool(g,stamp+Vector2(32,5),Vector2(109,23),Color("321328",.42*light))
+
+func _spoon_reflection()->void:
+	var bowl:=spoon+hand_offset
+	var near:=wick_light()*(1.0-smoothstep(10.0,263.0,bowl.distance_to(HEATING_POINT)))
+	if near<=0.0:return
+	# The reflected crescent travels along the inside of the front rim.
+	var offset:=clampf((WICK.x-bowl.x)*.085,-12,12)
+	var reflection:=PackedVector2Array()
+	for i in range(-8,9):
+		var x:=i*2.6+offset
+		reflection.append(spoon_point(Vector2(51+x,51.2-.007*x*x)))
+	g.draw_polyline(reflection,Color("ffe3a2",near*.91),3.8,true)
+	Light.pool(g,spoon_point(Vector2(51+offset,55)),Vector2(86,30),Color("ffbd5c",.45*near))
+
 func candle_art() -> void:
 	var extent:Vector2=Vector2(195,306)
 	var scale:=extent.x/146.0
-	var cover:=0.0
+	var cover:=1.0-smoothstep(14.0,94.0,(spoon+hand_offset).distance_to(HEATING_POINT))
 	Tools.paint_candle(g,Rect2(WICK-Tools.WICK_SOURCE*scale,extent),candle,time,cover,lerpf(.35,1.0,smoothstep(0,.18,burn_age)))
 func stamp_art(at: Vector2) -> void:
 	# The wood and brass travel as a single rigid body. The wax carries the pressure.
@@ -463,10 +498,20 @@ func touches_flap(p:Vector2)->bool:
 func paper_ink(cream:String,kraft:String)->Color:
 	return Color(kraft if g.envelope_stock=="kraft" else cream)
 
+func _paper_light(vertices:PackedVector2Array,tint:Color)->PackedColorArray:
+	var amber:=wick_light()
+	if amber==0.0:return PackedColorArray([tint])
+	var colours:=PackedColorArray()
+	var shift:=Vector2.UP*117.0*smoothstep(0,.36,postage_time)
+	for point in vertices:
+		var reach:=1.0-smoothstep(320.0,790.0,(point+shift).distance_to(WICK))
+		colours.append(tint*Color.WHITE.lerp(Color("ffcc86"),amber*reach*.58))
+	return colours
+
 func envelope_piece(vertices:PackedVector2Array, paper:Texture2D, origin:Vector2, size:Vector2, tint:Color)->void:
 	var uv:=PackedVector2Array()
 	for point in vertices:uv.append((point-origin)/size)
-	g.draw_polygon(vertices,PackedColorArray([tint]),uv,paper)
+	g.draw_polygon(vertices,_paper_light(vertices,tint),uv,paper)
 
 func draw_flap(tip:Vector2,front:bool)->void:
 	var left:=Vector2(POCKET_LEFT,MOUTH_Y)
@@ -479,7 +524,8 @@ func draw_flap(tip:Vector2,front:bool)->void:
 		g.draw_colored_polygon(PackedVector2Array([left,right,shadow]),paper_ink("a9531b69","7d220e92"))
 	var face:=Tools.art("kraft" if g.envelope_stock=="kraft" else "cream")
 	var tint:=Color.WHITE if front else Color("fff2d8")
-	g.draw_polygon(PackedVector2Array([left,right,tip]),PackedColorArray([tint]),PackedVector2Array([Vector2(.01,.01),Vector2(.99,.01),Vector2(.5,.6)]),face)
+	var triangle:=PackedVector2Array([left,right,tip])
+	g.draw_polygon(triangle,_paper_light(triangle,tint),PackedVector2Array([Vector2(.01,.01),Vector2(.99,.01),Vector2(.5,.6)]),face)
 	g.draw_polyline(PackedVector2Array([left,tip,right]),paper_ink("e7b777","be713e"),1.4,true)
 
 static func pour_offset()->Vector2:
@@ -518,6 +564,7 @@ func draw() -> void:
 	# All four tools already occupy the wood when the sheet is folded.
 	if g.stage=="ENVELOPE":envelope(Vector2(720,545),1,true)
 	elif g.stage in ["WAX_SEAL","SEND"]:
+		_cast_light()
 		var travel:=smoothstep(0,.36,postage_time)
 		envelope(Vector2(720,545-117*travel))
 		if phase=="POUR":
@@ -560,6 +607,7 @@ func draw_kit()->void:
 	g.draw_set_transform(spoon+hand_offset,tilt,Vector2.ONE)
 	Tools.paint(g,"spoon",Rect2(-SPOON_BOWL*SPOON_SIZE,SPOON_SIZE))
 	if pellets:draw_spoon_wax()
+	_spoon_reflection()
 	g.draw_set_transform(Vector2.ZERO)
 	stamp_art(stamp)
 	# Before release the player's hand passes above the rim.

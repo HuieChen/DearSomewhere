@@ -80,6 +80,15 @@ func run()->void:
 		while view.station<419 and step<2400:
 			var start:float=view.station
 			view._glide(1.0/60)
+			view._flight_light(1.0/60)
+			if start<74 and view.station>=74:
+				if view.streak_age<=0:failures.append(name+" no first crossing")
+				if i==0:
+					if view.travel_hint.modulate.a>.12:failures.append(name+" no space for the sky")
+					await shot(name+"-passing")
+			if start<250 and view.station>=250:
+				if view.streak_age<=0:failures.append(name+" no return pair")
+				if i==0:await shot(name+"-out")
 			step+=1
 			angle=maxf(angle,rad_to_deg(aim.z.angle_to(view.space.camera.basis.z)))
 			cap=maxf(cap,view.station_velocity)
@@ -103,7 +112,10 @@ func run()->void:
 						if start<z and view.station>=z:await shot(name+"-"+str(z))
 		key(KEY_W,false)
 		var end:float=view.station
-		for j in 60:view._glide(1.0/60)
+		for j in 60:
+			view._glide(1.0/60)
+			view._flight_light(1.0/60)
+		if view.streak_age>=0.0 or view.travel_hint.modulate.a<.99:failures.append(name+" controls did not return")
 		var coast:float=view.station-end
 		if mark!=MARKS.size():failures.append(name+" incomplete sampled route")
 		if updated and float(differences.get("384",100.0))>4.0:failures.append(name+" sky discontinuity at origin wrap")

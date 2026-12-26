@@ -37,6 +37,8 @@ const POOLS := {
 	"camera": ["camera_shutter_soft.wav"],
 	"recorder_start": ["tool_metal.wav"],
 	"recorder_stop": ["wood_piece.wav"],
+	"needle_land": ["wood_piece.wav"],
+	"needle_lift": ["stationery/touch_1.wav"],
 	"story_tape_play": ["wood_piece.wav"],
 	"story_tape_pause": ["paper_1.wav"],
 	"sheet_turn": ["paper_2.wav", "paper_1.wav", "paper_3.wav"],
@@ -524,7 +526,13 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 		elif kind=="repair":gain-=2.0
 	if kind=="water":gain=_water_gain(str(variants[index]),gain)
 	gain+=gain_offset_db
-	if kind=="chess_lift":
+	# Small, repeatable mechanical contacts. Preserve the record's level
+	# and its original speed rather than pitching the music with the motor.
+	if kind=="needle_land":
+		_spawn(kind,str(variants[index]),-15.5+gain_offset_db,SFX_BUS,.79)
+	elif kind=="needle_lift":
+		_spawn(kind,str(variants[index]),-24.0+gain_offset_db,SFX_BUS,1.16)
+	elif kind=="chess_lift":
 		_spawn(kind,str(variants[index]),-23.0+gain_offset_db,SFX_BUS,1.22)
 	elif kind=="chess_wood_take":
 		_spawn(kind,str(variants[index]),-15.0+gain_offset_db,SFX_BUS,.77)

@@ -2,6 +2,7 @@ extends Control
 signal closed
 
 var desk
+var sky_print:Texture2D
 var context:="personal_compose"
 var book_data:Dictionary={}
 var bookmarks:Dictionary={}

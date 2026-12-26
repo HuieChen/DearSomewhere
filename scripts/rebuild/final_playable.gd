@@ -92,6 +92,11 @@ var clock: Label
 var carried := ""
 const Bookshop=preload("res://scripts/bookshop/room.gd")
 var view := "title"
+# Keep just the small preview made by the camera. It belongs to this
+# journey, not to a letter, an album sleeve, or the outgoing mail export.
+var _last_sky_print:Texture2D
+var _last_sky_path:=""
+var _sky_job:=-1
 var _observation:Control
 var _observation_hidden:Array=[]
 var busy := false
@@ -219,6 +224,9 @@ func _warm_arrival_art()->void:
 	if is_inside_tree():PaperMap.prepare_map(self)
 
 func _exit_tree()->void:
+	if _sky_job>=0:
+		WorkerThreadPool.wait_for_task_completion(_sky_job)
+		_sky_job=-1
 	for pending in _passage_images:
 		ResourceLoader.load_threaded_get(pending)
 	_passage_images.clear()
@@ -1230,7 +1238,7 @@ func _finish_briefing() -> void:
 
 func _resume() -> void:
 	if campaign.journey.has_save():
-		campaign.resume()
+		if campaign.resume():_restore_sky_print()
 		return
 	if not core.load_game():
 		set_meta("last_save_diagnostic",core.last_save_error)
@@ -1745,6 +1753,7 @@ func _listen_in_shop()->void:
 	var desk:=preload("res://scripts/town_sound/record_shop/ListeningDesk.gd").new()
 	desk.locale=preferences.values.language
 	desk.sound=sound
+	desk.deck.sky_print=_recent_sky_print()
 	desk.closed.connect(_close.bind(true))
 	get_node("ModalFocus").remember_opener(stage.get_node("ListenInShop"))
 	modal=desk
@@ -2017,6 +2026,7 @@ func _open_telescope()->void:
 	observation.interface_visibility_changed.connect(func(hidden:bool):
 		var bar:=stage.get_node_or_null("AuthoredQuickbar")
 		if is_instance_valid(bar):bar.visible=not hidden)
+	observation.travel_bar=stage.get_node_or_null("AuthoredQuickbar")
 	UI.place(observation,stage,Rect2(0,0,1600,900))
 	PaperPresentation.fade_in(observation);sound.play("tool")
 
@@ -2168,6 +2178,7 @@ func _camera()->void:
 	camera.capture_provider=_capture_camera_scene
 	if view=="observatory" and is_instance_valid(_observation):
 		camera.show_zoom_buttons=false
+		camera.sky_print_ready.connect(_keep_sky_print)
 		camera.capture_provider=_observation.capture_image
 		camera.capture_metadata_provider=_observation.photo_metadata
 		camera.pan_provider=_observation.pan;camera.zoom_provider=_observation.magnify;camera.reset_provider=_observation.reset_view
@@ -2206,6 +2217,57 @@ func _camera()->void:
 	for node in candidates:
 		if is_instance_valid(node) and node is CanvasItem and node.visible:
 			_camera_hidden_ui.append(weakref(node));node.hide()
+
+# Existing saves already contain the last 24 filenames. No gallery scan,
+# new sidecar or extra copy of a personal photo is needed on resume.
+class SkyPrintRead extends RefCounted:
+	var path:=""
+	var preview:Image
+
+	func read_latest(directory:String,files:Array)->void:
+		files.reverse()
+		for file in files:
+			if not file is String or file!=file.get_file() or not file.begins_with("DearSomewhere_") or not file.ends_with(".png"):continue
+			var candidate:=directory.path_join(file)
+			if not FileAccess.file_exists(candidate):continue
+			var data:=FieldCamera.photo_metadata(candidate)
+			if data.get("telescope")!=true:continue
+			var pixels:=Image.new()
+			if pixels.load(candidate)!=OK or pixels.is_empty():continue
+			var ratio:=minf(1.0,768.0/maxi(pixels.get_width(),pixels.get_height()))
+			pixels.resize(maxi(1,roundi(pixels.get_width()*ratio)),maxi(1,roundi(pixels.get_height()*ratio)),Image.INTERPOLATE_LANCZOS)
+			path=candidate
+			preview=pixels
+			return
+
+func _restore_sky_print()->void:
+	_last_sky_print=null
+	_last_sky_path=""
+	var album:Variant=campaign.journey.state.get("closing_photos",[])
+	if not album is Array or album.is_empty():return
+	var job:=SkyPrintRead.new()
+	# Do not block an input frame on reading or resizing a 4K original.
+	var previous:=_sky_job
+	while previous>=0 and _sky_job==previous:await get_tree().process_frame
+	if _sky_job>=0 or _last_sky_print:return
+	_sky_job=WorkerThreadPool.add_task(job.read_latest.bind(_photo_directory(),album.slice(-24)))
+	while _sky_job>=0 and not WorkerThreadPool.is_task_completed(_sky_job):
+		await get_tree().process_frame
+	if _sky_job<0:return
+	WorkerThreadPool.wait_for_task_completion(_sky_job)
+	_sky_job=-1
+	if job.preview and not _last_sky_print and job.path.get_file() in campaign.journey.state.get("closing_photos",[]):
+		_keep_sky_print(job.path,ImageTexture.create_from_image(job.preview))
+
+func _keep_sky_print(path:String,preview:Texture2D)->void:
+	_last_sky_path=path
+	_last_sky_print=preview
+
+func _recent_sky_print()->Texture2D:
+	if not _last_sky_print or not campaign.active():return null
+	if _last_sky_path.get_file() not in campaign.journey.state.get("closing_photos",[]):return null
+	if _last_sky_path.get_base_dir()!=_photo_directory() or not FileAccess.file_exists(_last_sky_path):return null
+	return _last_sky_print
 
 func _capture_camera_scene()->Image:
 	# The camera hides its own controls; capture only the live in-game canvas.
@@ -2443,6 +2505,7 @@ func _open_workshop(kind:String)->void:
 	overlay.name="CreativeWorkshop"
 	overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
 	overlay.closed.connect(_close.bind(true))
+	if kind=="seated":overlay.sky_print=_recent_sky_print()
 	overlay.open(kind,preferences.values.language,int(campaign.journey.state.get("day",1)),campaign.free_visit() if campaign.active() else false,
 		campaign.round_postmarks() if kind=="seated" and campaign.active() else [],campaign.heard_round_visits() if kind=="seated" and campaign.active() else [])
 	if kind=="records":

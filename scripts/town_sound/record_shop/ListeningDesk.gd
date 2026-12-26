@@ -19,6 +19,7 @@ const PAGE_SIZE:=10
 var locale:="zh"
 var sound:Node
 var player:=AudioStreamPlayer.new()
+var counter:=TextureRect.new()
 var deck:=Deck.new()
 var table:=Control.new()
 var rack:=Control.new()
@@ -47,7 +48,7 @@ func _ready()->void:
 	name="ShopListeningDesk"
 	var data=JSON.parse_string(FileAccess.get_file_as_string(ROOT+"records.json"))
 	if data is Array:catalogue=data
-	var top:=TextureRect.new()
+	var top:=counter
 	top.texture=Art.Bitmap.texture(Art.COUNTER)
 	top.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	top.mouse_filter=MOUSE_FILTER_IGNORE
@@ -70,11 +71,15 @@ func _ready()->void:
 		tabs.append(tab)
 	UI.place(table,self,Rect2(0,0,1600,900))
 	table.mouse_filter=MOUSE_FILTER_IGNORE
-	table.draw.connect(func():Art.shadow(table,JACKET,10))
+	table.draw.connect(func():
+		Deck.Light.pool(table,Vector2(759,482),Vector2(988,555),Color("ffbc68",.34))
+		Deck.Light.pool(table,Vector2(482,830),Vector2(780,234),Color("ffe2b9",.7))
+		Art.shadow(table,JACKET,10))
 	UI.place(deck,table,Rect2(102,223,752,540))
 	deck.name="Turntable"
 	deck.toggle_requested.connect(_toggle)
 	deck.cue_requested.connect(_cue)
+	deck.needle_lifted.connect(_lift_for_seek)
 	UI.place(cover,table,Rect2(JACKET.position,Vector2(512,512)))
 	cover.name="Jacket"
 	cover.scale=Vector2.ONE*JACKET.size.x/512
@@ -83,6 +88,7 @@ func _ready()->void:
 	get_window().focus_exited.connect(_put_back)
 	guide=UI.label(table,"",Rect2(105,774,750,45),22,Album.BLUE)
 	guide.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	guide.add_theme_color_override("font_color",Color("36283e"))
 	guide.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	switch=UI.paper_action(table,"",Rect2(104,822,196,54),_toggle,true)
 	switch.name="Needle"
@@ -189,6 +195,11 @@ func _select(index:int)->void:
 	deck.tint=Color(GENRES[genre][2])
 	deck.fraction=0
 	deck.rotation_phase=0
+	deck._release()
+	deck.motor=0
+	deck.lamp=0
+	deck.angle=deck.REST
+	deck.lift=1
 	deck.queue_redraw()
 	count.text="%02d  /  %02d"%[selected+1,group.size()]
 	cover.tooltip_text=_caption(row)+"\n"+t("点击翻唱片架，拖到转盘播放","Click to browse or drag to play")
@@ -255,6 +266,15 @@ func _load_track()->bool:
 	player.stream=AudioStreamOggVorbis.load_from_buffer(bytes)
 	return player.stream!=null
 
+func _lift_for_seek()->void:
+	if dropping or paused or not player.playing:return
+	# Hold the old groove until the player actually lets go. Releasing
+	# outside the platter or losing focus lands back at the old position.
+	cue_time=player.get_playback_position()
+	player.stop()
+	dropping=true
+	sound.play("needle_lift")
+
 func _cue(fraction:float)->void:
 	if player.stream==null and not _load_track():
 		guide.text=t("这张唱片读不出来，请换一张。","This record won’t play. Try another sleeve.")
@@ -273,6 +293,7 @@ func _toggle()->void:
 		if not dropping:
 			cue_time=player.get_playback_position()
 			player.stream_paused=true
+			sound.play("needle_lift")
 		paused=true
 		dropping=false
 		deck.spinning=false
@@ -298,10 +319,17 @@ func _status()->void:
 func _time(seconds:float)->String:
 	return "%d:%02d"%[int(seconds)/60,int(seconds)%60]
 
-func _process(_delta:float)->void:
-	if dropping and not deck.arm_held and is_equal_approx(deck.angle,deck.groove(deck.fraction)):
+func _process(delta:float)->void:
+	# Leave the sleeve, track time, genre tabs and controls under the reading
+	# lamp. Only the actual wood and back shelves recede as the needle lands.
+	var listening:=player.playing and not paused and not dropping and table.visible
+	var target:=Color("b88c94") if listening else Color.WHITE
+	if counter.self_modulate!=target:
+		counter.self_modulate=counter.self_modulate.lerp(target,1.0-exp(-delta*(2.9 if listening else 6.0)))
+		if absf(counter.self_modulate.g-target.g)<.002:counter.self_modulate=target
+	if dropping and not deck.arm_held and deck.lift<=.05 and is_equal_approx(deck.angle,deck.groove(deck.fraction)):
 		dropping=false
-		sound.play("snap",-6)
+		sound.play("needle_land")
 		player.play(cue_time)
 	var total:float=catalogue[deck.serial-1].seconds
 	var now:=player.get_playback_position() if player.playing and not paused else cue_time

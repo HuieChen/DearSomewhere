@@ -2,8 +2,10 @@ extends Control
 ## Same lavender cabinet, dark platter and left-hand arm as the shop foreground.
 signal toggle_requested
 signal cue_requested(fraction:float)
+signal needle_lifted
 
 const Art=preload("res://scripts/town_sound/record_shop/PackagingArtwork.gd")
+const Light=preload("res://scripts/ui/lamplight.gd")
 const CENTER:=Vector2(395,260)
 const HINGE:=Vector2(84,69)
 const REACH:=316.0
@@ -12,6 +14,12 @@ const INK:=Color("54465f")
 var angle:=REST
 var rotation_phase:=0.0
 var spinning:=false
+var motor:=0.0
+var lamp:=0.0
+var sky_print:Texture2D
+var sky_rim:=PackedVector2Array()
+var sky_uv:=PackedVector2Array()
+var lift:=1.0
 var fraction:=0.0
 var tint:=Color("d0827b")
 var serial:=1
@@ -27,6 +35,12 @@ func _ready()->void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for i in 72:
 		var direction:=Vector2.from_angle(TAU*i/72.0)
+		if sky_print:
+			# A stationary reflection, clipped to the vinyl. Preserve the
+			# print's aspect even when the camera used the square setting.
+			var extent:=sky_print.get_size()
+			sky_rim.append(direction*110)
+			sky_uv.append(direction*.49*minf(extent.x,extent.y)/extent+Vector2(.5,.5))
 		label_rim.append(direction*39.0)
 		label_uv.append(direction*.48+Vector2(.5,.5))
 	mouse_default_cursor_shape=CURSOR_POINTING_HAND
@@ -52,8 +66,17 @@ func _process(delta:float)->void:
 	var before:=angle
 	if not arm_held:
 		angle=move_toward(angle,groove(fraction) if spinning else REST,delta*1.26)
-	if spinning:rotation_phase=fposmod(rotation_phase+TAU*delta/1.8,TAU)
-	if before!=angle or spinning:queue_redraw()
+	# The needle can come off the groove at once. The heavy platter coasts.
+	var previous:=motor
+	var last_lift:=lift
+	var last_light:=lamp
+	motor=move_toward(motor,1.0 if spinning else 0.0,delta*(3.8 if spinning else 1.42))
+	rotation_phase=fposmod(rotation_phase+TAU*delta*(motor+previous)/3.6,TAU)
+	var lowering:=spinning and not (arm_held and _moved) and absf(angle-groove(fraction))<.12
+	lift=move_toward(lift,0.0 if lowering else 1.0,delta*10.0)
+	lamp=move_toward(lamp,1.0 if spinning else 0.0,delta*(2.5 if spinning else 1.2))
+	if before!=angle or motor>0 or previous!=motor or last_lift!=lift or last_light!=lamp:
+		queue_redraw()
 
 func _release()->void:
 	arm_held=false
@@ -77,10 +100,25 @@ func _gui_input(event:InputEvent)->void:
 			elif event.position.distance_to(CENTER)<=247:
 				cue_requested.emit(clampf((224-event.position.distance_to(CENTER))/126.0,0,1))
 	elif event is InputEventMouseMotion and arm_held:
-		_moved=_moved or event.position.distance_to(_start)>8
+		if not _moved and event.position.distance_to(_start)>8:
+			_moved=true
+			needle_lifted.emit()
 		if _moved:
 			angle=groove(clampf((224-event.position.distance_to(CENTER))/126.0,0,1))
 			queue_redraw()
+
+# Two windows reflected in opposite sectors of the grooves. The highlight
+# rocks a little with the pressing, rather than orbiting like the label.
+func _reflection(bearing:float,width:float,tint_color:Color)->void:
+	var points:=PackedVector2Array()
+	var colours:=PackedColorArray()
+	for outer in [false,true]:
+		for i in 13:
+			var f:float=(12-i if outer else i)/12.0
+			var axis:=Vector2.from_angle(bearing+width*(f-.5))
+			points.append(CENTER+axis*(234.0 if outer else 86.0))
+			colours.append(Color(tint_color,tint_color.a*sin(PI*f)))
+	draw_polygon(points,colours)
 
 func _draw()->void:
 	draw_style_box(_case,Rect2(Vector2.ZERO,size))
@@ -90,6 +128,10 @@ func _draw()->void:
 	draw_circle(CENTER,242,Color("a59aa9"),true,-1,true)
 	draw_set_transform(CENTER,rotation_phase,Vector2.ONE*2.1)
 	Art.disc(self,Vector2.ZERO,false,false)
+	if sky_print and lamp>0:
+		draw_set_transform(CENTER,0,Vector2.ONE*2.1)
+		draw_colored_polygon(sky_rim,Color(1,1,1,.36*lamp*(1.0-lift)),sky_uv,sky_print)
+		draw_set_transform(CENTER,rotation_phase,Vector2.ONE*2.1)
 	draw_circle(Vector2.ZERO,40,tint,true,-1,true)
 	if label_scan:
 		draw_colored_polygon(label_rim,Color.WHITE,label_uv,label_scan)
@@ -100,21 +142,29 @@ func _draw()->void:
 	draw_circle(Vector2.ZERO,4,INK)
 	draw_circle(Vector2(0,-1),3,Color("ece5df"))
 	draw_set_transform(Vector2.ZERO)
+	var bearing:=-.94+.055*sin(rotation_phase)
+	_reflection(bearing,.45,Color("ffd8ac",.07+.16*lamp))
+	_reflection(bearing+.32,.08,Color("ffe5ba",.04+.10*lamp))
+	_reflection(bearing+PI,.58,Color("b5caff",.04+.11*lamp))
+	Light.pool(self,Vector2(53,462),Vector2(74,66),Color("ffb662",.65*lamp))
 	for i in 2:
 		var at:=Vector2(53+i*49,462)
 		draw_circle(at+Vector2(0,4),16,Color("918199"))
 		draw_circle(at,16,(Color("ffcba0") if spinning else Color("b397c7")) if i==0 else Color("ead1b2"))
+	Light.pool(self,Vector2(52,458),Vector2(18,18),Color("fff6c9",lamp))
 	draw_rect(Rect2(56,335,56,15),Color("a194aa"))
 	draw_circle(HINGE,40,Color("b3a8b9"))
 	draw_circle(HINGE,33,INK)
 	draw_set_transform(HINGE,angle)
-	draw_line(Vector2(-34,0),Vector2(272,0),Color("46375447"),21,true)
-	draw_line(Vector2(270,0),Vector2(REACH,0),Color("46375447"),32,true)
+	var shadow:=Vector2(275,3+lift*14)
+	draw_line(Vector2(-34,0),shadow,Color("24192f",.39-.17*lift),21+lift*3,true)
+	draw_line(shadow,shadow+Vector2(46,0),Color("24192f",.45-.18*lift),32+lift*3,true)
 	draw_line(Vector2(-34,-5),Vector2(300,-5),INK,17,true)
 	draw_line(Vector2(18,-8),Vector2(276,-8),Color("a699b2"),6,true)
 	draw_rect(Rect2(-47,-23,44,36),Color("746684"))
 	draw_rect(Rect2(270,-20,52,32),INK)
 	draw_rect(Rect2(304,-20,15,32),Color("efb69e"))
+	draw_line(Vector2(306,-18),Vector2(317,-18),Color("fff2cd",.55+.4*lift),3,true)
 	draw_line(Vector2(287,0),Vector2(279,34),INK,6,true)
 	draw_circle(Vector2.ZERO,15,Color("958ba1"))
 	draw_circle(Vector2.ZERO,9,Color("d9cfdd"))

@@ -62,6 +62,10 @@ func run() -> void:
 		quit(2)
 		return
 	var telescope: Control = node("TelescopeObservation")
+	var evening:bool="--evening" in OS.get_cmdline_user_args()
+	if evening:
+		verify(host._recent_sky_print()==null,"no invented photograph before the shutter")
+		await shot("sky-rest")
 	var street: Control = host.stage
 	var foot: Vector2 = host.walker.foot
 	var rows := []
@@ -74,10 +78,28 @@ func run() -> void:
 		if not await Lookout.aim(self, target):
 			quit(2)
 			return
-		telescope.forward_held = true
-		await settle(0.5)
-		telescope.forward_held = false
+		if evening:
+			var forward:=InputEventKey.new()
+			forward.keycode=KEY_W
+			forward.physical_keycode=KEY_W
+			forward.pressed=true
+			root.push_input(forward)
+			var until:=Time.get_ticks_msec()+12000
+			while telescope.station<73 and Time.get_ticks_msec()<until:await process_frame
+			verify(telescope.streak_age>0.0 and telescope.travel_hint.modulate.a<.01,"clear view at speed "+target)
+			verify(telescope.travel_bar.modulate.a<.01,"top bar clears with the lens "+target)
+			await shot(target+"-pair")
+			var up:=forward.duplicate() as InputEventKey
+			up.pressed=false
+			root.push_input(up)
+		else:
+			telescope.forward_held = true
+			await settle(0.5)
+			telescope.forward_held = false
 		await settle(0.25)
+		if evening:
+			verify(telescope.travel_bar.modulate.a>.99,"camera and map return "+target)
+			verify(telescope.travel_hint.modulate.a>.99 and telescope.mount_action.modulate.a>.99,"captions restored "+target)
 		verify(telescope.station > 0.5, target + " can travel forward")
 		if "--deep-survey" in OS.get_cmdline_user_args():
 			telescope.station=184.0
@@ -135,6 +157,9 @@ func run() -> void:
 			var print_hash := FileAccess.get_sha256(path)
 			var backup_hash := FileAccess.get_sha256(str(metadata.original))
 			verify((print_hash != backup_hash) == (target == "eta_carinae"), target + " film print or exact neutral original")
+		if evening:
+			verify(host._last_sky_path==path and host._recent_sky_print()!=null,"preview follows the saved print "+target)
+			verify(telescope.streak_age<0 and not telescope.snapshot_busy,"no optical trace left on capture "+target)
 		paths.append(path)
 		var row := {"target": target, "save_ms": elapsed / 1000.0, "max_frame_ms": max_gap / 1000.0, "flash_ms": (first_flash - start) / 1000.0 if first_flash > 0 else -1.0, "frames": frames, "audio_samples": audio_frames, "non_silent_samples": audible_frames, "max_silent_ms": 1000.0 * max_silence / AudioServer.get_mix_rate()}
 		rows.append(row)
@@ -156,6 +181,7 @@ func run() -> void:
 		if not await Photos.reopen_from_bag(self, path) or not await click("BackToCamera") or not await click("CloseBag"):
 			quit(2)
 			return
+	if evening:await visit_with_print()
 	var report := {"locale": host.preferences.values.language, "checks": checks, "failures": errors, "shots": rows}
 	FileAccess.open(evidence.path_join("receipt.json"), FileAccess.WRITE).store_string(JSON.stringify(report, "  "))
 	print("TELESCOPE_4K_CAPTURE ", JSON.stringify(report))
@@ -163,3 +189,57 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	quit(0 if errors.is_empty() else 1)
+
+# Exercise the two real entries in the same isolated save. The journey to the
+# street is not timed here. The capture above must supply the actual texture.
+func visit_with_print()->void:
+	var print_texture:Texture2D=host._recent_sky_print()
+	if not verify(print_texture!=null and print_texture.get_width()<=768,"reuse the small print"):return
+	var path:String=host._last_sky_path
+	var before:=print_texture.get_image().get_data()
+	var journey=host.campaign.journey
+	if not verify(journey.save(),"save the journey after leaving the telescope"):return
+	journey.state.closing_photos=[]
+	if not verify(journey.load_journey() and not journey.recovered_backup and path.get_file() in journey.state.get("closing_photos",[]),"resume the actual save with the sky photograph"):return
+	await host._restore_sky_print()
+	print_texture=host._recent_sky_print()
+	if not verify(print_texture!=null and host._last_sky_path==path and before==print_texture.get_image().get_data(),"restore the same print from the last 24 files"):return
+	host.core.state.minute=780
+	host.campaign.journey.state.minute=780
+	host._shop_room("record_store")
+	await wait_ready()
+	await settle(.55)
+	if not await click("ListenInShop"):return
+	await settle(.5)
+	var desk=host.modal
+	if not verify(is_instance_valid(desk) and desk.name=="ShopListeningDesk","mounted shop"):return
+	verify(desk.deck.sky_print==print_texture and desk.deck.lamp==0,"reflection waits for the needle")
+	await shot("record-at-rest")
+	await click_at(Vector2(488,484))
+	await settle(1.45)
+	verify(desk.player.playing and desk.deck.lamp>.99,"reflected sky on playing side")
+	await shot("record-night")
+	await key(KEY_SPACE)
+	await settle(1.0)
+	verify(desk.paused and desk.deck.motor==0 and desk.deck.lamp==0,"lift clears reflection")
+	await key(KEY_ESCAPE)
+	await wait_ready()
+	host._post_office_room(1)
+	await wait_ready()
+	await settle(.55)
+	if not await click("WindowWritingChair"):return
+	await settle(.6)
+	var work=host.modal.desk
+	verify(work.session.sky_print==print_texture and work.folio.closed,"same photograph on the closed folio")
+	var draft:String=JSON.stringify(work.draft())
+	await shot("desk-night")
+	await click_at((work.folio.position+Vector2(274,362))*1600/1440)
+	await settle(.5)
+	verify(not work.folio.closed and draft==JSON.stringify(work.draft()),"opens folio and never adds photo to mail")
+	await shot("folio-open")
+	await key(KEY_ESCAPE)
+	await settle(.4)
+	var previous=host.campaign.journey.state.closing_photos
+	host.campaign.journey.state.closing_photos=[]
+	verify(host._recent_sky_print()==null,"no preview on another journey")
+	host.campaign.journey.state.closing_photos=previous

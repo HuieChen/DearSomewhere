@@ -2,6 +2,7 @@ extends Control
 ## Local in-game camera. The host supplies a HUD-free viewport Image.
 signal closed
 signal photo_saved(path:String)
+signal sky_print_ready(path:String,preview:Texture2D)
 signal caption_saved(path:String,text:String)
 signal album_saved(path:String)
 signal actor_visibility_changed(visible:bool)
@@ -541,6 +542,7 @@ func _save_pending_photo()->void:
 	shutter.tooltip_text=_t("拍照 · C","Take photo · C")
 	var preview:=ImageTexture.create_from_image(job.preview)
 	last_photo_path=path;gallery_paths.append(path);_refresh_count();_refresh_thumbnail(preview);photo_saved.emit(path)
+	if metadata.get("telescope",false):sky_print_ready.emit(path,preview)
 	capture_busy=false;shutter.disabled=false
 	if not _close_after_capture:
 		_status(_t("照片已保存；附加信息未保存","Photo saved; details not saved") if not metadata_saved else (_t("已保存","Saved") if original_saved else _t("照片已保存；原片备份失败","Photo saved; original backup failed")))

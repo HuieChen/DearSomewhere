@@ -131,9 +131,20 @@ func attach_mark()->void:
 		message(t("已附书签 · ","Bookmark · ")+str(draft().bookmark.get("title","")).left(22))
 	edited()
 
+const Light=preload("res://scripts/ui/lamplight.gd")
+
 func _draw()->void:
 	Desk.draw_surface(self,is_instance_valid(packing),true)
 	if is_instance_valid(packing):return
+	# The window falls across the wood, below the letter and the user's ink.
+	# Neither the drawer nor the sealed contents receive an extra overlay.
+	if not is_instance_valid(bottle) and not is_instance_valid(coast):
+		Light.pool(self,Vector2(201,776),Vector2(960,801),Color("231630",.41))
+		Light.pool(self,Vector2(933,167),Vector2(908,751),Color("ffc372",.22))
+		draw_set_transform(Vector2(892,169),-.97)
+		for x in [-282,52]:
+			Light.pool(self,Vector2(x,0),Vector2(727,109),Color("ffd584",.115))
+		draw_set_transform(Vector2.ZERO)
 	if is_story_job():draw_commission();return
 	if is_instance_valid(bottle) or is_instance_valid(coast):return
 	# Until the envelope opens, the pages (including their shadow) stay inside.

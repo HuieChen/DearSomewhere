@@ -64,6 +64,14 @@ var travel_hint:Label
 var dirty:=false
 var snapshot_busy:=false
 var view_changed_at:=0
+const Light=preload("res://scripts/ui/lamplight.gd")
+var tracers:Control
+var streak_age:=-1.0
+var next_crossing:=0
+var cruise_time:=0.0
+var travel_labels:Array[Control]=[]
+var travel_bar:Control
+const CROSSINGS:=[54.0, 232.0]
 
 func t(zh:String,en:String)->String:return en if locale=="en" else zh
 func _ready()->void:
@@ -82,6 +90,13 @@ func _ready()->void:
 	plane.mouse_default_cursor_shape=CURSOR_DRAG;plane.focus_mode=FOCUS_ALL
 	UI.place(plane,self,Rect2(0,0,1600,900));plane.gui_input.connect(_sky_input)
 	plane.set_meta("owns_interaction_feedback",true)
+	# Lens effects live outside the scientific viewport and never touch the
+	# 4K capture, the survey texture or the camera transform.
+	tracers=Control.new()
+	tracers.name="PassingPair"
+	tracers.mouse_filter=MOUSE_FILTER_IGNORE
+	UI.place(tracers,self,Rect2(0,0,1600,900))
+	tracers.draw.connect(_draw_pair)
 	chrome=Control.new();chrome.name="ObservationInterface";chrome.mouse_filter=MOUSE_FILTER_IGNORE
 	UI.place(chrome,self,Rect2(0,0,1600,900))
 	# The eyepiece belongs to the instrument, never to an exposure.
@@ -150,6 +165,7 @@ func _ready()->void:
 	hide_ui.visibility_changed.connect(func():
 		for item:Control in [mount_action,shade,status,object_title,travel_hint]:
 			item.visible=hide_ui.visible)
+	travel_labels.assign([mount_action,hide_ui,explain,find,shade,object_title,travel_hint])
 	_load_target();plane.grab_focus()
 
 # Use the actual display density while steering. Allocate full resolution
@@ -160,6 +176,7 @@ func _preview_size()->Vector2i:
 	return Vector2i(16,9)*units
 
 func _load_target()->void:
+	_clear_traces()
 	dragging=false
 	var orbit:Variant=state.orbits.get(str(entries[selected].id),{})
 	if not orbit is Dictionary:orbit={}
@@ -178,6 +195,9 @@ func _load_target()->void:
 		var saved_offset:Variant=orbit.get("route_offset")
 		if orbit.get("route_version",1)==2 and saved_offset is Array and saved_offset.size()==3 and saved_offset.all(func(v):return (v is int or v is float) and is_finite(v)):
 			route_offset=Vector3(saved_offset[0],saved_offset[1],saved_offset[2])
+	next_crossing=0
+	while next_crossing<CROSSINGS.size() and station>=CROSSINGS[next_crossing]:
+		next_crossing+=1
 	station_goal=station
 	station_velocity=0.0
 	lateral_speed=0.0
@@ -237,6 +257,8 @@ func magnify(amount:float)->void:
 	_camera()
 
 func reset_view()->void:
+	next_crossing=0
+	_clear_traces()
 	var aim:Vector2=space.heading(selected)
 	_stop_travel()
 	yaw=aim.x;pitch=aim.y;distance=49;station=0;station_goal=0;route_offset=Vector3.ZERO;dirty=true;_camera()
@@ -335,6 +357,13 @@ func _glide(delta:float)->void:
 		var slope:=station_velocity+response*offset
 		station=station_goal+(offset+slope*dt)*decay
 		station_velocity=(station_velocity-response*slope*dt)*decay
+	# Cross a threshold, not a timer. A short reversal at the same spot
+	# must not replay the pair. A deliberate return can reveal it again.
+	if next_crossing>0 and station<CROSSINGS[next_crossing-1]-32.0:
+		next_crossing-=1
+	if next_crossing<CROSSINGS.size() and before<CROSSINGS[next_crossing] and station>=CROSSINGS[next_crossing]:
+		next_crossing+=1
+		streak_age=0.0
 	var settled:=absf(station-station_goal)<.006 and absf(station_velocity)<.07
 	if settled:
 		station=station_goal
@@ -399,14 +428,84 @@ func _sky_input(event:InputEvent)->void:
 		pan({KEY_LEFT:Vector2(-22,0),KEY_RIGHT:Vector2(22,0),KEY_UP:Vector2(0,-22),KEY_DOWN:Vector2(0,22)}[event.keycode])
 		persist();accept_event()
 
+func _exit_tree()->void:
+	# The toolbar belongs to the street and survives this eyepiece.
+	if is_instance_valid(travel_bar):travel_bar.modulate.a=1.0
+
+func _dim_labels(alpha:float)->void:
+	for item in travel_labels:item.modulate.a=alpha
+	if is_instance_valid(travel_bar):travel_bar.modulate.a=alpha
+
+func _clear_traces()->void:
+	if streak_age>=0.0:
+		streak_age=-1.0
+		tracers.queue_redraw()
+	if cruise_time>0.0:
+		cruise_time=0.0
+		_dim_labels(1.0)
+
+func _flight_light(delta:float)->void:
+	if fixed_mount or is_instance_valid(selector) or is_instance_valid(explanation) or not is_visible_in_tree():
+		_clear_traces()
+		return
+	if streak_age>=0.0:
+		streak_age+=minf(.05,delta)
+		if streak_age>1.65:streak_age=-1.0
+		tracers.queue_redraw()
+	# Keep close, errors and keyboard navigation available throughout.
+	# A pointer going for the controls restores them before it reaches them.
+	var mouse:=get_local_mouse_position()
+	var reading:=mouse.x>1180 and mouse.y>537
+	if travel_bar and (mouse.y<148 or (mouse.x<595 and mouse.y<405)):reading=true
+	reading=reading and Rect2(Vector2.ONE,size-Vector2.ONE).has_point(mouse)
+	var focus:=get_viewport().gui_get_focus_owner()
+	# Bring the controls back on release, without waiting for the glide
+	# to brake all the way to rest. Wheel travel has no release event.
+	var driving:=forward_held or back_held or pointer_travel or absf(station_goal-station)>2.0
+	var travelling:=driving and absf(station_velocity)>5.0 and not reading and (focus==null or focus==plane)
+	var previous:=cruise_time
+	cruise_time=clampf(cruise_time+delta*(1.0 if travelling else -5.0),0,1)
+	if reading or (focus!=null and focus!=plane):cruise_time=0.0
+	if previous!=cruise_time:
+		_dim_labels(1.0-smoothstep(.28,1.0,cruise_time))
+
+func _draw_pair()->void:
+	if streak_age<0.0:return
+	# Use sky coordinates so the pair leaves the field if Anne looks away.
+	# The cooler, fainter second trail arrives a little after its companion.
+	var axes:Basis=space.camera.basis.inverse()*space.target_frame
+	var lens:=450.0/tan(deg_to_rad(distance)*.5)
+	var mirror:float=-1.0 if (selected+next_crossing)%2==0 else 1.0
+	for j in 2:
+		var f:float=(streak_age-j*.34)/(1.18+j*.1)
+		if f<=0 or f>=1:continue
+		var alive:=smoothstep(0,.19,f)*(1.0-smoothstep(.63,1.0,f))
+		var start:=Vector3(mirror*(.66-.04*j),.35-.047*j,1.0)
+		var path:=Vector3(-mirror*(.95-j*.12),-.32+j*.016,0)
+		var head:=axes*(start+path*f)
+		var tail:=axes*(start+path*maxf(0.0,f-.27))
+		if head.z>=-.2 or tail.z>=-.2:continue
+		var a:=Vector2(800,450)+Vector2(head.x,-head.y)*lens/-head.z
+		var b:=Vector2(800,450)+Vector2(tail.x,-tail.y)*lens/-tail.z
+		var tint:=Color("ffdfb6") if j==0 else Color("c1e2ff")
+		var strength:=alive*(1.0 if j==0 else .72)
+		var line:=PackedVector2Array([b,b.lerp(a,.65),a])
+		for width:float in [5.0,1.65]:
+			var alpha:=strength*(.13 if width>2.0 else .98)
+			tracers.draw_polyline_colors(line,PackedColorArray([Color(tint,0),Color(tint,alpha*.38),Color(tint,alpha)]),width,true)
+		Light.pool(tracers,a,Vector2.ONE*24,Color(tint,.58*strength))
+		tracers.draw_circle(a,2.7*strength,Color("fff8e9",strength),true,-1,true)
+
 func _process(delta:float)->void:
 	if not _enabled():
+		_clear_traces()
 		_stop_travel()
 		dragging=false
 		if is_instance_valid(selector):_fold_selector()
 		if is_instance_valid(explanation):_fold_explanation()
 	else:
 		_glide(delta)
+		_flight_light(delta)
 		if fixed_mount and dirty and not dragging and view_changed_at>0 and Time.get_ticks_msec()-view_changed_at>=350:
 			persist()
 		if not fixed_mount and is_visible_in_tree() and not is_instance_valid(explanation) and not is_instance_valid(selector):
@@ -560,6 +659,7 @@ func checkpoint_for_quit()->bool:return not snapshot_busy and persist()
 func capture_image()->Image:
 	if snapshot_busy:return null
 	_stop_travel()
+	_clear_traces()
 	snapshot_busy=true;dragging=false
 	render.size=EXPOSURE_SIZE
 	space.exposure_quality(true)

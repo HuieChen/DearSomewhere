@@ -481,6 +481,24 @@ func show_prints()->void:
 func word(caption:String,r:Rect2,tint:Color,point:=18)->void:
 	draw_string(preload("res://assets/fonts/DearRounded.tres"),Vector2(r.position.x,r.get_center().y+point*.34),caption,HORIZONTAL_ALIGNMENT_CENTER,r.size.x,point,tint)
 
+# Photo corners stay on the outside of the personal folio. The print is
+# not a clipping, so it cannot silently enter a draft or a resident's mail.
+func _print_on_cover(photo:Texture2D)->void:
+	var extent:=photo.get_size()
+	extent*=minf(167.0/extent.x,98.0/extent.y)
+	draw_set_transform(Vector2(274,362),-.107)
+	var frame:=Rect2(-extent*.5,extent)
+	var card:=frame.grow_individual(6,6,6,13)
+	Ink.shadow(self,card,1.35)
+	draw_rect(card,Color("fbf1d9"))
+	draw_texture_rect(photo,frame,false)
+	for at in [card.position,card.end]:
+		var corner:Vector2=at
+		var s:=1 if corner.x<0 else -1
+		var a:=corner+Vector2(-3,-3)*s
+		draw_colored_polygon(PackedVector2Array([a,a+Vector2(23,0)*s,a+Vector2(0,23)*s]),Color("629e96"))
+		draw_line(a+Vector2(23,0)*s,a+Vector2(0,23)*s,Color("d7e9ce"),1.5,true)
+
 func covers()->void:
 	draw_set_transform(Vector2(248,253),0)
 	var cover:=Rect2(-143,-241,286,516)
@@ -488,6 +506,8 @@ func covers()->void:
 	# The translucent cloth sits on a pale board. Do not let the desk shadow bleed through.
 	draw_rect(Rect2(-134,-234,268,413),Color("e0faf2"))
 	draw_texture_rect_region(jacket,cover,Rect2(125,94,774,1404),Color("fff7e7"))
+	if office.session.sky_print and office.session.context=="personal_compose":
+		_print_on_cover(office.session.sky_print)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 static func draw_binding(canvas:CanvasItem,texture:Texture2D)->void:

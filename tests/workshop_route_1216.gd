@@ -214,12 +214,14 @@ func run()->void:
                 await settle(.54)
             verify(d.packing.postage_id=="post_1","postage carried into wax")
             verify(d.packing.stage=="WAX_SEAL" and d.packing.working.phase=="MATCH" and not d.packing.working.candle,"match first")
+            verify(d.packing.working.wick_light()==0.0,"unlit wick leaves paper in natural light")
             await shot("match")
             await drag(Vector2(451,636),Vector2(160,461))
             verify(not d.packing.working.candle,"unstruck match does not light candle")
             await path_drag([Vector2(450,635),Vector2(400,635),Vector2(365,635),Vector2(310,635),Vector2(245,547),Vector2(160,461)])
             await settle(.4)
             verify(d.packing.working.candle and d.packing.working.phase=="PELLETS","mouse strike and light wick")
+            verify(d.packing.working.wick_light()>.8,"after a strike the light reaches the wood")
             await shot("flame")
             var spoon=d.packing.working
             if en:
@@ -242,6 +244,7 @@ func run()->void:
             verify(paused_heat>0 and paused_heat<1 and is_equal_approx(paused_heat,spoon.heat),"no extra melting off the flame")
             var restored=spoon.get_script().new(d.packing)
             restored.restore(spoon.serialize())
+            verify(restored.wick_light()>.9,"restore a steady flame without a second ignition")
             verify(is_equal_approx(restored.heat,paused_heat) and restored.grain_index==spoon.grain_index,"a half-melted pellet survives a save")
             await shot("wax-paused")
             await drag(spoon.spoon+handle,Vector2(160,338)+handle)
