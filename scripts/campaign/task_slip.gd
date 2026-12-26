@@ -513,7 +513,7 @@ static func refresh(button:TaskPreview,campaign:Node)->void:
         button.shown_task=""
         campaign.task_pencil_pending=false
     campaign.set_meta("task_preview_language",locale)
-    var title:String=campaign.host._tr("任务单","Task slip")
+    var title:String=campaign.host._tr("随手记","Notes")
     var task:String=campaign._task_summary() if campaign.active() else ""
     button.accessibility_name=title+" · T"
     if not task.is_empty():button.accessibility_name+=" · "+task
@@ -522,7 +522,7 @@ static func refresh(button:TaskPreview,campaign:Node)->void:
     button.set_meta("current_task",task)
     var heading:=button.get_node("TaskCaption") as Label
     var day:=int(campaign.journey.state.get("day",0))
-    heading.text=campaign.host._tr("第 %d 天 · 任务","Day %d · Tasks")%day if campaign.active() else title
+    heading.text=campaign.host._tr("第 %d 天 · 备忘","Day %d · Notes")%day if campaign.active() else title
     # Keep the day above the entire action, including descenders.
     var title_height:=maxf(heading.size.y,heading.get_combined_minimum_size().y)
     heading.position.y=82.0-title_height*.5
@@ -796,7 +796,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var title:=UI.paper_heading(paper,"",title_box,26 if page_count>1 else 28)
     title.name="TaskSlipHeading"
     UI.contain_caption(title)
-    title.text=host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(journey.state.day)
+    title.text=host._tr("第 %d 天 · 备忘","Day %d · Notes")%int(journey.state.day)
     if not marks.is_empty():
         var tally_pos:=Vector2(728,738-paper.fold)
         var tally:=UI.label(paper,"",Rect2(tally_pos-region.position,Vector2(137,36)),20,Color("396557"))
@@ -810,7 +810,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     var close:=UI.tool_close(paper,Vector2(1136,320)-region.position,host._dismiss_modal.bind(true))
     close.name="CloseTaskSlip"
-    close.accessibility_name=host._tr("合上任务单","Put the task slip away")
+    close.accessibility_name=host._tr("合上备忘","Close notes")
     var current:Dictionary=journey.current_step()
     var away:bool=not current.is_empty() and not campaign.at(str(current.place))
     # At shift end there is no current delivery. The way back to the

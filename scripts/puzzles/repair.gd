@@ -343,7 +343,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
     if key.begins_with("proof"):
         if d.get("fixed",false) and key=="proof1":
             d.repair_done=true
-            solve(tr2("原来是支铅笔。","A pencil!"))
+            solve(tr2("铅笔……海阶楼下常有人坐着画画。","A pencil… Someone sketches on the steps at Sea Steps."))
         else:note(tr2("再看看尖的那头。","Look at the tip again."))
         return
     if key=="turn":

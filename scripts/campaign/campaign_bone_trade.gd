@@ -253,7 +253,13 @@ func _purchase_reply(count:int)->void:
     reply.mouse_filter=Control.MOUSE_FILTER_IGNORE
     var tween:=reply.create_tween()
     tween.tween_property(reply,"position:y",336.0,.18).set_trans(Tween.TRANS_SINE)
-    tween.tween_interval(5.0 if campaign.journey.knows_flyer() else 3.0)
+    # Walking and shortcuts can both leave the truck without a scene reload.
+    var owner=campaign
+    var duration:=5.0 if campaign.journey.knows_flyer() else 3.0
+    tween.tween_method(func(_elapsed:float):
+        if not is_instance_valid(owner) or not owner.at("food_truck"):
+            reply.hide()
+            reply.queue_free(),0.0,duration,duration)
     tween.tween_property(reply,"modulate:a",0.0,.24)
     tween.tween_callback(reply.queue_free)
 

@@ -70,8 +70,8 @@ const LETTER_REFERRALS := {
         "咸鱼":["小浣熊？它刚往棋摊那边跑，嘴里还学怪兽叫呢。","Raccoon? It just ran towards the chess corner, doing its best monster impression."]
     },
     "offer:1": {
-        "cici":["这支笔？海阶居民楼下有个姑娘常用它画画。她一晃脚，鞋上的小黄鸭就跟着点头。","That pen? A girl sketches with it outside the Sea Steps flats. When she swings her feet, the little yellow ducks on her shoes nod along."],
-        "Maya":["我记得这支笔。有人在我店里试过，试笔纸上画了一排小鸭子。","I know that pen. Someone tried one here and left a whole row of ducklings on the scrap paper."],
+        "cici":["这支笔？海阶居民楼下有个姑娘常用它画画。她一晃脚，鞋上的小黄鸭就跟着点头。","That pencil? A girl sketches with it outside the Sea Steps flats. When she swings her feet, the little yellow ducks on her shoes nod along."],
+        "Maya":["我记得这支笔。有人在我店里试过，试笔纸上画了一排小鸭子。","I know that pencil. Someone tried one here and left a whole row of ducklings on the scrap paper."],
         "咸鱼":["海阶居民楼前有个姑娘，常坐在台阶上画画。","There’s a girl who often sits and sketches on the steps of the Sea Steps flats."]
     }
 }
@@ -83,8 +83,8 @@ const ROUND_LEADS := {
         "社区中心的值班台旁边，南星一听见纸袋响就抬头。","Star South’s by the community centre desk."],
     "mayor:1": ["哪儿有「社区值班」的柜台？","Where is the community duty desk?",
         "值班台在社区中心。","The duty desk is at the community center."],
-    "offer:1": ["这张广告单是给谁的？","Who’s this flyer for?",
-        "cici 在这儿住得久，问问她认不认得这支笔。","Cici might recognise the pencil."],
+    "offer:1": ["红纸角上这支铅笔，谁常用它画画？","Who sketches with a pencil like the one on the flyer?",
+        "cici 或餐车的咸鱼，也许认得。","Cici or Xianyu at the food truck might know."],
     "returned_mayor:1": ["这枚爪印，昨天在哪儿签过？","Where did I see this paw print yesterday?",
         "就在社区中心，昨天签收的地方。","At the community centre duty desk."],
     "cat_letter:1": ["海阶居民楼，豆包家收。","Doubao’s family, Sea Steps.",
@@ -935,7 +935,9 @@ func at(place:String)->bool:
 
 func _task_hud_completed(key:String)->void:
     if key=="step:somewhere:0":return
-    var completed:=task_hud_text if key==task_hud_mark else TaskSlip.Marks.describe(self,key)
+    # Cross off what actually happened, never a guess about whom to ask.
+    var delivered:bool=key.begins_with("step:") and not journey.delivery_record(key.trim_prefix("step:")).is_empty()
+    var completed:=task_hud_text if key==task_hud_mark and not delivered else TaskSlip.Marks.describe(self,key)
     if not completed.is_empty() and not key.begins_with("memory:") and key!="bone":
         task_hud_checks.append(completed)
         task_pencil_pending=true
@@ -2184,7 +2186,14 @@ func _recognizes_letter(token:String,person:String)->bool:
     return LETTER_REFERRALS.get(token,{}).has(person)
 
 func _heard_referrals(token:String,saved:Dictionary)->Array:
-    if saved.has("heard_directions"):return saved.heard_directions.duplicate()
+    if saved.has("heard_directions"):
+        var directions:Array=saved.heard_directions.duplicate()
+        # The bone purchase can supply a lead before the flyer is active.
+        # Older saves filed later conversations in a second list.
+        if token=="offer:1":
+            for person:String in saved.get("heard_referrals",[]):
+                if person not in directions:directions.append(person)
+        return directions
     var heard:Array=saved.get("heard_referrals",[]).duplicate()
     if NEW_ANONYMOUS_WITNESSES.has(token):heard.erase(NEW_ANONYMOUS_WITNESSES[token])
     return heard
@@ -2316,7 +2325,7 @@ func _card_plan_heard()->bool:
 const AT_THE_STOP := {
     "mayor:1":["把公函给值班的人看看。","Show the letter to whoever’s on duty."],
     "returned_mayor:1":["问问值班的人还记不记得这枚爪印。","Ask at the desk about the paw print."],
-    "offer:1":["拿广告单问问这里的人。","Show the flyer to someone here."],
+    "offer:1":["台阶上画画的人，用的是什么笔？","What pencil is the artist on the steps using?"],
     "food_application:1":["摊边还有谁在等吃的？","Who else is waiting for food at the stall?"],
     "cici_forward:2":["问问值班的人认不认识这个名字。","Ask at the desk about the name under the label."],
     "anonymous:1":["把信拿给栏杆边的人看看。","Show the letter to someone by the railing."],
@@ -2338,6 +2347,7 @@ func route_suggestion()->String:
     var witness:=_route_witness(token,heard)
     if not witness.is_empty() and witness!=OPEN_LEADS.get(token,""):
         return "" # This account already locates the next stop.
+    if token=="offer:1" and at("community_center"):return host._tr("cici 认得这支铅笔吗？","Would cici know this pencil?")
     if token=="offer:1" and at("food_truck"):return host._tr("咸鱼认得这支笔吗？","Would Xianyu know the pencil?")
     if token in AT_THE_STOP and at(journey.current_step().place):
         return AT_THE_STOP[token][int(host.preferences.values.language=="en")]
@@ -2355,7 +2365,7 @@ func round_question()->String:
     var en:int=int(host.preferences.values.language=="en")
     if token=="anonymous:3" and journey.current_step().place=="community_center" and journey.work("anonymous").get("read_shop_note",false):
         return WEDNESDAY_NOTICE[en]
-    var informed:=_last_informed_witness(token,heard)
+    var informed:=_route_witness(token,heard) if token=="offer:1" else _last_informed_witness(token,heard)
     if not informed.is_empty():return _referral_words(token,informed)[en]
     if token=="music_home:2" and _card_plan_heard():
         return host._tr("把音乐贺卡带回树下的棋摊。","Take the musical card back to the chess table.")
@@ -2409,6 +2419,12 @@ func _heard_letter_notes()->Array[String]:
     if token=="anonymous:3" and journey.current_step().place=="community_center" and work.get("read_shop_note",false):
         notes.append(host._tr("塔罗店的便条：「%s」","Tarot shop note: “%s”") % round_question())
     var heard:=_heard_referrals(token,work)
+    if token=="offer:1":
+        # A later doodle sighting should not displace an actual address.
+        var best:=_route_witness(token,heard)
+        if not best.is_empty():
+            heard.erase(best)
+            heard.append(best)
     for i in range(heard.size()-1,-1,-1):
         var person:String=heard[i]
         if not _recognizes_letter(token,person):continue
@@ -2544,7 +2560,7 @@ func map_letter_note()->String:
         if current.kind=="inspect":return host._tr("回邮局柜台 · %s","Post office counter · %s") % host._tr(str(current.title),str(current.title_en))
         return host._tr("回邮局 · %s","Post office · %s") % host._tr(str(current.title),str(current.title_en))
     match journey.token():
-        "portfolio:0":return host._tr("去海阶居民楼找周晓六，问问她想把哪几页作品寄出去。","Find Saturday at the Sea Steps flats and ask which pages she wants to send.")
+        "portfolio:0":return host._tr("红单已经垫在桌脚下了。海阶楼下，晓六还在犹豫要不要寄那篇四格。","The flyer steadied the table. At Sea Steps, Saturday’s still torn about sending her comic.")
         "xanni:0":return host._tr("去唱片店打听外婆的事。","Ask about Grandma at the record shop.")
         "music_found:0":
             if at("chess_stall"):return host._tr("捡起棋摊旁地上那张对折的卡片。","Pick up the folded card on the ground by the chess table.")
@@ -2928,7 +2944,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                     dialogue.finish()
                     return
                 heard.append(current.speaker)
-                var key := "heard_directions" if NEW_ANONYMOUS_WITNESSES.has(current.referral_token) else "heard_referrals"
+                var key := "heard_directions" if NEW_ANONYMOUS_WITNESSES.has(current.referral_token) or journey.work(id).has("heard_directions") else "heard_referrals"
                 if journey.remember(id,key,heard):
                     _refresh_task_caption()
                     refresh_conversation_cues()
@@ -3549,7 +3565,7 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
 # Asking for a direction remains optional, and never adds witness evidence.
 const ROUND_CUES := {
     "mayor:1":["找社区值班台","Find the duty desk"],
-    "offer:1":["谁认得这支笔？","Whose pen is this?"],
+    "offer:1":["谁用这支铅笔？","Whose pencil?"],
     "returned_mayor:1":["认认昨天的爪印","Yesterday’s paw print"],
     "cat_letter:1":["海阶居民楼\n豆包家收","Sea Steps\nDoubao’s family"],
     "food_application:1":["谁家的菜单？","Whose menu is this?"],
@@ -3707,6 +3723,7 @@ func _short_task(full:String)->String:
             "music_found:1":
                 if journey.work("music_found").get("answer",{}).get("seen",[]).is_empty():
                     return host._tr("在柜台看贺卡","Check the card")
+    if token=="portfolio:0" and at("residential"):return host._tr("晓六的四格也寄吗？","Send the comic\ntoo?")
     if token=="music_home:0":return host._tr("去观景台问贺卡","Lookout\nAsk about the card")
     if at("post_office") and theo_at_counter() and counter_conversation_pending():return host._tr("和 Theo 聊聊","Talk to Theo")
     if at("post_office") and counter_conversation_pending():return host._tr("和 Mossner 聊聊","Talk to Mossner")
@@ -3803,7 +3820,8 @@ func _short_task(full:String)->String:
         "radio:0":
             if journey.heard_mail_detail("radio"):return host._tr("去棋摊\n问问收音机","Chess table\nAsk about\nthe radio")
             return host._tr("去棋摊找 Arthur","Chess table\nMeet Arthur")
-        "portfolio:0","cover_letter:0":return host._tr("居民楼找周晓六","Sea Steps flats\nMeet Saturday")
+        "portfolio:0":return host._tr("晓六的四格\n也寄出去吗？","Saturday’s comic\nSend it too?")
+        "cover_letter:0":return host._tr("居民楼找周晓六","Sea Steps flats\nMeet Saturday")
         "tarot_damage:0":return host._tr("塔罗店验包裹","Tarot shop\nCheck the parcel")
         "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("书店找 Maya","Bookshop\nMeet Maya")
         "performance:0":return host._tr("观景台找 Rae","Lookout\nMeet Rae")
@@ -4107,7 +4125,7 @@ func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0
     var task_box:=Rect2(409,550,128,54)
     if two_actions:task_box=Rect2(315,550,222,54)
     elif not has_map:task_box=Rect2(199,550,222,54)
-    var tasks:=UI.tool_action(paper,host._tr("任务单","Tasks"),task_box,back_to_tasks if back_to_tasks.is_valid() else show_tasks)
+    var tasks:=UI.tool_action(paper,host._tr("备忘","Notes"),task_box,back_to_tasks if back_to_tasks.is_valid() else show_tasks)
     tasks.name="BackToTasks"
     preload("res://scripts/ui/paper_presentation.gd").enter(paper)
 
@@ -4119,7 +4137,7 @@ func localized_error(message:String)->String:
         return _task_summary()
     var statuses:Dictionary={
         "面包袋还在棋摊下。":["面包袋还在棋摊下。","The bread bag is still under the chess stall."],
-        "这一步已经变化，请重新查看。":["进度已更新，请重开任务单。", "Progress changed. Reopen the task slip."],
+        "这一步已经变化，请重新查看。":["进度已更新，请重开备忘。", "Progress changed. Reopen your notes."],
         "先到信件所指的地点，再完成这一步。":["先去信上写的地方。", "Head to the address on the letter first."],
         "还有记录尚未核对，可以在本子里查看。":["还有一条没核对，翻翻本子。", "There’s still a detail to check in your notes."],
         "先把骨头交给南星。":["先把骨头交给南星。", "Give Star South the bone first."],

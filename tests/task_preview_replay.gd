@@ -33,7 +33,7 @@ func run()->void:
             if not item.text.is_empty():lines.append(item.text)
         var actual:=" / ".join(lines)
         if (entry.step=="cat_letter:5" or entry.step=="food_application:3" or entry.step=="dog_gift:4") and entry.phase=="start":
-            preview.get_node("TaskCaption").text=host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(entry.day)
+            preview.get_node("TaskCaption").text=host._tr("第 %d 天 · 备忘","Day %d · Notes")%int(entry.day)
             await shot("fit-"+entry.step.get_slice(":",0))
         if actual.ends_with("…"):
             if short_count<3:await shot("compact-"+str(short_count))

@@ -24,6 +24,7 @@ static func describe(campaign: Node, key: String) -> String:
             var event: Dictionary = journey.event(id)
             var record: Dictionary = journey.delivery_record(id+":"+index)
             if not record.is_empty():
+                if id=="offer":return host._tr("晓六收下了红单", "Flyer delivered to Saturday")
                 return host._tr(str(record.recipient)+" 已收下", "Received by "+str(record.recipient_en))
             entry = event.steps[int(index)]
             if int(index)==event.steps.size()-1:entry=event
