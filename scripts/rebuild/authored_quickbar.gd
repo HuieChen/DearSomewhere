@@ -24,7 +24,7 @@ var word_close:Button
 var word_rows:Control
 var _words_expanded:=false
 var _words_auto_until:=0
-const WORD_MEANINGS={"Wander":"漫游","Eat":"品尝","Hear":"聆听","Observe":"观察","Make":"创作","Exchange":"交换","Sit":"坐下","Rest":"休憩","Exhale":"呼气"}
+const WORD_MEANINGS={"Wander":"漫游","Eat":"品尝","Hear":"聆听","Observe":"观察","Make":"创作","Exchange":"交换","Sign":"签收","Rest":"休憩","Exhale":"呼气"}
 const WordNavigation=preload("res://scripts/ui/navigation_mark.gd")
 static var _nameplate:Texture2D
 static var _entry_nameplate:Texture2D

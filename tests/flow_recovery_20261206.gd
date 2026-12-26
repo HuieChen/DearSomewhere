@@ -18,19 +18,21 @@ func run()->void:
     host.core.new_game();verify(journey.new_journey(),"isolated journey")
     host.preferences.values.language="en" if "--english" in OS.get_cmdline_user_args() else "zh"
     host.preferences.values.text_speed="instant";journey.state.intro_seen=true
+    for step_index in [2,3]:
+        verify(journey.submit("grandmother:"+str(step_index),Solutions.solve(journey.current_step()),"post_office").is_empty(),"private page %d"%step_index)
     host._post_office_room(0);await settle(.5)
     await click("OpeningMossnerBubble")
-    for i in 12:
+    for i in 40:
         if node("ReadDialogue")==null:break
         await click(host.modal.advance_name)
-    if not verify(is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk" and journey.token()=="grandmother:1","Mossner leaves actual uncollected mail within reach"):
+    if not verify(is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk" and journey.token()=="mayor:0","Mossner leaves actual uncollected mail within reach"):
         host.queue_free();await process_frame;quit(1);return
     verify(node("OpeningToolGuide")==null,"actual handover is not interrupted by old practice pages")
     await key(KEY_ESCAPE)
     var handover:String=journey.token()
     await save_and_continue()
-    verify(journey.token()==handover and not journey.state.events.grandmother.get("collected",false),"uncollected handover survives title and continue")
-    verify(node("DeskLetter_grandmother")!=null and node("DeskLetter_mayor")!=null and node("DeskLetter_offer")!=null,"all three uncollected originals remain on the counter after continue")
+    verify(journey.token()==handover and not journey.state.events.mayor.get("collected",false),"uncollected handover survives title and continue")
+    verify(node("DeskLetter_grandmother")==null and node("DeskLetter_mayor")!=null and node("DeskLetter_offer")!=null,"both public items remain on the counter after continue")
     await key(KEY_B)
     var bag_slot:=""
     for button:BaseButton in host.modal.find_children("*","BaseButton",true,false):
@@ -42,30 +44,30 @@ func run()->void:
     verify(is_instance_valid(host.modal) and host.modal.name=="CampaignSatchel","putting away the print returns to the bag")
     await key(KEY_ESCAPE)
     verify(not is_instance_valid(host.modal) and host.view=="post_office_room","nested bag close returns to the same post office")
-    verify(journey.token()==handover and not journey.state.events.grandmother.get("collected",false),"tool use does not collect or advance the waiting letter")
+    verify(journey.token()==handover and not journey.state.events.mayor.get("collected",false),"tool use does not collect or advance the waiting letter")
     await key(KEY_T);await click("OpenMailRecords")
     verify(node("BackToTasks")!=null,"task paper has a return corner")
     await click("BackToTasks");verify(node("OpenMailRecords")!=null,"return corner shows the front of the task paper")
     await key(KEY_ESCAPE)
     verify(not is_instance_valid(host.modal) and host.view=="post_office_room","task paper closes to the same room")
-    await click("OpenSettings");await click("SettingsQuitGame");await key(KEY_ESCAPE);await click("CloseSettings");await settle(.5)
-    verify(not is_instance_valid(host.modal) and host.view=="post_office_room","cancel quit then close settings keeps the same room")
-    verify(journey.token()==handover,"cancelled quit does not advance campaign")
+    await click("OpenSettings");verify(node("SettingsQuitGame")==null,"no quit from settings");await click("CloseSettings");await settle(.5)
+    verify(not is_instance_valid(host.modal) and host.view=="post_office_room","closing settings keeps the same room")
+    verify(journey.token()==handover,"settings do not advance campaign")
     await key(KEY_E)
     if verify(is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk","return to the actual waiting pile"):
-        var letter:=host.modal.get_node("DeskLetter_grandmother") as Control
+        var letter:=host.modal.get_node("DeskLetter_mayor") as Control
         await click_at(letter.get_global_transform()*Vector2(69,120));await settle(.5)
-        verify(journey.state.events.grandmother.get("collected",false) and journey.token()=="grandmother:2","actual envelope pickup is committed before opening")
+        verify(journey.state.events.mayor.get("collected",false) and journey.token()=="mayor:0","actual envelope pickup is committed before opening")
         await key(KEY_ESCAPE)
         var picked_events:Dictionary=journey.state.events.duplicate(true)
         for round_trip in 2:
             await save_and_continue()
             verify(journey.state.events==picked_events,"repeated continue neither repeats pickup nor advances the unopened letter")
-            verify(node("DeskLetter_grandmother")==null and node("DeskLetter_mayor")!=null and node("DeskLetter_offer")!=null,"collected letter stays off the counter while the other originals stay put")
+            verify(node("DeskLetter_grandmother")==null and node("DeskLetter_mayor")==null and node("DeskLetter_offer")!=null,"collected letter stays off the counter while the other originals stay put")
             await key(KEY_B)
             var owned:int=0
             for entry:Dictionary in host._bag_entries:
-                if entry.get("id","")=="grandmother":owned+=1
+                if entry.get("id","")=="mayor":owned+=1
             verify(owned==1,"the picked envelope appears exactly once in the bag")
             await key(KEY_ESCAPE)
     await key(KEY_B);host._world("community_center");await settle(.6)

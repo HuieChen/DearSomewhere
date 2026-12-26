@@ -2,7 +2,6 @@ extends Control
 signal closed
 signal closing
 signal return_title_requested
-signal quit_requested
 signal cue(kind:String)
 signal preview_audio(channel:String)
 signal water_audio(point:Vector2,strength:float,body_contact:bool)
@@ -18,9 +17,9 @@ const WaterState=preload("res://scripts/ui/settings_water_state.gd")
 const Feedback=preload("res://scripts/ui/settings_feedback.gd")
 const NumberFont=preload("res://assets/fonts/DearRounded.tres")
 const MENU_RADIUS:=10
-const SESSION_PAPER:=Color("f7e7c7")
-const SESSION_HOVER:=Color("fff4dc")
-const SESSION_PRESSED:=Color("f2e7ce")
+const SESSION_PAPER:=Color("fff0c9")
+const SESSION_HOVER:=Color("fff7de")
+const SESSION_PRESSED:=Color("f6e4b8")
 const COMPANION_HOME:Array[Vector2]=[Vector2(145,65),Vector2(1406,685)]
 const COMPANION_RADII:Array[Vector2]=[Vector2(230,340),Vector2(190,260)]
 var preferences:Node
@@ -181,8 +180,7 @@ func _build() -> void:
 	controls.sensitivity.tooltip_text=_t("纸面缩放与平移；物件仍紧随指针。","Paper zoom and pan; held objects remain attached to the pointer.")
 	_option("text_speed",_t("文字显示速度","Text Speed"),Rect2(526,718,274,40),Rect2(804,715,161,42),["slow","normal","fast","instant"],[_t("慢","Slow"),_t("中","Normal"),_t("快","Fast"),_t("即时","Instant")])
 	if _in_game:
-		_session_action("SettingsReturnTitle",_t("保存并回到封面","Save & return to title"),Rect2(526,803,320,54),func():return_title_requested.emit())
-	_session_action("SettingsQuitGame",_t("退出游戏","Quit game"),Rect2(866 if _in_game else 690,803,196,54),func():quit_requested.emit())
+		_session_action("SettingsReturnTitle",_t("保存并回到封面","Save & return to title"),Rect2(640,803,320,54),func():return_title_requested.emit())
 	# A short system status uses the existing clear gap above the first divider,
 	# avoiding both headline typography and interactive tracks/postcard art.
 	# It survives rebuilds via the model, and is absent after a successful save.

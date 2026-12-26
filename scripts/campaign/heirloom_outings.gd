@@ -30,8 +30,6 @@ static func mount_street(game,road)->void:
     if road.family=="community" and "Eat" not in words:
         # The sandwich menu is painted on the A-board beside the service hatch.
         node.spot(road,"BuySandwich",game._tr("餐车的三明治餐牌","Sandwich menu"),Rect2(11958,632,82,104),12100,node.order_sandwich)
-    elif road.family=="residential" and int(state.day)>=4 and "Sit" not in words:
-        node.spot(road,"LookoutSeat",game._tr("在长椅上坐一会儿","Sit on the bench"),Rect2(6404,590,191,89),6495,node.pause_at.bind("Sit"))
     elif road.family=="coastal" and int(state.day)>=5 and "Exhale" not in words:
         node.spot(road,"ShoreBreath",game._tr("在海边听潮","Listen to the tide"),Rect2(6755,707,151,68),6830,node.pause_at.bind("Exhale"))
 
@@ -117,24 +115,14 @@ func take_lunch_word()->void:
     host._dismiss_modal()
 
 func pause_at(kind:String)->void:
-    var root:Control=host._overlay(false,.04,kind!="Sit")
-    if kind=="Sit" and is_instance_valid(host._street_road):
-        var scenery:Control=host._street_road.world
-        var start_y:=scenery.position.y
-        var settle:=scenery.create_tween().set_trans(Tween.TRANS_SINE)
-        settle.tween_property(scenery,"position:y",start_y-24.0,.6)
-        root.tree_exiting.connect(func():
-            settle.kill()
-            if is_instance_valid(scenery) and scenery.is_inside_tree():
-                scenery.create_tween().set_trans(Tween.TRANS_SINE).tween_property(scenery,"position:y",start_y,.35))
-    root.name="LookoutPause" if kind=="Sit" else "ShorePause"
+    var root:Control=host._overlay(false,.04,true)
+    root.name="ShorePause"
     var view=load("res://scripts/campaign/heirloom_outings.gd").new()
     view.host=host
     UI.place(view,root,Rect2(0,0,1600,900))
     view.activity=kind
-    var caption:String=host._tr("起身","Stand up") if kind=="Sit" else host._tr("离开海边","Leave the shore")
+    var caption:String=host._tr("离开海边","Leave the shore")
     UI.paper_close(view,Rect2(1470,53,60,56),host._dismiss_modal.bind(true)).accessibility_name=caption
-    if kind=="Sit":return
     view.ring=Control.new()
     UI.place(view.ring,view,Rect2(703,576,194,112))
     view.ring.mouse_filter=MOUSE_FILTER_IGNORE
@@ -170,15 +158,13 @@ func breathe_out()->void:
     else:elapsed=0.0
 
 func finish_pause()->void:
-    var seated:=activity=="Sit"
-    if not Words.earn(host.campaign,activity,"bench" if seated else "tide"):
-        if seated:activity=""
-        else:elapsed=0.0
+    if not Words.earn(host.campaign,activity,"tide"):
+        elapsed=0.0
         return
-    var sign_node:=host.stage.find_child("LookoutSeat" if activity=="Sit" else "ShoreBreath",true,false) as Control
+    var sign_node:=host.stage.find_child("ShoreBreath",true,false) as Control
     if sign_node:sign_node.hide()
     activity=""
-    if not seated:host._dismiss_modal()
+    host._dismiss_modal()
 
 static func record_sleeves(game)->void:
     if not game.campaign.active() or int(game.campaign.journey.state.day)<2:return
@@ -327,7 +313,6 @@ func _process(delta:float)->void:
         if activity=="Hear" and not retry_listening and (audio.at_end or (audio.wants_playback and elapsed>=2.0)):
             retry_listening=true
             if Words.earn(host.campaign,"Hear","old_disc"):activity="PersonalRecord"
-    elif activity=="Sit" or activity=="Exhale":
-        if activity=="Sit" or holding:elapsed+=delta
-        if activity=="Sit" and elapsed>=2.3:finish_pause()
+    elif activity=="Exhale":
+        if holding:elapsed+=delta
         if holding and elapsed<=2.4:ring.queue_redraw()

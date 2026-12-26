@@ -63,7 +63,7 @@ func _check_page(language:String,dimensions:Vector2i)->void:
 	for key:String in page.controls:
 		var control:Control=page.controls[key]
 		var caption:Label=page.find_child("SettingLabel_"+key,true,false)
-		if key in ["SettingsReturnTitle","SettingsQuitGame"]:continue
+		if key=="SettingsReturnTitle":continue
 		_check(caption!=null,"real caption exists "+key)
 		if caption==null:continue
 		var caption_rect:=caption.get_global_rect();var control_rect:=control.get_global_rect()

@@ -208,8 +208,7 @@ func _warm_arrival_art()->void:
 		preload("res://scripts/rebuild/character_handwriting.gd").font_for("外婆",false)
 	# Resolve one original at a time while the title or movie is on screen.
 	await preload("res://scripts/rebuild/authored_dialogue_art.gd").upload_first_conversation(self)
-	# The film no longer displays the closed envelope. Upload its prepared
-	# bitmap independently of the first counter projection.
+	# Prepare the private seal while the cover is visible.
 	const FirstMail=preload("res://scripts/campaign/campaign_art.gd")
 	if not is_inside_tree():return
 	await get_tree().process_frame
@@ -582,7 +581,7 @@ func _unhandled_input(event:InputEvent) -> void:
 				elif modal.has_method("close_safely"): modal.close_safely()
 				elif not core.state.active_operation.is_empty(): return
 				else: _dismiss_modal(true)
-			elif view=="bookshop_free":_title()
+			elif view in ["bookshop_free","private_letter"]:_title()
 			elif view=="observatory":_observation.request_close()
 			elif view!="title": _pause()
 			else:_request_quit()
@@ -942,7 +941,20 @@ func _fresh() -> void:
 	_tray_opened=false
 	_briefing_pending=true
 	_resolution_drafts.clear()
-	# Keep the live title behind the film until the loading paper fills the viewport.
+	_begin_private_letter()
+
+func _begin_private_letter()->void:
+	_new_stage("private_letter")
+	var brown:=ColorRect.new()
+	brown.name="LetterBackground"
+	brown.color=Color("875a40")
+	brown.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	UI.place(brown,stage,Rect2(0,0,1600,900))
+	campaign._open_paper(campaign.journey.current_step())
+
+func _play_arrival()->void:
+	if has_node("OpeningCinematic") or _priming_intro:return
+	_close()
 	busy=true
 	stage.process_mode=Node.PROCESS_MODE_DISABLED
 	const Intro=preload("res://scripts/ui/opening_cinematic.gd")
@@ -2494,7 +2506,7 @@ func _label_letter_office()->void:
 	if sign==null:return
 	sign.text=_tr("书信事务所","Letter Office")
 	UI.fit_action(sign,24)
-	var caption:=_tr("书信事务所，坐下写信或接代写委托","Letter Office. Write a letter or take a writing request.")
+	var caption:=_tr("书信事务所，写信或接代写委托","Letter Office. Write a letter or take a writing request.")
 	for id in ["WindowWritingChair","WindowWritingDesk","LetterOfficeSign"]:
 		stage.get_node(id).accessibility_name=caption
 	var room=stage.get_node_or_null("PostOfficeInterior")
@@ -3175,7 +3187,7 @@ func _bag_open_selected()->void:
 		"bone":_bag_inspect_item(entry)
 		"campaign":
 			var step:Dictionary=entry.get("step",campaign.journey.current_step())
-			if not step.is_empty() and campaign.at(str(step.get("place",""))):campaign.open_current()
+			if not step.is_empty() and (campaign.field_mail() or campaign.at(str(step.get("place","")))):campaign.open_current()
 			else:_map(_bag.bind(str(entry.id),false,true))
 		"campaign_letter":
 			if not campaign.journey.available(str(entry.id)):
@@ -3185,7 +3197,7 @@ func _bag_open_selected()->void:
 				_show_save_problem(campaign.localized_error(campaign.journey.last_error));return
 			campaign.mount()
 			var step:Dictionary=campaign.journey.current_step()
-			if not step.is_empty() and campaign.at(str(step.get("place",""))):campaign.open_current()
+			if not step.is_empty() and (campaign.field_mail() or campaign.at(str(step.get("place","")))):campaign.open_current()
 			else:_map(_bag.bind(str(entry.id),false,true))
 
 func _bag_inspect_item(entry:Dictionary)->void:
@@ -3946,7 +3958,6 @@ func _settings_page(return_to_pause:bool=true) -> void:
 	UI.place(settings,self,Rect2(0,0,1600,900));settings.configure(preferences,view!="title")
 	settings.set_meta("return_to_pause",return_pause)
 	settings.return_title_requested.connect(_save_to_title)
-	settings.quit_requested.connect(_request_quit)
 	settings.cue.connect(sound.play)
 	settings.water_audio.connect(sound.play_water_touch)
 	settings.preview_audio.connect(func(channel:String):
@@ -3998,38 +4009,23 @@ func _save_to_title() -> void:
 	if _prepare_quit():await _change_scene(_title)
 
 func _request_quit()->void:
-	if busy or _window_close_pending:return
-	if is_instance_valid(modal) and modal.has_meta("quit_confirmation"):return
-	var from_title:=view=="title"
-	var from_settings:bool=is_instance_valid(modal) and modal.get_script()==SettingsPage
-	var return_pause:=bool(modal.get_meta("return_to_pause",true)) if from_settings else true
-	var root:=_overlay(true,.14 if from_title else .22)
+	if view!="title" or busy or _window_close_pending or is_instance_valid(modal):return
+	var root:=_overlay(true,.14)
 	root.set_script(preload("res://scripts/ui/quit_confirmation.gd"))
 	root.set_meta("quit_confirmation",true)
-	var cancel:=_cancel_quit.bind(from_title,from_settings,return_pause)
-	root.cancel_requested.connect(cancel)
+	root.cancel_requested.connect(_cancel_quit)
 	var paper:=preload("res://scripts/ui/paper_sheet.gd").new();root.add_child(paper)
-	paper.configure(_tr("退出游戏？","Quit game?"),
-		"" if from_title else _tr("退出前会自动保存，下次从这里继续。","We’ll save your place before you quit."),
-		[[_tr("继续游戏","Keep playing"),cancel],[_tr("退出游戏","Quit game") if from_title else _tr("保存并退出游戏","Save and quit"),_close_window_after_save]],cancel,true,from_title)
-	if from_title:_wire_cover_paper(paper)
+	paper.configure(_tr("退出游戏？","Quit game?"),"",
+		[[_tr("继续游戏","Keep playing"),_cancel_quit],[_tr("退出游戏","Quit game"),_close_window_after_save]],_cancel_quit,true,true)
+	_wire_cover_paper(paper)
 	sound.play("paper")
 
-func _cancel_quit(from_title:bool,from_settings:bool=false,return_pause:bool=true)->void:
+func _cancel_quit()->void:
 	_close(true)
-	if from_settings:
-		_settings_page(return_pause)
-		modal.get_node("SettingsQuitGame").grab_focus.call_deferred()
-	elif from_title:
-		var button:=stage.get_node_or_null("QuitGame") as Button
-		# ModalFocus unblocks the cover on its next process frame. Remember
-		# the opener instead of grabbing a still-disabled background button.
-		if button!=null:
-			get_node("ModalFocus").remember_opener(button)
-			_focus_title_default.call_deferred("QuitGame")
-	else:
-		_pause()
-		modal.get_node("PaperSheet/SheetAction_3").grab_focus.call_deferred()
+	var button:=stage.get_node_or_null("QuitGame") as Button
+	if button!=null:
+		get_node("ModalFocus").remember_opener(button)
+		_focus_title_default.call_deferred("QuitGame")
 
 func _pause(return_from_settings:bool=false) -> void:
 	if busy:return
@@ -4045,8 +4041,7 @@ func _build_pause_sheet(root:Control,focus_on_open:bool)->Control:
 	paper.configure(_tr("歇一会儿","Pause"),"",[
 		[_tr("继续游戏","Resume"),_dismiss_modal],
 		[_tr("设置","Settings"),_settings_page],
-		[_tr("保存并回封面","Save & return to title"),_save_to_title],
-		[_tr("退出游戏","Quit game"),_request_quit]
+		[_tr("保存并回封面","Save & return to title"),_save_to_title]
 	],_dismiss_modal.bind(true),focus_on_open)
 	return paper
 

@@ -239,6 +239,8 @@ static func purchase_words(count:int,en:bool)->String:
 
 func _purchase_reply(count:int)->void:
     var words:=purchase_words(count,_tr("zh","en")=="en")
+    if campaign.journey.knows_flyer():
+        words+=("  " if not words.is_empty() else "")+campaign.host._tr("红纸上那支笔？海阶楼下画画的姑娘常用。","That pencil? The girl sketching at Sea Steps uses one.")
     if words.is_empty():return
     # The purchase is already saved. Let Anne move straight on or open the bag.
     var reply:=_caption(campaign.host.stage,_tr("咸鱼　","Xianyu   ")+words,Rect2(),26)
@@ -246,12 +248,12 @@ func _purchase_reply(count:int)->void:
     reply.add_theme_font_override("font",UI.ACTION_FONT)
     reply.add_theme_stylebox_override("normal",UI.Fittings.stock("ticket",UI.STOCK_TINT,Vector2(28,12)))
     reply.reset_size()
-    reply.position=Vector2(930-reply.size.x*.5,352)
+    reply.position=Vector2(800-reply.size.x*.5,352)
     reply.z_index=8
     reply.mouse_filter=Control.MOUSE_FILTER_IGNORE
     var tween:=reply.create_tween()
     tween.tween_property(reply,"position:y",336.0,.18).set_trans(Tween.TRANS_SINE)
-    tween.tween_interval(3.0)
+    tween.tween_interval(5.0 if campaign.journey.knows_flyer() else 3.0)
     tween.tween_property(reply,"modulate:a",0.0,.24)
     tween.tween_callback(reply.queue_free)
 

@@ -100,11 +100,12 @@ func run()->void:
     await key(KEY_ESCAPE)
     j.state.day=4
     await street("lookout")
-    await click("LookoutSeat")
-    await wait_for_word("Sit",6)
-    verify(node("LookoutPause")!=null,"Anne can stay on the bench after the slip arrives")
-    await key(KEY_ESCAPE)
-    await settle(.5)
+    verify(node("LookoutSeat")==null,"no phantom bench errand")
+    j.state.events.mayor.done=true
+    j.state.events.mayor.step=5
+    j.state.events.mayor.choices["4"]={"choice":"paw"}
+    Words.reconcile(j)
+    verify("Sign" in Words.read(j).words,"signed receipt supplies S")
     j.state.day=5
     await street("statue")
     await click("ShoreBreath")
@@ -126,7 +127,7 @@ func run()->void:
         up.pressed=false
         Input.parse_input_event(up)
         await wait_for_word("Exhale",1)
-    var expected:Dictionary={"Wander":["walk",1],"Eat":["ticket",1],"Hear":["old_disc",2],"Sit":["bench",4],"Exhale":["tide",5]}
+    var expected:Dictionary={"Wander":["walk",1],"Eat":["ticket",1],"Hear":["old_disc",2],"Sign":["paw_print",1],"Exhale":["tide",5]}
     for word:String in expected:
         var note:Dictionary=Words.read(j).get("origins",{}).get(word,{})
         verify(note.get("source")==expected[word][0] and note.get("day")==expected[word][1],"first completed action and actual day recorded for "+word)

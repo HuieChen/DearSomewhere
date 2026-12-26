@@ -28,7 +28,7 @@ static func add_address(face:Control,bounds:Rect2,english:bool)->Label:
     var writing=preload("res://scripts/rebuild/character_handwriting.gd")
     var origin:=bounds.position+bounds.size*Vector2(.085,.62)
     var scale_factor:=bounds.size.x/628.0
-    for row in [["Anne",33,0],["Hold for collection" if english else "邮局留交",17,36]]:
+    for row in [["Anne",33,0],["Personal" if english else "亲启",17,36]]:
         var label:=Label.new()
         label.name="OutsideAddress" if row[2]==0 else "HoldForCollection"
         label.text=row[0]
@@ -56,7 +56,6 @@ var slip:=0.0:
         queue_redraw()
 var pulling:=false
 var opening:=false
-var untie_button:Button
 var rubbed:=false
 var grip_lift:=0.0:
     set(value):
@@ -104,14 +103,13 @@ func _ready()->void:
     mouse_entered.connect(_lift_tip.bind(1.0))
     mouse_exited.connect(_lift_tip.bind(0.0))
 
-func invite_grip(reader:Control)->void:
+func invite_grip()->void:
     # Never advance the knot for the player. Move only the unfastened tail,
     # once, and leave it alone if the player has already started exploring.
     var invitation:=create_tween()
     invitation.tween_interval(.86)
     invitation.tween_callback(func():
         if not is_visible_in_tree() or pulling or opening or rubbed or grip_feedback:return
-        if not is_instance_valid(reader) or reader.lifted_once or reader.lift_preview>0.0:return
         grip_feedback=create_tween().set_trans(Tween.TRANS_SINE)
         grip_feedback.tween_property(self,"grip_lift",2.5,.24)
         grip_feedback.tween_property(self,"grip_lift",0.0,.38))
@@ -417,27 +415,6 @@ func _notification(what:int)->void:
 func _stop_motion()->void:
     if motion and motion.is_valid():motion.kill()
 
-# Only the two views of Anne's own letter offer this action. Keep the
-# control off the envelope, away from the path of a normal second turn.
-func offer_untying(english:bool)->void:
-    var caption:="Untie for me" if english else "直接解开"
-    if not is_instance_valid(untie_button):
-        var at:=Vector2(size.x*.5-102.0,size.y+55.0)
-        untie_button=preload("res://scripts/ui/paper_ui.gd").paper_action(
-            self,caption,Rect2(at,Vector2(204,64)),_lift_flap)
-        # On a wide sweep the moving cord passes over the paper tab.
-        # Keep its ink continuous without moving the button or its hit area.
-        untie_button.show_behind_parent=true
-        untie_button.name="UntieForMe"
-        untie_button.focus_previous=untie_button.get_path_to(self)
-        focus_next=get_path_to(untie_button)
-        # Only a fresh press on the action cancels a lost mouse capture.
-        # Dropping the string here after a drag never activates the button.
-        untie_button.button_down.connect(func():
-            if pulling:_release_grip())
-    untie_button.text=caption
-    untie_button.accessibility_name=caption
-
 func open_seal()->void:
     if not armed:return
     _lift_flap()
@@ -445,9 +422,6 @@ func open_seal()->void:
 func _lift_flap()->void:
     if opening:return
     opening=true
-    if is_instance_valid(untie_button):
-        untie_button.disabled=true
-        untie_button.hide()
     pulling=false
     if grip_feedback:grip_feedback.kill()
     _stop_motion()

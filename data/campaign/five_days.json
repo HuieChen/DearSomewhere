@@ -9,57 +9,12 @@
       "title": "外婆留给 Anne 的信",
       "steps": [
         {
-          "kind": "talk",
-          "place": "post_office",
-          "title": "Mossner",
-          "speaker": "Mossner",
-          "lines": [
-            "你来了？这是你外婆写给你的信件，放心我没有私拆过，现在我按照当时的约定把它交给你。",
-            "看起来尘封已久啊，外婆只给我写了这一封信么？",
-            "时候未到。先拆开左边系着绳的那封吧。",
-            "收件人是我没错，让我看看……"
-          ],
-          "turns": [
-            {
-              "speaker": "Mossner",
-              "zh": "你来了？这是你外婆写给你的信件，放心我没有私拆过，现在我按照当时的约定把它交给你。",
-              "en": "You’re here! A letter from your grandma, still sealed. Here you go, as promised."
-            },
-            {
-              "speaker": "Anne",
-              "source_id": "c01_0036",
-              "zh": "看起来尘封已久啊，外婆只给我写了这一封信么？",
-              "en": "It looks like it’s been tucked away for ages. Is this the only letter she left me?"
-            },
-            {
-              "speaker": "Mossner",
-              "zh": "时候未到。先拆开左边系着绳的那封吧。",
-              "en": "All in good time. Open the one on the left first, the one tied with string."
-            },
-            {
-              "speaker": "Anne",
-              "source_id": "c01_0038",
-              "zh": "收件人是我没错，让我看看……",
-              "en": "It’s addressed to me, all right. Let’s see…"
-            }
-          ],
-          "title_en": "Mossner"
+          "kind": "retired",
+          "place": "post_office"
         },
         {
-          "kind": "inspect",
-          "place": "post_office",
-          "title": "信封正反面",
-          "title_en": "The envelope",
-          "finish": "收好信封",
-          "finish_en": "Keep the envelope",
-          "pages_en": [
-            "To Anne, Solmere Post Office.",
-            "Grandma’s name is on the back. The seal is intact. She left this for Anne."
-          ],
-          "pages": [
-            "收件人：Anne。收件地址：Solmere 邮局。",
-            "背面写着外婆的名字。封口完整；这是留给 Anne 本人的信。"
-          ]
+          "kind": "retired",
+          "place": "post_office"
         },
         {
           "kind": "sort",
@@ -134,14 +89,14 @@
           "title": "cici",
           "speaker": "cici",
           "lines": [
-            "事务一般由我处理。不过这封的收件人是南星。",
+            "平常我都能替他签。你瞧这儿，偏偏写着要南星本人签。",
             "它在院子里。对，就是那只金毛。"
           ],
           "turns": [
             {
               "speaker": "cici",
-              "zh": "事务一般由我处理。不过这封的收件人是南星。",
-              "en": "I handle most of the day-to-day work. But this letter is for Star South.",
+              "zh": "平常我都能替他签。你瞧这儿，偏偏写着要南星本人签。",
+              "en": "I usually sign for him. Look here, though. They want Star South’s own signature.",
               "speaker_en": "cici"
             },
             {
@@ -152,8 +107,8 @@
             },
             {
               "speaker": "cici",
-              "zh": "算是。\n你坐一会儿。它今天心情还可以，大概。",
-              "en": "Sort of.\nHave a seat. He’s in a fairly good mood today. I think.",
+              "zh": "嗯。喏，院子里那只金毛。南星，过来！",
+              "en": "Mm-hm. The golden retriever out in the yard. Star South, come here!",
               "source_id": "c02_0557",
               "speaker_en": "cici"
             },
@@ -165,33 +120,33 @@
             },
             {
               "speaker": "cici",
-              "zh": "它就是南星。\n镇务办公点的正式负责人。\n你别看它这样，章盖得比我稳。",
-              "en": "That's Star South. He's officially in charge here. He may not look it, but he's steadier with a stamp than I am.",
+              "zh": "对呀。上个月盖了三十多份公文，只有一份爪印是歪的。",
+              "en": "That’s our mayor. Thirty-odd papers last month and only one crooked paw print.",
               "speaker_en": "cici",
               "source_id": "c02_0561"
             },
             {
               "speaker": "Anne",
-              "zh": "……我明白了。\n那现在可以签收吗？",
-              "en": "…I see. Can he sign for it now?",
+              "zh": "那……南星，这儿也麻烦你按一下？",
+              "en": "Well then… Star South, could I get a paw print here?",
               "source_id": "c02_0565"
             },
             {
               "speaker": "cici",
-              "zh": "它问你是不是没带骨头。",
-              "en": "He wants to know if you came without a bone.",
+              "zh": "瞧他一个劲儿闻你的包。带骨头了吗？",
+              "en": "Look at him sniffing your bag. Did you bring a bone?",
               "source_id": "c02_0567"
             },
             {
               "speaker": "Anne",
-              "zh": "它会问这个？",
-              "en": "He can ask you that?",
+              "zh": "这也闻得出来？",
+              "en": "He can tell?",
               "source_id": "c02_0568"
             },
             {
               "speaker": "cici",
-              "zh": "它不会说话。\n但它每次这个表情，都是同一个意思。",
-              "en": "He can’t talk. But that look always means the same thing.",
+              "zh": "隔着三层油纸都闻得出来。",
+              "en": "Through three layers of greaseproof paper.",
               "source_id": "c02_0569"
             },
             {
@@ -202,8 +157,8 @@
             },
             {
               "speaker": "cici",
-              "zh": "那它不太想签。\n不是不能签，是不太想。",
-              "en": "Then he’d rather not sign.\nHe can. He’d just rather not.",
+              "zh": "哎，他把爪子藏肚皮底下了。",
+              "en": "Oh, there go the paws. Tucked right under his belly.",
               "source_id": "c02_0572"
             },
             {
@@ -214,8 +169,8 @@
             },
             {
               "speaker": "cici",
-              "zh": "对南星来说，拜访者带骨头是礼貌。\n餐车那边有。你可以去拿一根。",
-              "en": "Star South considers it polite for visitors to bring a bone.\nThey have some at the food truck. You can go and get one.",
+              "zh": "头一回来嘛，他盼着呢。街口餐车有，找咸鱼买一根就够了。",
+              "en": "He gets his hopes up when someone new comes by. Xianyu sells them at the food truck on the corner. One will do.",
               "source_id": "c02_0574"
             }
           ],
@@ -329,8 +284,8 @@
             },
             {
               "speaker": "周晓六",
-              "zh": "我等这个消息等快半个月了，简历石沉大海，作品集改得我头都秃了！谢谢你帮我拿过来，我赶紧看看！",
-              "en": "I've been waiting nearly two weeks! My résumé vanished into the void, and I've revised my portfolio so much I'm going bald. Thanks for bringing it—let me see!",
+              "zh": "都快半个月了。每天早上我还没刷牙就先去看信箱。快，借我拆一下。",
+              "en": "It’s been nearly two weeks. I check the mailbox before I even brush my teeth. Here, let me open it.",
               "speaker_en": "Saturday",
               "source_id": "offer:1/1"
             },
@@ -344,30 +299,30 @@
             },
             {
               "speaker": "周晓六",
-              "zh": "连我的名字、住址都印得一字不差，这营销也太会唬人了。",
-              "en": "They even got my name and address exactly right. Marketing really knows how to get your hopes up.",
+              "zh": "连门牌号都没错。我妈给我寄东西还老把六写成九呢。",
+              "en": "They even got my door number right. Mum still writes a nine instead of a six.",
               "speaker_en": "Saturday",
               "source_id": "offer:1/4"
             },
             {
               "speaker": "周晓六",
               "asked_line": true,
-              "zh": "刚才心跳都快停了，幻想我下周入职，带薪画画，再也不用啃泡面了。",
-              "en": "My heart nearly stopped. I was already imagining starting next week, getting paid to draw, and finally saying goodbye to instant noodles.",
+              "zh": "唉，我连上班第一天穿哪件衬衫都想好了。",
+              "en": "And here I was picking out a shirt for my first day.",
               "speaker_en": "Saturday",
               "source_id": "offer:1/10"
             },
             {
               "speaker": "Anne",
-              "zh": "就当提前练习拆信啦，下回说不定就是真的。",
-              "en": "Call it a dress rehearsal. The real offer can't be far behind.",
+              "zh": "……这桌子怎么一碰就晃？",
+              "en": "…Does this table always wobble like that?",
               "source_id": "offer:1/13"
             },
             {
               "speaker": "周晓六",
               "round_line": true,
-              "zh": "这桌子一直晃，这张广告纸拿去垫桌脚刚刚好，也算物尽其用。",
-              "en": "This table's been wobbling forever. The ad's just right for the leg—at least it's good for something.",
+              "zh": "等下。广告折两折，塞这条腿底下……你再碰一下试试。",
+              "en": "Hang on. Fold this twice, stick it under that leg… Give it another try.",
               "speaker_en": "Saturday",
               "source_id": "offer:1/14"
             },
@@ -375,8 +330,8 @@
               "speaker": "Anne",
               "speaker_en": "Anne",
               "source_id": "offer:1/art0",
-              "zh": "你刚才说作品集改了好多遍……能给我看看吗？",
-              "en": "You said you kept reworking your portfolio. Could I see it?"
+              "zh": "稳了。桌上这些画，都是你要寄的？",
+              "en": "That did it. Are you sending off all these drawings?"
             },
             {
               "speaker": "周晓六",
@@ -545,14 +500,14 @@
             },
             {
               "speaker": "Anne",
-              "zh": "我想问问我外婆的事。她以前常来这里吗？",
-              "en": "I wanted to ask about my grandma. Did she come here often?"
+              "zh": "她来的时候，一般在哪儿听？",
+              "en": "Where did she usually listen?"
             },
             {
               "speaker": "Xanni",
               "round_line": true,
-              "zh": "常来。她挑唱片很快，听歌很慢。",
-              "en": "All the time. She picked records quickly and listened slowly."
+              "zh": "Anne？你外婆以前也爱站你那儿，挨着窗子听唱片。",
+              "en": "Anne? Your grandma used to listen to records right where you’re standing, by the window."
             },
             {
               "speaker": "Xanni",
@@ -582,8 +537,8 @@
             },
             {
               "speaker": "Xanni",
-              "zh": "那很像她。\n她不太爱把自己放在需要被担心的位置上。",
-              "en": "That sounds like her. She didn't like giving people cause to worry."
+              "zh": "她呀，淋得浑身湿透了，进门还跟我说外头飘了几滴雨。",
+              "en": "That sounds like her. Once she came in soaked to the skin. Said there’d been a few drops of rain."
             },
             {
               "speaker": "Anne",
@@ -1157,8 +1112,8 @@
             {
               "speaker": "Arthur",
               "round_line": true,
-              "zh": "也没经常来，但是它饿了或是闯祸了，都会来我这里，尤其周四来得最勤",
-              "en": "Not that often. When it's hungry or in trouble, it comes to me. Mostly on Thursdays.",
+              "zh": "一饿就来，闯了祸也来。礼拜四最勤，赶在我摆棋之前就到了。",
+              "en": "When he’s hungry, or in trouble. On Thursdays he beats me here. I haven’t even set out the stones.",
               "source_id": "c09_0400"
             },
             {
@@ -1311,7 +1266,7 @@
           "speaker": "Theo",
           "lines": [
             "就是它！谢谢你，安妮。",
-            "哎，我突然想起来了！我那儿还有一张你外婆的照片。走，我带你去唱片店拿。"
+            "对了，我那儿还有张你外婆的照片。等我翻出来，咱们到唱片店见。"
           ],
           "turns": [
             {
@@ -1326,8 +1281,8 @@
             },
             {
               "speaker": "Theo",
-              "zh": "哎，我突然想起来了！我那儿还有一张你外婆的照片。走，我带你去唱片店拿。",
-              "en": "Oh, I just remembered! I’ve got another photo of your grandma. Come with me to the record shop. I’ll get it for you."
+              "zh": "对了，我那儿还有张你外婆的照片。等我翻出来，咱们到唱片店见。",
+              "en": "Oh, I’ve got a photo of your grandma somewhere. Give me a minute to find it. Meet you at the record shop?"
             }
           ],
           "title_en": "Theo"
@@ -1718,8 +1673,8 @@
             {
               "speaker": "Arthur",
               "round_line": true,
-              "zh": "邮局有邮局的规矩。\n你先坐。",
-              "en": "The post office has its rules. Sit down a minute.",
+              "zh": "按规矩办就好。给我看看……嗯，艾琳的字。",
+              "en": "You followed the rules. Let me see… Ah, Irene’s handwriting.",
               "source_id": "c13_0181"
             },
             {
@@ -1768,8 +1723,8 @@
             },
             {
               "speaker": "Arthur",
-              "zh": "断断续续。她写得不多。我也回得不快。\n有些话，早几年写和晚几年写，不是同一句话。",
-              "en": "On and off. She didn't write much. I wasn't quick to answer, either. There are things you can write years apart and they won't be the same words.",
+              "zh": "断断续续。她有一回问我，车开出去多远她才睡着的。我想了好几天，还是没想起来。",
+              "en": "Off and on. Once she asked how far we’d gone before she fell asleep. I thought about it for days. Couldn’t remember.",
               "source_id": "c13_0190"
             },
             {
@@ -1806,8 +1761,8 @@
             {
               "speaker": "Arthur",
               "round_line": true,
-              "zh": "老实说我们没什么交情，我是个独来独往的人。",
-              "en": "Honestly, we barely knew each other. I keep to myself.",
+              "zh": "她送信时，偶尔会停下来看我下两盘。也就这样了。",
+              "en": "Sometimes she’d stop to watch a game or two on her rounds. That was about it.",
               "source_id": "c13_0197"
             },
             {
@@ -1818,8 +1773,8 @@
             },
             {
               "speaker": "Arthur",
-              "zh": "镇上的人什么都说。\n我见过她，认识她。不熟。\n有些认识，不需要更深。",
-              "en": "People in town say all sorts of things. I’d met her. I knew her. We weren’t close. You can know someone without it going any further.",
+              "zh": "他们连我昨天输了几盘都记得清。你外婆来送信，我接信。就这些。",
+              "en": "They could tell you how many games I lost yesterday. Your grandma brought the mail. I took it. That was about it.",
               "source_id": "c13_0200"
             },
             {
@@ -1845,22 +1800,22 @@
             {
               "speaker": "Arthur",
               "asked_line": true,
-              "zh": "她信里没写。\n她只写了当年。\n人老了，有时候先想说的不是“我过得好不好”，是“我终于知道当时发生了什么”。",
-              "en": "She didn’t say. She only wrote about that winter. When you get old, sometimes the first thing you want to say is, ‘I finally know what happened.’ How you’ve been doing can wait.",
+              "zh": "她说去年圣诞节，家里人把一桌子都坐满了。连最小的孙子都上了桌。",
+              "en": "She says every chair was taken last Christmas. Even her littlest grandson had a place at the table.",
               "source_id": "c13_0204"
             },
             {
               "speaker": "Anne",
               "asked_line": true,
-              "zh": "知道以后呢？",
-              "en": "And once you know?",
+              "zh": "她连这个都跟你讲？",
+              "en": "She told you that, too?",
               "source_id": "c13_0205"
             },
             {
               "speaker": "Arthur",
               "asked_line": true,
-              "zh": "知道不等于不疼。\n但至少不用再怪错人。",
-              "en": "It can still hurt. But at least you don’t have to blame the wrong person anymore.",
+              "zh": "嗯。她大概怕我记着的，还是卡车上那个哭鼻子的小姑娘。",
+              "en": "Mm. Maybe she thought I still pictured that little girl crying in the truck.",
               "source_id": "c13_0206"
             },
             {
@@ -2370,7 +2325,7 @@
           "speaker": "闹闹",
           "lines": [
             "这封还在啊？我还以为早就丢了。",
-            "是的，那是几年前我和Xanni产生矛盾的时候，写给她的一封信。过去这么久我已经记不清我具体写了什么，我只记得那时我实在太生气了，在那封信里也有些口不择言。",
+            "那年跟 Xanni 吵完架，我一口气写了好几页。写了什么倒忘了，就记得笔尖把纸都戳破了。",
             "你想好了我再送。要不，我先替你放在邮局？"
           ],
           "turns": [
@@ -2381,8 +2336,8 @@
             },
             {
               "speaker": "闹闹",
-              "zh": "是的，那是几年前我和Xanni产生矛盾的时候，写给她的一封信。过去这么久我已经记不清我具体写了什么，我只记得那时我实在太生气了，在那封信里也有些口不择言。",
-              "en": "Yes, I wrote it to Xanni a few years ago when we fell out. I can't remember exactly what I wrote. I just remember how angry I was. I'm sure I said things I shouldn't have.",
+              "zh": "那年跟 Xanni 吵完架，我一口气写了好几页。写了什么倒忘了，就记得笔尖把纸都戳破了。",
+              "en": "I filled page after page the night Xanni and I fell out. Can’t remember a word of it now. I do remember putting the pen right through the paper.",
               "source_id": "c20_0777"
             },
             {
@@ -3017,14 +2972,14 @@
             },
             {
               "speaker": "Rae",
-              "zh": "我看看……难道……真的是她！对，这封信是寄给我的……",
-              "en": "Let me see… Could it be… It is her! Yes. This letter’s for me.",
+              "zh": "让我看看……这笔迹，我认得。是给我的。",
+              "en": "Let me see… I know that handwriting. It’s mine.",
               "source_id": "c24_0049"
             },
             {
               "speaker": "Rae",
-              "zh": "谢谢你把信拿过来给我看……我等这封信很久了……",
-              "en": "Thank you for bringing it to me… I’ve waited a long time for this letter.",
+              "zh": "有阵子我天天去邮局问。后来就不敢去了。",
+              "en": "I went to the post office every day for a while. Then I lost my nerve.",
               "source_id": "c24_0050"
             },
             {
@@ -3050,26 +3005,26 @@
             },
             {
               "speaker": "Rae",
-              "zh": "演出录音？是，我确实给那会的演出录音留了副本。",
-              "en": "The recording? Yes. I kept a copy of that performance.",
+              "zh": "那晚的录音？嗯，我还留着一份。",
+              "en": "The recording from that night? I still have a copy.",
               "source_id": "c24_0077"
             },
             {
               "speaker": "Rae",
-              "zh": "如果你要的话，我随时可以提供给你。",
-              "en": "You can have it, if you like.",
+              "zh": "你也想听？",
+              "en": "Would you like to hear it?",
               "source_id": "c24_0078"
             },
             {
               "speaker": "Rae",
-              "zh": "不过你要答应我，要好好保存它哦，不然我都不知道你拿什么来赔。",
-              "en": "But promise you’ll look after it. What could you possibly give me to replace it?",
+              "zh": "先说好，可得收稳了。弄丢了，我上哪儿找人再唱一遍去？",
+              "en": "Keep it somewhere safe, will you? Where would I find them all to sing it again?",
               "source_id": "c24_0079"
             },
             {
               "speaker": "Anne",
-              "zh": "好好，我会好好放着的，绝不会出现一点损坏！",
-              "en": "I will. I’ll take good care of it. Nothing’s going to happen to it.",
+              "zh": "我留个单独的格子放它。",
+              "en": "I’ll keep a pocket just for it.",
               "source_id": "c24_0080"
             },
             {
@@ -3529,7 +3484,7 @@
           "lines": [
             "是不是吼一声，歇一下，又接着吼？那是我寄给小浣熊的生日贺卡。",
             "海鸥帮我捎过去的。飞过棋摊时它没叼稳，卡就掉到长椅边了。",
-            "那声吼我可忘不了。我回邮局听一遍，再把卡带去棋摊。"
+            "我记得那声吼。等我翻翻贺卡，听准了再带去棋摊。"
           ],
           "requires": [
             "music_card"
@@ -3553,8 +3508,8 @@
             },
             {
               "speaker": "Anne",
-              "zh": "那声吼我可忘不了。我回邮局听一遍，再把卡带去棋摊。",
-              "en": "I'd remember that roar anywhere. I'll listen once more at the post office, then take the card to the chess corner."
+              "zh": "我记得那声吼。等我翻翻贺卡，听准了再带去棋摊。",
+              "en": "I remember that roar. I’ll check the card again before I take it to the chess table."
             }
           ],
           "title_en": "Yu Xingqing"
@@ -3766,7 +3721,7 @@
           "lines": [
             "Anne，抽屉里这封也是你的。你外婆叫我等一等，说等你在这儿住惯了再给你。",
             "我在这儿读，可以吗？",
-            "当然。坐这儿吧，灯开着呢。",
+            "嗯，我把灯往你这边挪挪。",
             "对了，刚才有人推门进来，问我：「Anne 今天不在啊？」"
           ],
           "turns": [
@@ -3782,8 +3737,8 @@
             },
             {
               "speaker": "Mossner",
-              "zh": "当然。坐这儿吧，灯开着呢。",
-              "en": "Of course. Sit here, the light’s on."
+              "zh": "嗯，我把灯往你这边挪挪。",
+              "en": "Of course. Let me pull the lamp a little closer."
             },
             {
               "speaker": "Mossner",

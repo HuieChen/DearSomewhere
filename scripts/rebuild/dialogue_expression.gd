@@ -21,7 +21,7 @@ const LANDMARKS := {
 }
 # Independent of pagination, translated wording and the one-shot audio cues.
 const ACTING := {
-	"grandmother:0/0":"reserved","music_found:2/0":"warm","music_found:2/2":"thoughtful",
+	"music_found:2/0":"warm","music_found:2/2":"thoughtful",
 	"last_letter:0/0":"thoughtful","last_letter:0/1":"hesitant","last_letter:0/2":"warm",
 	"offer:1/6":"thoughtful","offer:1/8":"relieved","offer:1/10":"wry",
 	"c09_0393":"question","c09_0394":"wry","c09_0395":"reserved","c09_0397":"playful",

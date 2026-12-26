@@ -133,7 +133,7 @@ func run()->void:
     await click_at(first.get_global_rect().get_center())
     await click_at(right.get_global_rect().get_center())
     verify(Words.read(j).order==original_order,"clicks, dragging a letter and dropping outside the strips leave the combination unchanged")
-    var solution:=["Sit","Observe","Make","Eat","Wander","Hear","Exchange","Rest","Exhale"]
+    var solution:=["Sign","Observe","Make","Eat","Wander","Hear","Exchange","Rest","Exhale"]
     for i in 9:
         var source:int=Words.read(j).order.find(solution[i])
         if source!=i:

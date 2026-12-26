@@ -245,6 +245,15 @@ func _input(event:InputEvent) -> void:
 	if _revealed:
 		get_viewport().set_input_as_handled()
 		return
+	# The passage can consume GUI events before the paper button sees release.
+	# Test the visible button in its own coordinates, including letterboxing.
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not event.canceled:
+		if is_instance_valid(_skip_button) and _skip_button.is_visible_in_tree() and _skip_button.modulate.a>0.01:
+			var point:Vector2=_skip_button.get_global_transform_with_canvas().affine_inverse()*event.position
+			if Rect2(Vector2.ZERO,_skip_button.size).has_point(point):
+				get_viewport().set_input_as_handled()
+				_request_skip()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.is_action("ui_cancel"):
 		_request_skip()
 		get_viewport().set_input_as_handled()

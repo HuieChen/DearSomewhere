@@ -36,39 +36,22 @@ func run()->void:
     host.preferences.values.text_speed="instant"
     host.core.new_game()
     if not verify(host.campaign.journey.new_journey(),"create isolated journey"):quit(1);return
-    host.campaign.begin_arrival()
+    host._begin_private_letter()
     await settle(.6)
-    await click("TalkToOpeningMossner")
-    await wait_ready()
-    if not verify(host.view=="post_office_room" and node("AdvanceDialogue")!=null,"clicking Mossner starts the postal conversation"):
+    if not verify(node("LetterBackground")!=null and node("FirstLetterSeal")!=null and node("DailyMailDesk")==null,"Anne opens the private seal alone"):
         quit(1);return
-    var token: String = host.campaign.journey.token()
-    await key(KEY_ESCAPE)
-    verify(host.campaign.journey.token()==token,"closing conversation does not deliver mail")
-    await click("TalkToOpeningMossner")
-    for turn in 60:
-        if host.campaign.journey.token()!="grandmother:0":break
-        if node("AdvanceDialogue")!=null:await click("AdvanceDialogue")
-        else:await key(KEY_SPACE)
-    if not is_instance_valid(host.modal) or host.modal.name!="DailyMailDesk":host.campaign.open_desk()
-    await settle(.4)
-    if not verify(is_instance_valid(host.modal) and host.modal.has_node("DeskLetter_grandmother"),"personal letter rests on the counter"):
-        quit(1);return
-    var letter:=host.modal.get_node("DeskLetter_grandmother") as Control
-    await click_at(letter.get_global_transform()*Vector2(69,120))
     await unwind_cord(node("FirstLetterSeal"))
     await settle(.65)
     var sheet:=node("FirstLetterSheet")
     if not verify(is_instance_valid(sheet),"the released cord exposes the first sheet"):
         quit(1);return
     var lip:Vector2=sheet.get_global_transform()*Vector2(518,124)
-    await slide_on_desk(lip,lip+Vector2(0,-115))
+    await slide_on_desk(lip,lip+Vector2(0,-195))
     await settle(.65)
     await click_at(node("FirstLetterSheet").get_global_transform()*Vector2(518,135))
     await settle(.5)
-    await click("PageNext");await key(KEY_ESCAPE)
-    await host._save_to_title();await settle();await resume_from_cover();await wait_ready()
-    host.campaign.open_current();await settle()
+    await click("PageNext");await settle(.5);await key(KEY_ESCAPE)
+    await settle(.5);await resume_from_cover();await wait_ready()
     if not verify(is_instance_valid(node("PagePrevious")) and host.modal.answer.get("page")==1,"read page restores through title and Continue"):
         quit(1);return
     await key(KEY_ESCAPE)

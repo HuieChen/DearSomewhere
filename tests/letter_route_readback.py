@@ -55,10 +55,8 @@ def verify(before, after, choice, inserts):
                 pages += count
     check(scheduled == set(inspections), "inspection list does not match the journey")
     for token, sheet in inspections.items():
-        if token == "grandmother:1":
-            check(answer(token).get("addressed_pickup"), "missing personal pickup")
-        else:
-            seen(token, len(sheet["pages"]))
+        seen(token, len(sheet["pages"]))
+    check(events["grandmother"]["done"] and after["briefings"]["1"], "private prologue and first shift")
 
     check(answer("future_self:0")["read_sheets"] == ["self_first", "self_second", "self_third"], "loft letters")
     check(after["flags"]["maya_letter_permission"] and after["flags"]["maya_letter_read"], "Maya permission")

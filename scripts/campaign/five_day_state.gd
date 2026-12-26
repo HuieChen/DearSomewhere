@@ -93,6 +93,12 @@ func _first_morning()->Dictionary:
     var morning:={"format":FORMAT,"version":1,"day":1,"minute":540,"events":{},"flags":{},"evidence":{},"attic":{},"journal":[],"selected":"","finished":false,"location":"post_office","room":0}
     for event:Dictionary in catalog.events:
         morning.events[event.id]={"step":0,"done":false,"work":{},"choices":{}}
+    # Preserve the v1 page indices. The first two slots belonged to a
+    # counter handoff which no longer exists in a new game.
+    morning.events.grandmother.step=2
+    morning.events.grandmother.collected=true
+    morning["private_opening"]=true
+    morning["round_pockets"]=true
     Photos.restore_earned(morning)
     return morning
 
@@ -414,12 +420,6 @@ func collect_mail(id:String,batch:Array,location:Dictionary={})->bool:
         # flap interaction in the same save, with no separate clue hunt.
         state.events[id].choices["0"]={"seen":[0]}
         state.events[id].step=1
-    # Taking Anne's addressed envelope and acknowledging that pickup are one
-    # transaction. A failed second write used to leave it owned but at step 1.
-    if id=="grandmother" and token(id)=="grandmother:1":
-        if submit("grandmother:1",{"addressed_pickup":true},"post_office",location).is_empty():return true
-        state=before
-        return false
     if (save() if before.events[id].get("collected",false) else save_with_mark("pickup:"+id)):return true
     state=before
     return false
@@ -486,6 +486,35 @@ func waiting_exterior(id:String)->Dictionary:
     var first:Dictionary=item.steps[0]
     if first.kind!="inspect" or first.place!="post_office" or first.has("pull_sheet") or first.has("when") or first.has("requires"):return {}
     return first.duplicate(true)
+
+# Only an inspected outside may be put away early. Keep the appointment
+# locked (and the clock unchanged) until its authored predecessor is done.
+const ROUND_EXTERIORS:=["offer","cat_letter","blank","old_quarrel"]
+func checked_outside(id:String,answer:Dictionary)->bool:
+    if id not in ROUND_EXTERIORS or not state.events[id].get("collected",false):return false
+    # Looking at the mark with the loupe and finishing the paper repair
+    # both set seen[0]. A draft with only a partial repair has no mark.
+    if answer.get("seen",[]).is_empty():return false
+    return validate(event(id).steps[0],answer).is_empty()
+
+func pocket_outside(id:String,answer:Dictionary)->bool:
+    if _letter_write!=null:_finish_letter(_letter_write)
+    if waiting_exterior(id).is_empty() or not checked_outside(id,answer):return false
+    return _store_work(id,{"answer":answer,"pocketed":true})
+
+func _use_checked_mail()->void:
+    for id in ROUND_EXTERIORS:
+        var letter:Dictionary=state.events[id]
+        if int(letter.step)!=0 or not available(id) or int(event(id).day)!=int(state.day):continue
+        var draft:Dictionary=letter.work.get("0",{})
+        if not draft.get("pocketed",false) or not checked_outside(id,draft.get("answer",{})):continue
+        letter.choices["0"]=draft.answer.duplicate(true)
+        letter.step=1
+        var day:=str(int(state.day))
+        if not state.has("task_marks"):state.task_marks={}
+        if not state.task_marks.has(day):state.task_marks[day]=[]
+        var stamp:="step:"+str(id)+":0"
+        if stamp not in state.task_marks[day]:state.task_marks[day].append(stamp)
 
 func remember_exterior(id:String,expected:String,answer:Dictionary)->bool:
     if waiting_exterior(id).is_empty() or token(id)!=expected:return false
@@ -585,6 +614,10 @@ func delivery_record(completed_token:String)->Dictionary:
     record["proof_en"]=record.get("proof_en","Received by the addressee.")
     return record
 
+func knows_flyer()->bool:
+    var flyer:Dictionary=state.events.offer
+    return flyer.get("collected",false) and not flyer.done and (flyer.work.get("0",{}).get("pocketed",false) or int(flyer.step)>0)
+
 func bone_count()->int:
     if not active() or not state.evidence.has("bone"):
         return 0
@@ -640,11 +673,10 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
             return "记录还对不上，再看看信封上的信息。"
         var mismatch:=validate(event(id).steps[2],{"choice":answer.claim_piece})
         if not mismatch.is_empty():return mismatch
-    var personal_pickup:bool=expected_token=="grandmother:1" and answer.get("addressed_pickup")==true and state.events[id].get("collected")==true
     if expected_token=="war_letter:0":return "先拿起艾琳的信。"
     if expected_token=="war_letter:1" and (not state.events[id].get("collected",false) or not answer.get("extracted",false)):
         return "拆开艾琳的信。"
-    var error:="" if personal_pickup else validate(step,answer)
+    var error:=validate(step,answer)
     if not error.is_empty():return error
     if expected_token=="dog_gift:2" and not gift_test(step,answer.get("positions",{})).is_empty():
         return "箱内相框还没固定好。"
@@ -673,6 +705,11 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
         # must not leave a completed register and an empty bag.
         progress.choices["2"]={"choice":answer.claim_piece}
         progress.step=2
+    if expected_token=="mayor:3" and knows_flyer():
+        # The words belong to the visit, not to the future appointment.
+        var second:Dictionary=state.events.offer.work
+        if not second.has("1"):second["1"]={}
+        second["1"].heard_directions=["咸鱼"]
     if expected_token=="maya_private:0":progress.collected=true
     if step.kind=="talk" and progress.work.has(str(int(progress.step))):
         progress.work[str(int(progress.step))].erase("bookmark")
@@ -722,6 +759,7 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
         state.journal.append({"id":id,"day":state.day,"title":item.title,"text":journal_note(id,false,item.title)})
         state.selected=""
         if id=="somewhere":state.finished=true
+        _use_checked_mail()
     state.minute=progress_minute()
     if (not location_snapshot.is_empty() or expected_token=="somewhere:0") and state.has("exploration"):
         state.exploration.minute=state.minute
@@ -1087,12 +1125,26 @@ func _restore_active_chapter()->void:
     _restore_quarrel_draft()
     if state.events.theo.done and int(state.events.theo.step)==4:
         state.events.theo.step=event("theo").steps.size()
-    # Recover the older two-write pickup interruption without opening the
-    # letter, granting its contents, or changing any uncollected envelope.
-    var personal:Dictionary=state.events.grandmother
-    if personal.get("collected",false)==true and int(personal.step)==1:
-        personal.choices["1"]={"addressed_pickup":true}
-        personal.step=2
+    # Resume a legacy unfinished letter in private with its actual cord,
+    # fold and page checkpoints. Never replay a film already watched.
+    if not state.get("private_opening",false):
+        var personal:Dictionary=state.events.grandmother
+        if not personal.done:
+            personal.step=maxi(2,int(personal.step))
+            personal.collected=true
+            state.selected="grandmother"
+        elif state.get("intro_seen",false):
+            if not state.has("briefings"):state.briefings={}
+            state.briefings["1"]=true
+        state["private_opening"]=true
+    # Older early inspections only kept the page answers. A complete
+    # seal inspection can be carried forward, never a half-solved insert.
+    if not state.get("round_pockets",false):
+        for id in ROUND_EXTERIORS:
+            var draft:Dictionary=state.events[id].work.get("0",{})
+            if checked_outside(id,draft.get("answer",{})):draft.pocketed=true
+        state.round_pockets=true
+    _use_checked_mail()
     _restore_irene()
     var future:Dictionary=state.events.future_self
     future.erase("collected")
@@ -1234,7 +1286,7 @@ func _finish_letter(job:LetterWrite)->void:
                 state.events.somewhere.work=job.snapshot.events.somewhere.work
         "unfold","handoff","seal","flyer","conversation","filing","pickup":
             var key:="step:"+job.step_key
-            if job.operation=="pickup" and job.step_key!="grandmother:1":
+            if job.operation=="pickup":
                 key="pickup:"+job.event_id
             var day:=str(int(state.day))
             var earned:bool=key in job.snapshot.get("task_marks",{}).get(day,[]) and not key in state.get("task_marks",{}).get(day,[])
@@ -1309,7 +1361,7 @@ func file_pickup(tree:SceneTree,id:String,batch:Array,location:Dictionary)->bool
 
 # Each counter action commits together with its location.
 # Use the normal validation and backup path on a detached journey.
-const COUNTER_WRITES:={"grandmother:0":"handoff","grandmother:2":"unfold",
+const COUNTER_WRITES:={"grandmother:2":"unfold",
     "offer:0":"flyer","returned_mayor:0":"filing",
     "old_quarrel:2":"filing","old_quarrel:5":"filing","old_quarrel:6":"seal"}
 

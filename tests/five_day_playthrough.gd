@@ -168,6 +168,11 @@ func shot(label:String)->void:
 func travel(place:String)->bool:
     await wait_ready()
     if host.campaign.at(place):return true
+    if "--qa-round-pockets" in OS.get_cmdline_user_args() and node("AlongTheWay")!=null and not is_instance_valid(host.modal) and not host.campaign.field_mail() and place==host.campaign.journey.step_place():
+        await shot("shortcut-"+host.campaign.journey.token().replace(":","-"))
+        if not await click("AlongTheWay"):return false
+        await wait_ready()
+        return verify(host.campaign.at(place),"follow local invitation to "+place)
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
     await wait_ready()
     if host.view=="postal_loft":
@@ -613,13 +618,25 @@ func run()->void:
     await settle(.5)
     await shot("cover")
     if not await click("NewShift"):quit(1);return
+    await settle(.5)
+    var opening_state=host.campaign.journey
+    for token in ["grandmother:2","grandmother:3"]:
+        if not verify(host.view=="private_letter" and node("LetterBackground")!=null and opening_state.token()==token and node("OpeningCinematic")==null and node("DeskLetter_grandmother")==null,"personal mail before film "+token):
+            quit(1);return
+        verify(node("CampaignClose")==null and node("LoupeDock")==null and node("UntieForMe")==null,"uncluttered personal letter")
+        await shot("private-"+token.right(1))
+        await operate(opening_state,opening_state.current_step(),token,language,quarrel_choice)
+        await settle(.5)
+        if not errors.is_empty():quit(1);return
     var opening_deadline:=Time.get_ticks_msec()+10000
     while node("SkipOpening")==null and Time.get_ticks_msec()<opening_deadline:
         await process_frame
     var watch_opening := "--qa-watch-opening" in OS.get_cmdline_user_args()
     if node("SkipOpening")!=null and not watch_opening:
         await settle(.65)
+        var film=node("OpeningCinematic")
         await click("SkipOpening")
+        verify(not is_instance_valid(film) or film._skip_requested,"mouse skip actually requested before natural end")
     var dialogue_deadline:=Time.get_ticks_msec()+(240000 if watch_opening else 12000)
     var before:=Time.get_ticks_msec()
     var snap:=before+6500
@@ -633,19 +650,29 @@ func run()->void:
         await process_frame
     if watch_opening:
         verify(node("OpeningCinematic")==null and node("TalkToOpeningMossner")!=null,"the complete opening hands over to Mossner")
+    verify(node("TalkToOpeningMossner")!=null and node("OpeningCinematic")==null,"welcome follows the film")
     if node("TalkToOpeningMossner")!=null:
         await shot("opening-handoff")
         await click("TalkToOpeningMossner")
         verify(node("CampaignConversation")!=null,"the first press reaches Mossner")
+        for speech in 40:
+            if node("CampaignConversation")==null:break
+            await read_spoken_line()
+            var ask:=node("AskResident") as Button
+            if "--qa-ask-residents" in OS.get_cmdline_user_args() and is_instance_valid(ask) and ask.is_visible_in_tree() and not ask.disabled:
+                await click("AskResident")
+            else:await key(KEY_SPACE)
+        await settle(.5)
+        verify(opening_state.token()=="mayor:0" and node("DeskLetter_grandmother")==null and host.campaign._morning_seen(),"only public mail after the welcome")
+        await shot("public-counter")
     await wait_ready()
     await shot("arrival")
     verify(host.campaign.journey.active(),"New journey opens in isolated QA storage: "+host.campaign.journey.last_error)
     if not errors.is_empty():
         host.queue_free();await process_frame;quit(1);return
-    # New journeys open directly in the supplied postal interior. Keep the
-    # legacy branch so archived fixtures with the old prologue remain readable.
-    if node("PrologueSkip")!=null:
-        await click("PrologueSkip");await wait_ready()
+    if "--qa-preface-only" in OS.get_cmdline_user_args():
+        print("PREFACE ",errors)
+        host.queue_free();await process_frame;quit(int(not errors.is_empty()));return
     var toured:Array[int]=[]
     var check_map:bool="--qa-visit-all-stops" in OS.get_cmdline_user_args()
     var rounds:=0
@@ -656,12 +683,53 @@ func run()->void:
         var prior:String=host.campaign.journey.token()
         var step_ok:bool=await play_one_visit(language,quarrel_choice,check_map,toured)
         if not verify(step_ok,"visit %d should complete at %s"%[rounds,prior]):break
+        if "--qa-round-pockets" in OS.get_cmdline_user_args():
+            if prior=="mayor:0" and not await check_early_flyer():break
+            if prior=="mayor:3":
+                await shot("shared-food-truck")
+                verify(host.campaign.journey.state.events.offer.work.get("1",{}).get("heard_directions",[])==["咸鱼"],"a single visit already supplied the lead")
+            if prior=="mayor:4":
+                var j=host.campaign.journey
+                verify(j.token()=="offer:1" and host.campaign.at("community_center"),"no second unwrapping")
+                verify("Sign" in preload("res://scripts/campaign/heirloom_words.gd").read(j).words,"signed receipt earns Sign")
+                await shot("after-paw")
+                print("POCKET_ROUTE ",errors)
+                host.queue_free()
+                await process_frame
+                quit(int(not errors.is_empty()))
+                return
         _route_log(str("VISIT_COMMITTED ",rounds," ",prior," -> ",host.campaign.journey.token()," finished=",host.campaign.journey.state.finished))
     if errors.is_empty():
         var chosen_option:String=host.campaign.journey.state.events.old_quarrel.choices.get("2",{}).get("choice","")
         verify(chosen_option==quarrel_choice,"the requested response is still filed at the ending")
     _route_log(str("ROUTE_END rounds=",rounds," errors=",errors," current=",host.campaign.journey.token()))
     await check_finish()
+
+func check_early_flyer()->bool:
+    var j=host.campaign.journey
+    await wait_ready()
+    if host.post_office_room_index==1:
+        if not await click("ToCounter"):return false
+        await settle(.6)
+    if not is_instance_valid(host.modal):
+        if not await click("ApproachSortingTable"):return false
+        await settle(.45)
+    if not verify(is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk","return to the other mail on the counter"):return false
+    var red:Control=host.modal.get_node_or_null("DeskLetter_offer")
+    if not verify(red!=null,"the other letter is still here"):return false
+    await click_at(red.get_global_transform()*(red.size*.5))
+    await settle(.55)
+    if node("EvidenceFolio")!=null:await click("CloseFolio")
+    if not verify(node("CampaignPaper")!=null and host.modal.waiting_mail,"inspect early without changing current appointment"):return false
+    await inspect_detail()
+    await shot("early-flyer")
+    if not await click("CampaignFinish"):return false
+    await settle(.35)
+    await shot("kept-flyer")
+    if not verify(node("FiledInBag")!=null and not is_instance_valid(host.modal),"explicit storage confirmation after commit"):return false
+    var reread=preload("res://scripts/campaign/five_day_state.gd").new()
+    reread.path=j.path
+    return verify(reread.load_journey() and reread.token()=="mayor:1" and reread.work("offer").get("pocketed",false),"early flyer survives a real save and reload")
 
 func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:Array[int])->bool:
     var journey=host.campaign.journey
@@ -784,7 +852,7 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
     if node("DeliveryContinue")!=null:
         verify(not journey.delivery_record(token).is_empty(),"delivery feedback follows committed recipient acknowledgement "+token)
         if token=="mayor:4":
-            verify(journey.state.events.mayor.done and journey.state.evidence.has("receipt") and journey.token()=="offer:0","paw signature files the receipt and unlocks the flyer immediately")
+            verify(journey.state.events.mayor.done and journey.state.evidence.has("receipt") and journey.token()==("offer:1" if "--qa-round-pockets" in OS.get_cmdline_user_args() else "offer:0"),"paw signature files the receipt and unlocks the flyer immediately")
         if token in host.campaign.ROUND_POSTMARKS:
             verify(token in host.campaign.round_postmarks(),"this receipt opens its own piece "+token)
             if "--qa-round-saves" in OS.get_cmdline_user_args():
@@ -1012,14 +1080,14 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 await unwind_cord(seal)
                 await settle(.65)
                 if not await wait_for_table_write(token+" unseal"):return
-                verify(("Pull Grandma’s letter out" if language=="en" else "抽出") in host.modal.title_label.text,"the opened envelope cues drawing out the pages")
+                verify(node("FirstLetterSheet")!=null and ("Draw out" if language=="en" else "抽出") in node("FirstLetterSheet").accessibility_name,"the opened envelope cues drawing out the pages")
                 var sheet:=node("FirstLetterSheet")
                 if not verify(is_instance_valid(sheet),"opening the cord exposes the paper"):return
                 var tip:Vector2=sheet.get_global_transform()*Vector2(518,124)
-                await slide_on_desk(tip,tip+Vector2(0,-115))
+                await slide_on_desk(tip,tip+Vector2(0,-193))
                 await settle(.65)
                 if not await wait_for_table_write(token+" draw out"):return
-                verify(("Unfold" if language=="en" else "展开") in host.modal.title_label.text,"the loose folded sheet cues unfolding")
+                verify(node("FirstLetterSheet")!=null and ("Unfold" if language=="en" else "展开") in node("FirstLetterSheet").accessibility_name,"the loose folded sheet cues unfolding")
                 var fold:Vector2=node("FirstLetterSheet").get_global_transform()*Vector2(518,135)
                 await click_at(fold)
                 await settle(.5)

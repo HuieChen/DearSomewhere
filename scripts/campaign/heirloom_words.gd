@@ -1,8 +1,8 @@
 extends RefCounted
 
 # Discovery order doubles as the initial order of the slips on the lid.
-const WORDS := ["Wander","Eat","Hear","Observe","Make","Exchange","Sit","Rest","Exhale"]
-const DAYS := [1,1,2,2,3,3,4,4,5]
+const WORDS := ["Wander","Eat","Hear","Observe","Make","Exchange","Sign","Rest","Exhale"]
+const DAYS := [1,1,2,2,3,3,1,4,5]
 # One optional ruling on the task slip. The closed label already names
 # the suitcase. Do not displace another task or spill the clue onto a new page.
 const HINTS := [
@@ -12,7 +12,7 @@ const HINTS := [
     ["拿放大镜看看箱盖上的印记。","Try the lens on the suitcase lid."],
     ["封一封信，或把自己做的唱片上架。","Seal a letter or file a record you made."],
     ["拆一封漂流信，看看海上捎来了什么。","Open a bottle of sea mail."],
-    ["点观景台的长椅，坐一会儿。","Click the lookout bench and sit a while."],
+    ["第一封公函上，谁留下了爪印？","Whose paw print is on the first receipt?"],
     ["阁楼的枕头底下露出了一角纸。","Paper peeks out under the loft pillow."],
     ["点浅滩，按住深呼吸，圈满松开。","At the shore, breathe. Release at a full ring."]
 ]
@@ -35,7 +35,7 @@ const SOURCES := {
     "pressed_record":["Make","在唱片店压制的唱片","Record pressed at the shop"],
     "sea_scrap":["Exchange","海上来信里取下的纸片","Paper scrap from a sea letter"],
     "reply_scrap":["Exchange","居民回信里夹着的纸片","Paper scrap tucked into a reply"],
-    "bench":["Sit","观景台的长椅","Bench at the lookout"],
+    "paw_print":["Sign","南星的爪印回执","Star South’s signed receipt"],
     "pillow":["Rest","阁楼枕下的纸条","Slip from under the loft pillow"],
     "tide":["Exhale","海岸浅滩的潮水","Tide in the coastal shallows"]
 }
@@ -72,6 +72,11 @@ static func collected(journey) -> bool:
 static func read(journey) -> Dictionary:
     var raw:Variant=journey.state.get("heirloom",{})
     var data:Dictionary=raw.duplicate(true) if raw is Dictionary else {}
+    # v1 slips keep their slot, order, and any unlocked suitcase.
+    for field in ["words","order"]:
+        if data.get(field) is Array:
+            for i in data[field].size():
+                if data[field][i] =="Sit":data[field][i]="Sign"
     var earned:Array=[]
     for word in data.get("words",[]) if data.get("words") is Array else []:
         if word in WORDS and word not in earned:earned.append(word)
@@ -116,6 +121,8 @@ static func reconcile(journey)->Array[String]:
     var data:=read(journey)
     var added:Array[String]=[]
     var acts:Dictionary={}
+    if "Sign" not in data.words and _answer(state,"mayor",4).get("choice")=="paw":
+        acts.paw_print=1
     if "Hear" not in data.words:
         if _answer(state,"music_found",0).get("card_listened")==true:acts.card_sound=1
         elif day==5 and _answer(state,"music_home",1).get("card_listened")==true:acts.card_sound=5

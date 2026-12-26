@@ -69,6 +69,11 @@ func _initialize() -> void:
     missed.state.events.performance.choices["1"]={"elapsed":12}
     check(Words.reconcile(missed)==["Hear"],"listen through the performance")
     check(Words.reconcile(missed).is_empty(),"reconciliation is idempotent")
+    var legacy:=TestJourney.new()
+    legacy.state={"day":1,"heirloom":{"words":["Sit","Hear"],"order":["Hear","Sit"]},"events":{}}
+    check(Words.read(legacy).order==["Hear","Sign"],"keep old S in the same slot")
+    legacy.state={"day":1,"events":{"mayor":{"step":5,"choices":{"4":{"choice":"paw"}}}}}
+    check(Words.reconcile(legacy)==["Sign"] and Words.reconcile(legacy).is_empty(),"one S with the real signed receipt")
     var es := ["Eat","Exchange","Exhale"]
     for first: String in es:
         for second: String in es:
@@ -76,7 +81,7 @@ func _initialize() -> void:
             var last := es.duplicate()
             last.erase(first)
             last.erase(second)
-            var order := ["Sit","Observe","Make",first,"Wander","Hear",second,"Rest",last[0]]
+            var order := ["Sign","Observe","Make",first,"Wander","Hear",second,"Rest",last[0]]
             j.state.heirloom = {"words":Words.WORDS.duplicate(),"order":order}
             check(Words.unlock(j) and Words.read(j).open, "each valid arrangement of the three E strips opens the latch")
     print("WORD_RULES checks=%d failures=%d"%[checks,failed])

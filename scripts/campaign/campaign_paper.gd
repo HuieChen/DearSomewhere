@@ -132,7 +132,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
     var compact_choice:bool = str(step.kind) in ["choice","sort"] and expected_token!="grandmother:2" and not handled_envelope
     var roadside_card: bool = step.kind == "sound"
     var bounds := Rect2(230,90,1140,720)
-    at_letter_desk=expected_token in ["grandmother:1","grandmother:2","grandmother:3"]
+    at_letter_desk=expected_token in ["grandmother:2","grandmother:3"]
     if at_letter_desk:bounds=Rect2(58,26,1484,848)
     elif STORY_PAPER_SIZES.has(expected_token) and str(step.kind)!="sequence":
         var paper_size:Vector2=STORY_PAPER_SIZES[expected_token]
@@ -148,7 +148,9 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
     on_counter=expected_token in ["visible:1","returned_mayor:2","dog_gift:1"] or handled_envelope or at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","write","order"]
     at_post_office_counter=on_counter and str(step.place)=="post_office" and controller.host.view=="post_office_room"
     if on_counter:
-        if at_post_office_counter and expected_token=="radio:2":
+        if controller.host.view=="private_letter":
+            pass # The opaque brown stage is shared by the envelope and both pages.
+        elif at_post_office_counter and expected_token=="radio:2":
             var shelving := TextureRect.new()
             var crop := AtlasTexture.new()
             crop.atlas = preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
@@ -204,12 +206,14 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
     title_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
     if expected_token=="blank:0":
         title_label.text=_tr("布面信封","Cloth envelope")
-    var close:=_action(surface,"×",Rect2(bounds.size.x-105,29,56,52),request_close)
-    close.name="CampaignClose"
-    close.add_theme_font_size_override("font_size",30)
-    close.accessibility_name=_tr("合上并放回","Put it back")
-    close.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-    if on_counter:close.position=Vector2(1460,745)-bounds.position
+    var close:Button
+    if controller.host.view!="private_letter":
+        close=_action(surface,"×",Rect2(bounds.size.x-105,29,56,52),request_close)
+        close.name="CampaignClose"
+        close.add_theme_font_size_override("font_size",30)
+        close.accessibility_name=_tr("合上并放回","Put it back")
+        close.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+        if on_counter:close.position=Vector2(1460,745)-bounds.position
     area=Control.new()
     UI.place(area,surface,Rect2(52,106,bounds.size.x-104,minf(490.0,bounds.size.y-218)))
     notice=UI.label(surface,"",Rect2(52,bounds.size.y-106,bounds.size.x-104,46),24,Color("a34c48"))
@@ -230,10 +234,6 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
         title_label.text=controller.host._tr("外婆的信","Grandma’s letter")
         area.position=Vector2(124,134)
         area.size=Vector2(1360,685)
-        if expected_token=="grandmother:1":
-            area.position=Vector2(155,147)
-            area.size=Vector2(1036,490)
-            area.scale=Vector2(1.18,1.18)
         notice.position=Vector2(1092,555)
         notice.size=Vector2(320,74)
         finish_button.position=Vector2(1092,722)
@@ -249,7 +249,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
             close.position.y=finish_button.position.y
         if at_letter_desk:
             title_label.position=Vector2(307,10)
-            title_label.visible=expected_token=="grandmother:1"
+            title_label.visible=false
     if step.has("desk_work") or str(step.kind) in ["write","order","pack","strike"]:
         close.position=Vector2(bounds.size.x-74,24)
         notice.position=Vector2(35,bounds.size.y-90)
@@ -721,13 +721,12 @@ func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false,
     var sync:=func(i:int):
         prev.disabled=i==0
         next.disabled=i==pages.size()-1
-        corner.visible=not enclosure and (i<pages.size()-1 or first_letter)
-        corner.accessibility_name=_tr("把信收好","Put the letter away") if next.disabled else _tr("翻到下一页","Turn to the next page")
+        corner.visible=not enclosure and i<pages.size()-1
+        corner.accessibility_name=_tr("翻到下一页","Turn to the next page")
     sync.call(index)
     corner.pressed.connect(func():
         if pile.turn_motion and pile.turn_motion.is_running():return
-        if first_letter and next.disabled:_submit()
-        else:pile.turn(1))
+        if not next.disabled:pile.turn(1))
     pile.changed.connect(func(i:int):
         if original_war:facsimile_page=i
         elif enclosure:manuscript_page=i
@@ -782,7 +781,7 @@ func _read_first_letter(pages:Array,seen:Array)->void:
     # landed page, including when a second turn was queued in reverse.
     reading_stack.lift_changed.connect(func(raised:bool):
         finish_button.disabled=raised or answer.get("seen",[]).size()<pages.size())
-    _letter_loupe(FirstSheet.OPEN)
+    if controller.host.view!="private_letter":_letter_loupe(FirstSheet.OPEN)
     finish_button.disabled=seen.size()<pages.size()
 
 func _folio_arrow(glyph:String,at:Vector2,direction:int,on_turn:=Callable())->Button:
@@ -1352,11 +1351,11 @@ func _inspection() -> void:
         edge.name="ObjectEdge"
         edge.flat=true;MailDesk.bare(edge)
         edge.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-        edge.accessibility_name=_tr("翻看下一面","Turn over") if page+1<pages.size() else _tr("查看漏看的那面或收好","Check a missed side or put away")
+        edge.accessibility_name=_tr("翻看下一面","Turn over") if page+1<pages.size() else _tr("查看漏看的那面","Check a missed side")
         UI.place(edge,area,Rect2(Desk.OBJECT.end-Vector2(95,57),Vector2(95,57)))
         edge.pressed.connect(func():
             if page+1<pages.size():_page(1)
-            elif not finish_button.disabled:_submit()
+            elif not finish_button.disabled:finish_button.grab_focus()
             elif page in seen:
                 for earlier in page:
                     if earlier not in seen:
@@ -1367,6 +1366,8 @@ func _inspection() -> void:
             else:
                 _invite_inspection(desk))
     finish_button.text = _localized(step,"finish","Put away" if english else "收好")
+    if not kept_letter and expected_token in controller.BAG_CHECKS:
+        finish_button.text=_tr("收进邮袋","Put in mailbag")
     finish_button.disabled = seen.size() < pages.size()
     notice.position=Vector2(306,745)-surface.position
     notice.size=Vector2(854,72)
@@ -1423,8 +1424,6 @@ func _search_question(entry:Dictionary,english:bool)->String:
     match expected_token:
         "music_found:1":
             return _tr("刚才的声音是从哪儿冒出来的？","Where did that sound come from?") if page==0 else _tr("封面上写了谁的名字吗？","Is there a name on the cover?")
-        "grandmother:1":
-            return entry.question[int(english)] if page==0 else _tr("外婆是怎么把信封扣上的？","How did Grandma fasten the envelope?")
         "war_letter:0":return _tr("信封上还贴了张便签。谁留的？","Who left the note on the envelope?")
         "blank:0":return _tr("布面上还能辨出字吗？","Can you make out any lettering on the fabric?")
     return entry.question[int(english)]
@@ -1705,15 +1704,21 @@ func _first_envelope()->void:
     # The cord and folded sheet leave time to read the score off-thread.
     # Only the existing open-paper transition may start the music.
     preload("res://scripts/campaign/ending_reel.gd").warm_letter_score(controller.host.sound)
-    title_label.position=Vector2(152,688)
-    title_label.size=Vector2(940,64)
-    title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    title_label.add_theme_font_size_override("font_size",25)
-    title_label.add_theme_color_override("font_color",Color("fff1cf"))
-    title_label.text=controller._task_summary()
-    title_label.show()
+    title_label.hide()
+    # Fit the uncut 1080 x 700 envelope to the short axis. Keep the paper
+    # coordinate system intact so string grabs match at all window sizes.
     var handling:String=answer.get("handling","sealed")
+    var envelope:=FirstSheet.ENVELOPE
+    var factor:=minf(1552.0/envelope.size.x,860.0/envelope.size.y)
+    area.scale=Vector2.ONE*factor
+    area.position=Vector2(800,450)-surface.position-envelope.get_center()*factor
     if handling in ["inside","folded"]:
+        var viewbox:=FirstSheet.FOLDED if handling=="folded" else envelope.grow_individual(0,150,0,0)
+        var zoom:=minf(2.45,836.0/viewbox.size.y)
+        var rest:=Vector2(800,440)-surface.position-viewbox.get_center()*zoom
+        var settle:=area.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+        settle.tween_property(area,"position",rest,.25)
+        settle.tween_property(area,"scale",Vector2.ONE*zoom,.25)
         _handle_first_sheet(handling)
         return
     title_label.hide()
@@ -1721,26 +1726,10 @@ func _first_envelope()->void:
     seal.name="FirstLetterSeal"
     UI.place(seal,area,FirstSheet.ENVELOPE)
     seal.cue.connect(sound.play)
-    var fine_print:Label=seal.add_address(seal,Rect2(Vector2.ZERO,seal.size),controller.host.preferences.values.language=="en")
-    var loupe:=_letter_loupe(FirstSheet.ENVELOPE.grow(22))
-    # The address is optional. Leave the glass available on hover, focus and L,
-    # but give the one idle movement to the loose end while the seal is tied.
-    loupe.loupe_hint.kill()
-    seal.invite_grip(loupe)
-    var read_ink:=Button.new()
-    read_ink.name="ReadEnvelopeAddress"
-    read_ink.accessibility_name=_tr("细看信封上的字","Look closer at the address")
-    read_ink.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-    MailDesk.bare(read_ink)
-    var ink_bounds:Rect2=seal.get_node("OutsideAddress").get_global_rect().merge(fine_print.get_global_rect())
-    UI.place(read_ink,area,area.get_global_transform().affine_inverse()*ink_bounds.grow(5))
-    read_ink.pressed.connect(func():
-        var point:=fine_print.get_global_rect().get_center()
-        loupe.read_print_at(loupe.get_global_transform().affine_inverse()*point))
-    area.move_child(read_ink,loupe.get_index())
+    seal.add_address(seal,Rect2(Vector2.ZERO,seal.size),controller.host.preferences.values.language=="en")
+    seal.invite_grip()
     seal.opened.connect(_save_handling.bind("inside"))
     seal.focus_mode=Control.FOCUS_ALL
-    seal.offer_untying(controller.host.preferences.values.language=="en")
     seal.grab_focus()
     var tip:=_tr("捏住绳头，沿两颗纸扣的外侧，朝同一个方向绕两圈。","Hold the loose end. Circle both buttons together twice in either direction.")
     seal.accessibility_name=tip+" "+_tr("用左方向键也能绕松这两圈。","You can also unwind both turns with the Left arrow.")
@@ -1777,7 +1766,6 @@ func _handle_first_sheet(handling:String)->void:
             await _submit()
             if is_inside_tree() and not locked:_build())
     var caption:String=controller.host._tr("抽出信纸","Draw out the letter") if inside else controller.host._tr("展开信纸","Unfold the letter")
-    _letter_loupe(FirstSheet.ENVELOPE.grow(40) if inside else FirstSheet.FOLDED)
     sheet.focus_mode=Control.FOCUS_ALL
     sheet.accessibility_name=caption
 
@@ -3550,6 +3538,9 @@ func _close_recorded()->void:
     locked=true
     if is_instance_valid(recording):await recording.silence()
     if controller.host.modal==self:
+        if controller.host.view=="private_letter":
+            controller.host._title()
+            return
         controller.host._close(true)
         # Reading can change the next action (sealed, flap lifted, pages out)
         # without advancing the event. Refresh only after saving and closing.
@@ -3560,7 +3551,19 @@ func _close_recorded()->void:
 func _submit()->void:
     if locked or (table_saving and is_instance_valid(case_page)):return
     if is_instance_valid(active_sheets) and active_sheets.lifted:return
-    if kept_letter or waiting_mail:request_close();return
+    if kept_letter:request_close();return
+    if waiting_mail:
+        if table_saving:return
+        if not controller.journey.checked_outside(event_id,answer):
+            notice.text=_tr("还没看清这张纸上的记号。","There’s still a mark to check.")
+            return
+        if not controller.journey.pocket_outside(event_id,answer):
+            controller.host._show_save_problem(controller.journey.last_error)
+            return
+        controller.host._close(true)
+        controller.mail_kept(event_id)
+        if return_to_bag:controller.host._bag(event_id,false,true)
+        return
     if step.has("desk_work") and not _check_work():return
     if expected_token=="returned_mayor:0" and not _check_return_disposition():return
     if expected_token=="dog_gift:2" and not _shake_gift_box():return
