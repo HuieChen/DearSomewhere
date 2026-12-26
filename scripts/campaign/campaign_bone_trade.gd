@@ -240,7 +240,8 @@ static func purchase_words(count:int,en:bool)->String:
 func _purchase_reply(count:int)->void:
     var words:=purchase_words(count,_tr("zh","en")=="en")
     if campaign.journey.knows_flyer():
-        words+=("  " if not words.is_empty() else "")+campaign.host._tr("红纸上那支笔？海阶楼下画画的姑娘常用。","That pencil? The girl sketching at Sea Steps uses one.")
+        var clue:Array=campaign._referral_words("offer:1","咸鱼")
+        words+=("  " if not words.is_empty() else "")+campaign.host._tr(clue[0],clue[1])
     if words.is_empty():return
     # The purchase is already saved. Let Anne move straight on or open the bag.
     var reply:=_caption(campaign.host.stage,_tr("咸鱼　","Xianyu   ")+words,Rect2(),26)

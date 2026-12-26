@@ -22,6 +22,43 @@ func run()->void:
     host._post_office_room(0)
     await wait_ready()
     await check_flyer()
+    for kind:String in ["lens","repair"]:
+        setup_step("offer",1)
+        j.state.events.offer.choices["0"]={"seen":[0]} if kind=="lens" else {"case_verified":true}
+        host._post_office_room(0)
+        await wait_ready()
+        var steps:String=host._tr("海阶","Sea Steps")
+        var facts:Array=c._observed_facts("offer",en)
+        verify(facts.size()==1 and steps in facts[0],"a single usable finding via "+kind)
+        verify(steps in c.map_letter_note() and steps in c._short_task(c._task_summary()),"the pencil connects to the steps via "+kind+" "+c._short_task(c._task_summary()))
+        verify(steps in c.route_suggestion() and c._heard_referrals("offer:1",j.work("offer")).is_empty(),"no invented witness or errand via "+kind)
+        if kind=="lens":
+            await shot("pencil")
+            if await click("OpenTasks"):
+                await settle(.42)
+                await shot("pencil-open")
+                await key(KEY_ESCAPE)
+                await settle(.28)
+    host.core.state.location="residential"
+    host._world("residential")
+    await wait_ready()
+    var before:Dictionary=j.state.duplicate(true)
+    await key(KEY_E)
+    await settle(.4)
+    verify(node("PresentEnvelope")!=null and j.token()=="offer:1","only a possible handoff on arrival")
+    await shot("not-yet-handed")
+    await key(KEY_ESCAPE)
+    await settle(.35)
+    verify(host.modal==null and j.state==before and j.delivery_record("offer:1").is_empty(),"withdraw without signing")
+    setup_step("food_application",1)
+    j.state.events.food_application.choices["0"]={"seen":[0]}
+    verify(host._tr("集市","market") in str(c._observed_facts("food_application",en)) and host._tr("集市","market") in c._referral_words("food_application:1","咸鱼")[int(en)],"the menu and the cook both connect to the market")
+    for collected:bool in [true,false]:
+        setup_step("music_home",0,collected)
+        j.state.events.dog_gift.choices["4"]={"heard":true,"lead":"music_home:0"}
+        verify(c._short_task(c._task_summary())==c.PASSING_WORDS["dog_gift:4"].note[int(en)],"lookout caller matters with or without the card")
+    setup_step("offer",1)
+    verify(not c._saw_flyer_pencil(),"unmarked older route gains no observation")
     setup_step("offer",1)
     host.core.state.location="community_center"
     host._world("community_center")
@@ -58,8 +95,66 @@ func run()->void:
             verify(j.event(id).steps[int(index)].kind=="talk","real conversation "+source)
             j.state.events[id].choices[index]={"heard":true}
             verify(c._heard_round_line(target).is_empty(),"pre-update route "+target)
+            verify(line["en" if en else "zh"] not in c._letter_history(en),"do not invent a line in an older journal "+target)
             j.state.events[id].choices[index]["lead"]=target
+            verify(line["en" if en else "zh"] in c._letter_history(en),"the line is available between errands "+target)
         verify(c._heard_round_line(target)==line,"next scene remembers the actual line "+source)
+    if errors.is_empty():await _pause_xanni(en)
     print("CLUE_MEMORY ",en," ",checks," / ",errors.size()," ",errors)
     if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
     else:quit(1)
+
+# Exercise the real dialogue and close handler, including a v1 reply bookmark.
+func _pause_xanni(en:bool)->void:
+    var c=host.campaign
+    var j=c.journey
+    setup_step("xanni",0)
+    # An on-disk save rejects a finished event whose cursor is still at zero.
+    for id:String in ["grandmother","mayor","offer","portfolio"]:
+        j.state.events[id].step=j.event(id).steps.size()
+        j.state.events[id].done=true
+    j.state.minute=925
+    host.core.state.minute=925
+    j.state.location="record_store"
+    verify(j._valid_save(j.state),"valid day-one rehearsal before the conversation")
+    host.core.state.location="record_store"
+    if not await travel("record_store") or not await enter_story_shop("record_store"):return
+    if not verify(j.token()=="xanni:0","Xanni is waiting at the shop"):return
+    if not await click("ShopConversation"):return
+    await settle(.6)
+    if not verify(node("AdvanceDialogue")!=null,"conversation at the counter"):return
+    await key(KEY_ESCAPE)
+    await settle(.42)
+    verify(j.load_journey() and j.token()=="xanni:0" and c._heard_round_line("music_found:0").is_empty(),"closing early reveals nothing")
+    if not await click("ShopConversation"):return
+    await settle(.5)
+    for i in 40:
+        if node("AskResident")!=null and node("AskResident").visible:break
+        if not await click("AdvanceDialogue"):return
+        await settle(.22)
+    if not verify(node("AskResident")!=null and node("AskResident").visible,"optional question follows the main line"):return
+    await shot("heard-before-question")
+    if not await click("AskResident"):return
+    await settle(.5)
+    await key(KEY_ESCAPE)
+    await settle(.48)
+    if not verify(j.load_journey() and j.work("xanni").get("bookmark",{}).get("lead","")=="music_found:0","new reply bookmark remembers the preceding line"):return
+    var saved:Dictionary=j.state.duplicate(true)
+    for previous:bool in [true,false]:
+        j.state=saved.duplicate(true)
+        if previous:j.state.events.xanni.work["0"].bookmark.erase("lead")
+        host.preferences.values.language="zh" if en else "en"
+        c._refresh_task_caption()
+        await settle(.32)
+        if not await click("ShopConversation"):return
+        await settle(.55)
+        for i in 18:
+            if j.token()!="xanni:0":break
+            if not await click("AdvanceDialogue"):return
+            await settle(.25)
+        await wait_ready()
+        verify(j.token()=="xanni:1" and c._heard_round_line("music_found:0").is_empty()==previous,"resume translated reply with correct history")
+        host.preferences.values.language="en" if en else "zh"
+        if is_instance_valid(host.modal):
+            await key(KEY_ESCAPE)
+            await settle(.4)

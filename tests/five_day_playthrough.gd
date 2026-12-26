@@ -697,9 +697,18 @@ func run()->void:
                 verify(host._tr("海阶","Sea Steps") in host.campaign.map_letter_note(),"the clue travels in the bag")
                 await shot("after-paw")
                 print("POCKET_ROUTE ",errors)
-                if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
-                else:quit(1)
-                return
+                if "--qa-flyer-only" not in OS.get_cmdline_user_args() or not errors.is_empty():
+                    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+                    else:quit(1)
+                    return
+        if prior=="offer:1" and "--qa-flyer-only" in OS.get_cmdline_user_args():
+            await settle(1.7)
+            await shot("portfolio-reminder")
+            verify(host.campaign.journey.token()=="portfolio:0","a separate portfolio conversation follows the receipt")
+            print("FLYER_DELIVERY ",errors)
+            if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+            else:quit(1)
+            return
         _route_log(str("VISIT_COMMITTED ",rounds," ",prior," -> ",host.campaign.journey.token()," finished=",host.campaign.journey.state.finished))
     if errors.is_empty():
         var chosen_option:String=host.campaign.journey.state.events.old_quarrel.choices.get("2",{}).get("choice","")

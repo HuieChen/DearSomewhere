@@ -34,6 +34,7 @@ func run()->void:
     host.core.new_game()
     verify(j.new_journey(),"isolated journey")
     j.state.intro_seen=true
+    j.state.briefings={"1":true}
     for i in 60:
         if j.token()=="offer:0":break
         var step:Dictionary=j.current_step()
@@ -75,7 +76,7 @@ func run()->void:
     await key(KEY_ESCAPE)
     host._close()
     await settle(.2)
-    verify(office._task_summary().contains("next letter" if english else "下一封信"),"the task moves on to the next piece of mail")
+    verify(office._task_summary().contains("red flyer" if english else "红纸"),"the task moves on to the next piece of mail")
     var table:=node("ApproachSortingTable") as Button
     if not verify(table!=null and table.size==Vector2(498,160),"the wood keeps its whole hit area"):
         quit(1)

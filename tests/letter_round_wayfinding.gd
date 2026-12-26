@@ -206,7 +206,7 @@ func run()->void:
     await settle(.5)
     await key(KEY_B)
     var marks:String="paw print" if english else "爪印"
-    var pen:String="pen printed" if english else "一支笔"
+    var pen:String="pencil" if english else "一支铅笔"
     if not verify(node("BagItemDescription")!=null and marks in node("BagItemDescription").text,"the held stamp can be seen in the mailbag"):quit(1);return
     var note_panel:=node("BagNoteScroll") as ScrollContainer
     verify(note_panel!=null and not note_panel.get_global_rect().intersects(node("BagItemTitle").get_global_rect()),"the bag has separate title and description space")

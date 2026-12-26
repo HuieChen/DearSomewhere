@@ -10,7 +10,7 @@ const STEPS := [
     ["loupe","放大镜","Magnifier","这几个字太小了。喏，用这面放大镜。","Tiny, isn’t it? Here, try the magnifier."],
     ["bag","邮袋","Mailbag","信放这儿。路上想再看一眼，从袋里拿出来就好。","Letters go in here. Need to check one on the road? Just pull it out."],
     ["map","地图","Map","想去哪儿，就在图上点那一处。记不清门牌，先到附近问问。","Pick a place on the map to go there. If you’re unsure of the address, ask someone nearby."],
-    ["tasks","便条","Task slip","头一行是今天要先跑的那趟。路上忘了就翻开看。","First stop’s at the top. Open the slip if you forget."],
+    ["tasks","备忘","Notes","信上看见的，街坊提过的，忘了就翻开这张纸看看。","Forgot a detail on a letter or something a neighbour said? Check your notes."],
     ["book","外婆的本子","Grandma’s notebook","你外婆那个粉本子有个搭扣。等拿到了，拨开就能翻。","Your grandma kept a pink notebook. When you find it, slip the clasp open and have a look."],
     ["camera","相机","Camera","按一下快门。相纸出来了，等一等，画面就有了。","Press the shutter. When the print slides out, give it a moment to develop."],
     ["recorder","录音机","Recorder","按一下就开始录，再按就停。录好的在里面，随时能听。","Press once to record, then again to stop. You can play the tape back later."],

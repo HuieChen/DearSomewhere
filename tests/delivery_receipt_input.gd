@@ -34,6 +34,7 @@ func run_locale(locale:String)->void:
             host.queue_free();await process_frame;return
     verify(journey.give_bone("mayor:4","community_center"),"bone is handed over separately")
     journey.state.intro_seen=true
+    journey.state.briefings={"1":true}
     journey.state.view="world"
     journey.state.location="community_center"
     var checkpoint:Dictionary=journey.state.duplicate(true)
@@ -99,7 +100,7 @@ func run_locale(locale:String)->void:
     verify(not host._bag_entries.any(func(entry:Dictionary)->bool:return entry.id=="mayor"),"no pending receipt in the bag")
     await key(KEY_ESCAPE)
     await settle(1.6)
-    verify(host.campaign._task_summary().contains("next letter" if locale=="en" else "下一封信"),"the slip directs Anne to fresh mail")
+    verify(host.campaign._task_summary().contains("red flyer" if locale=="en" else "红纸"),"the slip directs Anne to fresh mail")
     await shot("after-paw-"+locale)
     if await open_current():
         verify(node("LetterHandling")==null and node("ReceiptLens")==null and journey.token()=="offer:0" and journey.state.events.offer.collected,"the next item is the red flyer, not the signed receipt")

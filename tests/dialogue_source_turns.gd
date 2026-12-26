@@ -26,7 +26,7 @@ func run()->void:
     journey.new_journey()
     for day:int in range(1,6):
         journey.state.day=day
-        if day>1:audit("morning "+str(day),host.campaign._counter_exchange(day))
+        if day>1:audit("morning "+str(day),host.campaign._morning_words(day))
         audit("counter "+str(day),host.campaign._counter_reply(day))
     for event:Dictionary in journey.catalog.events:
         for memory:Array in event.get("revisits",[]):audit(event.id+" revisit",memory)
@@ -35,12 +35,16 @@ func run()->void:
             if step.kind!="talk":continue
             var token:String=event.id+":"+str(n)
             preload("res://scripts/campaign/conversation_direction.gd").prepare(step,token)
-            var turns:Array=step.turns
+            var turns:Array=step.turns.duplicate()
             if step.has("optional_question"):
-                audit(token,turns.filter(func(t:Dictionary):return t.get("round_line",false)))
                 audit(token+" reply",turns.filter(func(t:Dictionary):return t.get("asked_line",false)))
-            else:audit(token,turns)
-            if step.has("variants"):audit(token+" variant",step.variants.turns)
+                turns=turns.filter(func(t:Dictionary):return t.get("round_line",false))
+            host.campaign._add_round_line(turns,token)
+            audit(token,turns)
+            if step.has("variants"):
+                var alternate:Array=step.variants.turns.duplicate()
+                host.campaign._add_round_line(alternate,token)
+                audit(token+" variant",alternate)
     verify(cross_turns>0 and old_mismatch>0,"exercised differing translations and shared page boundaries")
     for language:String in ["zh","en"]:
         en_locale=language

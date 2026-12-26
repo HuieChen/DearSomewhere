@@ -703,7 +703,8 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         var facts:Array=campaign._observed_facts(active_id,host.preferences.values.language=="en")
         # Some addresses are already the task itself. Keep the full record
         # in the journal without printing the same line twice here.
-        if not facts.is_empty() and rows[0]!=str(facts.back()) and not rows[0].begins_with(str(facts.back())+" · "):
+        var folded_into_question:bool=journey.token()=="offer:1" and campaign._saw_flyer_pencil() and campaign._heard_referrals("offer:1",journey.work("offer")).is_empty()
+        if not folded_into_question and not facts.is_empty() and rows[0]!=str(facts.back()) and not rows[0].begins_with(str(facts.back())+" · "):
             rows.append(str(facts.back()))
             mail_ids.append("")
     # The suitcase is optional. A direction for it can point the opposite
@@ -894,7 +895,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         # Enter should follow the visible errand when the slip first opens.
         if previous==null:action_row.grab_focus()
     root.set_meta("resume_task_sheet",resume)
-    var notes:=UI.tool_action(paper,host._tr("随信手记","Notes"),Rect2(Vector2(1046,729-paper.fold)-region.position,Vector2(160,52)),campaign.show_mail_records.bind(0.0,false,0.0,resume))
+    var notes:=UI.tool_action(paper,host._tr("随信手记","Journal"),Rect2(Vector2(1046,729-paper.fold)-region.position,Vector2(160,52)),campaign.show_mail_records.bind(0.0,false,0.0,resume))
     notes.name="OpenMailRecords"
     notes.accessibility_name=host._tr("随信手记","Field notes")
     if page_count>1:

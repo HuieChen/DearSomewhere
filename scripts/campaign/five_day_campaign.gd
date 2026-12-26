@@ -27,7 +27,7 @@ const LETTER_REFERRALS := {
         "Maya":["上回社区中心寄还的借书单，也盖了这个戳。爪子刚好印在还书日期上。","The community center sent a loan slip back with that stamp. The paw landed right on the due date."]
     },
     "food_application:1": {
-        "咸鱼":["我还纳闷菜单怎么缺了个角。早上来送菜的空筐里，有只爪子扒着筐沿不肯走。","I did wonder what happened to my menu. When the vegetables came this morning, a paw was clinging to the rim of a crate."]
+        "咸鱼":["我还纳闷菜单怎么缺了个角。早上送回集市的空菜筐里，有只爪子扒着筐沿不肯走。","I did wonder what happened to my menu. A little paw was clinging to one of the empty crates going back to the market this morning."]
     },
     "cat_letter:1": {
         "咸鱼":["豆包？闹闹家的狗呀。她这会儿在海阶居民楼前。","Doubao? That’s Naonao’s dog. She’s outside the Sea Steps flats."],
@@ -72,7 +72,7 @@ const LETTER_REFERRALS := {
     "offer:1": {
         "cici":["这支笔？海阶居民楼下有个姑娘常用它画画。她一晃脚，鞋上的小黄鸭就跟着点头。","That pencil? A girl sketches with it outside the Sea Steps flats. When she swings her feet, the little yellow ducks on her shoes nod along."],
         "Maya":["我记得这支笔。有人在我店里试过，试笔纸上画了一排小鸭子。","I know that pencil. Someone tried one here and left a whole row of ducklings on the scrap paper."],
-        "咸鱼":["红纸上那支笔？海阶居民楼前，常有个姑娘坐在台阶上画画。","That pencil? A girl sketches on the steps outside the Sea Steps flats."]
+        "咸鱼":["这支铅笔？海阶居民楼前画画的姑娘常用。","That pencil? A girl sketches with one at the Sea Steps flats."]
     }
 }
 # First line is Anne's question before choosing a place. The second is a
@@ -89,8 +89,8 @@ const ROUND_LEADS := {
         "就在社区中心，昨天签收的地方。","At the community centre duty desk."],
     "cat_letter:1": ["海阶居民楼，豆包家收。","Doubao’s family, Sea Steps.",
         "去海阶居民楼找闹闹。","Find Naonao at the Sea Steps flats."],
-    "food_application:1": ["谁认得这张菜单？","Who would recognise this scrap of menu?",
-        "带着菜单去集市。","Take the menu to the market."],
+    "food_application:1": ["谁天天守在集市的菜筐边？","Who waits by the produce crates at the market?",
+        "集市摊边，有条尾巴露在筐外。","Look for a tail by the market stall."],
     # These two stops are already on the folded slip. No second destination to reveal.
     "war_letter:2": ["把信交给棋摊的 Arthur。","Take the letter to Arthur at the chess stall."],
     "blank:1": ["环镇线 · 公交站","Town Loop · Bus stop"],
@@ -334,7 +334,7 @@ func _counter_mail(day:int)->Array:
                 {"speaker":"Mossner","zh":"去年夏天还说要来呢，怎么拖到现在？","en":"I thought we’d see you last summer. What happened?"},
                 {"speaker":"Anne","zh":"那会儿老加班。总想等忙完这阵再走，一晃又一年。","en":"Overtime. I kept thinking I’d come when things quietened down. Then a whole year went by."},
                 {"speaker":"Anne","zh":"这回我请了几天假。她走过的那条邮路，我想自己走一趟。","en":"I’ve got a few days off now. I’d like to walk her route."},
-                {"speaker":"Mossner","zh":"行啊。那你来瞧瞧这封粉的。昨晚窗没关严，地址糊了。","en":"All right. Have a look at that pink envelope. I left the window ajar last night. The address is a mess."},
+                {"speaker":"Mossner","zh":"行啊。今天有张红单，还有这封粉的。昨晚窗没关严，这封的地址糊了。","en":"There’s a red flyer today, and this pink envelope. I left the window ajar last night. The ink on the pink one ran."},
                 {"speaker":"Anne","zh":"还得本人签收……咦，放大镜还在老地方。","en":"Signature required… Oh, the magnifying glass is right where it used to be."},
                 {"speaker":"Mossner","zh":"嗯，认不准就问问街坊，别把人家的信拆了。右边是书信事务所，有人来托写，你也可以帮个忙。","en":"If you get stuck, ask around. Just keep their mail sealed. We help folks write letters in the room on the right, too."}]
         2:
@@ -395,7 +395,7 @@ func _morning_transcript(english:bool,marks:Dictionary={})->String:
             lines.append(str(turn.speaker)+"\n"+str(turn.en if english else turn.zh))
     return "\n\n".join(lines)
 
-func _finish_briefing(asked:bool=false)->bool:
+func _finish_briefing(asked:bool=false,heard_tip:bool=false)->bool:
     var had_briefings:bool=journey.state.has("briefings")
     var previous:Dictionary=journey.state.get("briefings",{}).duplicate()
     var marks:=previous.duplicate()
@@ -405,7 +405,7 @@ func _finish_briefing(asked:bool=false)->bool:
     var flags:Dictionary=journey.state.flags.duplicate()
     if asked:journey.state.flags[question_key]=true
     var morning:="morning:%d"%int(journey.state.day)
-    if morning in PASSING_WORDS:journey.state.flags[morning]=true
+    if heard_tip and morning in PASSING_WORDS:journey.state.flags[morning]=true
     if not journey.save_with_mark("briefing"):
         journey.state.flags=flags
         if had_briefings:journey.state.briefings=previous
@@ -975,7 +975,7 @@ func _refresh_task_caption()->void:
     if active() and host.view=="world":
         var step:Dictionary=journey.current_step()
         var place:=str(step.get("place",""))
-        if journey.token() in WALK_WITH or journey.token() in RETURN_VISITS or journey.token() in ["music_found:0","food_application:2","mayor:1","mayor:3"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
+        if journey.token() in WALK_WITH or journey.token() in RETURN_VISITS or journey.token() in ["music_found:0","food_application:2","mayor:1","mayor:3","offer:1","portfolio:0"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
             _slip_stop=str(WALK_WITH[journey.token()][0]) if journey.token() in WALK_WITH else place
             _slip_near=at(_slip_stop)
         elif journey.token()=="old_quarrel:2":
@@ -1596,7 +1596,7 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             return true
     if id=="resident" and not (active() and journey.current_step().get("speaker","")=="Arthur" and at(str(journey.current_step().place))):
         _talk({"speaker":"Arthur","lines":[],"ambient":true,"casual":true,"turns":[
-            {"speaker":"Arthur","zh":"你找谁呀？要是找晓六，刚瞧见她抱着画夹往台阶那头去了。","en":"Looking for Saturday? Saw her go past the steps with a sketchbook under her arm."}
+            {"speaker":"Arthur","zh":"刚有个抱画夹的姑娘坐在台阶上看棋。我走错一步，她都瞧见了。","en":"A girl with a sketchbook was watching from the steps. Caught the one bad move I made, too."}
         ]},Callable(),from_dialogue_cue)
         return true
     if active() and id=="bookseller" and int(journey.state.events.maya_truth.step)>=2 and not journey.state.flags.get("maya_letter_permission",false):
@@ -2217,7 +2217,7 @@ func _last_informed_witness(token:String,heard:Array)->String:
 # Only LETTER_REFERRALS are eyewitness accounts that belong on the map.
 const SECOND_LOOK := {
     "mayor:1":["爪印旁边还有一行小字。","There’s small print beside the paw print."],
-    "offer:1":["右下角印的是支笔。","There’s a pen printed in the bottom right corner."],
+    "offer:1":["右下角印着一支铅笔。","There’s a pencil in the bottom right corner."],
     "returned_mayor:1":["名字涂掉了，爪印倒清楚。","The name’s gone, but the paw print is clear."],
     "cat_letter:1":["封蜡里粘了根毛。","There’s a hair in the wax."],
     "food_application:1":["像是从菜单上撕下来的。","It looks like a scrap of a menu."],
@@ -2275,7 +2275,7 @@ const WITNESS_NOTES := {
     "cat_letter:1":{
         "咸鱼":["海阶居民楼前\n找闹闹","Sea Steps\nFind Naonao"],
         "冥冥":["海阶居民楼前\n找闹闹","Sea Steps\nFind Naonao"]},
-    "food_application:1":{"咸鱼":["送菜的空筐里\n伸出一只爪子","A paw in a\nproduce crate"]},
+    "food_application:1":{"咸鱼":["回集市的菜筐里\n伸出一只爪子","A paw in a\nmarket crate"]},
     "cici_forward:2":{"咸鱼":["社区中心\n找 cici","Find cici at the\ncommunity centre"]},
     "war_letter:2":{"cici":["树下的 Arthur\n记得旧门牌","Arthur knows\nthe old address"]},
     "anonymous:1":{"咸鱼":["观景台上\n有人架望远镜","A telescope\nat the lookout"]},
@@ -2346,6 +2346,12 @@ const AT_THE_STOP := {
     "rae:1":["拿节目单问问，谁去听了那一场？","Show the programme and ask who went."],
 }
 
+# Both the lens and the repair reveal the drawing. A sealed envelope alone
+# is not evidence, and Anne's association is never a resident's testimony.
+func _saw_flyer_pencil()->bool:
+    var first:Dictionary=journey.state.events.offer.choices.get("0",{})
+    return first.get("case_verified",false) or 0 in first.get("seen",[])
+
 # An optional next stop, never filed as something Anne has witnessed.
 func route_suggestion()->String:
     var token:String=journey.token()
@@ -2361,6 +2367,8 @@ func route_suggestion()->String:
     if token=="offer:1" and at("food_truck"):return host._tr("咸鱼认得这支笔吗？","Would Xianyu know the pencil?")
     if token in AT_THE_STOP and at(journey.current_step().place):
         return AT_THE_STOP[token][int(host.preferences.values.language=="en")]
+    if token=="offer:1" and _saw_flyer_pencil():
+        return host._tr("海阶居民楼下，找找带画夹的人。","Look for a sketchbook outside the Sea Steps flats.")
     if token=="music_home:2" and _card_plan_heard():return ""
     if token=="anonymous:3":
         if journey.current_step().place=="tarot_shop":
@@ -2377,6 +2385,8 @@ func round_question()->String:
         return WEDNESDAY_NOTICE[en]
     var informed:=_route_witness(token,heard) if token=="offer:1" else _last_informed_witness(token,heard)
     if not informed.is_empty():return _referral_words(token,informed)[en]
+    if token=="offer:1" and _saw_flyer_pencil():
+        return host._tr("海阶楼下画画的那个人，用的是这种铅笔吗？","Does the artist at Sea Steps use a pencil like this?")
     if token=="music_home:2" and _card_plan_heard():
         return host._tr("把音乐贺卡带回树下的棋摊。","Take the musical card back to the chess table.")
     return ROUND_LEADS.get(token,["拿信封问问街坊。","Show the envelope to a neighbour."])[en]
@@ -2386,13 +2396,13 @@ func round_question()->String:
 const PASSING_WORDS := {
     "portfolio:0":{
         "next":"xanni:0","speaker":"周晓六",
-        "zh":"我画唱片店的橱窗时，Xanni 说我漏画了一个人。你外婆以前总在那儿听歌。",
-        "en":"When I drew the record shop window, Xanni said I’d left someone out. Your grandma used to stand there listening.",
+        "zh":"这几张就拜托你带回邮局装箱啦。对了，Xanni 说我画唱片店的橱窗时漏了一个人。你外婆常站在那儿听歌。",
+        "en":"Could you pack these at the post office? Xanni says I left someone out of my drawing of the record shop window. Your grandma used to stand there listening.",
         "note":["外婆常站的\n唱片店橱窗","Grandma at the\nrecord shop"]},
     "xanni:0":{
         "next":"music_found:0","speaker":"Anne",
-        "zh":"咦，唱针都抬起来了，怎么还有声音？好像是树下棋摊那边……",
-        "en":"The needle’s up. What’s that sound, then? It’s coming from the chess table under the tree…",
+        "zh":"这照片背面还有字……咦，唱针都抬起来了，怎么还有声音？好像在树下的棋摊那边。",
+        "en":"There’s more on the back of this photo… Wait. The needle’s up. Is that sound coming from the chess table under the tree?",
         "note":["棋摊那边的声音","That sound by\nthe chess table"]},
     "food_application:3":{
         "next":"theo:0","speaker":"咸鱼",
@@ -2411,8 +2421,8 @@ const PASSING_WORDS := {
         "note":["塔罗店的瘪包裹","Dented parcel\nTarot shop"]},
     "morning:3":{
         "next":"maya_fracture:0","speaker":"Mossner",
-        "zh":"还有，Maya 整理书架时翻出一张旧节目单，说你路过书店时，她想给你看看。",
-        "en":"Oh, Maya found an old programme behind some books. She’d like to show it to you next time you pass the bookshop.",
+        "zh":"Maya 从书架后头翻出一张旧节目单。她说不急，等你忙完环镇线那封，再去书店看。",
+        "en":"Maya found an old programme behind the shelves. She’ll have it at the bookshop once you’re done with the loop bus letter.",
         "note":["Maya 留的节目单","Maya’s old\nprogramme"]},
     "morning:4":{
         "next":"maya_truth:0","speaker":"Mossner",
@@ -2603,7 +2613,7 @@ func map_letter_note()->String:
     # its marks to someone who hasn't collected it.
     if _awaiting_pickup():
         if not _morning_seen():return ""
-        if journey.token()=="offer:0":return host._tr("红纸还在柜台上。","The red flyer’s still on the counter.")
+        if journey.token()=="offer:0":return host._tr("粉色公函签收了，邮局柜台还留着那张红纸。","The pink envelope’s signed for. The red flyer is still at the post office.")
         if not at("post_office"):return host._tr("回邮局柜台取信。","Collect the mail at the post office counter.")
         return ""
     # These directions are only known after finishing the preceding conversation.
@@ -2665,7 +2675,7 @@ func map_letter_note()->String:
         if current.kind=="inspect":return host._tr("回邮局柜台 · %s","Post office counter · %s") % host._tr(str(current.title),str(current.title_en))
         return host._tr("回邮局 · %s","Post office · %s") % host._tr(str(current.title),str(current.title_en))
     match journey.token():
-        "portfolio:0":return host._tr("红单已经垫在桌脚下了。海阶楼下，晓六还在犹豫要不要寄那篇四格。","The flyer steadied the table. At Sea Steps, Saturday’s still torn about sending her comic.")
+        "portfolio:0":return host._tr("晓六收下了红单。她的作品集还摊在海阶楼下那张桌上。","Saturday took the flyer. Her portfolio is still spread out on the table at Sea Steps.")
         "xanni:0":return host._tr("去唱片店打听外婆的事。","Ask about Grandma at the record shop.")
         "music_found:0":
             if at("chess_stall"):return host._tr("捡起棋摊旁地上那张对折的卡片。","Pick up the folded card on the ground by the chess table.")
@@ -2777,6 +2787,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         turns=turns.filter(func(turn:Dictionary):return turn.get("round_line",false))
     var new_details:Array[String]=[]
     var passing:=""
+    if counter:
+        passing=PASSING_WORDS.get("morning:%d"%int(journey.state.day),{}).get("next","")
     if active():
         turns=journey.mail_turns(turns,new_details,str(current.speaker) if current.get("casual",false) else "")
         if current.get("kind")=="talk" and not current.get("ambient",false):
@@ -2979,6 +2991,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         bookmark=journey.conversation_stop(slot,tag)
     if not tag.is_empty() and bookmark.get("token","")==tag:
         if bookmark.get("asked",false) and is_instance_valid(ask):
+            # A pre-update save in the optional reply skipped the new last line.
+            if bookmark.get("lead","")!=passing:passing=""
             ask.hide()
             ask.disabled=true
             cursor.asked=true
@@ -2999,6 +3013,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         if not letter.is_empty() and journey.token()!=expected:return true
         var mark:Dictionary=cursor.anchor.duplicate()
         mark.merge({"token":tag,"asked":cursor.asked,"in_reply":cursor.in_reply})
+        if cursor.asked and not passing.is_empty():mark["lead"]=passing
         if not letter.is_empty():
             if letter=="cat_letter":mark.reader="Naonao"
             return journey.remember(letter,"bookmark",mark)
@@ -3035,7 +3050,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             if had_stop:journey.state.conversation_stops.erase(slot)
             var asked_mossner:bool=counter and cursor.asked
             if current.get("briefing",false):
-                if _finish_briefing(asked_mossner):return
+                if _finish_briefing(asked_mossner,not passing.is_empty()):return
                 error=journey.last_error
             elif current.has("revisit"):
                 if journey.finish_rae_memory(int(current.revisit)):
@@ -3681,7 +3696,7 @@ const ROUND_CUES := {
     "offer:1":["谁用这支铅笔？","Whose pencil?"],
     "returned_mayor:1":["认认昨天的爪印","Yesterday’s paw print"],
     "cat_letter:1":["海阶居民楼\n豆包家收","Sea Steps\nDoubao’s family"],
-    "food_application:1":["谁家的菜单？","Whose menu is this?"],
+    "food_application:1":["集市的菜筐旁","By the crates\nat the market"],
     "cici_forward:2":["谁陪南星按过爪印？","Who was by Star South?"],
     "anonymous:1":["找带望远镜的人","Look for binoculars"],
     "anonymous:2":["谁留了份饭？","Who saved a meal?"],
@@ -3818,13 +3833,14 @@ func _short_task(full:String)->String:
         return host._tr("给 cici 看公函","Show cici the letter")
     # The folded slip keeps an observation. Opening it still gives the
     # full direction. Leave room for a neighbour's actual reply to replace it.
+    if not is_instance_valid(host.modal) and not at(journey.step_place()) and _morning_seen():
+        var memory:=_heard_round_line(token)
+        if not memory.is_empty():return host._tr(memory.note[0],memory.note[1])
     if not is_instance_valid(host.modal) and not _awaiting_pickup():
-        if not at(journey.step_place()):
-            var memory:=_heard_round_line(token)
-            if not memory.is_empty():return host._tr(memory.note[0],memory.note[1])
         if token in ROUND_CUES and has_mail_to_present() and not at(journey.step_place()):
             var work_here:Dictionary=journey.work(journey.current_id())
             if _heard_referrals(token,work_here).is_empty() and not work_here.has("asked") and not work_here.has("hypothesis"):
+                if token=="offer:1" and _saw_flyer_pencil():return host._tr("海阶楼下\n画画的人？","The artist at\nSea Steps?")
                 var clue:Array=ROUND_CUES[token]
                 return host._tr(clue[0],clue[1])
         match token:
@@ -3839,13 +3855,13 @@ func _short_task(full:String)->String:
             "music_found:1":
                 if journey.work("music_found").get("answer",{}).get("seen",[]).is_empty():
                     return host._tr("在柜台看贺卡","Check the card")
-    if token=="portfolio:0" and at("residential"):return host._tr("晓六的四格也寄吗？","Send the comic\ntoo?")
+    if token=="portfolio:0" and at("residential"):return host._tr("晓六的作品集","Saturday’s\nportfolio")
     if token=="music_home:0":return host._tr("去观景台问贺卡","Lookout\nAsk about the card")
     if at("post_office") and theo_at_counter() and counter_conversation_pending():return host._tr("和 Theo 聊聊","Talk to Theo")
     if at("post_office") and counter_conversation_pending():return host._tr("和 Mossner 聊聊","Talk to Mossner")
     if token=="offer:0" and _awaiting_pickup():
-        if at("post_office"):return host._tr("在柜台取下一封信","Pick up the\nnext letter")
-        return host._tr("邮局柜台\n取下一封信","Post office\nNext letter")
+        if at("post_office"):return host._tr("柜台上的红纸","Red flyer on\nthe counter")
+        return host._tr("邮局柜台\n还有张红纸","A red flyer at\nthe post office")
     if _awaiting_pickup() and not at("post_office"):return host._tr("回邮局取信","Collect mail at the post office")
     if token=="returned_mayor:3" and not host.modal is Paper:
         if not at("post_office") or host.post_office_room_index==0:
@@ -3936,7 +3952,7 @@ func _short_task(full:String)->String:
         "radio:0":
             if journey.heard_mail_detail("radio"):return host._tr("去棋摊\n问问收音机","Chess table\nAsk about\nthe radio")
             return host._tr("去棋摊找 Arthur","Chess table\nMeet Arthur")
-        "portfolio:0":return host._tr("晓六的四格\n也寄出去吗？","Saturday’s comic\nSend it too?")
+        "portfolio:0":return host._tr("海阶楼下\n晓六的作品集","Sea Steps\nSaturday’s art")
         "cover_letter:0":return host._tr("居民楼找周晓六","Sea Steps flats\nMeet Saturday")
         "tarot_damage:0":return host._tr("塔罗店验包裹","Tarot shop\nCheck the parcel")
         "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("书店找 Maya","Bookshop\nMeet Maya")
@@ -4082,7 +4098,7 @@ func _task_summary()->String:
             "solmere:2","solmere:3","solmere:4","solmere:5":
                 var reader:String=current.speaker
                 return host._tr("把信给 %s 看" % reader,"Show %s the letter" % EN_SPEAKERS.get(reader,reader))
-            "portfolio:0":return host._tr("晓六收下了红单，想让我帮她挑要寄的画。","Saturday took the flyer. She wants help choosing which drawings to send.")
+            "portfolio:0":return host._tr("晓六收下了红单。桌上那叠画，她想寄出去。","Saturday took the flyer. She wants to post the drawings on the table.")
             "dog_gift:0":return host._tr("问 cici 南星怎么样了","Ask cici about Star South")
             "cover_letter:0":return host._tr("和晓六看求职信","Read Saturday’s draft together")
         if journey.token() in ["cat_letter:5","cici_forward:2"]:
@@ -4110,6 +4126,16 @@ func _letter_history(english:bool,marks:Dictionary={},receipts:Dictionary={})->S
         if id in State.PERSONAL_LETTERS:continue
         var facts:=_observed_facts(id,english)
         if not facts.is_empty():sections[id]=["\n".join(facts)]
+    # File exact words with the conversation they came from. This remains
+    # readable during intervening errands without crowding the bag description.
+    for source:String in PASSING_WORDS:
+        var id:=source.get_slice(":",0)
+        if id=="morning" or id in State.PERSONAL_LETTERS:continue
+        var line:Dictionary=PASSING_WORDS[source]
+        if _heard_round_line(line.next).is_empty():continue
+        if not sections.has(id):sections[id]=[]
+        var name_in_notes:String=EN_SPEAKERS.get(line.speaker,line.speaker) if english else line.speaker
+        sections[id].append(name_in_notes+"\n"+(line.en if english else line.zh))
     for token:String in ROUND_LEADS:
         var id:=token.get_slice(":",0)
         if id in State.PERSONAL_LETTERS:continue

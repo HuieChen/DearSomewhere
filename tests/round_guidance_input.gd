@@ -244,7 +244,7 @@ func run()->void:
     host.core.state.location="chess_stall"
     host._world("chess_stall")
     await wait_ready()
-    await check_slip("uncollected","取下一封信","next letter")
+    await check_slip("uncollected","红纸","red flyer")
     verify(host._tr("右下角","bottom right") not in host.campaign.map_letter_note(),"no coordinates for an uncollected flyer")
     await cross_fountain()
     await check_local_hints()
