@@ -2,8 +2,8 @@ extends RefCounted
 ## Presentation only. Never change the catalogue or infer a mood from translated text.
 ## Offsets are local to the authored step. Keep cross-mail leads on the delivery path.
 const ROUTES={
-    "xanni:0":[[1,2,3,15,16,17,18],[9,10,11,12]],
-    "war_letter:2":[[2,3,14,17,21],[7,8,9,26,27]],
+    "xanni:0":[[0,1,2,3,5,6,7,8,13,14,15,16,17,18],[9,10,11,12]],
+    "war_letter:2":[[2,3,4,5,14,17,21],[7,8,9,26,27]],
     "radio:3":[[0,8],[7]],
 }
 # Local sound sources only. Leave the private exchange and Rae's recording alone.

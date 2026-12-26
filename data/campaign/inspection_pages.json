@@ -242,7 +242,7 @@
     ]
   },
   "food_application:0": {
-    "question": ["地址撕掉了一半。剩下的纸还能拿去问谁？", "Half the address is gone. Who might recognise the scrap?"],
+    "question": ["写地址的那一角被撕掉了。纸上还留下了什么？", "The corner with the address is torn off. What’s left on the paper?"],
     "title": [
       "餐车的食物申请",
       "Food request for the truck"
@@ -259,8 +259,8 @@
           "Please set aside three portions of dried fish, one small bag of fries and some bread crusts at the food truck each day.\n\nA note from the scribe: They asked ahead. They’re not stealing!"
         ],
         "note": [
-          "菜单缺了地址。集市的菜筐边，常有谁等着吃这些？",
-          "No address. Who waits by the market crates for treats like these?"
+          "一串爪印，还有鸟脚印。集市的菜筐边，常有谁等着吃这些？",
+          "Paw prints and bird tracks. Who waits by the market crates for treats like these?"
         ]
       }
     ]

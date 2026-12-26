@@ -529,13 +529,31 @@ func _paper(record: Dictionary) -> void:
 
 func _opened_insert(surface: Control, record: Dictionary) -> void:
     var english_index := int(english)
+    var torn:bool=record.get("inside_writer","")=="food_application"
     var paper:=AuthoredMail.place_reading_sheet(surface,record.inside_sheet,Rect2(4,-82,714,469),
-        record.get("inside_tint",Color.WHITE),true)
-    preload("res://scripts/campaign/letter_ink.gd").margin_art(surface,paper,record.get("inside_writer",""),0)
+        record.get("inside_tint",Color.WHITE),true,torn)
+    var marks:=paper
+    if torn:
+        # The separate enclosed manuscript stays intact. Both tracks on the
+        # application survive to the left of the missing corner.
+        marks.size.x*=.49
+        var address:=Label.new()
+        address.name="TornAddress"
+        address.text="Deliver to" if english else "收件地址在"
+        address.add_theme_font_size_override("font_size",30)
+        address.add_theme_color_override("font_color",INK)
+        address.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+        address.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        address.add_theme_font_override("font",preload("res://assets/fonts/Caveat.ttf") if english else preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
+        address.mouse_filter=MOUSE_FILTER_IGNORE
+        UI.place(address,surface,Rect2(paper.position+paper.size*Vector2(.36,.79),paper.size*Vector2(.36,.12)))
+        raised_print=Rect2(OBJECT.position+paper.position+paper.size*Vector2(.035,.81),paper.size*Vector2(.67,.14))
+    preload("res://scripts/campaign/letter_ink.gd").margin_art(surface,marks,record.get("inside_writer",""),0)
     var heading_box:=Rect2(paper.position+Vector2(45,30),Vector2(paper.size.x-90,50))
     var title := UI.label(surface,record.header[english_index],heading_box,28,INK)
     title.name = "OpenedLetterHeading"
     var body_box:=paper.grow_individual(-45,-94,-45,-30)
+    if torn:body_box.size.y=paper.size.y*.78-94
     var words := UI.body(surface,record.ink[english_index],body_box,26)
     words.name = "DocumentInk"
     words.add_theme_constant_override("line_separation",3)
@@ -543,12 +561,18 @@ func _opened_insert(surface: Control, record: Dictionary) -> void:
     words.add_theme_color_override("default_color",INK)
     words.scroll_active = false
     words.mouse_filter = MOUSE_FILTER_IGNORE
+    if torn:
+        words.selection_enabled=false
+        words.focus_mode=FOCUS_NONE
+        words.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+        words.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     # The same stock bounds drive the text, glass and keyboard reach.
     var printed:=Rect2(OBJECT.position+paper.position,paper.size)
     inspect_rect=inspect_rect.merge(printed)
     key_rect=key_rect.merge(printed)
     move_rect=move_rect.merge(printed)
     mark = Rect2(OBJECT.position+body_box.position,body_box.size)
+    if torn:mark.size.y=paper.size.y*.70-94
     var target := Control.new()
     target.name = "InspectMark"
     target.mouse_filter = MOUSE_FILTER_IGNORE

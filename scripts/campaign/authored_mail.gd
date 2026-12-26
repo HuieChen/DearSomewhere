@@ -81,7 +81,7 @@ static func letter_tint(id:String, page:int=0)->Color:
 
 ## Returns the visible outline's bounds in parent coordinates, rather than the
 ## surrounding fit box. Ink and page controls can then follow the actual paper.
-static func place_reading_sheet(parent:Control,role:String,box:Rect2,tint:=Color.WHITE,landscape:=false)->Rect2:
+static func place_reading_sheet(parent:Control,role:String,box:Rect2,tint:=Color.WHITE,landscape:=false,torn_address:=false)->Rect2:
     var size_to_fit:=Vector2(box.size.y,box.size.x) if landscape else box.size
     var frame:=place(parent,role,Rect2(box.position,size_to_fit))
     if landscape:
@@ -90,6 +90,8 @@ static func place_reading_sheet(parent:Control,role:String,box:Rect2,tint:=Color
     frame.modulate=tint
     var bounds:=stock_bounds(frame)
     soften_sheet(frame,bounds)
+    if torn_address:
+        frame.get_child(0).material.set_shader_parameter("torn_address",true)
     return frame.get_transform()*bounds
 
 static func soften_sheet(frame:Control,bounds:Rect2)->void:

@@ -2564,7 +2564,7 @@ func _presentation_sources()->Array[String]:
 const RETURN_VISITS := {
     "mayor:2":["看值班台照片","Desk photo"],
     "xanni:1":["看柜台照片","Counter photo"],
-    "returned_mayor:2":["让南星选回信","Reply options"],
+    "returned_mayor:2":["替南星挑回信","Pick a reply for Star South"],
     "cat_letter:3":["帮闹闹读信","Read with Naonao"],
     "tarot_damage:1":["清点牌盒","Check the deck"],
     "tarot_damage:2":["问夏透明","Talk to Xia Touming"],

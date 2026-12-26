@@ -66,7 +66,8 @@ func run()->void:
         if not verify(node("UsePrivateSheet")!=null and node("LetterText").text=="","final draft starts empty"):break
         await shot(language+"-choose")
         await click("UsePrivateSheet")
-        verify(node("LetterText").text=="Thursday\n周四" and not node("UsePrivateSheet").visible,"explicit import only once")
+        var reuse:=node("UsePrivateSheet")
+        verify(node("LetterText").text=="Thursday\n周四" and (reuse==null or not reuse.visible),"explicit import only once")
         await shot(language+"-brought")
         host._close()
         c._build_loft()
@@ -143,13 +144,15 @@ func run()->void:
         verify(talk.get_meta("emotion")==direction.beat(id)[0],"authored beat "+id)
     await settle(.1)
     verify(is_instance_valid(talk._reaction) and talk._reaction.stream!=null,"understated paper cue loads")
+    # Repeat the actual final comic beat. Its mood changes when the art changes.
     for i in 3:
-        talk.direct_page({"beat":["wry","paper_slide.wav"],"line_id":"same"+str(i)},host.sound)
+        talk.direct_page({"beat":direction.beat("offer:1/art3"),"line_id":"same"+str(i)},host.sound)
         verify(talk._pending_sound.is_empty(),"no cue for repeated mood")
     talk.direct_page({"beat":["angry",""],"line_id":"example"},host.sound)
     talk.direct_page({},host.sound)
     verify(talk.get_meta("emotion")=="neutral","unmarked line clears previous mood")
-    talk.direct_page({"beat":direction.beat("returned_mayor:1/2"),"line_id":"returned_mayor:1/2"},host.sound)
+    talk.direct_page({"beat":direction.beat("returned_mayor:1/1"),"line_id":"returned_mayor:1/1"},host.sound)
+    verify(not talk._pending_sound.is_empty(),"the mayor’s first bark is queued")
     talk.direct_page({},host.sound)
     verify(talk._pending_sound.is_empty() and is_instance_valid(talk._reaction) and not talk._reaction.playing,"quick advance drops a queued response")
     talk.queue_free()
