@@ -1895,6 +1895,9 @@ func _open_paper(current:Dictionary)->void:
     if last:
         host.busy=true
         paper.set_meta("mounting_letter",true)
+        # The desk now shows these two photographs on proof, not on open.
+        # Retain their textures until the paper leaves, including edits.
+        paper.set_meta("farewell_prints",prints)
         paper.process_mode=Node.PROCESS_MODE_DISABLED
         paper.modulate.a=0.0
     UI.place(paper,host,Rect2(0,0,1600,900))
@@ -1909,7 +1912,6 @@ func _open_paper(current:Dictionary)->void:
             paper.modulate.a=1.0
             paper.editor.grab_focus()
         if host._window_close_deferred and not previous:host._close_window_after_save.call_deferred()
-    prints.clear()
     if journey.token() in ["grandmother:3","last_letter:1"]:
         host.sound.play_emotional(paper)
 

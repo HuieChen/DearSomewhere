@@ -71,16 +71,26 @@ var pending_stills:Dictionary={}
 var done_masks:Dictionary={}
 const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
 
-# Each transform runs on the decoder's private image, before the main thread
-# receives it. Preserve source size for the camera and resize only credit prints.
+# Each transform runs on the decoder's private image. Credits and camera
+# backgrounds use different sampling limits.
 static func _credit_pixels(pixels:Image)->Image:
     if pixels.get_width()>900:
         pixels.resize(900,maxi(1,roundi(900.0*pixels.get_height()/pixels.get_width())),Image.INTERPOLATE_BILINEAR)
     return null
 
-static func _still_pixels(pixels:Image)->Image:
+static func _still_pixels(pixels:Image,limit:int)->Image:
+    # Filter before generating the mip chain. Keep the original pixels when
+    # the screen is large enough to show them.
+    if limit>0 and pixels.get_width()>limit:
+        pixels.resize(limit,roundi(float(limit)*pixels.get_height()/pixels.get_width()),Image.INTERPOLATE_LANCZOS)
     if pixels.get_format()==Image.FORMAT_RGB8:pixels.convert(Image.FORMAT_RGBA8)
     return null
+
+static func _room_width(file:String,window:Vector2i)->int:
+    # Three untrimmed rooms. The largest zoom is 1.18 including the pan
+    # allowance. Leave an extra margin for filtering on both axes.
+    if file not in [STORES+"tarot_shop.webp",STORES+"record_store.webp",DAWN]:return 0
+    return maxi(1600,ceili(maxf(window.x,window.y*16.0/9.0)*1.23))
 
 func _print_step()->void:
     if pending_prints.is_empty():return
@@ -250,7 +260,8 @@ func _prepare(i:int)->void:
         # the same bounded lookahead used for imported textures.
         if file.ends_with(".webp") and FileAccess.file_exists(file):
             if not pending_stills.has(file):
-                Bitmap.prepare_image(file,true,Rect2i(),_still_pixels)
+                var width:=_room_width(file,get_window().size)
+                Bitmap.prepare_image(file,true,Rect2i(),_still_pixels.bind(width))
                 pending_stills[file]=true
             elif Bitmap.ready_to_upload(file):
                 var pixels:=Bitmap.take_image(file)
