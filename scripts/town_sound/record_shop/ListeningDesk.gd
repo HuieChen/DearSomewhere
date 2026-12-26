@@ -20,7 +20,10 @@ var locale:="zh"
 var sound:Node
 var player:=AudioStreamPlayer.new()
 var counter:=TextureRect.new()
+var _room:Control
+var _latency:=0.0
 var deck:=Deck.new()
+var light:=deck.light
 var table:=Control.new()
 var rack:=Control.new()
 var tabs:Array[Button]=[]
@@ -53,6 +56,11 @@ func _ready()->void:
 	top.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	top.mouse_filter=MOUSE_FILTER_IGNORE
 	UI.place(top,self,Rect2(0,0,1600,900))
+	var room_light:=Control.new()
+	room_light.mouse_filter=MOUSE_FILTER_IGNORE
+	UI.place(room_light,self,Rect2(0,0,1600,900))
+	room_light.draw.connect(light.on_wood.bind(room_light))
+	_room=room_light
 	UI.tool_close(self,Vector2(1491,40),request_close).name="CloseListening"
 	player.bus="SolmereMusic"
 	player.set_meta("solo_record",true)
@@ -72,8 +80,8 @@ func _ready()->void:
 	UI.place(table,self,Rect2(0,0,1600,900))
 	table.mouse_filter=MOUSE_FILTER_IGNORE
 	table.draw.connect(func():
-		Deck.Light.pool(table,Vector2(759,482),Vector2(988,555),Color("ffbc68",.34))
-		Deck.Light.pool(table,Vector2(482,830),Vector2(780,234),Color("ffe2b9",.7))
+		Deck.Light.pool(table,Vector2(759,482),Vector2(988,555),Color("ffbc68",.34-.28*light.level))
+		Deck.Light.pool(table,Vector2(482,830),Vector2(780,234),Color("ffe2b9",.70-.15*light.level))
 		Art.shadow(table,JACKET,10))
 	UI.place(deck,table,Rect2(102,223,752,540))
 	deck.name="Turntable"
@@ -191,6 +199,7 @@ func _select(index:int)->void:
 	_print(cover,number)
 	deck.spinning=false
 	deck.serial=number+1
+	light.select(number,row)
 	deck.label_scan=cover.picture if row.has("scan") else null
 	deck.tint=Color(GENRES[genre][2])
 	deck.fraction=0
@@ -323,13 +332,23 @@ func _process(delta:float)->void:
 	# Leave the sleeve, track time, genre tabs and controls under the reading
 	# lamp. Only the actual wood and back shelves recede as the needle lands.
 	var listening:=player.playing and not paused and not dropping and table.visible
-	var target:=Color("b88c94") if listening else Color.WHITE
-	if counter.self_modulate!=target:
-		counter.self_modulate=counter.self_modulate.lerp(target,1.0-exp(-delta*(2.9 if listening else 6.0)))
-		if absf(counter.self_modulate.g-target.g)<.002:counter.self_modulate=target
+	if listening or light.presence>0.0:
+		var heard:=player.get_playback_position() if listening else cue_time
+		if listening:
+			heard+=AudioServer.get_time_since_last_mix()-_latency
+		var level_before:=light.level
+		var previous:=light.shade
+		light.follow(maxf(heard,0.0),listening,delta)
+		if previous!=light.shade:
+			counter.self_modulate=light.shade
+			_room.queue_redraw()
+		if light.level!=level_before:
+			table.queue_redraw()
+			deck.queue_redraw()
 	if dropping and not deck.arm_held and deck.lift<=.05 and is_equal_approx(deck.angle,deck.groove(deck.fraction)):
 		dropping=false
 		sound.play("needle_land")
+		_latency=AudioServer.get_output_latency()
 		player.play(cue_time)
 	var total:float=catalogue[deck.serial-1].seconds
 	var now:=player.get_playback_position() if player.playing and not paused else cue_time

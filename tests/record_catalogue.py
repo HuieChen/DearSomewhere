@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import struct
 
 
 def check(condition, message):
@@ -36,8 +37,18 @@ def audit(project):
 
     scans = set()
     covers = set()
-    for r in rows:
+    lights = (root / "listening_light.bin").read_bytes()
+    check(struct.unpack_from("<4sI", lights) == (b"LP01", len(rows)), "lighting version or side count")
+    end_light = 8 + 40 * len(rows)
+    for i, r in enumerate(rows):
         name = r["title"]
+        digest, start, length = struct.unpack_from("<32sII", lights, 8+i*40)
+        check(digest.hex() == r["sha256"] and start == end_light, "wrong lighting strip for "+name)
+        blocks, = struct.unpack_from("<H", lights, start)
+        steps = length-2-blocks*2
+        check(abs(steps*.08-r["seconds"]) < .32 and abs(blocks*4-r["seconds"]) < 4.1,
+              "unmatched envelope or colour sections for "+name)
+        end_light += length
         check(r["item"] == f"https://www.loc.gov/item/jukebox-{r['id']}/", name)
         check(r["rights"].startswith("https://citizen-dj.labs.loc.gov/loc-jukebox-"), name)
         check(r["date"][:4] <= "1921" and r["artist"] and r["seconds"] > 0, name)
@@ -56,6 +67,7 @@ def audit(project):
         check((art["format"] == "jpg" and image.startswith(b"\xff\xd8")) or
               (art["format"] == "webp" and image[8:12] == b"WEBP"), f"art for {name}")
 
+    check(end_light == len(lights), "incomplete lighting file")
     check(len(scans) == 496 and len(covers) == 4, "unexpected image reuse or missing art")
     for bank, end in offsets.items():
         check((root / bank).stat().st_size == end, f"trailing data in {bank}")

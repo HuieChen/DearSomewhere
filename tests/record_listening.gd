@@ -45,12 +45,39 @@ func run()->void:
 
 func exercise_deck(desk)->void:
 	check(desk.catalogue.size()==500 and desk.tabs.size()==16,"full catalogue")
+	# Timed lamp cues are indexed by the actual pressing, never by the
+	# shelf currently visible while browsing. Validate every signature.
+	var meter=desk.light
 	for n in desk.catalogue.size():
+		meter.select(n,desk.catalogue[n])
+		check(meter.intervals>0 and absf(.08*(meter.trace.size()-2*meter.intervals)-desk.catalogue[n].seconds)<.32,"matched light strip %d"%n)
 		desk.deck.serial=n+1
 		check(desk._picture(n)!=null and desk.jackets.size()<=24,"art and cache %d"%n)
 		if n%10==0:await process_frame
 		if check(desk._load_track(),"load %d"%n):
 			check(absf(desk.catalogue[n].seconds-desk.player.stream.get_length())<.15,"duration %d"%n)
+	meter.select(4,desk.catalogue[5])
+	check(meter.trace.is_empty() and meter.intervals==0,"mismatched recording cannot borrow another light")
+	meter.follow(7.0,true,.04)
+	check(meter.pulse==0.0,"mismatched recording has no synthetic beats")
+	meter.follow(0,false,.09)
+	var temperatures:Array[float]=[]
+	for id in [4,5,88]:
+		meter.select(id,desk.catalogue[id])
+		var dim:=1.0
+		var peak:=0.0
+		var last:float=0
+		for frame in 480:
+			meter.follow(frame/60.0,true,1.0/60)
+			if frame>60:
+				peak=maxf(peak,meter.pulse);dim=minf(dim,meter.pulse)
+				if absf(last-meter.warmth)>.025:check(false,"abrupt colour change")
+			last=meter.warmth
+		check(peak-dim>.1,"highlights follow accents %d"%id)
+		temperatures.append(last)
+		for frame in 36:meter.follow(0,false,1.0/60)
+		check(meter.shade==Color.WHITE and meter.pulse==0.0 and meter.level==0.0,"rest after %d"%id)
+	check(temperatures[0]-temperatures[1]>.45 and temperatures[2]<.25,"two jazz sides differ, quieter aria stays cool")
 	desk._select(0)
 	var contacts:Array[String]=[]
 	host.sound.cue_played.connect(func(kind:String,_file:String):
@@ -73,6 +100,7 @@ func exercise_deck(desk)->void:
 	check(desk.deck.lift>.99 and desk.deck.motor>0 and desk.deck.motor<.62 and desk.deck.rotation_phase!=angle_at_lift,"stylus up while platter coasts")
 	await shot("lifted")
 	check(desk.paused and desk.deck.angle>1.55 and not desk.deck.spinning,"paused and raised")
+	check(desk.light.level<.02,"room recovers after a lift")
 	await click_at(Vector2(195,846))
 	await wait_for(.65)
 	check(desk.player.get_playback_position()>stopped,"resume")
@@ -86,6 +114,7 @@ func exercise_deck(desk)->void:
 	await drag_at(Vector2(294,590),Vector2(374,478))
 	await wait_for(.5)
 	check(desk.player.get_playback_position()>desk.player.stream.get_length()*.6,"drag needle")
+	check(absf(desk.player.get_playback_position()-meter._last_sample)<.3,"seek follows the new groove")
 	await click_at(Vector2(1340,823))
 	check(desk.selected==1 and not desk.player.playing,"change safely")
 	check(desk.deck.motor==0.0 and desk.deck.lift==1.0 and desk.deck.rotation_phase==0.0,"new side at rest, no motion from previous pressing")
@@ -114,6 +143,7 @@ func exercise_deck(desk)->void:
 	await click_at(desk.tabs[0].get_global_rect().get_center())
 	await key(KEY_ESCAPE)
 	check(desk.table.visible and desk.genre=="sonic" and desk.player.playing,"return without replacing")
+	check(absf(desk.player.get_playback_position()-meter._last_sample)<.3,"listening light follows current side after browsing")
 	await click_at(Vector2(741,850))
 	for i in range(8,16):
 		await click_at(desk.tabs[i].get_global_rect().get_center())

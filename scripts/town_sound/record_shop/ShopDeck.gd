@@ -16,6 +16,7 @@ var rotation_phase:=0.0
 var spinning:=false
 var motor:=0.0
 var lamp:=0.0
+var light:=preload("res://scripts/town_sound/record_shop/ListeningLight.gd").new()
 var sky_print:Texture2D
 var sky_rim:=PackedVector2Array()
 var sky_uv:=PackedVector2Array()
@@ -121,6 +122,7 @@ func _reflection(bearing:float,width:float,tint_color:Color)->void:
 	draw_polygon(points,colours)
 
 func _draw()->void:
+	_case.bg_color=light.case_colour
 	draw_style_box(_case,Rect2(Vector2.ZERO,size))
 	draw_line(Vector2(17,3),Vector2(size.x-17,3),Color("ede6e9"),3,true)
 	draw_circle(CENTER+Vector2(0,5),246,INK,true,-1,true)
@@ -142,16 +144,17 @@ func _draw()->void:
 	draw_circle(Vector2.ZERO,4,INK)
 	draw_circle(Vector2(0,-1),3,Color("ece5df"))
 	draw_set_transform(Vector2.ZERO)
-	var bearing:=-.94+.055*sin(rotation_phase)
-	_reflection(bearing,.45,Color("ffd8ac",.07+.16*lamp))
-	_reflection(bearing+.32,.08,Color("ffe5ba",.04+.10*lamp))
-	_reflection(bearing+PI,.58,Color("b5caff",.04+.11*lamp))
-	Light.pool(self,Vector2(53,462),Vector2(74,66),Color("ffb662",.65*lamp))
+	var accent:=light.level*smoothstep(.16,.82,light.pulse)*(.52+.67*light.pace)
+	var bearing:=-.94+.055*sin(rotation_phase)+.15*(light.warmth-.5)*light.level
+	_reflection(bearing,.45+.24*accent,Color(light.lamp,.07+.12*lamp+.19*accent))
+	_reflection(bearing+.32,.08,Color("ffe5ba",.04+.09*lamp+.21*accent))
+	_reflection(bearing+PI,.58+.32*accent,Color(light.reflected,.04+.14*lamp+.235*accent))
+	Light.pool(self,Vector2(53,462),Vector2(69,58)*(1.0+.37*accent),Color(light.lamp,.43*lamp+.45*accent))
 	for i in 2:
 		var at:=Vector2(53+i*49,462)
 		draw_circle(at+Vector2(0,4),16,Color("918199"))
 		draw_circle(at,16,(Color("ffcba0") if spinning else Color("b397c7")) if i==0 else Color("ead1b2"))
-	Light.pool(self,Vector2(52,458),Vector2(18,18),Color("fff6c9",lamp))
+	Light.pool(self,Vector2(52,458),Vector2(18,18),Color("fff6c9",minf(1.0,lamp*.65+accent*.60)))
 	draw_rect(Rect2(56,335,56,15),Color("a194aa"))
 	draw_circle(HINGE,40,Color("b3a8b9"))
 	draw_circle(HINGE,33,INK)
