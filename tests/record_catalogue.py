@@ -38,14 +38,14 @@ def audit(project):
     scans = set()
     covers = set()
     lights = (root / "listening_light.bin").read_bytes()
-    check(struct.unpack_from("<4sI", lights) == (b"LP01", len(rows)), "lighting version or side count")
+    check(struct.unpack_from("<4sI", lights) == (b"LP02", len(rows)), "lighting version or side count")
     end_light = 8 + 40 * len(rows)
     for i, r in enumerate(rows):
         name = r["title"]
         digest, start, length = struct.unpack_from("<32sII", lights, 8+i*40)
         check(digest.hex() == r["sha256"] and start == end_light, "wrong lighting strip for "+name)
         blocks, = struct.unpack_from("<H", lights, start)
-        steps = length-2-blocks*2
+        steps = length-2-blocks*5
         check(abs(steps*.08-r["seconds"]) < .32 and abs(blocks*4-r["seconds"]) < 4.1,
               "unmatched envelope or colour sections for "+name)
         end_light += length

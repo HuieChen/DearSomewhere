@@ -337,9 +337,8 @@ func _process(delta:float)->void:
 		if listening:
 			heard+=AudioServer.get_time_since_last_mix()-_latency
 		var level_before:=light.level
-		var previous:=light.shade
 		light.follow(maxf(heard,0.0),listening,delta)
-		if previous!=light.shade:
+		if light.refresh_window(delta):
 			counter.self_modulate=light.shade
 			_room.queue_redraw()
 		if light.level!=level_before:

@@ -64,10 +64,24 @@ func run():
 		for node in recorder._page.get_children():
 			if node is Label and node.position==Vector2(270,800) and node.text==moving_location:matched=true
 		check(matched,locale+" recorder location follows movement without reopening")
+		# A new courier owns no recordings. The library only appears after
+		# the first save. Do not press a hidden control on an empty street.
+		recorder.directory="user://qa/recordings/"+locale
+		recorder._refresh_library()
+		if not recorder.library_button.visible:
+			check(not recorder.play_button.visible,locale+" empty library hides replay")
+			await press(recorder.record_button,true);await press(recorder.record_button,false)
+			await create_timer(.9).timeout
+			check(recorder.recording,locale+" real first take")
+			await press(recorder.record_button,true);await press(recorder.record_button,false)
+			await create_timer(.22).timeout
+		check(recorder.library_button.visible and not recorder.paths.is_empty(),locale+" saved take unlocks library")
+		if not recorder.library_button.visible:quit(1);return
 		await press(recorder.library_button,true);await create_timer(.1).timeout
 		check(recorder.library_button.scale==Vector2.ONE and recorder.library_button.self_modulate.r<.99,locale+" recorder shares the rigid held press")
 		await press(recorder.library_button,false);await create_timer(.2).timeout
 		check(recorder.library.get_parent().visible,locale+" one release opens list")
+		if not recorder.library.get_parent().visible:quit(1);return
 		await key(KEY_ESCAPE);await create_timer(.2).timeout
 		check(not recorder.library.get_parent().visible and view.gui_get_focus_owner()==recorder.library_button,locale+" recorder nested close restores opener focus")
 		check(recorder.record_button.position==Vector2(1060,128),locale+" preserves latest author-directed record position")

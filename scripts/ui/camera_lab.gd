@@ -52,9 +52,9 @@ func build(canvas:Control):
  var stock_mount:=Node2D.new();panel.add_child(stock_mount)
  var stock:=Paper.paper_leaf(stock_mount,Rect2(Vector2.ZERO,panel.size))
  panel.resized.connect(func():stock.size=panel.size)
- var scroll=ScrollContainer.new();scroll.custom_minimum_size=Vector2(350,500);scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;panel.add_child(scroll)
- var stack=VBoxContainer.new();stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL;stack.add_theme_constant_override("separation",10);scroll.add_child(stack)
- recipe_label=label(t("原色 · 即影即有 / 胶片","Original · Instant / Film"),19);recipe_label.custom_minimum_size=Vector2(0,30);recipe_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;stack.add_child(recipe_label)
+ var scroll=ScrollContainer.new();scroll.custom_minimum_size=Vector2(350,514);scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;panel.add_child(scroll)
+ var stack=VBoxContainer.new();stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL;stack.add_theme_constant_override("separation",7);scroll.add_child(stack)
+ recipe_label=label(t("即影即有","Instant"),20);recipe_label.custom_minimum_size=Vector2(0,30);recipe_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;stack.add_child(recipe_label)
  picker=OptionButton.new();picker.name="FilmRecipe";picker.custom_minimum_size=Vector2(0,46);picker.add_theme_font_override("font",FontArt);picker.add_theme_font_size_override("font_size",21)
  for i in RECIPES.size():picker.add_item(t(RECIPES[i][0],RECIPES[i][1]),i)
  skin_button(picker);stack.add_child(picker);picker.item_selected.connect(func(index:int):select_recipe(index,true))
@@ -70,20 +70,35 @@ func build(canvas:Control):
    preview_material.set_shader_parameter(pair[0],pair[1])
   picture.material=preview_material;card.add_child(picture)
   card.pressed.connect(func():select_recipe(i,true))
- advanced=VBoxContainer.new();advanced.add_theme_constant_override("separation",6)
+ var basic:=[strip]
+ advanced=VBoxContainer.new();advanced.add_theme_constant_override("separation",5)
  for spec in [["exposure","曝光 EV","Exposure EV",-2.0,2.0,.1],["warmth","冷暖","Warmth",-1.0,1.0,.05],["tint","绿 / 洋红","Tint",-1.0,1.0,.05],["saturation","饱和度","Saturation",0.0,1.6,.05],["grain","颗粒","Grain",0.0,1.0,.05],["aperture","光圈 · 模拟景深","Aperture · simulated",1.4,8.0,.2]]:
   var parent:VBoxContainer=stack if spec[0] in ["exposure","aperture"] else advanced
   var row=HBoxContainer.new();parent.add_child(row)
   var title=label(t(spec[1],spec[2]),18);title.custom_minimum_size=Vector2(150,26);row.add_child(title)
   var value=label("",18);value.custom_minimum_size=Vector2(54,26);value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT;row.add_child(value)
   var slider=HSlider.new();slider.name="Lab_"+spec[0];slider.min_value=spec[3];slider.max_value=spec[4];slider.step=spec[5];slider.value=values[spec[0]];slider.custom_minimum_size=Vector2(0,28);slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL;skin_slider(slider);parent.add_child(slider);sliders[spec[0]]=slider
+  if parent==stack:basic.append_array([row,slider])
   value.text=display_value(spec[0],slider.value)
   slider.value_changed.connect(func(v):values[spec[0]]=v;value.text=display_value(spec[0],v);apply())
  var expand=Button.new();expand.name="AdvancedCamera";expand.text=t("细调","More controls");skin_button(expand);stack.add_child(expand)
- stack.add_child(advanced);advanced.hide();expand.pressed.connect(func():advanced.visible=not advanced.visible;expand.text=t("收起细调","Fewer controls") if advanced.visible else t("细调","More controls");panel.set_deferred("size",Vector2(358,0)))
+ stack.add_child(advanced);advanced.hide()
+ stack.move_child(advanced,expand.get_index())
+ expand.pressed.connect(func():
+  advanced.visible=not advanced.visible
+  for part:Control in basic:part.visible=not advanced.visible
+  expand.text=t("返回胶片","Back to film") if advanced.visible else t("细调","More controls")
+  scroll.scroll_vertical=0)
  var hint=label(t("右键选焦点 · f/8 全景清晰","Right-click focus · f/8 all sharp"),16);stack.add_child(hint)
- var reset=Button.new();reset.text=t("恢复当前风格","Reset this look");reset.add_theme_font_override("font",FontArt);reset.add_theme_font_size_override("font_size",20);skin_button(reset);stack.add_child(reset);reset.pressed.connect(func():select_recipe(recipe))
- var compare=Button.new();compare.name="CompareOriginal";compare.text=t("按住看原色","Hold for original");skin_button(compare);stack.add_child(compare)
+ var actions:=HBoxContainer.new()
+ actions.add_theme_constant_override("separation",8)
+ stack.add_child(actions)
+ var reset=Button.new();reset.name="ResetFilm";reset.text=t("还原预设","Reset look");reset.add_theme_font_override("font",FontArt);reset.add_theme_font_size_override("font_size",20);skin_button(reset);actions.add_child(reset);reset.pressed.connect(func():select_recipe(recipe))
+ var compare=Button.new();compare.name="CompareOriginal";compare.text=t("按住看原色","Compare");compare.tooltip_text=t("按住看原色","Hold to see the original");skin_button(compare);actions.add_child(compare)
+ for b:Button in [reset,compare]:
+  b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  b.custom_minimum_size.y=44
+  b.add_theme_font_size_override("font_size",19)
  compare.button_down.connect(func():effect.hide());compare.button_up.connect(func():effect.show())
  compare.focus_exited.connect(func():effect.show())
  panel.hide();toggle.pressed.connect(_toggle_panel)
@@ -104,7 +119,7 @@ func select_recipe(index:int,keep_adjustments:bool=false):
  values={"exposure":0.0,"warmth":r[2],"tint":.28 if index==4 else 0.0,"saturation":r[3],"contrast":r[4],"fade":r[5],"grain":r[6],"vignette":r[7],"aperture":8.0}
  if keep_adjustments:values.exposure=old_exposure;values.aperture=old_aperture
  for key in sliders:sliders[key].value=values[key]
- recipe_label.text=t("即影即有 · ","Instant · ")+t(r[0],r[1]) if index<7 else t("胶片 · ","Film · ")+t(r[0],r[1])
+ recipe_label.text=t("即影即有","Instant") if index<7 else t("胶片","Film")
  apply()
 func apply():
  for key in values:material.set_shader_parameter(key,values[key])

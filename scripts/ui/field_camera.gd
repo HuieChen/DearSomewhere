@@ -64,6 +64,7 @@ var _caption_timer:Timer
 var _caption_dirty:=false
 var _caption_original:=""
 var _live_nodes:Array[CanvasItem]=[]
+var _return_to_finder:Array[CanvasItem]=[]
 var _album_button:Button
 var _album_open:Button
 var _album_busy:=false
@@ -228,6 +229,7 @@ func _ready()->void:
 			include_actor=not include_actor
 			_actor_button.text=_t("人物：显示","Character: on") if include_actor else _t("人物：隐藏","Character: off")
 			actor_visibility_changed.emit(include_actor))
+		ToolUI.dress_camera(self)
 	var close:=_button("×",ToolUI.CLOSE,30);close.name="CloseCamera";close.tooltip_text=_t("关闭相机","Close camera");close.pressed.connect(_request_close)
 	_build_review();_refresh_count()
 	if not gallery_only:_refresh_thumbnail()
@@ -458,10 +460,20 @@ func _set_review_active(active:bool)->void:
 	var was_active:=_review.visible
 	_review.visible=active
 	if active and not was_active:
+		# Only the street belongs behind a developed print. Never reopen
+		# a timed notice or a print that finished ejecting during review.
+		for item in _live_nodes:
+			if item.visible:
+				if item!=_print_clip and item!=_slot and item!=status_label:
+					_return_to_finder.append(item)
+				item.hide()
 		preload("res://scripts/ui/paper_presentation.gd").fade_in(_review)
+	elif not active and was_active:
+		for item in _return_to_finder:
+			if is_instance_valid(item):item.show()
+		_return_to_finder.clear()
 	_update_review_controls()
-	# These buttons remain drawn underneath the paper, but must not take Tab
-	# focus or keyboard activation through the nested review surface.
+	# Keyboard actions also belong to the active surface only.
 	shutter.focus_mode=Control.FOCUS_NONE if active else Control.FOCUS_ALL
 	thumbnail.focus_mode=Control.FOCUS_NONE if active else Control.FOCUS_ALL
 	_format_button.focus_mode=Control.FOCUS_NONE if active else Control.FOCUS_ALL

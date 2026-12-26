@@ -110,7 +110,7 @@ def pack(rows, results, dest):
     # regardless of which shelf the player used to reach it.
     mid = np.array([np.median(pair[0], axis=0) for pair in results])
     lo, high = np.percentile(mid, [8,92], axis=0)
-    header = bytearray(b'LP01'+struct.pack('<I', len(rows)))
+    header = bytearray(b'LP02'+struct.pack('<I', len(rows)))
     offset = 8+40*len(rows)
     body = bytearray()
     for row, (blocks, light), avg in zip(rows, results, mid):
@@ -119,7 +119,12 @@ def pack(rows, results, dest):
         warmth = CLIP(.5 + (pace-.5)*.62 + (glint-.5)*.26 + (mode-.5)*.48)
         energy = CLIP(.83*pace + .17*glint)
         # One short ramp per 4 s, with a separate envelope for the small highlights.
-        controls = np.rint(255*np.stack([warmth,energy],axis=1)).astype('uint8')
+        # Separate timbre and harmonic tendency to avoid conflating brisk,
+        # dark recordings with quieter, bright ones. A fifth channel tracks
+        # phrase dynamics independently of the short highlights.
+        strength = np.array([bar.mean() for bar in np.array_split(light, np.arange(50, len(light), 50))])
+        swell = CLIP((np.interp(np.arange(len(blocks)), np.arange(len(strength)), strength)/255-.06)*3.1)
+        controls = np.rint(255*np.stack([warmth,energy,CLIP(glint),CLIP(mode),swell],axis=1)).astype('uint8')
         payload = struct.pack('<H',len(blocks)) + controls.tobytes() + light.tobytes()
         header += bytes.fromhex(row['sha256']) + struct.pack('<II', offset+len(body), len(payload))
         body += payload

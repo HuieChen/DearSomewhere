@@ -50,7 +50,7 @@ func exercise_deck(desk)->void:
 	var meter=desk.light
 	for n in desk.catalogue.size():
 		meter.select(n,desk.catalogue[n])
-		check(meter.intervals>0 and absf(.08*(meter.trace.size()-2*meter.intervals)-desk.catalogue[n].seconds)<.32,"matched light strip %d"%n)
+		check(meter.intervals>0 and absf(.08*(meter.trace.size()-meter.STRIDE*meter.intervals)-desk.catalogue[n].seconds)<.32,"matched light strip %d"%n)
 		desk.deck.serial=n+1
 		check(desk._picture(n)!=null and desk.jackets.size()<=24,"art and cache %d"%n)
 		if n%10==0:await process_frame
@@ -78,6 +78,28 @@ func exercise_deck(desk)->void:
 		for frame in 36:meter.follow(0,false,1.0/60)
 		check(meter.shade==Color.WHITE and meter.pulse==0.0 and meter.level==0.0,"rest after %d"%id)
 	check(temperatures[0]-temperatures[1]>.45 and temperatures[2]<.25,"two jazz sides differ, quieter aria stays cool")
+	# Let one piece travel from pianissimo through two changes of pace.
+	# Time steps here sample the image logic only. The sleeve and needle
+	# are exercised below against the real playback position.
+	meter.select(82,desk.catalogue[82])
+	var dusk:Color=Color.WHITE
+	var bright:Color=Color.WHITE
+	var peak_step:=0.0
+	var earlier:Color=Color.WHITE
+	var repaints:=0
+	for frame in 4800:
+		meter.follow(frame/60.0,true,1.0/60)
+		if not meter.refresh_window(1.0/60):continue
+		var tone:Color=meter.shade
+		peak_step=maxf(peak_step,maxf(absf(tone.r-earlier.r),maxf(absf(tone.g-earlier.g),absf(tone.b-earlier.b))))
+		earlier=tone
+		repaints+=1
+		if frame<12*60:dusk=tone
+		if frame<42*60:bright=tone
+	check(dusk.b>dusk.r and bright.r>bright.b,"same recording crosses cool and amber")
+	check(peak_step<.055 and repaints<2000,"wood fades at a bounded rate")
+	for frame in 36:meter.follow(0,false,1.0/60)
+	check(meter.refresh_window(.001) and meter.case_colour==meter.PORCELAIN,"white frame after lift")
 	desk._select(0)
 	var contacts:Array[String]=[]
 	host.sound.cue_played.connect(func(kind:String,_file:String):

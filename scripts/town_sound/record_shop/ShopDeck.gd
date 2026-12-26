@@ -125,6 +125,7 @@ func _draw()->void:
 	_case.bg_color=light.case_colour
 	draw_style_box(_case,Rect2(Vector2.ZERO,size))
 	draw_line(Vector2(17,3),Vector2(size.x-17,3),Color("ede6e9"),3,true)
+	light.on_case(self)
 	draw_circle(CENTER+Vector2(0,5),246,INK,true,-1,true)
 	draw_circle(CENTER,246,Color("75677d"),true,-1,true)
 	draw_circle(CENTER,242,Color("a59aa9"),true,-1,true)
@@ -145,10 +146,11 @@ func _draw()->void:
 	draw_circle(Vector2(0,-1),3,Color("ece5df"))
 	draw_set_transform(Vector2.ZERO)
 	var accent:=light.level*smoothstep(.16,.82,light.pulse)*(.52+.67*light.pace)
-	var bearing:=-.94+.055*sin(rotation_phase)+.15*(light.warmth-.5)*light.level
+	var bearing:=-.94+.055*sin(rotation_phase)+(.18*(light.warmth-.5)+.085*sin(light.tide))*light.level
 	_reflection(bearing,.45+.24*accent,Color(light.lamp,.07+.12*lamp+.19*accent))
-	_reflection(bearing+.32,.08,Color("ffe5ba",.04+.09*lamp+.21*accent))
+	_reflection(bearing+.32+.05*light.level*sin(light.tide*1.4),.08+.035*light.level*light.treble,Color("ffe5ba",.04+.09*lamp+.21*accent))
 	_reflection(bearing+PI,.58+.32*accent,Color(light.reflected,.04+.14*lamp+.235*accent))
+	light.on_vinyl(self,CENTER,bearing,accent)
 	Light.pool(self,Vector2(53,462),Vector2(69,58)*(1.0+.37*accent),Color(light.lamp,.43*lamp+.45*accent))
 	for i in 2:
 		var at:=Vector2(53+i*49,462)
