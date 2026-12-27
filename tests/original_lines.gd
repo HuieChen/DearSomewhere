@@ -5,6 +5,7 @@ const Supply = preload("res://scripts/rebuild/supplied_dialogue.gd")
 const Flow = preload("res://scripts/campaign/five_day_campaign.gd")
 const PanelScript = preload("res://scripts/rebuild/scene_dialogue.gd")
 const Readings = preload("res://tests/spoken_readings_27.gd")
+const ReviewStops = ["mayor:1", "offer:1", "xanni:0", "tarot_damage:2", "theo:0", "recipe:3", "blank:2", "anonymous:1", "solmere:1", "solmere:2", "solmere:3", "solmere:4", "solmere:5", "cover_letter:2", "performance:0", "anonymous:3", "maya_fracture:1"]
 const FocusLines = [
     "那扇窗边","这首还没听完","周四都在","换个编法","我再跑一趟","她想我了","还在练","想找什么活儿","专挑有她",
     "我等这个消息","我想问问我外婆","专门收","没什么交情","那是几年前","她那时","我们在一起过","留下的东西","早上好啊晓六","那老太婆",
@@ -111,7 +112,7 @@ func render_passages(flow:Flow,panel:PanelScript,line:RichTextLabel,subsets:Arra
             verify(not actual.is_empty() and line.get_content_height()<=line.size.y+1,"full line "+token+" "+str(index)+" "+actual)
             print("PAGE ",token," ",index," ",page.speaker," ",actual.replace("\n"," / "))
             for phrase:String in FocusLines:
-                if phrase in actual:
+                if token in ReviewStops or phrase in actual:
                     await shot(token.replace(":","-")+"-"+str(index))
                     break
         verify(compact(printed)==compact(spoken),"unabridged pages "+token)

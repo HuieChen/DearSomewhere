@@ -3824,3 +3824,14 @@ Godot 4.7.2 独立存档执行 tests/paired_photographs_27.gd。第四天已收�
 ## 2026-12-28 · 录音便笺 A、同纸回听和唱片纸签
 
 常规进店和打开录音机采用正式绘制。中英文逐日打开唱机，第三天逐一切换 16 张纸签，各 2141 项通过。五天录音样本进入唱片制作台各 118 项通过。旧稿对照复现空录音簿两语焦点及新档关窗三条异常，修正焦点与开场测试时点后完整性 73 项通过。隔离图形窗口与 Dummy 声道，未代替系统听音或整包通关。详见[专项记录](docs/testing/STAMPED_RECORDER_20261228.md)。
+
+
+## 2026-12-28 · Letters28 · clues, optional walks and Arthur's cups
+
+- Keep the family story and authored mail. Anne can act on evidence or a conversation, then choose to walk to the next stop. Arrival still requires the player's handoff. All six links use the existing stationery action.
+- D1: carry both items early, visit the flats before getting the bone, speak to Saturday, unfold the reminder and compare the artist clue with cici, Maya or Xianyu. No loss of mail reproduced. Check the community centre to Sea Steps walk. Four spoken edits.
+- D2: the note agrees with Star South asking Anne to pick. Recheck both reply paths, the torn food request and enclosure, and walking to Theo. Six spoken edits.
+- D3: bus stop to Maya's shop. Four spoken edits. D4: community centre to Xanni, chess stall to post office, two new personal recollections for review. Seven spoken edits. D5: chess stall to Sea Steps. Three spoken edits.
+- At Arthur's invitation only: optional cup shuffle on the board, reveal, slower replay, repeat win, early input, keyboard, escape and return to normal chess. No mandatory puzzle or change to deliveries. Reuse the stall's palette and paper. No new sound recording. Audio output and desktop window focus not assessed.
+- Godot 4.7.2 rendered targeted tests, separate profiles, programmatic input, revision 28b31532 plus the scoped overlay. zh/en: t6-cups 68/68, t6-read 436/530 (270/364 pages, original references checked), t6-ink 35/38 and t7-early 61/62. All 1298 checks passed. A case-sensitive check for Ducks in t6-early-en failed. Verified the rendered wording and corrected the test, then reran both languages with extra help checks. No continuous new-game run or exported build in this suite.
+- Review evidence outside the repo: DearSomewhere-Review-28-01a268f3/index.html and manifest.json, 68 Chinese and 78 English PNGs checked by SHA-256. Includes isolated dialogue pages and full in-scene tests.

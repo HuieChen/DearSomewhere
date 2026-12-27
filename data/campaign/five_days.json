@@ -95,7 +95,7 @@
             "平时镇上的事都是我在办。给我看看。",
             "这个得他本人签。\n你等一下，我去叫真正的上司。",
             "真正的上司？",
-            "我只是替他办事。镇长叫南星。",
+            "我叫 cici，替镇长办事的。镇长叫南星。",
             "南星……是人名？",
             "南星，过来！",
             "……镇长？",
@@ -107,7 +107,7 @@
             "我没带。",
             "那它八成不肯签。",
             "公务信也需要骨头？",
-            "来找它办事，得带根骨头才算有礼貌。餐车那儿有，你去拿一根吧。"
+            "它就等着你带骨头呢。去餐车找咸鱼，说是给南星的，买一根就行。"
           ],
           "turns": [
             {
@@ -148,8 +148,8 @@
             },
             {
               "speaker": "cici",
-              "zh": "我只是替他办事。镇长叫南星。",
-              "en": "I just work for him. His name’s Star South.",
+              "zh": "我叫 cici，替镇长办事的。镇长叫南星。",
+              "en": "I’m cici. I work for the mayor. His name’s Star South.",
               "source_id": "c02_0555"
             },
             {
@@ -220,8 +220,8 @@
             },
             {
               "speaker": "cici",
-              "zh": "来找它办事，得带根骨头才算有礼貌。餐车那儿有，你去拿一根吧。",
-              "en": "He likes his visitors to bring a bone. You can get one at the food truck.",
+              "zh": "它就等着你带骨头呢。去餐车找咸鱼，说是给南星的，买一根就行。",
+              "en": "He’s waiting for his bone. You can buy one from Xianyu at the food truck. Just say it’s for Star South.",
               "source_id": "c02_0574"
             }
           ],
@@ -328,8 +328,8 @@
             {
               "speaker": "周晓六",
               "round_line": true,
-              "zh": "哇 ——！这个标题……Congratulations！不会是我投的那家回复了吧！",
-              "en": "Whoa! That heading… Congratulations! Is this from the place I applied to?",
+              "zh": "找我吗？我叫周晓六。哇，Congratulations！不会是我投的那家回复了吧！",
+              "en": "For me? I’m Saturday. Oh! “Congratulations!” Is this from the place I applied to?",
               "speaker_en": "Saturday",
               "source_id": "offer:1/0"
             },
@@ -546,7 +546,7 @@
           "title": "Xanni",
           "speaker": "Xanni",
           "lines": [
-            "今天邮局不忙？还是说，你是专门来找我的。",
+            "找 Xanni？我就是。今天邮局不忙，来听唱片呀？",
             "我想问问我外婆的事。她以前常来这里吗？",
             "常来。她一进门就知道要听哪张。",
             "她就站在那扇窗边，一张从头听到尾。我刚想给她换一张，她就说：“等会儿，这首还没听完呢。”",
@@ -574,8 +574,8 @@
           "turns": [
             {
               "speaker": "Xanni",
-              "zh": "今天邮局不忙？还是说，你是专门来找我的。",
-              "en": "Quiet at the post office today? Or did you come to see me?"
+              "zh": "找 Xanni？我就是。今天邮局不忙，来听唱片呀？",
+              "en": "Looking for Xanni? That’s me. Quiet at the post office today? Fancy a record?"
             },
             {
               "speaker": "Anne",
@@ -1307,10 +1307,10 @@
           "title": "Theo",
           "speaker": "Theo",
           "lines": [
-            "你们邮局是不是有一个专门收“已经晚了但还不能扔”的地方？",
-            "有积压件。你要找什么？",
+            "你好，我叫 Theo。我来问问，上周寄给我的贺卡还在吗？",
+            "我帮你找找。什么样的贺卡？",
             "一张生日贺卡。我的生日已经过去三天了。",
-            "三天啊。生日倒是没忘，就是贺卡来晚了。",
+            "我姑妈年年都寄。就今年这张，等到现在还没等着。",
             "寄出地点和时间大概记得吗？",
             "我姑妈上周从北岸寄的。",
             "信封是浅黄色的，边角有点压皱。",
@@ -1321,13 +1321,13 @@
           "turns": [
             {
               "speaker": "Theo",
-              "zh": "你们邮局是不是有一个专门收“已经晚了但还不能扔”的地方？",
-              "en": "Do you have a special shelf for things that are too late to deliver but too early to throw away?"
+              "zh": "你好，我叫 Theo。我来问问，上周寄给我的贺卡还在吗？",
+              "en": "Hi, I’m Theo. I’m looking for a card someone sent me last week."
             },
             {
               "speaker": "Anne",
-              "zh": "有积压件。你要找什么？",
-              "en": "We’ve got a backlog. What are you looking for?"
+              "zh": "我帮你找找。什么样的贺卡？",
+              "en": "I can check. What kind of card?"
             },
             {
               "speaker": "Theo",
@@ -1336,8 +1336,8 @@
             },
             {
               "speaker": "Theo",
-              "zh": "三天啊。生日倒是没忘，就是贺卡来晚了。",
-              "en": "Three days. Well, at least someone remembered. Pity the card’s late."
+              "zh": "我姑妈年年都寄。就今年这张，等到现在还没等着。",
+              "en": "My aunt sends me one every year. This is the first time it’s been this late."
             },
             {
               "speaker": "Anne",
@@ -1632,18 +1632,18 @@
           "title": "咸鱼",
           "speaker": "咸鱼",
           "lines": [
-            "刚才挤了点柠檬，味道就对了。"
+            "刚才挤了点柠檬，味道就对了。你外婆做三明治，也总要多挤两滴。"
           ],
           "turns": [
                 {
                   "speaker": "咸鱼",
-                  "zh": "刚才挤了点柠檬，味道就对了。",
-                  "en": "Then I squeezed in a little lemon. That was it."
+                  "zh": "刚才挤了点柠檬，味道就对了。你外婆做三明治，也总要多挤两滴。",
+                  "en": "A little lemon did the trick. Your grandma always gave the lemon an extra squeeze when she made sandwiches."
                 },
                 {
                   "speaker": "咸鱼",
-                  "zh": "这张照片给你。你外婆做三明治，总要再挤一点柠檬。",
-                  "en": "Here, this photo’s for you. Your grandma always squeezed a little extra lemon on the sandwiches she made."
+                  "zh": "我这儿有张她的照片。来，给你。",
+                  "en": "I’ve got a photo of her here. It’s yours."
                 }
               ],
           "title_en": "Xianyu",
@@ -1713,7 +1713,7 @@
           "title": "夏透明",
           "speaker": "夏透明",
           "lines": [
-            "退回去吧。这副牌是客人寄放在我这儿的。现在少了一张，我得跟人家说一声。",
+            "退回去吧。写我的名字就行，夏透明。牌是客人寄放在我这儿的，少了一张，我得跟人家说一声。",
             "要我帮您写一张说明吗？",
             "写吧。就写“牌少一张，原因不明，与本店无关”。……算了，最后一句删掉，太像推卸责任。",
             "你说，一张牌丢了，是不是也说明点什么？",
@@ -1723,8 +1723,8 @@
           "turns": [
             {
               "speaker": "夏透明",
-              "zh": "退回去吧。这副牌是客人寄放在我这儿的。现在少了一张，我得跟人家说一声。",
-              "en": "Send it back, please. I was looking after this deck for a customer. I’ll have to tell them we’re a card short.",
+              "zh": "退回去吧。写我的名字就行，夏透明。牌是客人寄放在我这儿的，少了一张，我得跟人家说一声。",
+              "en": "Send it back, please. Put my name on it, Xia Touming. I was looking after the deck for a customer. I’ll have to tell them a card’s missing.",
               "source_id": "c12_0344"
             },
             {
@@ -2283,7 +2283,7 @@
           "title": "尘缘",
           "speaker": "尘缘",
           "lines": [
-            "你手里那封信，是给我的？我看看。",
+            "我叫尘缘。你手里那封信，是给我的？我看看。",
             "啊，是她。她还记得我爱坐哪儿呢。",
             "里面都写了什么？",
             "要不猜一猜？",
@@ -2298,8 +2298,8 @@
           "turns": [
             {
               "speaker": "尘缘",
-              "zh": "你手里那封信，是给我的？我看看。",
-              "en": "Is that letter for me? Let me see.",
+              "zh": "我叫尘缘。你手里那封信，是给我的？我看看。",
+              "en": "I’m Chenyuan. Is that letter for me? Let me see.",
               "source_id": "c17_0509"
             },
             {
@@ -2432,8 +2432,8 @@
             },
             {
               "speaker": "Maya",
-              "zh": "这张照片你带着吧。那天我们在书架前待了很久。",
-              "en": "You can keep this photo. We spent ages by those shelves that day."
+              "zh": "这张照片你收着吧。那天我跟你外婆就站在这排书架前，聊了好久。",
+              "en": "Keep this photo. Your grandma and I stood by these shelves talking for ages that day."
             }
           ],
           "title_en": "Maya",
@@ -2479,7 +2479,7 @@
             "哟，稀客呀～今天怎么想着来这看云？",
             "其实我是来找一个人啦……你是不是每天都来？",
             "这封信上说，那个人总带着望远镜。",
-            "拿望远镜的？是我。谢谢。"
+            "拿望远镜的？是我，我叫宇星晴。谢谢你跑这么远。"
           ],
           "turns": [
             {
@@ -2501,8 +2501,8 @@
             },
             {
               "speaker": "宇星晴",
-              "zh": "拿望远镜的？是我。谢谢。",
-              "en": "The one with the binoculars? That’s me. Thanks."
+              "zh": "拿望远镜的？是我，我叫宇星晴。谢谢你跑这么远。",
+              "en": "The one with the telescope? That’s me. I’m Yu Xingqing. Thanks for coming all this way."
             }
           ],
           "title_en": "Yu Xingqing",
@@ -2579,7 +2579,7 @@
           "title": "夏透明",
           "speaker": "夏透明",
           "lines": [
-            "站那儿看半天了。来抽张牌？有什么想问的？",
+            "又见面了。今天来抽牌？想问点什么？",
             "我在找一个人，你是每周三下午都在这儿吗？",
             "差不多。你要是来得晚，还能看见我在这儿一张张擦牌。得按顺序擦，要不下次它们该闹脾气了。",
             "薄荷茶不加糖？",
@@ -2590,8 +2590,8 @@
           "turns": [
             {
               "speaker": "夏透明",
-              "zh": "站那儿看半天了。来抽张牌？有什么想问的？",
-              "en": "You’ve been watching for a while. Fancy a card? Anything you’d like to ask?",
+              "zh": "又见面了。今天来抽牌？想问点什么？",
+              "en": "Back again! Here for a reading today? What’s on your mind?",
               "source_id": "c16_0476"
             },
             {
@@ -3164,21 +3164,21 @@
           "title": "cici",
           "speaker": "cici",
           "lines": [
-            "写给全镇的？等我把这一段念给他们听。",
-            "那张唱片啊！我可喜欢了。没想到这孩子比我还喜欢。",
+            "闹闹，冥冥！学校的孩子们给咱们写信了。我念给你们听啊。",
+            "彩铅这么快就用上啦？也不知道我送的那张唱片，他们放过没有。",
             "我送的那本是讲失眠的。小孩子也有睡不着的时候吧？\n……没有吗？",
-            "我带去唱片店给 Xanni 看一眼吧。"
+            "我去唱片店问问 Xanni，她知道寄的是哪张。"
           ],
           "turns": [
             {
               "speaker": "cici",
-              "zh": "写给全镇的？等我把这一段念给他们听。",
-              "en": "It’s for the whole town? Let me read this bit to everyone here."
+              "zh": "闹闹，冥冥！学校的孩子们给咱们写信了。我念给你们听啊。",
+              "en": "Naonao, Mingming! The kids at the school wrote to us. Listen to this."
             },
             {
               "speaker": "闹闹",
-              "zh": "那张唱片啊！我可喜欢了。没想到这孩子比我还喜欢。",
-              "en": "That record! It was one of my favourites. Sounds like this kid likes it even more than I did.",
+              "zh": "彩铅这么快就用上啦？也不知道我送的那张唱片，他们放过没有。",
+              "en": "They’re using the pencils already? I wonder if they’ve played the record I sent.",
               "source_id": "c23_0817"
             },
             {
@@ -3190,8 +3190,8 @@
             {
               "speaker": "Anne",
               "relay": true,
-              "zh": "我带去唱片店给 Xanni 看一眼吧。",
-              "en": "I’ll take it by the record shop and show Xanni."
+              "zh": "我去唱片店问问 Xanni，她知道寄的是哪张。",
+              "en": "I’ll ask Xanni at the record shop. She’ll know which one you sent."
             },
             {
               "speaker": "cici",
@@ -3208,14 +3208,14 @@
           "title": "Xanni",
           "speaker": "Xanni",
           "lines": [
-            "读了好几遍？我听唱片也是，唱针一抬就往回放。你路过书店吗？让 Maya 也看看。"
+            "闹闹送的那张啊，我还帮忙换了个新封套。哎，信里说这本书翻了好几遍。快拿去给书店的 Maya 看看。"
           ],
           "turns": [
             {
               "speaker": "Xanni",
               "relay": true,
-              "zh": "读了好几遍？我听唱片也是，唱针一抬就往回放。你路过书店吗？让 Maya 也看看。",
-              "en": "Again? Like me with records. Needle back to the start. Show Maya at the bookshop?"
+              "zh": "闹闹送的那张啊，我还帮忙换了个新封套。哎，信里说这本书翻了好几遍。快拿去给书店的 Maya 看看。",
+              "en": "Naonao’s record? I put it in a fresh sleeve. Oh, they’ve read that book over and over! Show Maya at the bookshop."
             }
           ],
           "title_en": "Xanni"
@@ -3226,14 +3226,14 @@
           "title": "Maya",
           "speaker": "Maya",
           "lines": [
-            "像他同学……你说，是书里的哪一个？拿去餐车给咸鱼也看看吧。"
+            "也不知道哪个角色像他同学。你外婆给我们念故事的时候，老把人名换成我的。咸鱼也在，你去餐车问问。"
           ],
           "turns": [
             {
               "speaker": "Maya",
               "relay": true,
-              "zh": "像他同学……你说，是书里的哪一个？拿去餐车给咸鱼也看看吧。",
-              "en": "Which character reminds him of his classmate? Show Xianyu at the food truck, too."
+              "zh": "也不知道哪个角色像他同学。你外婆给我们念故事的时候，老把人名换成我的。咸鱼也在，你去餐车问问。",
+              "en": "I wonder which character reminds him of his classmate. When your grandma read to us, she’d put my name in the story. Ask Xianyu at the food truck."
             }
           ],
           "title_en": "Maya"
@@ -3244,7 +3244,7 @@
           "title": "咸鱼",
           "speaker": "咸鱼",
           "lines": [
-            "给。Arthur 还在树底下呢，你叫他也读读。"
+            "有一回你外婆刚念到「Maya 又迟到了」，Maya 就抱着一摞书进来了。给，拿去树下让 Arthur 也读读。"
           ],
           "turns": [
             {
@@ -3264,8 +3264,8 @@
             {
               "speaker": "咸鱼",
               "relay": true,
-              "zh": "给。Arthur 还在树底下呢，你叫他也读读。",
-              "en": "Here you go. Arthur’s still under the tree. Take it over to him, will you?"
+              "zh": "有一回你外婆刚念到「Maya 又迟到了」，Maya 就抱着一摞书进来了。给，拿去树下让 Arthur 也读读。",
+              "en": "One time your grandma had just read “Maya was late again” when in walked Maya with an armful of books. Here, let Arthur read the letter too. He’s under the tree."
             }
           ],
           "title_en": "Xianyu"
@@ -3276,14 +3276,14 @@
           "title": "Arthur",
           "speaker": "Arthur",
           "lines": [
-            "一套五子棋！等他们在学校练熟了，我还想跟他们下两盘呢。",
+            "他们问这儿有什么好玩的？我寄了副五子棋。等他们学会了，来这儿跟我下两盘。",
             "给，贴邮局的公开栏吧。我明早路过还想再看一眼。"
           ],
           "turns": [
             {
               "speaker": "Arthur",
-              "zh": "一套五子棋！等他们在学校练熟了，我还想跟他们下两盘呢。",
-              "en": "A gomoku set! Once they’ve had some practice at school, I’d love a game with them.",
+              "zh": "他们问这儿有什么好玩的？我寄了副五子棋。等他们学会了，来这儿跟我下两盘。",
+              "en": "They want to know what we do for fun? I sent them a gomoku set. When they’ve learnt to play, they can come and give me a game.",
               "source_id": "c23_0820"
             },
             {
@@ -4152,7 +4152,7 @@
             "晓六，你看这样可以吗？",
             "哎，这样好多了！一看就知道我画过什么，最拿手的是哪样，想找什么活儿。原来那几句套话，连我自己都读不下去。",
             "等你好消息呀！",
-            "等我拿到offer了请你吃饭！回见！"
+            "麻烦你带回邮局寄啦。这回要是真拿到 offer，我请你吃饭！"
           ],
           "turns": [
             {
@@ -4173,8 +4173,8 @@
             },
             {
               "speaker": "周晓六",
-              "zh": "等我拿到offer了请你吃饭！回见！",
-              "en": "Dinner’s on me when I get the offer! See you!",
+              "zh": "麻烦你带回邮局寄啦。这回要是真拿到 offer，我请你吃饭！",
+              "en": "Could you post it for me? If I get a real offer this time, lunch is on me!",
               "speaker_en": "Saturday"
             }
           ],
@@ -4346,8 +4346,8 @@
           "title": "Rae",
           "speaker": "Rae",
           "lines": [
-            "那晚的录音，我带来了。",
-            "这份就是给你的。"
+            "那晚的录音，我带来了。你外婆弹的那段，我听了好多遍。",
+            "你收着吧。我那份留在家里了。"
           ],
           "requires": [
             "recording_promised"
@@ -4355,13 +4355,13 @@
           "turns": [
             {
               "speaker": "Rae",
-              "zh": "那晚的录音，我带来了。",
-              "en": "I brought the recording from that night."
+              "zh": "那晚的录音，我带来了。你外婆弹的那段，我听了好多遍。",
+              "en": "I brought the recording from that night. I’ve played your grandma’s part over and over."
             },
             {
               "speaker": "Rae",
-              "zh": "这份就是给你的。",
-              "en": "That copy’s yours."
+              "zh": "你收着吧。我那份留在家里了。",
+              "en": "Keep this one. My copy’s at home."
             }
           ],
           "title_en": "Rae"
