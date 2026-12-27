@@ -29,6 +29,7 @@ func run()->void:
 		if not check(is_instance_valid(desk) and desk.name=="ShopListeningDesk","open player day %d"%day):
 			finish()
 			return
+		check_cards(desk,"enter day %d"%day)
 		if day==3:
 			await shot("desk")
 			check(desk.guide.get_line_count()==1,"intro fits above time")
@@ -42,6 +43,23 @@ func run()->void:
 		await wait_for(.3)
 		check(not is_instance_valid(host.modal) and not is_instance_valid(desk),"closed day %d"%day)
 	finish()
+
+func check_cards(desk,where:String)->void:
+	var active:=0
+	var aligned:=true
+	var plain_removed:=true
+	var visible:=true
+	for i in desk.tabs.size():
+		var tab:Button=desk.tabs[i]
+		var chosen:=bool(tab.get_meta("chosen",false))
+		if chosen:active+=1
+		aligned=aligned and chosen==(desk.GENRES.keys()[i]==desk.genre)
+		plain_removed=plain_removed and tab.get_theme_stylebox("normal") is StyleBoxEmpty and tab.get_theme_color("font_color").a==0
+		visible=visible and tab.is_visible_in_tree() and tab.size==Vector2(164,54) and not tab.draw.get_connections().is_empty()
+		for prev in i:
+			visible=visible and not tab.get_rect().intersects(desk.tabs[prev].get_rect())
+	check(desk.has_node("ShelfLip") and visible and plain_removed,where+" printed cards replace plain buttons without overlapping")
+	check(active==1 and aligned,where+" only the selected genre lifts its record")
 
 func exercise_deck(desk)->void:
 	check(desk.catalogue.size()==500 and desk.tabs.size()==16,"full catalogue")
@@ -152,6 +170,7 @@ func exercise_deck(desk)->void:
 	check(desk.page==4,"last page")
 	for i in range(1,8):
 		await click_at(desk.tabs[i].get_global_rect().get_center())
+		check_cards(desk,"genre %d"%i)
 		check(desk.genre==desk.GENRES.keys()[i],"category %d"%i)
 	await shot("experiments")
 	check(desk.genre=="sonic" and desk.group.size()==6,"experimental selection")
@@ -164,11 +183,13 @@ func exercise_deck(desk)->void:
 	await click_at(Vector2(741,850))
 	await click_at(desk.tabs[0].get_global_rect().get_center())
 	await key(KEY_ESCAPE)
+	check_cards(desk,"Escape restores playing section")
 	check(desk.table.visible and desk.genre=="sonic" and desk.player.playing,"return without replacing")
 	check(absf(desk.player.get_playback_position()-meter._last_sample)<.3,"listening light follows current side after browsing")
 	await click_at(Vector2(741,850))
 	for i in range(8,16):
 		await click_at(desk.tabs[i].get_global_rect().get_center())
+		check_cards(desk,"genre %d"%i)
 		check(desk.genre==desk.GENRES.keys()[i] and desk.page==0,"new category %d"%i)
 		await key(KEY_LEFT)
 		check(desk.page==(desk.group.size()-1)/desk.PAGE_SIZE,"last spread %d"%i)

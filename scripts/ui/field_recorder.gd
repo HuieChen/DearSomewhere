@@ -3,6 +3,7 @@ signal closed
 signal cue(kind:String)
 signal recording_saved(path:String)
 const UI=preload("res://scripts/ui/paper_ui.gd")
+const RecorderPaper=preload("res://scripts/ui/recorder_paper.gd")
 const ToolUI=preload("res://scripts/ui/field_tool_ui.gd")
 const Metadata=preload("res://scripts/ui/media_metadata.gd")
 const FONT=preload("res://assets/fonts/DearRounded.tres")
@@ -10,8 +11,8 @@ const BUS:="SolmereAmbience"
 const Details=preload("res://scripts/ui/recorder_details.gd")
 var details:=Details.new()
 const MAX_SECONDS:=120.0
-const RECORD_TRIGGER:=Rect2(1060,128,88,88)
-const RECORD_HINT:=Rect2(1059,227,90,26)
+const RECORD_TRIGGER:=Rect2(966,44,88,88)
+const RECORD_HINT:=Rect2(965,122,90,26)
 const MOVEMENT_KEYS:=[KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_W,KEY_A,KEY_S,KEY_D]
 var locale:="zh"
 var location_caption:=""
@@ -53,6 +54,7 @@ var levels:=Vector2.ZERO
 var aim_point:=Vector2(800,420)
 var _closing:=false
 var _page:Control
+var dock:=RecorderPaper.new()
 var _ink:Control
 var library_button:Button
 var _replay_preparing:=false
@@ -73,18 +75,11 @@ func _ready()->void:
 	ToolUI.heading(_page,t("录音回听","Playback") if library_only else t("录音机","Recorder")).name="RecorderHeading"
 	location_label=ToolUI.label(_page,location_caption,ToolUI.LOCATION,22)
 	location_label.name="RecordingLocation"
-	UI.paper_leaf(_page,ToolUI.STATUS).name="RecorderDock"
+	dock.setup(self)
 	clock_label=label("00:00",Rect2(770,69,72,30),20)
 	mode_label=label(t("监听","MONITOR"),Rect2(665,69,99,30),18)
 	status=ToolUI.label(_page,"",Rect2(1030,794,450,38),18);status.clip_text=true;status.tooltip_text=""
 	record_button=button("",RECORD_TRIGGER,toggle_recording);record_button.name="RecordToggle";record_button.tooltip_text=t("R · 开始 / 停止录音","R · Start / stop recording");record_button.accessibility_name=t("录音 / 停止","Record / stop")
-	for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
-		var circle:=StyleBoxFlat.new();circle.bg_color=Color("b86050") if state=="normal" else (Color("a34c40") if state in ["pressed","hover_pressed"] else Color("c77260"));circle.set_corner_radius_all(44)
-		record_button.add_theme_stylebox_override(state,circle)
-	var record_focus:=StyleBoxFlat.new()
-	record_focus.bg_color=Color("8e453a")
-	record_focus.set_corner_radius_all(44)
-	record_button.add_theme_stylebox_override("focus",record_focus)
 	record_button.draw.connect(func():
 		if recording:
 			var stop:=StyleBoxFlat.new();stop.bg_color=UI.ACTION_PAPER;stop.set_corner_radius_all(4);record_button.draw_style_box(stop,Rect2(31,31,26,26))
@@ -94,7 +89,7 @@ func _ready()->void:
 		else:record_button.draw_circle(Vector2(44,44),16,UI.ACTION_PAPER))
 	record_hint=ToolUI.label(_page,"R",RECORD_HINT,18,HORIZONTAL_ALIGNMENT_CENTER)
 	play_button=button(t("P  回听","P  Play"),ToolUI.FIRST_ACTION,toggle_playback);play_button.name="PlaybackToggle"
-	library_button=button(t("录音","Recordings"),ToolUI.SECOND_ACTION,_toggle_library);library_button.name="RecordingLibrary"
+	library_button=button(t("录音簿","Recordings"),ToolUI.SECOND_ACTION,_toggle_library);library_button.name="RecordingLibrary"
 	var close:=button("×",ToolUI.CLOSE,request_close);close.name="CloseRecorder";close.add_theme_font_size_override("font_size",30);close.tooltip_text=t("关闭录音机","Close recorder")
 	visual_hint=CheckButton.new();visual_hint.text=t("方向提示 · H","Direction hints · H");visual_hint.add_theme_font_override("font",FONT);visual_hint.add_theme_font_size_override("font_size",18);visual_hint.add_theme_color_override("font_color",UI.ACTION_INK)
 	for state:String in ["font_hover_color","font_focus_color","font_pressed_color","font_hover_pressed_color"]:
@@ -104,16 +99,11 @@ func _ready()->void:
 	var list_panel:=UI.paper_leaf(_page,Rect2(64,188,510,550))
 	list_panel.name="RecordingPaper";list_panel.hide()
 	UI.place(visual_hint,list_panel,Rect2(34,488,442,32))
-	library=ItemList.new();library.add_theme_font_override("font",FONT);library.add_theme_font_size_override("font_size",21);UI.place(library,list_panel,Rect2(34,31,442,388));library.item_selected.connect(_select)
+	library=ItemList.new();library.add_theme_font_override("font",FONT);library.add_theme_font_size_override("font_size",21);UI.place(library,list_panel,Rect2(34,66,442,344));library.item_selected.connect(_select)
 	library.focus_entered.connect(_release_movement)
 	empty_library=UI.label(list_panel,t("还没有录音","No recordings yet"),Rect2(36,170,438,60),22,Color("776f61"));empty_library.name="EmptyRecordingLibrary";empty_library.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;empty_library.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	title_edit=LineEdit.new();title_edit.placeholder_text=t("名称","Name");title_edit.max_length=60;title_edit.add_theme_font_override("font",FONT);title_edit.add_theme_font_size_override("font_size",21);UI.place(title_edit,list_panel,Rect2(34,428,442,46));title_edit.text_submitted.connect(func(_v:String):_save_name());title_edit.focus_exited.connect(_save_name)
 	title_edit.focus_entered.connect(_release_movement)
-	library.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
-	library.add_theme_stylebox_override("focus",UI.ink_focus())
-	library.add_theme_color_override("font_color",UI.ACTION_INK);library.add_theme_color_override("font_selected_color",UI.ACTION_INK)
-	var selected_style:=UI.style(Color("e9d6b5"),Color.TRANSPARENT,4)
-	library.add_theme_stylebox_override("selected",selected_style);library.add_theme_stylebox_override("selected_focus",selected_style)
 	var title_paper:=UI.ink_focus(Color("b49a7022"))
 	title_paper.content_margin_left=8
 	title_paper.content_margin_right=8
@@ -131,6 +121,7 @@ func _ready()->void:
 	add_child(details)
 	sound.recorder_focus=true
 	if is_instance_valid(road):road.field_sound.set_focus(true,_world_aim())
+	RecorderPaper.controls(self)
 	_refresh_library();get_window().focus_exited.connect(_focus_lost)
 	if library_only:
 		location_label.hide()
@@ -244,13 +235,7 @@ func _process(delta:float)->void:
 	status.tooltip_text=status.text
 	_ink.queue_redraw()
 func _draw_feedback()->void:
-	_ink.draw_circle(Vector2(653,84),3,Color("b25949") if recording else Color("91a78c"))
-	for channel in 2:
-		var normalized:=clampf((linear_to_db(maxf(levels[channel],.00001))+60.0)/60.0,0.0,1.0)
-		for i in 22:
-			var color:=Color("739781") if float(i)/22.0<normalized else Color("d8d8c5")
-			_ink.draw_rect(Rect2(850+i*4,76+channel*11,2,5),color)
-
+	dock.feedback(_ink,self)
 	if visual_hint.button_pressed:
 		_ink.draw_arc(aim_point,16,0,TAU,24,Color("fff3d5"),2,true)
 		if is_instance_valid(road):
@@ -293,11 +278,12 @@ func _set_library_visible(visible:bool)->bool:
 	_release_movement()
 	library.get_parent().visible=visible
 	if visible:preload("res://scripts/ui/paper_presentation.gd").fade_in(library.get_parent())
-	library_button.text=t("收起列表","Hide list") if visible else t("录音","Recordings")
+	library_button.text=t("收起列表","Hide list") if visible else t("录音簿","Recordings")
 	if is_instance_valid(road) and is_instance_valid(road.courier):
 		road.courier.manual_enabled=not visible
 	if visible:library.grab_focus()
-	else:library_button.grab_focus()
+	elif library_button.is_visible_in_tree():library_button.grab_focus()
+	elif record_button.is_visible_in_tree():record_button.grab_focus()
 	return true
 func toggle_recording()->void:
 	if library_only:return
@@ -367,6 +353,7 @@ func _refresh_library()->void:
 	play_button.visible=not paths.is_empty()
 	empty_library.visible=paths.is_empty()
 	title_edit.editable=not recording and not paths.is_empty()
+	RecorderPaper.fit_list(self)
 func _select(index:int)->void:
 	if recording or not _save_name():
 		if selected_path in paths:library.select(paths.find(selected_path))
@@ -404,6 +391,7 @@ func _begin_replay(gain:float)->void:
 	_replay_preparing=false;status.text=""
 	# Playback bypasses the recorded environment bus: never records itself.
 	_reset_meter()
+	dock.prepare(_replay_cache.envelope,gain)
 	_replay_latency=AudioServer.get_output_latency()
 	sound.recorder_playback=true;playback.volume_db=gain;playback.play();play_button.text=t("P  停止","P  Stop")
 func stop_playback()->void:

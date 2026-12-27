@@ -88,6 +88,16 @@ func run():
     check(not recorder.recording and recorder._pending_metadata_path.is_empty(),"details retry does not silently start recording")
     check(recorder.paths.size()==before,"details retry never creates another WAV")
     if recorder.recording:recorder.stop_recording()
+    var paper:Control=recorder.library.get_parent()
+    check(paper.size.y<330 and paper.get_rect().end.y<520,"two takes use the short leaf")
+    for i in 12:
+        clip(.25).save_to_wav(good.path_join("Recording_more%d.wav"%i))
+    recorder._refresh_library()
+    check(recorder.open_library(saved),"reopen a saved take in the longer notebook")
+    await create_timer(.3).timeout
+    check(paper.size.y<=550 and recorder.library.get_v_scroll_bar().visible,"long lists scroll on the page")
+    check(recorder.library.get_rect().end.y<recorder.title_edit.position.y and recorder.title_edit.get_rect().end.y<=paper.size.y,"renaming never covers the last row")
+    check(recorder.selected_path==saved and recorder.library.is_selected(recorder.paths.find(saved)),"selection survives the longer list")
     recorder.queue_free();sound.queue_free();await process_frame;await process_frame
     while AudioServer.bus_count>original_buses:AudioServer.remove_bus(AudioServer.bus_count-1)
     var report:={"checks":checks,"failures":failures}

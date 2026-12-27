@@ -108,7 +108,8 @@ func run():
 		print("RECORDER_RECT ",control.name," ",at," ",control.size)
 		if control==recorder.record_button:
 			var dock:Rect2=recorder._page.get_node("RecorderDock").get_rect()
-			check(at.x>dock.end.x and at.y>dock.end.y and at.y+control.size.y<260,"Record button sits below-right of meter, above walking scene")
+			check(dock.encloses(Rect2(at,control.size)) and dock.end.y<=clear.position.y,"Record button sits on the stamped note above the walking scene")
+			check(at.x>recorder.clock_label.get_rect().end.x and at.x>recorder.dock.TRACE.end.x,"Record target leaves timer and waveform unobstructed")
 			continue
 		check(not control.is_visible_in_tree() or not clear.intersects(Rect2(at,control.size)),"Recorder controls leave central scene clear: "+str(control.name))
 	await create_timer(.15).timeout;await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png(out+"recorder_zh.png")

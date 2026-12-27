@@ -6,9 +6,10 @@ var failures:Array[String]=[]
 var out:=""
 class CloseProbe extends Host:
 	var completed_close_requests:=0
-	func _close_window_after_save()->void:
-		if busy:_window_close_deferred=true;return
+	# Exercise the host's real close dispatch, stopping only at the save boundary.
+	func _prepare_quit()->bool:
 		completed_close_requests+=1
+		return false
 func _initialize()->void:
 	for arg:String in OS.get_cmdline_user_args():
 		if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
@@ -50,7 +51,7 @@ func run()->void:
 		if not is_instance_valid(game.modal) or game.modal!=recorder:
 			game._recorder();recorder=game.modal
 		check(not recorder.library.get_parent().visible,locale+" Escape closes nested library first")
-		check(root.gui_get_focus_owner()==recorder.library_button,locale+" nested back restores library opener")
+		check(not recorder.library_button.visible and root.gui_get_focus_owner()==recorder.record_button,locale+" empty list restores visible record button")
 		# Metadata retry keeps the already saved WAV and its exact sidecar data.
 		var clip:String=recorder.directory.path_join("Recording_integrity_"+locale+".wav")
 		DirAccess.make_dir_recursive_absolute(recorder.directory)
@@ -73,11 +74,13 @@ func run()->void:
 		check(recorder._save_name(),locale+" recording name saves with recovered sidecar")
 		check(recorder._metadata(clip).get("locations",[])==clip_data.locations and recorder._metadata(clip).get("name","")=="Recovered "+locale,locale+" rename keeps route and duration metadata")
 		for pixels:Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
-			root.size=pixels;recorder.open_library();await process_frame;await RenderingServer.frame_post_draw
+			root.size=pixels;recorder.open_library();await create_timer(.24).timeout;await RenderingServer.frame_post_draw
+			check(recorder.library.get_parent().is_visible_in_tree() and recorder.library.get_parent().modulate.a>.99,locale+" library fully visible "+str(pixels.x))
 			check(Rect2(Vector2.ZERO,Vector2(1600,900)).encloses(recorder.title_edit.get_global_rect()),locale+" library naming fits design canvas "+str(pixels.x))
 			root.get_texture().get_image().save_png(out.path_join(locale+"_library_"+str(pixels.x)+".png"))
 		check(recorder.get_node_or_null("RecorderDock")==null and recorder._page.has_node("RecorderDock") and recorder.library_button.text==recorder.t("收起列表","Hide list"),locale+" retains latest compact recorder dock and nested list state")
 		recorder._toggle_library()
+		check(recorder.library_button.visible and root.gui_get_focus_owner()==recorder.library_button,locale+" saved list restores library opener")
 		recorder.request_close();await process_frame
 		game._bag();game._bag_recordings();await create_timer(.2).timeout
 		recorder=game.modal
@@ -124,11 +127,16 @@ func run()->void:
 	# Observe deferred quit dispatch without closing the test process itself.
 	var probe:=CloseProbe.new();probe.allow_display_changes=false;root.add_child(probe);probe.size=Vector2(1600,900)
 	probe._start();await create_timer(.1).timeout
+	check(probe.view=="private_letter" and not probe.busy,"new journey begins at the interactive letter")
 	probe._close_window_after_save()
-	check(probe._window_close_deferred,"close during new-journey loading is queued")
+	check(not probe._window_close_deferred and probe.completed_close_requests==1,"private letter close reaches save immediately")
+	probe.completed_close_requests=0
+	probe._play_arrival()
+	probe._close_window_after_save()
+	check(probe.busy and probe._window_close_deferred and probe.completed_close_requests==0,"close during new-journey loading is queued")
 	while probe.busy:await process_frame
 	await process_frame;await process_frame
-	check(probe.completed_close_requests==1,"new-journey completion dispatches queued close exactly once")
+	check(not probe._window_close_deferred and probe.completed_close_requests==1,"new-journey completion dispatches queued close exactly once")
 	probe.sound.shutdown();probe.queue_free();await process_frame;await create_timer(.25).timeout
 	FileAccess.open(out.path_join("receipt.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"\t"))
 	print("EXPLORATION_STATE_INTEGRITY ",checks," / ",failures.size())

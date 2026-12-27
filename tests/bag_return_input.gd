@@ -112,6 +112,8 @@ func _upstairs(locale:String,day:int)->void:
 	check(_is("FieldRecorder"),label+" can open an existing tape upstairs")
 	if _is("FieldRecorder"):
 		_verify_tape(label,older)
+		var note=game.modal._page.get_node("RecorderDock")
+		check(note.get_script()==preload("res://scripts/ui/recorder_paper.gd") and note.playback_only and note.visible and not note.has_node("PaintedStock"),label+" loft uses short stamped note")
 		check(not game.modal.record_button.is_visible_in_tree(),label+" playback only")
 		check(not game.modal.location_label.is_visible_in_tree(),label+" no location text across the prints")
 		check(not game.stage.find_child("LoftDownstairs",true,false).is_visible_in_tree(),label+" no inactive stairs behind playback")

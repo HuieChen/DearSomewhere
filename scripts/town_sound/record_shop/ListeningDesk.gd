@@ -4,6 +4,7 @@ const UI=preload("res://scripts/ui/paper_ui.gd")
 const Art=preload("res://scripts/town_sound/record_shop/PackagingArtwork.gd")
 const Album=preload("res://scripts/town_sound/record_shop/AlbumCover.gd")
 const Deck=preload("res://scripts/town_sound/record_shop/ShopDeck.gd")
+const IndexCards=preload("res://scripts/town_sound/record_shop/SleeveIndex.gd")
 const ROOT:="res://assets/record_library/"
 const GENRES:={
 	"jazz":["爵士","Jazz","cc7671"],"blues":["蓝调","Blues","65889b"],
@@ -73,10 +74,10 @@ func _ready()->void:
 	add_child(player)
 	player.finished.connect(_finished)
 	sound.focus_story_recording(player)
+	IndexCards.rail(self)
 	for key:String in GENRES:
-		var tab:=UI.paper_action(self,GENRES[key][int(locale=="en")],Rect2(65+tabs.size()%8*176,49+tabs.size()/8*74,164,54),_section.bind(key))
-		tab.name="Genre_"+key
-		tabs.append(tab)
+		var item:Array=GENRES[key]
+		tabs.append(IndexCards.card(self,tabs.size(),key,item[int(locale=="en")],Color(item[2]),_section.bind(key)))
 	UI.place(table,self,Rect2(0,0,1600,900))
 	table.mouse_filter=MOUSE_FILTER_IGNORE
 	table.draw.connect(func():
@@ -139,9 +140,7 @@ func _section(key:String)->void:
 	for i in catalogue.size():
 		if catalogue[i].genre==key:group.append(i)
 	for i in tabs.size():
-		var active:bool=GENRES.keys()[i]==key
-		tabs[i].position.y=49+i/8*74+(9 if active else 0)
-		tabs[i].add_theme_color_override("font_color",Color("a74949") if active else UI.ACTION_INK)
+		IndexCards.choose(tabs[i],i,GENRES.keys()[i]==key,locale=="en")
 	if rack.visible:
 		page=0
 		_fill_rack()
