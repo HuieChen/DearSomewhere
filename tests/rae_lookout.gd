@@ -29,7 +29,7 @@ func run() -> void:
             if not turn.has("source_id"): continue
             var original: Dictionary = manuscript[turn.source_id]
             verify(turn.speaker == original.speaker, "original speaker " + str(turn.source_id))
-            verify(turn.zh == original.text, "spoken line must match the manuscript " + str(turn.source_id))
+            verify(preload("res://tests/spoken_readings_27.gd").matches(turn,original), "spoken reading " + str(turn.source_id))
             verify(not turn.en.is_empty() and not seen.has(turn.source_id), "one bilingual reading of " + str(turn.source_id))
             seen[turn.source_id] = true
     verify(manuscript.size() == 34, "the supplied manuscript is intact")

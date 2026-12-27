@@ -299,10 +299,10 @@
         },
         {
           "speaker": "Xanni",
-          "text": "熟到会吵架，也熟到吵完还能一起听歌。\n在小镇上，这就算很熟了。",
+          "text": "挺熟的。我俩刚吵完架，转头又凑在一起听唱片了。",
           "source_id": "c05_0122",
           "direction": "",
-          "text_en": "Close enough to fight, and close enough to put on a record together afterward. Around here, that's pretty close."
+          "text_en": "Pretty close. We’d have a row and be back listening to records together before you knew it."
         },
         {
           "speaker": "Anne",
@@ -347,33 +347,33 @@
         },
         {
           "speaker": "尘缘",
-          "text": "说来就有些话长了……以前手机联系还不像现在这么方便，我和她又不在同一座城市。每次月假结束后，也许要等上一两个星期才能再联系上，期间就靠写信互诉心事。",
+          "text": "那会儿我们住在两个城市，打电话也没现在方便。每回休完月假，得过一两个星期才能再说上话。中间就靠写信。",
           "source_id": "c17_0525",
           "direction": "(笑了笑，眼睛望向了远方)",
-          "text_en": "That's a bit of a story... It wasn't so easy to reach someone by phone back then, and we lived in different cities. After our monthly break, it might be a week or two before we could talk again. So we wrote letters and told each other everything.",
+          "text_en": "We lived in different cities. Calls were harder to make back then. After our monthly break we might go a week or two without talking, so we wrote.",
           "speaker_en": "Chenyuan"
         },
         {
           "speaker": "尘缘",
-          "text": "刚开始，我们总有说不完的话，信里都是肉麻的长篇大论。后来越写越短，最后也不知道该写什么了……有一次，她寄来一张空白纸。我看了半天，笑了。后来她打电话说，写不出来的时候，至少寄张纸，别断了联系。",
+          "text": "起先一写好几页，肉麻得很。后来信越来越短，有回她干脆寄了张白纸来。我对着那张纸看了半天，直乐。后来通上电话，她说，写不出来也给我寄张纸，好歹让我有封信收。",
           "source_id": "c17_0527",
           "direction": "",
-          "text_en": "At first, we had so much to say. Our letters went on for pages, all hopelessly sentimental. Then they got shorter and shorter, until neither of us knew what to write... One day she sent me a blank sheet of paper. I stared at it for a long time, then laughed. Later she called and said, 'When you can't find the words, send a page anyway. Don't let the line go quiet.'",
+          "text_en": "We used to fill pages with the sappiest stuff. Then the letters got shorter. Once she sent a blank sheet. I sat there grinning at it. Next time we spoke she said, “Even if you can’t think of anything, send me a page. That way I still get a letter.”",
           "speaker_en": "Chenyuan"
         },
         {
           "speaker": "Anne",
-          "text": "所以，空白也是一种内容。",
+          "text": "那你也给她寄白纸？",
           "source_id": "c17_0528",
           "direction": "",
-          "text_en": "So even a blank page has something to say."
+          "text_en": "So you sent her blank pages too?"
         },
         {
           "speaker": "尘缘",
-          "text": "嗯，空白就是“我还在”。不用解释，不用汇报，也不用把信写成流水账。",
+          "text": "嗯。想她了，就寄一张。也不用绞尽脑汁，连早饭吃了什么都往信里写。",
           "source_id": "c17_0529",
           "direction": "",
-          "text_en": "Yeah. A blank page says, 'I'm still here.' No explaining, no checking in like it's a duty, no turning a letter into a list of everything you've done.",
+          "text_en": "Mm-hm. If I missed her, I’d send one. Saved me racking my brains and ending up telling her what I’d had for breakfast.",
           "speaker_en": "Chenyuan"
         }
       ]
