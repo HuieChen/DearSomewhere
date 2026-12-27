@@ -847,7 +847,6 @@ func _activate_title_action(button:CoverPaperButton,action:Callable)->void:
 	_title_action_pending=true
 	if action==_start and not campaign.journey.has_save():
 		preload("res://scripts/ui/opening_cinematic.gd").prepare_paper()
-	sound.play("letter_slide")
 	await button.confirm_pickup()
 	if view=="title" and not is_instance_valid(modal):
 		action.call()
@@ -887,6 +886,7 @@ func _chapter_select()->void:
 			return
 	else:
 		journey.state={}
+	sound.play("paper")
 	var board:=preload("res://scripts/ui/chapter_envelopes.gd").new()
 	_close()
 	modal=board
@@ -925,6 +925,7 @@ func _chapter_select()->void:
 func _start() -> void:
 	if busy:return
 	if campaign.journey.has_save():
+		sound.play("paper")
 		_sheet(_tr("开始新旅程？","Start a new journey?"),_tr("会先备份这次的进度，再从第一天开始。","We’ll back up your save before you start again on Day 1."),[[_tr("开始新旅程","Start over"),func():await _fresh()]],true)
 		return
 	await _fresh()
@@ -941,6 +942,7 @@ func _fresh() -> void:
 	_tray_opened=false
 	_briefing_pending=true
 	_resolution_drafts.clear()
+	sound.play("paper")
 	_begin_private_letter()
 
 func _begin_private_letter()->void:
@@ -1250,7 +1252,9 @@ func _finish_briefing() -> void:
 
 func _resume() -> void:
 	if campaign.journey.has_save():
-		if campaign.resume():_restore_sky_print()
+		if campaign.resume():
+			sound.play("paper")
+			_restore_sky_print()
 		return
 	if not core.load_game():
 		set_meta("last_save_diagnostic",core.last_save_error)
@@ -2416,7 +2420,7 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 	UI.place(exit,stage,Rect2(door_rect.position*source_scale,door_rect.size*source_scale))
 	exit.activated.connect(func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
-		sound.play("door_close")
+		sound.play("postal_door")
 		_change_scene(_leave_post_office,false,"postal","",true))
 	var reference:=_surface_hotspot(stage,"CounterReferenceBook","",Rect2(Vector2(430,730)*source_scale,Vector2(420,240)*source_scale),func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
@@ -2558,7 +2562,7 @@ func _inspect_postcard(card:Dictionary,origin:Rect2,room:Control)->void:
 func _counter() -> void:
 	if campaign.active():campaign.open_desk();return
 	_new_stage("counter")
-	sound.play("door")
+	sound.play("postal_door")
 	sound.set_location("post_office",int(core.state.minute),true)
 	var desk:=PostalDesk.new()
 	_desk_surface=desk
@@ -2619,6 +2623,7 @@ func _workbench(id:String,from_rect:Rect2=Rect2()) -> void:
 	if from_rect.has_area() and bench.has_method("present_from"):bench.present_from(from_rect)
 	_hide_courier_for_closeup()
 	bench.cue.connect(sound.play)
+	if opened_from_bag:sound.play("paper")
 	bench.manipulation_sensitivity=preferences.values.sensitivity
 	bench.closed.connect(func():
 		_close();_save()
@@ -2659,7 +2664,7 @@ func _book() -> void:
 	book.closed.connect(func():
 		_close();_save()
 		if not core.state.ending.is_empty():_ending())
-	sound.play("paper")
+	sound.play("book_open")
 
 func _hide_courier_for_closeup(keep_people:bool=false) -> void:
 	var carried_icon:=stage.find_child("CarriedLetter",true,false) if is_instance_valid(stage) else null
@@ -2734,7 +2739,7 @@ func _dismiss_modal(user_feedback:bool=false)->void:
 	if not modal.get_meta("paper_overlay",false):
 		_close(user_feedback)
 		return
-	if user_feedback:sound.play("paper")
+	if user_feedback:sound.play("map_close" if modal.name=="MapInspection" else ("book_close" if modal.name=="GrandmaNotebook" else "paper"))
 	_modal_dismissing_id=modal.get_instance_id()
 	var expected_id:=_modal_dismissing_id
 	var on_dismiss:Callable=modal.get_meta("on_dismiss",Callable())
@@ -2775,7 +2780,7 @@ func _sheet(title:String, copy:String, actions:Array, tinted_primary:bool=false)
 	return paper
 
 func _wire_cover_paper(paper:Control)->void:
-	paper.cover_action_confirmed.connect(func():sound.play("letter_slide"))
+	paper.cover_action_confirmed.connect(func():sound.play("paper"))
 	for child in paper.get_children():
 		if child is CoverPaperButton:child.paper_hovered.connect(func():sound.play("title_hover"))
 
@@ -2801,7 +2806,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		var previous_id := ""
 		if _bag_selected_index >= 0 and _bag_selected_index < _bag_entries.size():
 			previous_id = str(_bag_entries[_bag_selected_index].get("id", ""))
-		UI.paper_action(paper,"◀  "+_tr("回到邮袋","Mailbag"),Rect2(48,92,206,46),func():_bag_photos_visible=false;_bag(previous_id,false,campaign.active())).name="BackToBag"
+		UI.paper_action(paper,"◀  "+_tr("回到邮袋","Mailbag"),Rect2(48,92,206,46),func():sound.play("paper");_bag_photos_visible=false;_bag(previous_id,false,campaign.active())).name="BackToBag"
 		if campaign.active() and not GrandmaPhotos.owned(campaign.journey.state).is_empty():
 			var album:=preload("res://scripts/ui/kept_photo_collection.gd")
 			var return_here:=func():
@@ -2827,9 +2832,12 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 			_photo_place_filter=FieldCamera.Metadata.location_key({"location":_photo_place_filter})
 		if _photo_place_filter not in places:_photo_place_filter=""
 		place_picker.select(places.find(_photo_place_filter))
-		place_picker.item_selected.connect(func(index:int):_close();_photo_place_filter=places[index];_bag_photo_scroll=0;_bag("",false);modal.find_child("PhotoPlaceFilter",true,false).grab_focus.call_deferred())
+		place_picker.item_selected.connect(func(index:int):
+			if _photo_place_filter==places[index]:return
+			sound.play("paper")
+			_close();_photo_place_filter=places[index];_bag_photo_scroll=0;_bag("",false);modal.find_child("PhotoPlaceFilter",true,false).grab_focus.call_deferred())
 		var favorite_label:=("★  " if _photo_favorites_only else "")+_tr("仅收藏","Favorites")
-		var favorite_filter:=UI.paper_action(paper,favorite_label,Rect2(width-232,92,164,46),func():_close();_photo_favorites_only=not _photo_favorites_only;_bag_photo_scroll=0;_bag("",false);modal.find_child("PhotoFavoriteFilter",true,false).grab_focus.call_deferred())
+		var favorite_filter:=UI.paper_action(paper,favorite_label,Rect2(width-232,92,164,46),func():sound.play("paper");_close();_photo_favorites_only=not _photo_favorites_only;_bag_photo_scroll=0;_bag("",false);modal.find_child("PhotoFavoriteFilter",true,false).grab_focus.call_deferred())
 		favorite_filter.name="PhotoFavoriteFilter";favorite_filter.toggle_mode=true;favorite_filter.button_pressed=_photo_favorites_only
 		var filtered:Array[String]=[]
 		for path:String in photos:
@@ -3221,7 +3229,7 @@ func _bag_inspect_item(entry:Dictionary)->void:
 func _bag_recordings(path:String="")->void:
 	_recorder(true)
 	if not is_instance_valid(modal) or modal.name!="FieldRecorder":return
-	modal.open_library(path)
+	if modal.open_library(path):sound.play("paper")
 	modal.closed.disconnect(_close)
 	modal.closed.connect(func():
 		var selected:String=modal.selected_path
@@ -3354,6 +3362,7 @@ func _choose_dialogue(id:String, choice:String) -> void:
 	if choice=="handoff":
 		_spoken_question(_tr("你接下来的路程顺路上山吗？这封本地件不需要代签，我们先约好到达时刻。","Are you heading uphill? This local letter doesn’t need a signature. Can we agree on a time?"),func():
 			var result:String=core.agree_handoff(int(core.state.minute)+30,true,true)
+			if result.is_empty():sound.play("commit")
 			_save()
 			_dialogue(id,_tr("我半小时后到观景台。无须代签的本地件，可以登记给我带去。信要实际交给我，约定才成为交付。","I’ll be at the lookout in half an hour. You can put me down for local mail that needs no signature. I’ll take responsibility once you hand it to me.") if result.is_empty() else result))
 		return
@@ -3743,7 +3752,8 @@ func _visit_map_destination(destination:String)->void:
 		if view=="world" and campaign.at(destination):
 			# Choosing the place is a visit, even when Anne is already there.
 			if is_instance_valid(modal) and modal.has_meta("on_dismiss"):modal.remove_meta("on_dismiss")
-			_dismiss_modal(true)
+			sound.play("paper")
+			_dismiss_modal(false)
 			return
 	sound.play("paper")
 	var location:=destination
@@ -3911,7 +3921,7 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 func _reveal_doorway(fade:Control,entering:bool)->void:
 	# The painted doorway leads straight to the counter. No page or tool cue.
 	fade.sound=null
-	sound.play("door" if entering else "door_close")
+	sound.play("postal_door" if entering and view=="post_office_room" else ("door" if entering else "door_close"))
 	await fade.uncover(false,0.0,.24 if entering else .18)
 
 func _make_scene_passage(show_loading:bool,guard_input:bool=true)->Control:

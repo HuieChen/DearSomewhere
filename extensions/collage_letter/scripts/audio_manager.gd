@@ -10,6 +10,7 @@ var durations: Dictionary = {}
 var recent_playbacks: Array[WeakRef] = []
 var cursor := 0
 var last_clip := ""
+var last_page := 0
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -56,9 +57,15 @@ func play(event: String, strength: float = 1.0) -> void:
 	var offset := 0.0
 	match event:
 		"SEA_WAVE":clip="ocean";duration=4.0
-		# The long recording starts with room tone. Pick the full page sweep
-		# here and two separate, lighter contacts for lift and press below.
-		"PAGE_TURN": clip="paper";offset=5.63;duration=.85;strength*=.52
+		"PAGE_TURN":
+			var take := rng.randi_range(1,3)
+			if take == last_page:take = take % 3 + 1
+			last_page = take
+			clip = "page_%d" % take
+			if not bank.has(clip):
+				bank[clip] = load("res://assets/audio/foley/user_sfx/SFX_DS_Book_Page_Turn_%02d.wav" % take)
+			duration = .25
+			strength *= .52
 		"GLUE_BRUSH":clip="strokes";offset=rng.randf_range(.42,.69);duration=.16
 		"TOOL_PICK":clip="click2";duration=0.18
 		"TYPE_KEY": clip="typewriter"+str([2,4][rng.randi_range(0,1)]);duration=0.32;offset=0.025

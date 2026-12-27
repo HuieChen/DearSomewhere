@@ -224,7 +224,7 @@ static func play_record(game,personal:bool)->void:
         UI.place(view.audio,view,Rect2(130,798,520,64))
         view.audio.configure(game.sound,game.preferences.values.language)
         if personal:
-            view.audio.player.stream=preload("res://assets/audio/user_guitar_loop.wav")
+            view.audio.player.stream=game.sound._score_stream(AudioFeedback.TOWN_GUITAR)
             view.audio.progress.max_value=view.audio.player.stream.get_length()
         view.audio.button.text=game._tr("落下唱针","Lower needle")
         view.audio.button.grab_focus()

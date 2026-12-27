@@ -497,7 +497,7 @@ func _flip(direction: int) -> void:
 
 func _turn_page() -> void:
 	if not is_inside_tree(): return
-	cue.emit("flip")
+	cue.emit("book_flip")
 	if _turn != null: _turn.kill()
 	_turn_progress = 0.0
 	_turn = create_tween()
@@ -737,5 +737,5 @@ func _close() -> void:
 	_remember_navigation()
 	_closed = true
 	hide()
-	cue.emit("paper")
+	cue.emit("book_close")
 	closed.emit()

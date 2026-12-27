@@ -288,7 +288,8 @@ func _build_review()->void:
 	_caption_editor.add_theme_color_override("font_color",Color("665240"));_caption_editor.add_theme_color_override("font_placeholder_color",Color(0.4,0.32,0.25,0.42));_caption_editor.add_theme_color_override("caret_color",Color("665240"));_caption_editor.add_theme_color_override("selection_color",Color(0.66,0.58,0.44,0.24))
 	_place(_caption_editor,_review_paper,Rect2(50,518,804,78))
 	_caption_editor.text_changed.connect(func():_caption_dirty=true;_caption_timer.start())
-	_caption_editor.focus_exited.connect(_save_caption)
+	_caption_editor.focus_entered.connect(func():_edit_start=_caption_editor.text)
+	_caption_editor.focus_exited.connect(_finish_caption)
 	_caption_timer=Timer.new();_caption_timer.one_shot=true;_caption_timer.wait_time=.45;add_child(_caption_timer);_caption_timer.timeout.connect(_save_caption)
 	_caption_notice=_label("",Rect2(420,730,760,32),21,HORIZONTAL_ALIGNMENT_CENTER);_caption_notice.reparent(_review)
 	for item:Array in [["PreviousPhoto","◀",Rect2(228,340,90,100),-1],["NextPhoto","▶",Rect2(1282,340,90,100),1]]:
@@ -318,6 +319,12 @@ static func _write_caption(photo_path:String,text:String)->bool:
 	if not payload.has("version"):payload.version=1
 	payload.caption=text
 	return Metadata.write(photo_path+".json",payload)
+var _edit_start := ""
+func _finish_caption()->void:
+	if _save_caption() and _caption_original!=_edit_start:
+		_edit_start=_caption_original
+		cue.emit("commit")
+
 func _save_caption()->bool:
 	# TextEdit batches text_changed; a close in the same frame must still save
 	# the editor's current text instead of relying on that deferred notification.
@@ -387,7 +394,7 @@ func export_current_photo()->String:
 	_update_review_controls()
 	_caption_notice.text=message;_album_button.grab_focus()
 	_album_open.visible=not result.is_empty()
-	if not result.is_empty():album_saved.emit(result);cue.emit("paper")
+	if not result.is_empty():album_saved.emit(result);cue.emit("commit")
 	pending_save_finished.emit()
 	if _close_after_album:_close_after_album=false;_request_close()
 	return result
@@ -440,7 +447,7 @@ func _show_review(index:int)->void:
 	# Commit photo identity only after decoding succeeds. Otherwise later edits
 	# to the still-visible print would be saved beside the unreadable photo.
 	_review_index=next_index
-	_caption_original=caption_for(gallery_paths[_review_index]);_caption_editor.set_block_signals(true);_caption_editor.text=_caption_original;_caption_editor.set_block_signals(false);_caption_dirty=false;_caption_notice.text=""
+	_caption_original=caption_for(gallery_paths[_review_index]);_edit_start=_caption_original;_caption_editor.set_block_signals(true);_caption_editor.text=_caption_original;_caption_editor.set_block_signals(false);_caption_dirty=false;_caption_notice.text=""
 	_caption_editor.show();_review_paper.show()
 	_review_paper.image=ImageTexture.create_from_image(pixels);_review_paper.reveal=1.0;_set_review_active(true)
 	_fit_review_print()
@@ -607,7 +614,7 @@ func _toggle_favorite()->void:
 	data.favorite=not bool(data.get("favorite",false))
 	if not Metadata.write(path+".json",data):
 		_caption_notice.text=_t("未保存，请重试","Not saved. Retry.");return
-	_caption_notice.text="";_refresh_favorite();cue.emit("paper")
+	_caption_notice.text="";_refresh_favorite();cue.emit("commit")
 
 func _status(message:String,persistent:bool=false)->void:
 	status_label.text=message;status_label.visible=not message.is_empty()
@@ -638,7 +645,8 @@ func _request_close()->void:
 	if not _save_caption():return
 	_closing=true
 	if _animation and _animation.is_valid():_animation.kill()
-	cue.emit("paper")
+	if _caption_editor.has_focus():_caption_editor.release_focus()
+	if not gallery_only:cue.emit("paper")
 	closed.emit()
 func _input(event:InputEvent)->void:
 	if event is InputEventMouseButton and not event.pressed and event.button_index==MOUSE_BUTTON_LEFT:_dragging=false

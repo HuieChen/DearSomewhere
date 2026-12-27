@@ -190,7 +190,6 @@ func _choose(day:int)->void:
 	_highlight(day)
 	selected=true
 	if ink_tween:ink_tween.kill()
-	paper_sound.emit("letter_slide")
 	ink_tween=create_tween().set_trans(Tween.TRANS_SINE)
 	ink_tween.tween_property(surface,"shader_parameter/lift",-0.85,.09)
 	ink_tween.tween_property(surface,"shader_parameter/lift",1.25,.13)

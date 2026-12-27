@@ -33,7 +33,7 @@ func configure(texture:Texture2D,region:Rect2,label:String)->void:
 	add_child(art);art.size=size;art.pivot_offset=size*.5
 	mouse_entered.connect(_pointer_entered)
 	mouse_exited.connect(_pointer_exited)
-	focus_entered.connect(func():_refresh(true))
+	focus_entered.connect(func():_refresh())
 	focus_exited.connect(func():_held=false;_refresh())
 	button_down.connect(_press_paper)
 	button_up.connect(func():_held=false;_refresh())
@@ -118,7 +118,7 @@ func _pointer_entered()->void:
 	_pointer_focus=true
 	# One selected paper, shared by pointer and keyboard navigation.
 	if not has_focus():grab_focus()
-	else:_refresh(true)
+	_refresh(true)
 
 func _pointer_exited()->void:
 	if _pointer_focus and has_focus():release_focus()

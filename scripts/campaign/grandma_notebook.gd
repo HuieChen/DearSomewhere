@@ -86,7 +86,7 @@ static func show_book(host: Control, on_dismiss := Callable(), compare := false)
 	UI.place(reader, root, Rect2(0, 0, 1600, 900))
 	UI.reading_scale(reader,1.10,.93)
 	reader._configure(host,compare)
-	host.sound.play("paper", -6.0)
+	host.sound.play("book_open")
 
 func _configure(host: Control, compare:bool) -> void:
 	_host = host
@@ -318,7 +318,7 @@ func _commit_turn(index: int, start: float) -> void:
 	_turn_motion.set_ease(Tween.EASE_IN_OUT if start < .08 else Tween.EASE_OUT)
 	_turn_motion.tween_method(_sheet.bend, start, 1.0, .08 + .32 * (1.0 - start))
 	_turn_motion.finished.connect(_clear_turn)
-	_host.sound.play("journal_turn")
+	_host.sound.play("book_flip")
 
 func _cancel_pull() -> void:
 	if _corner == 0: return

@@ -17,6 +17,12 @@ const POOLS := {
 	"chess_wood_take":["wood_piece.wav"],
 	"chess_stone":["chess_stone.wav"],
 	"chess_capture":["chess_gather.wav"],
+	"map_close": ["user_sfx/SFX_DS_UI_Map_Fold_01.wav", "user_sfx/SFX_DS_UI_Map_Fold_02.wav"],
+	"book_open": ["user_sfx/SFX_DS_Book_Open_01.wav", "user_sfx/SFX_DS_Book_Open_02.wav"],
+	"book_close": ["user_sfx/SFX_DS_Book_Close_01.wav", "user_sfx/SFX_DS_Book_Close_02.wav"],
+	"book_flip": ["user_sfx/SFX_DS_Book_Page_Turn_01.wav", "user_sfx/SFX_DS_Book_Page_Turn_02.wav", "user_sfx/SFX_DS_Book_Page_Turn_03.wav"],
+	"postal_door": ["user_sfx/SFX_DS_PostOffice_Door_Open.wav"],
+	"commit": ["user_sfx/SFX_DS_UI_Commit_01.wav", "user_sfx/SFX_DS_UI_Commit_02.wav", "user_sfx/SFX_DS_UI_Commit_03.wav"],
 	"journal_clasp": ["tool_metal.wav"],
 	"journal_cover": ["paper_1.wav"],
 	"journal_turn": ["paper_1.wav", "paper_2.wav"],
@@ -29,12 +35,12 @@ const POOLS := {
 	"brush_pass": ["stationery/brush_1.wav", "stationery/brush_2.wav", "stationery/brush_3.wav"],
 	"cord_friction": ["cord_friction.wav"],
 	"cord_release": ["cord_release.wav"],
-	"title_hover": ["paper_1.wav", "paper_2.wav"],
-	"paper": ["paper_1.wav", "paper_2.wav", "paper_3.wav"],
+	"title_hover": ["user_sfx/SFX_DS_UI_Title_Hover_01.wav", "user_sfx/SFX_DS_UI_Title_Hover_02.wav", "user_sfx/SFX_DS_UI_Title_Hover_03.wav"],
+	"paper": ["user_sfx/SFX_DS_UI_Paper_01.wav", "user_sfx/SFX_DS_UI_Paper_02.wav", "user_sfx/SFX_DS_UI_Paper_03.wav"],
 	"flip": ["paper_unfold.wav", "paper_2.wav"],
-	"map": ["paper_unfold.wav"],
+	"map": ["user_sfx/SFX_DS_UI_Map_Unfold_01.wav", "user_sfx/SFX_DS_UI_Map_Unfold_02.wav"],
 	"snap": ["paper_slide.wav"],
-	"camera": ["camera_shutter_soft.wav"],
+	"camera": ["user_sfx/SFX_DS_Camera_Shutter_01.wav", "user_sfx/SFX_DS_Camera_Shutter_02.wav", "user_sfx/SFX_DS_Camera_Shutter_03.wav"],
 	"recorder_start": ["tool_metal.wav"],
 	"recorder_stop": ["wood_piece.wav"],
 	"needle_land": ["wood_piece.wav"],
@@ -63,7 +69,7 @@ const POOLS := {
 	"birds": ["birds.wav"],
 	"wood": ["wood_piece.wav"],
 	"drawer": ["wood_piece.wav"],
-	"cat": ["cat_meow_cc0.mp3"],
+	"cat": ["user_sfx/SFX_DS_Cat_Meow_01.wav", "user_sfx/SFX_DS_Cat_Meow_02.wav", "user_sfx/SFX_DS_Cat_Meow_03.wav"],
 	"dog": ["puppy_bark_cc0.wav"],
 	"water": ["water_touch_1.wav", "water_touch_2.wav", "water_touch_3.wav"]
 }
@@ -75,7 +81,7 @@ var _weather_swell:=.5
 var _weather_foliage:=.2
 var leaf_player:AudioStreamPlayer
 
-const EMOTIONAL_TRACK := "res://assets/audio/emotional_build_loop.wav"
+const EMOTIONAL_TRACK := "res://assets/audio/ds_v2/Peace_E.wav"
 var emotional_music: AudioStreamPlayer
 var _emotional_owner: WeakRef
 var _emotional_mix := 0.0
@@ -129,8 +135,8 @@ var _last_settings_water_sample:String=""
 var _menu_gain:=0.0
 var _shutdown_complete:=false
 var _retiring_playbacks:Array[WeakRef]=[]
-const TOWN_SCORE_RATE := .94
-const TOWN_GUITAR := "res://assets/audio/user_guitar_loop.wav"
+const TOWN_SCORE_RATE := 1.0
+const TOWN_GUITAR := "res://assets/audio/ds_v2/Guitar.wav"
 const LEAVES := "leaves_soft_cc0.ogg"
 var _loop_check := 0.6
 var _last_position: Dictionary = {}
@@ -159,7 +165,7 @@ func _ready() -> void:
 	music.pitch_scale = TOWN_SCORE_RATE
 	add_child(music)
 	music.volume_db = -80
-	_assign_loop(music, TOWN_GUITAR)
+	music.finished.connect(_score_finished)
 	for file: String in BEDS:
 		var bed := AudioStreamPlayer.new()
 		bed.bus = AMBIENT_BUS
@@ -220,8 +226,7 @@ func _resume_loop(player: AudioStreamPlayer, file: String) -> void:
 	var pos := float(_last_position.get(file, start))
 	if pos >= player.stream.get_length(): pos = 0.0
 	player.volume_db = -80
-	if player == music: _music_gain = 0.0
-	elif file in _bed_gains: _bed_gains[file] = 0.0
+	if file in _bed_gains: _bed_gains[file] = 0.0
 	player.play(maxf(0.0, pos))
 
 
@@ -232,8 +237,6 @@ func _check_loops() -> void:
 		for file: String in _beds:
 			_resume_loop(_beds[file], file)
 		if not _opening_active: _resume_loop(leaf_player, LEAVES)
-	if _music_volume > 0.0 and not _opening_active and location_id != "title" and not recorder_focus and not _closing_paused:
-		_resume_loop(music, TOWN_GUITAR)
 
 
 func _notification(what: int) -> void:
@@ -299,7 +302,7 @@ func _closing_score_active()->bool:
 	var room:=_emotional_owner.get_ref() as Node if _emotional_owner else null
 	return is_instance_valid(room) and room.is_inside_tree() and room.get_meta("closing_score",false) and not _shutdown_complete
 
-func _mix_emotional(delta: float, listening: bool) -> float:
+func _mix_emotional(delta: float, listening: bool, solo := false) -> float:
 	if not emotional_music.playing:return 0.0
 	var owner := _emotional_owner.get_ref() as Node if _emotional_owner else null
 	var active:bool = is_instance_valid(owner) and not owner.get_meta("closing_finished",false) and owner.is_inside_tree() and not owner.is_queued_for_deletion() and not _opening_active
@@ -308,21 +311,100 @@ func _mix_emotional(delta: float, listening: bool) -> float:
 	var remaining:=emotional_music.stream.get_length()-playing_at
 	var weight := smoothstep(0.0, 1.0, _emotional_mix) * smoothstep(0.0, 3.0, remaining)
 	if _closing_score_active():weight*=smoothstep(0.0,1.1,playing_at)
-	var duck := 0.0 if recorder_focus or (recorder_playback and _channel_open(SFX_BUS)) else (0.06 if listening else 1.0)
+	var duck := 0.0 if solo or recorder_focus or (recorder_playback and _channel_open(SFX_BUS)) else (0.06 if listening else 1.0)
 	_emotional_duck = lerpf(_emotional_duck, duck, 1.0 - exp(-delta * 7.0))
-	emotional_music.volume_db = linear_to_db(maxf(0.0001, db_to_linear(-13.0) * weight * _emotional_duck * float(owner.get_meta("score_gain",1.0) if is_instance_valid(owner) else 1.0)))
+	emotional_music.volume_db = linear_to_db(maxf(0.0001, db_to_linear(-16.0) * weight * _emotional_duck * float(owner.get_meta("score_gain",1.0) if is_instance_valid(owner) else 1.0)))
 	if not active and is_zero_approx(_emotional_mix):emotional_music.stop()
 	return weight
 
+# Peace is cut at 32-bar boundaries. A location change within the same
+# musical context keeps the transport, including the ambient rests.
+const WALK_CUES := ["A", "B", "D"]
+const GUITAR_BEAT_IN := 16.0 * 240.0 / 85.0
+var _walk_index := 0
+var _score_context := ""
+var _rest_left := 0.0
+var _walk_position := 0.0
+var _guitar_stream: AudioStream
+
+func _score_stream(path: String) -> AudioStream:
+	if ResourceLoader.exists(path):
+		var imported := load(path) as AudioStream
+		if imported: return imported
+	return _recording(path, true)
+
+# Clip trims before the player's Music slider. C and the kitchen already
+# include the desk reduction. Avoid applying it twice.
+func _score_level_db(focused: bool, camera_open: bool) -> float:
+	var level := -9.0
+	match _score_context:
+		"walk":
+			level = -12.0 if WALK_CUES[_walk_index] == "D" else -15.0
+		"playful":
+			level = -17.0 if focused else -15.0
+		"C":
+			level = -15.0
+		"F":
+			level = -12.0
+	if _quiet or camera_open or (focused and _score_context not in ["C", "playful"]):
+		level -= 4.0
+	return level
+
+func _score_request() -> String:
+	if _opening_active: return ""
+	if location_id == "title": return "cover"
+	if location_id == "ending_still": return "ending"
+	var panel := _surface.get_ref() as Control if _surface else null
+	if is_instance_valid(panel) and panel.is_visible_in_tree() and not panel.is_queued_for_deletion():
+		match panel.name:
+			&"GrandmaNotebook": return "C"
+			&"FoodTruckKitchen": return "playful"
+			&"ShopListeningDesk": return ""
+	if indoors: return ""
+	if minute >= 1020 or minute < 360: return "F"
+	if location_id == "chess_stall": return "playful"
+	return "walk"
+
+func _score_finished() -> void:
+	if _score_context == "walk":
+		_walk_index = (_walk_index + 1) % WALK_CUES.size()
+		_walk_position = 0.0
+		_rest_left = 28.0
+	elif _score_context in ["cover", "ending"]:
+		_rest_left = 0.0
+	else:
+		# A short location cue plays once per visit.
+		_rest_left = INF
+
 func _sync_score() -> void:
-	if not is_instance_valid(music) or music.stream == null:
-		return
-	if _opening_active or location_id == "title":
+	if not is_instance_valid(music) or _shutdown_complete: return
+	var request := _score_request()
+	if request != _score_context:
+		if music.playing and _music_gain > 0.0005: return
+		if _score_context == "walk" and music.playing and not music.stream_paused:
+			_walk_position = music.get_playback_position()
 		music.stop()
+		_score_context = request
+		_rest_left = 0.0
 		_music_gain = 0.0
-	elif not music.playing:
-		music.volume_db = -80
-		music.play()
+		if request == "cover":
+			_walk_index = 0
+			_walk_position = 0.0
+	if request.is_empty() or music.playing or _rest_left > 0 or recorder_focus or _closing_paused: return
+	var start := 0.0
+	if request in ["cover","ending","playful"]:
+		if not _guitar_stream: _guitar_stream = _score_stream(TOWN_GUITAR)
+		music.stream = _guitar_stream
+		if request == "playful": start = GUITAR_BEAT_IN
+	else:
+		var segment: String = WALK_CUES[_walk_index] if request == "walk" else request
+		music.stream = _score_stream("res://assets/audio/ds_v2/Peace_%s.wav" % segment)
+		if request == "walk": start = _walk_position
+	if music.stream == null:
+		_rest_left = 5.0
+		return
+	music.volume_db = -80.0
+	music.play(start)
 
 func set_location(id: String, at_minute: int = 540, inside: bool = false) -> void:
 	var entering_cover := _configured and location_id != "title" and id == "title"
@@ -331,7 +413,6 @@ func set_location(id: String, at_minute: int = 540, inside: bool = false) -> voi
 		hold_ending(false)
 		_closing_guitar=0.0
 	location_id = id
-	_sync_score()
 	indoors = inside
 	positional_field=not inside and id!="title"
 	_configured = true
@@ -362,6 +443,7 @@ func set_location(id: String, at_minute: int = 540, inside: bool = false) -> voi
 		_targets[file] = gain
 	_town_base_gain = float(_targets["town_bed.ogg"])
 	set_time_of_day(at_minute)
+	_sync_score()
 	if changed:
 		# Keep a gentle layer of local detail present without turning the streets
 		# into a loop of obvious one-shots.
@@ -445,7 +527,7 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	if kind in ["bell", "tram"]: cooldown = 2.0
 	if kind=="cat":cooldown=1.2
 	if kind=="dog":cooldown=1.6
-	if kind=="title_hover":cooldown=.28
+	if kind=="title_hover":cooldown=.18
 	if kind=="dialogue_turn":cooldown=.30
 	if kind=="loupe_rest":cooldown=.35
 	if kind=="paper_stop":cooldown=.72
@@ -464,12 +546,12 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 		for index: int in range(1, 4):
 			variants.append(("step_grass_%d.wav" % index) if surface == "grass" else ("soft_step_%s_%d.wav" % [surface, index]))
 	else:
-		variants = POOLS.tarot_place if kind=="tarot_settle" else POOLS.get(kind, POOLS.paper)
-	if settings_cue and kind=="paper":variants=["paper_1.wav","paper_2.wav"]
+		variants = POOLS.paper if kind=="dialogue_turn" else POOLS.tarot_place if kind=="tarot_settle" else POOLS.get(kind, POOLS.paper)
+	var variant_key := "paper" if kind=="dialogue_turn" else kind
 	var index: int = _rng.randi_range(0, variants.size() - 1)
-	if variants.size() > 1 and index == int(_last_variant.get(feedback_key, -1)):
+	if variants.size() > 1 and index == int(_last_variant.get(variant_key, -1)):
 		index = (index + 1) % variants.size()
-	_last_variant[feedback_key] = index
+	_last_variant[variant_key] = index
 	var gain: float = -13.0
 	# Actual street-mix review found the original soft contacts masked by
 	# guitar and birds. Preserve their cadence/takes; lift only the contact.
@@ -503,7 +585,8 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	elif kind == "cord_friction": gain = -15.0
 	elif kind == "cord_release": gain = -16.0
 	elif kind == "stamp": gain = -14.0
-	elif kind == "door":gain=-23.0
+	elif kind in ["book_open","book_close","book_flip"]:gain=-16.0
+	elif kind in ["door","postal_door"]:gain=-23.0
 	elif kind == "door_close":gain=-19.0
 	elif kind == "tram": gain = -25.0
 	elif kind in ["water","drawer"]:gain=-22.0
@@ -821,7 +904,7 @@ func _process(delta: float) -> void:
 		story_listening = _channel_open(recording.bus)
 	# A second guitar makes the six-note comparison hard to hear. Use the
 	# music card mix while tuning, leaving the radio's own bus untouched.
-	var surface := _surface.get_ref() as Control if focused else null
+	var surface := _surface.get_ref() as Control if _surface else null
 	var radio_open := is_instance_valid(surface) and surface.name==&"ArthurRadioTuner" and _ambience_volume>0.0
 	# The tuner ducks the music even when no story player exists.
 	# Only the playing recording can request complete silence.
@@ -857,10 +940,20 @@ func _process(delta: float) -> void:
 		if recorder_focus:leaf_gain*=.16
 		var now:=db_to_linear(leaf_player.volume_db)
 		leaf_player.volume_db=linear_to_db(maxf(.0001,lerpf(now,leaf_gain,1.0-exp(-delta*4.0))))
-	var target_music: float = db_to_linear(-18.0 if _quiet or focused else -12.0)
-	target_music *= 1.0 - _mix_emotional(delta, story_listening)
-	if location_id=="ending_still":target_music=db_to_linear(-16.0)*_closing_guitar
-	if _opening_active or location_id=="title":target_music=0.0
+	if not recorder_focus and not story_listening:
+		_rest_left = maxf(0.0, _rest_left - delta)
+	_sync_score()
+	var changing := _score_context != _score_request()
+	var camera_open := is_instance_valid(surface) and surface.name == &"FieldCamera"
+	var target_music: float = db_to_linear(_score_level_db(focused, camera_open))
+	var emotional_weight := _mix_emotional(delta, story_listening, solo_record)
+	target_music *= 1.0 - emotional_weight
+	if location_id=="ending_still":target_music=db_to_linear(-13.0)*_closing_guitar
+	if changing or not music.playing:
+		target_music = 0.0
+	elif _score_context != "ending":
+		var remaining := music.stream.get_length() - music.get_playback_position()
+		target_music *= smoothstep(0.0, 3.5, remaining)
 	if story_listening:target_music*=0.0 if solo_record else 0.06
 	if recorder_focus:target_music=0.0
 	var ambient_index:=AudioServer.get_bus_index(AMBIENT_BUS)
@@ -868,8 +961,10 @@ func _process(delta: float) -> void:
 	var ambient_focus := .05 if audible_replay else (.50 if story_listening and not card_playing else 1.0)
 	_playback_duck=lerpf(_playback_duck,ambient_focus,1.0-exp(-delta*(6.0 if story_listening or audible_replay else 3.5)))
 	if ambient_index>=0:AudioServer.set_bus_volume_db(ambient_index,linear_to_db(maxf(.0001,_ambience_volume*_playback_duck)))
-	_music_gain = move_toward(_music_gain,0.0,delta*db_to_linear(-12.0)/.35) if recorder_focus else lerpf(_music_gain, target_music, 1.0 - exp(-delta * (8.0 if story_listening else 1.3)))
+	_music_gain = move_toward(_music_gain,0.0,delta*db_to_linear(-12.0)/.35) if recorder_focus or changing else lerpf(_music_gain, target_music, 1.0 - exp(-delta * (8.0 if story_listening or emotional_weight > 0.0 else 1.3)))
 	if music:
+		if _score_context == "walk" and recorder_focus and not music.stream_paused:
+			_walk_position = music.get_playback_position()
 		music.stream_paused=_closing_paused or (recorder_focus and _music_gain<=0.0)
 		music.volume_db=linear_to_db(maxf(_music_gain,0.0001))
 	_menu_gain=lerpf(_menu_gain,db_to_linear(-15.0) if _settings_mode else 0.0,1.0-exp(-delta*3.0))

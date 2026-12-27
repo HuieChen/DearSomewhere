@@ -324,7 +324,7 @@ func _toggle_review() -> void:
 		_notice.text = ""
 	_notice.hide()
 	_sync()
-	cue.emit("paper")
+	cue.emit("book_flip")
 
 
 func _seal_input(event: InputEvent) -> void:
