@@ -39,10 +39,9 @@ static func show_grandma(game: Control, id := "grandmother", on_dismiss := Calla
     game.sound.play_emotional(overlay)
     if game.view=="postal_loft":
         var desk_focus:=Vector2(1062,371) if id=="grandmother" else Vector2(974,367)
-        var zoom:=2.65
-        var room:=UI.texture(overlay,str(preload("res://scripts/campaign/campaign_art.gd").get_binding("loft_background")),Rect2(Vector2(800,452)-desk_focus*zoom,Vector2(1600,900)*zoom))
-        room.name="AtticWritingDesk"
-        room.mouse_filter=MOUSE_FILTER_IGNORE
+        var loft:Control=game.stage.get_node_or_null("PostalSecondFloor")
+        if loft and loft.has_method("focus_desk"):
+            loft.focus_desk(overlay,desk_focus,2.65,452)
     var viewer = (load("res://scripts/campaign/kept_letter_viewer.gd") as GDScript).new()
     viewer.name = "KeptLetterObject"
     UI.place(viewer, overlay, Rect2(0, 0, 1600, 900))

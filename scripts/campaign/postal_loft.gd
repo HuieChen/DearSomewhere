@@ -31,6 +31,14 @@ const PHOTO_PLANES := {
     "departure_photo": [Vector2(188,405),Vector2(259,395),Vector2(239,421),Vector2(171,433)],
     "rae_photo": Rect2(1115,389,50,21)
 }
+# Open book and the stack just below it in the original painting. The rug
+# between the pages and the footboard isn't a second way to go to sleep.
+const ALBUM_EDGE := [
+    Vector2(204,789), Vector2(268,777), Vector2(264,751), Vector2(340,724),
+    Vector2(418,720), Vector2(462,739), Vector2(514,763), Vector2(506,774),
+    Vector2(454,788), Vector2(499,841), Vector2(492,855), Vector2(326,868),
+    Vector2(212,881)
+]
 
 var controller: Node
 var lifting_photo := false
@@ -38,6 +46,7 @@ var hinted_target: RoomTarget
 var hint_time := 0.0
 var evening_complete := false
 var evening_items: Dictionary[int, Button] = {}
+var album: RoomTarget
 # Positions in the 1600 × 900 room. The drawer fronts and the long
 # edge of the writing desk define one plane for all the loose stock.
 const SELF_LETTERS := Rect2(1198,346,54,20)
@@ -155,6 +164,16 @@ class Glint extends Node2D:
         draw_polyline(star,Color("744b31"),2.8,true)
         draw_circle(Vector2.ZERO,2.2,Color("d5994d"),true,-1,true)
 
+static func _album_print(state:Dictionary)->String:
+    # A deliberate choice travels with Anne, including an old save. Otherwise
+    # show a print from town which doesn't already occupy the wall or desk.
+    var owned:=Photos.owned(state)
+    var chosen:Variant=state.get("flags",{}).get("writing_photo")
+    if chosen is String and chosen in owned:return chosen
+    for id:String in ["last_photo","maya_photo","food_truck_photo","theo_photo","xanni_photo"]:
+        if id in owned:return id
+    return ""
+
 static func passage_images(journey)->Array[String]:
     var result:Array[String]=[str(Art.get_binding("loft_background"))]
     for night in mini(4,journey.attic_unlocked_day()):
@@ -162,6 +181,8 @@ static func passage_images(journey)->Array[String]:
             if object.has("manuscript") or not object.has("photo"):continue
             var path:=str(Photos.info(object.photo).get("path",""))
             if not path.is_empty() and not path in result:result.append(path)
+    var album_path:=str(Photos.info(_album_print(journey.state)).get("path",""))
+    if not album_path.is_empty() and not album_path in result:result.append(album_path)
     return result
 
 func configure(value: Node) -> void:
@@ -254,8 +275,11 @@ func configure(value: Node) -> void:
     # and has a permanent place in the room, independent of nightly gates.
     _photo_on_surface("AtticChildhoodPhoto",controller.host._tr("小时候的我们","When I was little"),"childhood_photo")
     # The prints on the floor open the collection without leaving the loft.
-    _hotspot("JournalPhotographs",controller.host._tr("翻看照片","Look through the photographs"),Rect2(203,801,134,77),
+    album=_hotspot("JournalPhotographs",controller.host._tr("翻看照片","Look through the photographs"),_bounds(PackedVector2Array(ALBUM_EDGE)),
         func():preload("res://scripts/ui/kept_photo_collection.gd").show_collection(controller.host))
+    for point:Vector2 in ALBUM_EDGE:album.outline.append(point-album.position)
+    _refresh_album()
+    controller.host.child_exiting_tree.connect(_on_viewer_leaving)
     if day>=3 and controller.journey.available("anonymous") and not controller.journey.state.events.anonymous.done:
         var corners := desk_plane(UNSIGNED_LETTERS)
         var bundle := _bounds(corners)
@@ -293,6 +317,47 @@ func configure(value: Node) -> void:
                 if night==day: evening_items[i]=item
     evening_complete = controller.journey.day_complete()
     set_process((evening_complete and day < 5) or _pending_manuscript())
+
+func _on_viewer_leaving(child:Node)->void:
+    # Covers a pin changed from the satchel too. The pending attic print is
+    # not owned until its save succeeds. Never copy the viewer's draft state.
+    if child.name==&"KeptPhotoViewer":_refresh_album.call_deferred()
+
+func _refresh_album()->void:
+    if not is_inside_tree():return
+    var state:Dictionary=controller.journey.state
+    var id:=_album_print(state)
+    var clipped:bool=not id.is_empty() and state.flags.get("writing_photo")==id
+    if is_instance_valid(album.sheet):
+        if album.sheet.get_meta("photo_id")==id and album.sheet.has_node("Wire")==clipped:return
+        album.sheet.free()
+    var glint:=album.get_node("ObjectGlint") as Glint
+    glint.visible=id.is_empty()
+    if id.is_empty():
+        album.cue=glint
+        album.refresh_cue()
+        return
+    # Fit both portrait and landscape originals to the left-hand leaf.
+    var source:=load(str(Photos.info(id).path)) as Texture2D
+    var dims:=source.get_size()
+    var fit:=minf(84.0/dims.x,71.0/dims.y)
+    var right:=Vector2(1,-.215)*dims.x*fit*.5
+    var down:=Vector2(.42,.88)*dims.y*fit*.5
+    var middle:=Vector2(326,774)
+    var corners:=PackedVector2Array([middle-right-down,middle+right-down,middle+right+down,middle-right+down])
+    var photo:=PhotoView.place_on_surface(self,id,corners)
+    photo.name="OpenAlbumPrint"
+    photo.set_meta("photo_id",id)
+    _desk_tint(photo)
+    if clipped:
+        var top:=Control.new()
+        top.name="Wire"
+        top.mouse_filter=MOUSE_FILTER_IGNORE
+        UI.place(top,photo,Rect2(photo.polygon[0],dims*fit))
+        top.rotation=right.angle()
+        PhotoView.paper_clip(top,false,.20)
+    _sheet_edge(album,photo)
+    album.refresh_cue()
 
 func _stack_on_surface(corners: PackedVector2Array) -> Array[Polygon2D]:
     var stack: Array[Polygon2D] = []
@@ -409,6 +474,18 @@ func _process(delta: float) -> void:
     var fade:=clampf((hint_time-.55)/.35,0.0,1.0)
     hinted_target.hint=fade*(.59+.16*sin(hint_time*TAU/3.0))
 
+func _sheet_edge(button:RoomTarget,art:Polygon2D)->void:
+    button.sheet=art
+    var edge := Line2D.new()
+    edge.name = "ObjectEdge"
+    edge.points = art.polygon
+    edge.closed = true
+    edge.antialiased = true
+    edge.width = 2
+    edge.default_color = Color("ffefd1")
+    art.add_child(edge)
+    button.cue = edge
+
 func _hotspot(id: String, title: String, bounds: Rect2, action: Callable, art: Polygon2D=null) -> RoomTarget:
     var button := RoomTarget.new()
     button.name = id
@@ -420,16 +497,7 @@ func _hotspot(id: String, title: String, bounds: Rect2, action: Callable, art: P
     button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     UI.place(button, self, bounds)
     if art != null:
-        button.sheet=art
-        var edge := Line2D.new()
-        edge.name = "ObjectEdge"
-        edge.points = art.polygon
-        edge.closed = true
-        edge.antialiased = true
-        edge.width = 2
-        edge.default_color = Color("ffefd1")
-        art.add_child(edge)
-        button.cue = edge
+        _sheet_edge(button,art)
     elif id == "CampaignSleep":
         var light := PillowLight.new()
         light.name = "PillowLight"
@@ -456,16 +524,8 @@ func _read(title: String, reading: String, index: int, night: int, bounds: Rect2
     _follow_put_back(root,index,night)
     root.name = "LoftObjectView"
     root.clip_contents = true
-    var room := UI.texture(root,str(Art.get_binding("loft_background")),ROOM)
-    preload("res://scripts/rebuild/room_light.gd").attach(room,"postal_loft",int(controller.host.core.state.minute))
-    room.mouse_filter = MOUSE_FILTER_IGNORE
-    var zoom := 1.85
-    var point := bounds.get_center()
-    var corner := Vector2(800,330)-point*zoom
-    corner = corner.clamp(ROOM.size*(1.0-zoom),Vector2.ZERO)
-    var motion := root.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-    motion.tween_property(room,"scale",Vector2.ONE*zoom,.34)
-    motion.parallel().tween_property(room,"position",corner,.34)
+    var zoom:=1.85
+    var corner:=focus_desk(root,bounds.get_center(),zoom,330)
     # Anne's own words stay with the object she is holding, in the usual dialogue paper.
     var frame := Dialogue.PAPER_RECT
     Dialogue.paper_art(root)
@@ -488,6 +548,9 @@ func _read(title: String, reading: String, index: int, night: int, bounds: Rect2
     # Keep the put-back target focusable without painting its hit box over the room.
     object.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     object.set_meta("feedback_light",Rect2(Vector2.ZERO,bounds.size*zoom+Vector2(36,36)))
+    # The empty place beside Rae has no object to highlight. The paper's
+    # arrow and close button keep their normal feedback.
+    if night==4 and index==1:object.set_meta("owns_interaction_feedback",true)
     UI.place(object,root,Rect2(bounds.position*zoom+corner,bounds.size*zoom).grow(18))
     object.pressed.connect(root.request_close)
     object.grab_focus()
@@ -507,6 +570,34 @@ func _read(title: String, reading: String, index: int, night: int, bounds: Rect2
     preload("res://scripts/campaign/daily_mail_desk.gd").bare(close)
     close.accessibility_name=controller.host._tr("回到房间","Back to the room")
     controller.host.sound.play("paper")
+
+func focus_desk(root:Control,point:Vector2,zoom:float,screen_y:float)->Vector2:
+    # Look closer at the room itself. In particular, the space next to Rae
+    # only makes sense if her print is still lying where Anne put it down.
+    # The pillow tab and room hit areas belong to the wide shot. A glint
+    # follows its button, but a print's focus edge lives on the artwork.
+    var hidden:Array[CanvasItem]=[]
+    for target in get_children():
+        if target is RoomTarget and target.cue is Line2D and target.cue.visible:
+            hidden.append(target.cue)
+        if (target is RoomTarget or target is PillowNote or target==$LoftDownstairs) and target.visible:
+            hidden.append(target)
+    for item in hidden:item.hide()
+    var corner := Vector2(800,screen_y)-point*zoom
+    corner = corner.clamp(ROOM.size*(1.0-zoom),Vector2.ZERO)
+    var motion := root.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    motion.tween_property(self,"scale",Vector2.ONE*zoom,.34)
+    motion.parallel().tween_property(self,"position",corner,.34)
+    root.tree_exiting.connect(_restore_loft.bind(motion,hidden,position,scale),CONNECT_ONE_SHOT)
+    return corner
+
+func _restore_loft(motion:Tween,hidden:Array[CanvasItem],rest:Vector2,ratio:Vector2)->void:
+    # Escape can arrive on the very first frame of the zoom.
+    if motion.is_valid():motion.kill()
+    position=rest
+    scale=ratio
+    for item in hidden:
+        if is_instance_valid(item):item.show()
 
 func _follow_put_back(viewer:Control,index:int,night:int)->void:
     if evening_complete and night==int(controller.journey.state.day) and index>=0 and index not in controller.journey.state.attic.get(str(night),[]):

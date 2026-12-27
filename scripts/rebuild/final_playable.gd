@@ -2184,6 +2184,8 @@ func _camera()->void:
 	var camera:=FieldCamera.new()
 	camera.locale=preferences.values.language
 	camera.interaction_sensitivity=preferences.values.sensitivity
+	if campaign.active() and view!="observatory":
+		camera.same_place_print=not GrandmaPhotos.print_at(campaign.journey.state,_nearest_landmark()).is_empty()
 	camera.location_caption=_tr(PaperMap.DESTINATION_NAMES.get(_nearest_landmark(),["邮局","Post office"])[0],PaperMap.DESTINATION_NAMES.get(_nearest_landmark(),["邮局","Post office"])[1])
 	# QA captures stay beside the explicitly isolated test save.
 	camera.save_directory=_photo_directory()
@@ -2800,6 +2802,12 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		if _bag_selected_index >= 0 and _bag_selected_index < _bag_entries.size():
 			previous_id = str(_bag_entries[_bag_selected_index].get("id", ""))
 		UI.paper_action(paper,"◀  "+_tr("回到邮袋","Mailbag"),Rect2(48,92,206,46),func():_bag_photos_visible=false;_bag(previous_id,false,campaign.active())).name="BackToBag"
+		if campaign.active() and not GrandmaPhotos.owned(campaign.journey.state).is_empty():
+			var album:=preload("res://scripts/ui/kept_photo_collection.gd")
+			var return_here:=func():
+				_bag_photos_visible=true
+				_bag("",false,true)
+			UI.ink_action(paper,_tr("翻翻旧相册","Old photo album"),Rect2(width-392,32,270,49),func():album.show_collection(self,return_here)).name="BagKeepsakes"
 		UI.paper_close(paper,Rect2(paper_size.x-101,26,54,54),_dismiss_modal.bind(true)).name="CloseBag"
 		var places:Array[String]=[""]
 		var place_labels:Dictionary={}

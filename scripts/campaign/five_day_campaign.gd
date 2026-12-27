@@ -603,6 +603,8 @@ func refresh_conversation_cues()->void:
 
 func refresh_street_residents()->void:
     if host.view!="world" or not is_instance_valid(host._street_road):return
+    var known:=preload("res://scripts/rebuild/food_truck_resident.gd").familiar_faces(journey,ACTORS,host._street_road)
+    var appointment:Dictionary=journey.current_step() if not known.is_empty() else {}
     var visitor:Control=host._street_road.world.get_node_or_null("ChessVisitor")
     if visitor!=null:
         visitor.refresh()
@@ -614,7 +616,8 @@ func refresh_street_residents()->void:
             if id=="community":
                 # Anne can stand beside Star South or cici during the same handoff.
                 child.shared_stop_x=_anchor("community_center") if journey.token()=="mayor:4" else INF
-            child.set_daily_stop(resident_foot(id) if AuthoredCast.RESIDENTS.has(id) else child.foot,resident_cue(id))
+            var passing:bool=known.has(id) and not _hosts_visit(id,appointment)
+            child.set_daily_stop(resident_foot(id) if AuthoredCast.RESIDENTS.has(id) else child.foot,resident_cue(id),passing)
         if child.name=="WednesdayCardReader":
             child.visible=_wednesday_stall() and journey.token()!="anonymous:3"
         elif KEEPER_SHOPS.has(id):

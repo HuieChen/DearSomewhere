@@ -20,7 +20,7 @@ func check(ok:bool,label:String):
     checks+=1
     if not ok:errors.append(label);printerr(label)
 func click(id:String):
-    var button:Control=root.find_child(id,true,false)
+    var button:Control=host.modal.get_node_or_null("TalkPrompt") if id=="TalkPrompt" and is_instance_valid(host.modal) else root.find_child(id,true,false)
     if not check_node(button,id):return
     # push_input(..., true) takes viewport-local coordinates. Multiplying by
     # the window transform a second time missed narrow portrait controls.
@@ -72,7 +72,12 @@ func state_checks():
             for photo:String in step.gives:
                 if Photos.has(photo):check(not journey.state.evidence.has(photo),"not awarded before conversation "+photo)
         if step.get("handoff_item","")=="bone":journey.give_bone(token,step.place)
-        check(journey.submit(token,Solutions.solve(step),step.place).is_empty(),"valid source route "+token)
+        var answer:Dictionary=Solutions.solve(step)
+        if token=="returned_mayor:0":answer.return_disposition="signed_return"
+        if token=="old_quarrel:2" and answer.get("choice")=="edit":answer.extracted=true
+        var reason:String=journey.submit(token,answer,step.place)
+        check(reason.is_empty(),"valid source route "+token+" "+reason)
+        if not reason.is_empty():return null
         for photo:String in step.get("gives",{}):
             if Photos.has(photo):check(journey.state.evidence.has(photo),"committed acquisition "+photo)
         if token=="performance:0":
@@ -107,7 +112,9 @@ func state_checks():
     check(claimed.decide_last_photo("keep") and Photos.owned(claimed.state).size()==earned_count,"repeat accept never duplicates portrait")
     return journey
 func run():
-    state_checks()
+    if state_checks()==null:
+        quit(1)
+        return
     root.unfocusable=true;root.size=Vector2i(1280,720);root.content_scale_size=Vector2i(1600,900);root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     root.title="Dear Somewhere · Photo and attic QA"
     host=Host.new();host.allow_display_changes=false;root.add_child(host);host.size=Vector2(1600,900)
@@ -239,8 +246,17 @@ func run():
     host.campaign.journey.state=checkpoints[6].duplicate(true)
     host.campaign.journey.state.evidence.erase("last_photo")
     host.campaign.journey.state.minute=1195 # Rae is present in the evening.
+    # Start an unanswered invitation on the actual street, with Rae visible.
+    # A talk bubble is never created for a speaker in a different room.
+    host.campaign.journey.state.flags.erase("last_photo_choice")
+    host.core.state.location="lookout"
+    host.core.state.minute=1195
+    host._world("lookout")
+    await create_timer(.8).timeout
     host.campaign.intercept_actor("lookout")
     check(is_instance_valid(host.modal) and host.modal.name=="ResidentDialogueCue","revisit offers Rae bubble before conversation")
+    await process_frame
+    await process_frame
     await click("TalkPrompt")
     check(is_instance_valid(host.modal) and host.modal.name=="LastPhotoInvitation","Rae bubble reopens the unclaimed portrait offer")
     host._close();host.queue_free();await process_frame;await process_frame

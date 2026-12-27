@@ -127,6 +127,8 @@ func _day(day: int, place: String) -> void:
         anchors[target]=true
         if day == 1 or target == 2: await super.shot(place+"-"+["morning","noon","sunset","night"][target])
     print("LIGHT ", place, " paints=", anchors, " notes=", notes)
+    var hud:=host.stage.get_node("AuthoredQuickbar") as Control
+    verify(hud.modulate.a<.2 and hud.visible,place+" held sky clears the view without taking controls away")
     verify(anchors.size() >= 2 and notes.size() >= 3, place+" plays as you move")
     var count := notes.size()
     var last := _last
@@ -136,6 +138,7 @@ func _day(day: int, place: String) -> void:
     verify(road.display_minute==before and j.state.minute==originally and j.token()==token and host.walker.foot==foot, place+" wall clock, story and feet unchanged")
     _button(_last,false)
     await settle(1.85)
+    verify(is_equal_approx(hud.modulate.a,1.0),place+" paper and tools return")
     verify(not sky.active and count==notes.size(),place+" silent return")
     var pair := preload("res://scripts/rebuild/street_atmosphere.gd").time_pair(before)
     verify(road._time_ids==Vector2i(int(pair.x),int(pair.y)) and is_equal_approx(road.atmosphere_material.get_shader_parameter("light_mix"),pair.z),place+" actual light restored")

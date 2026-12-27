@@ -18,6 +18,78 @@ var guest:=""
 var figure:TextureRect
 var bubble:TextureButton
 
+# The painted tabletop runs from x523 to x674 at y485 in all four panoramas.
+# Leave the cup on the left and keep the set behind anyone crossing the street.
+class TableRadio extends TextureRect:
+	const Tuner:=preload("res://scripts/campaign/arthur_radio_tuner.gd")
+	const PIXEL:=.08
+	const BASE:=Vector2(946,728)
+	var source:Dictionary={}
+	var light:=0
+
+	func _process(_delta:float)->void:
+		# Read the existing positional mix. Approaching the table or pointing
+		# the recorder at it brings up the dial without starting another track.
+		if source.is_empty() or not is_visible_in_tree():return
+		var gain:=float(source.gain)/db_to_linear(float(source.base))
+		var level:=roundi(24.0*clampf(gain/.48,0.0,1.0))
+		if light!=level:
+			light=level
+			queue_redraw()
+
+	func _draw()->void:
+		if texture==null:return
+		draw_line(Vector2(3,64),Vector2(size.x-3,64),Color(.12,.07,.035,.32),2.6,true)
+		# Keep the pointer where Anne left it on the working tuning scale.
+		var scale_start:=(Tuner.SCALE.position-Tuner.ORIGIN)*(PIXEL/Tuner.ZOOM)
+		var width:=Tuner.SCALE.size.x*PIXEL/Tuner.ZOOM
+		var line:=scale_start+Vector2(0,2.6)
+		var end:=line+Vector2(width,0)
+		draw_line(line,end,Color(1,.76,.30,.18+.027*light),8.0,true)
+		draw_line(line,end,Color(1,.96,.66,.040*light),4.5,true)
+		draw_line(line,end,Color("815738"),.9,true)
+		for i in 7:
+			var tick:=line.lerp(end,i/6.0)
+			draw_line(tick,tick-Vector2(0,2),Color("815738"),.9,true)
+		var needle:=line.lerp(end,Tuner.STATIONS[Tuner.SONG])
+		draw_line(needle-Vector2(0,4),needle+Vector2(0,4),Color("9b3b31"),1.8,true)
+
+func _sync_radio()->void:
+	var road:Control=host._street_road
+	if not is_instance_valid(road) or get_parent()!=road.world:return
+	var radio:=get_node_or_null("ArthurKeepsake") as TableRadio
+	if host.campaign.journey.delivery_record("radio:3").is_empty():
+		if radio:
+			road.ambient_figures.erase(radio)
+			remove_child(radio)
+			radio.queue_free()
+		return
+	if radio:return
+	radio=TableRadio.new()
+	radio.name="ArthurKeepsake"
+	radio.z_as_relative=false
+	radio.z_index=0
+	radio.mouse_filter=MOUSE_FILTER_IGNORE
+	radio.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	radio.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	const Props:=preload("res://scripts/campaign/desk_props.gd")
+	var dims:=Vector2(Props.RADIO_CUT.size)*TableRadio.PIXEL
+	UI.place(radio,self,Rect2(TableRadio.BASE-dims*Vector2(.5,1),dims))
+	radio.modulate=road.courier.modulate
+	road.ambient_figures.append(radio)
+	# mount() adds the emitter immediately after the visitor refresh. A cold
+	# return from a save may still need the original parcel sheet decoded.
+	await get_tree().process_frame
+	if not is_inside_tree() or not is_instance_valid(radio) or not radio.is_inside_tree():return
+	for voice:Dictionary in road.field_sound.sources:
+		if voice.id=="arthur_radio":
+			radio.source=voice
+			break
+	while not Props.prepare_one(4,0):
+		await get_tree().process_frame
+		if not is_inside_tree() or not is_instance_valid(radio) or not radio.is_inside_tree():return
+	radio.texture=Props.radio()
+
 static func visitor_for(day:int,minute:int,appointment:bool) -> String:
 	if appointment:return "resident"
 	# Twenty visiting periods repeat across the five-day week. A fixed permutation
@@ -48,6 +120,7 @@ func appointment() -> bool:
 
 func refresh() -> void:
 	if is_instance_valid(host.modal):return
+	_sync_radio()
 	var next:String=host.campaign.chess_guest()
 	if next==guest:
 		_update_caption()

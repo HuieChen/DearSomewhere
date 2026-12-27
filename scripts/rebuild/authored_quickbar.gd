@@ -24,6 +24,8 @@ var word_close:Button
 var word_rows:Control
 var _words_expanded:=false
 var _words_auto_until:=0
+var _walking_for:=0.0
+var _looking_out:=false
 const WORD_MEANINGS={"Wander":"漫游","Eat":"品尝","Hear":"聆听","Observe":"观察","Make":"创作","Exchange":"交换","Sign":"签收","Rest":"休憩","Exhale":"呼气"}
 const WordNavigation=preload("res://scripts/ui/navigation_mark.gd")
 static var _nameplate:Texture2D
@@ -356,8 +358,36 @@ func _input(event:InputEvent)->void:
 		if not word_toggle.get_global_rect().has_point(point) and not word_close.get_global_rect().has_point(point) and not word_rows.get_global_rect().has_point(point):
 			_set_words_expanded(false,false)
 
+# While Anne crosses a street, give the drawing the foreground. The folded
+# reminder still works, and gets full contrast before announcing a change.
+func _street_light(delta:float)->void:
+	if not is_instance_valid(keepsakes):return
+	var host:Control=keepsakes.host
+	if host.view!="world" or not is_visible_in_tree() or not is_instance_valid(host._street_road):
+		if _looking_out or modulate.a!=1.0 or _walking_for>0.0:
+			_looking_out=false
+			_walking_for=0.0
+			modulate.a=1.0
+		return
+	var road:Control=host._street_road
+	var sky:Node=road.sky
+	var sky_gesture:bool=is_instance_valid(sky) and sky.active and sky._dragging
+	var on_foot:bool=is_instance_valid(host.walker) and host.walker.velocity.length_squared()>400.0
+	_walking_for=(_walking_for+delta) if on_foot else 0.0
+	_looking_out=sky_gesture or _walking_for>.80
+	if not _looking_out and modulate.a>=1.0:return
+	var slip:=get_node_or_null("OpenTasks")
+	var hovered:=get_viewport().gui_get_hovered_control()
+	var focus:=get_viewport().gui_get_focus_owner()
+	if _words_expanded or (slip and is_instance_valid(slip.transition)) or (focus and is_ancestor_of(focus)) or (not sky_gesture and hovered and is_ancestor_of(hovered)):
+		modulate.a=1.0
+		return
+	var target:=0.0 if sky_gesture else (.68 if _looking_out else 1.0)
+	modulate.a=move_toward(modulate.a,target,delta*(3.6 if target>modulate.a else 1.65))
+
 func _process(_delta:float)->void:
 	if available.is_valid():visible=available.call()
+	_street_light(_delta)
 	if not is_visible_in_tree():
 		if _words_expanded:_set_words_expanded(false,false)
 		return

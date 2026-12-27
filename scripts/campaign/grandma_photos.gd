@@ -1,6 +1,18 @@
 extends RefCounted
 ## One identity for rewards, room objects and carried prints. No future unlocks.
 const PATH := "res://data/campaign/grandma_photos.json"
+# Only places that can be recognised in a print. A handover at the
+# lookout, for example, does not place the window portrait there.
+const PLACES := {
+    "xanni_photo":"record_store", "food_truck_photo":"food_truck",
+    "maya_photo":"bookstore", "rae_photo":"lookout"
+}
+
+static func print_at(state:Dictionary,place:String)->String:
+    for id:String in PLACES:
+        if PLACES[id]==place and state.get("evidence",{}).has(id):return id
+    return ""
+
 static var _catalog: Dictionary = {}
 
 static func all() -> Dictionary:

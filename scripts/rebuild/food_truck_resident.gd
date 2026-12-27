@@ -25,6 +25,45 @@ var _walk_distance := 0.0
 var _foot_lift := 0.0
 var _contact: KeeperContact
 
+# Distance at which they notice Anne, lean in radians, time in and time out.
+# Cici is quick to recognise her. Rae lingers; Theo lets the guitar follow.
+const PASSING := {
+	"community":Vector4(425,.030,.17,.29), "chef":Vector4(380,.023,.15,.32),
+	"grocer":Vector4(365,.024,.19,.30), "resident":Vector4(360,.016,.27,.38),
+	"lookout":Vector4(435,.023,.33,.48), "bookseller":Vector4(378,.018,.27,.40),
+	"guitarist":Vector4(410,.032,.24,.42), "record_clerk":Vector4(365,.021,.15,.26),
+	"TarotGuest":Vector4(396,.025,.25,.39)
+}
+var _familiar:=false
+var _greeted:=false
+var _lean_side:=0.0
+var _lean_time:=0.0
+
+# The completed talk and street-news records already survive a day change.
+# A journal entry, a delivery to someone else or an unfinished talk is not a meeting.
+static func familiar_faces(journey,actors:Dictionary,road:Node)->Dictionary:
+	if not journey.active():return {}
+	var known:Dictionary={}
+	for story:Dictionary in journey.catalog.events:
+		var progress:Dictionary=journey.state.events[story.id]
+		for i in mini(int(progress.step),story.steps.size()):
+			var step:Dictionary=story.steps[i]
+			if step.kind!="talk" or not progress.choices.get(str(i),{}).get("heard",false):continue
+			var id:Variant=actors.find_key(step.speaker)
+			if id!=null:known[id]=true
+	var news:Dictionary=journey.state.get("heard_town_news",{})
+	for key:String in news:
+		if not news[key]:continue
+		var who:=key.get_slice("/",0)
+		if actors.has(who):known[who]=true
+	if known.is_empty():return {}
+	# The bookshop owns the existing accessibility switch. Its desk cannot
+	# change settings until this street has been left, so read once per road.
+	if not road.has_meta("reduce_passing_motion"):
+		var library:=preload("res://scripts/bookshop/profile.gd").new()
+		road.set_meta("reduce_passing_motion",bool(library.data.settings.get("reduce",false)))
+	return {} if road.get_meta("reduce_passing_motion") else known
+
 # A low, two-tone patch of shade under the original soles. Keeping it on the
 # picture makes it disappear with the shopkeeper, even during a close-up.
 class KeeperContact extends Node2D:
@@ -87,8 +126,10 @@ static func style_bubble(cat:TextureButton)->void:
 	shadow.show_behind_parent=true
 	UI.place(shadow,cat,Rect2(3,4,104,68.8))
 
-func set_daily_stop(new_foot:Vector2,kind:String)->void:
+func set_daily_stop(new_foot:Vector2,kind:String,known:=false)->void:
 	if entering_shop: return
+	_familiar=known and PASSING.has(character_id) and kind!="delivery"
+	if not _familiar or foot!=new_foot:_end_lean()
 	_daily_stop = new_foot
 	conversation_kind = kind
 	greeting.text = "!" if kind == "delivery" else "…"
@@ -99,6 +140,7 @@ func set_daily_stop(new_foot:Vector2,kind:String)->void:
 
 # The world owns the campaign button and frees it when the errand changes.
 func share_story_cue(hit:Button)->void:
+	_end_lean()
 	_story_cue=hit
 	hit.position=bubble.position
 	bubble.hide()
@@ -155,6 +197,44 @@ func available()->bool:
 func _in_talking_range()->bool:
 	return absf(courier.foot.x-foot.x)<290.0 or absf(courier.foot.x-shared_stop_x)<420.0
 
+func _end_lean()->void:
+	if _lean_side==0.0:return
+	_lean_side=0.0
+	RenderingServer.canvas_item_set_transform(portrait.get_canvas_item(),portrait.get_transform())
+	if _contact:_contact.rotation=0.0
+
+func _pass_by(delta:float,free:bool)->void:
+	if not _familiar or (_greeted and _lean_side==0.0):return
+	if not free or foot!=_daily_stop or conversation_requested or is_instance_valid(_story_cue) or not courier.is_visible_in_tree() or not courier.manual_enabled:
+		_end_lean()
+		return
+	var road:=get_parent().get_parent()
+	if road.photo_composition_active or road._entering:
+		_end_lean()
+		return
+	var motion:Vector4=PASSING[character_id]
+	if _lean_side==0.0:
+		var dx:float=courier.foot.x-foot.x
+		# A map arrival, a pause beside someone or walking away never starts a greeting.
+		if absf(dx)>motion.x or absf(dx)<198 or signf(dx)*courier.velocity.x>=-8:return
+		if not get_viewport_rect().has_point(get_global_transform_with_canvas()*(foot-Vector2(0,actor_height*.8))):return
+		_greeted=true
+		_lean_side=signf(dx)
+		_lean_time=0.0
+	_lean_time+=delta
+	var release:=motion.z+.08
+	if _lean_time>=release+motion.w:
+		_end_lean()
+		return
+	var amount:=smoothstep(0.0,motion.z,_lean_time)-smoothstep(release,release+motion.w,_lean_time)
+	var angle:=_lean_side*motion.y*amount
+	# Move the paint only. StreetSpeech reads the Control transform for its
+	# bubble and hit layout, both of which must remain perfectly stationary.
+	var pivot:=portrait.size*Vector2(.5,1)
+	var pose:=Transform2D(angle,pivot-pivot.rotated(angle))
+	RenderingServer.canvas_item_set_transform(portrait.get_canvas_item(),portrait.get_transform()*pose)
+	if _contact:_contact.rotation=-angle
+
 func _process(delta:float)->void:
 	var present := not entering_shop and Art.painted(portrait)
 	var can_interact: bool = is_instance_valid(courier) and (not allowed.is_valid() or allowed.call())
@@ -165,6 +245,7 @@ func _process(delta:float)->void:
 			_try_change_grocer_stop()
 		else:
 			_walk_to_daily_stop(delta)
+	_pass_by(delta,present and can_interact)
 	ready_to_talk=present and can_interact and _in_talking_range()
 	if conversation_requested and not courier.walking and not ready_to_talk:conversation_requested=false
 	var hit:=get_node("TalkToChef") as Button
@@ -191,6 +272,7 @@ func return_to_hatch()->void:
 	if _contact:_contact.position.y=actor_height
 
 func enter_door(door: Vector2, arrived: Callable) -> void:
+	_end_lean()
 	entering_shop = true
 	conversation_requested=false
 	if is_instance_valid(_story_cue):_story_cue.hide()
@@ -215,6 +297,7 @@ func enter_door(door: Vector2, arrived: Callable) -> void:
 
 func _approach()->void:
 	if not available():return
+	_end_lean()
 	if is_instance_valid(_story_cue) and _story_cue.is_visible_in_tree():
 		courier.cancel()
 		_story_cue.pressed.emit()
@@ -226,6 +309,7 @@ func _approach()->void:
 func _talk()->void:
 	if not available() or not bubble.is_visible_in_tree():return
 	if not _in_talking_range():return
+	_end_lean()
 	conversation_requested = false
 	courier.cancel();bubble.hide();talk_requested.emit()
 func _unhandled_key_input(event:InputEvent)->void:

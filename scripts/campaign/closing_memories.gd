@@ -149,6 +149,36 @@ static func signatures(game,roll:Control,y:float)->float:
 		if i%2==1 or i==names.size()-1:y+=69
 	return y+55.0
 
+# Keep the player's words with the decoded image, not its queue position:
+# moving or damaging one PNG must not shift captions onto the next print.
+# Leave the roll geometry and the walk's clock identical even for long notes.
+static func annotate(still:TextureRect,width:float)->void:
+	var line:=str(still.texture.get_meta("album_inscription",""))
+	if line.is_empty() or line.length()>48 or line.contains("\n") or line.contains("\r"):return
+	var face:=Hand.font_for("Anne",Hand.is_latin_line(line))
+	var points:=28
+	while points>=22:
+		var area:=face.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,points)
+		if area.x<=width-26 and area.y<=39:break
+		points-=1
+	if points<22:return
+	var caption:=ink(still,"PhotoInscription","",Rect2((still.size.x-width)*.5,165,width,40),points)
+	caption.add_theme_font_override("font",face)
+	caption.add_theme_color_override("font_color",IVORY)
+	caption.text=line
+	# Fallback glyphs can expand a Label past the font's measured ascent.
+	var dims:=caption.get_combined_minimum_size().max(Vector2(width,40))
+	var fit:=minf(width/dims.x,40.0/dims.y)
+	if fit<.72:
+		still.remove_child(caption)
+		caption.queue_free()
+		return
+	caption.size=dims
+	caption.scale=Vector2.ONE*fit
+	caption.position=Vector2((still.size.x-dims.x*fit)*.5,185-dims.y*fit*.5)
+	still.size.y=164
+	still.set_meta("matte_height",205.0)
+
 static func credits(game,shot:Control,prints:Array[Texture2D])->Control:
 	var roll:=layer(shot,"ClosingCredits")
 	const LEFT:=72.0
@@ -177,6 +207,7 @@ static func credits(game,shot:Control,prints:Array[Texture2D])->Control:
 				var still:=photo(roll,prints[j],Rect2(LEFT+72,y,width-144,205))
 				still.name="Memory%d"%j
 				still.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				annotate(still,width)
 				y+=243.0
 			y+=28.0
 	if not game.campaign.journey.state.events.get("somewhere",{}).get("choices",{}).get("0",{}).get("paper_flight",false):ink(roll,"Dedication",dedication(game),Rect2(LEFT,y-55,width,50),27,true)
@@ -307,7 +338,7 @@ static func play(game,outgoing)->void:
 		# Let a whole name or photograph leave before the matte cuts through it.
 		for entry:Control in entries:
 			var top:=roll.position.y+entry.position.y
-			var clearance:=minf(top-MATTE,Screen.size.y-MATTE-top-entry.size.y)
+			var clearance:=minf(top-MATTE,Screen.size.y-MATTE-top-float(entry.get_meta("matte_height",entry.size.y)))
 			entry.modulate.a=smoothstep(0.0,72.0,clearance)
 		origins.modulate.a=smoothstep(20.65,21.75,seconds)
 		studio.modulate.a=smoothstep(21.8,23.2,seconds)

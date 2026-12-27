@@ -16,6 +16,7 @@ const DESIGN:=Vector2(1600,900)
 var locale:="zh"
 var clock_caption:=""
 var location_caption:=""
+var same_place_print:=false
 var save_directory:="user://photos"
 var album_directory:=""
 var gallery_only:=false
@@ -557,7 +558,8 @@ func _save_pending_photo()->void:
 	if metadata.get("telescope",false):sky_print_ready.emit(path,preview)
 	capture_busy=false;shutter.disabled=false
 	if not _close_after_capture:
-		_status(_t("照片已保存；附加信息未保存","Photo saved; details not saved") if not metadata_saved else (_t("已保存","Saved") if original_saved else _t("照片已保存；原片备份失败","Photo saved; original backup failed")))
+		var saved_text:=_t("已保存 · 外婆也来过这里","Saved · Grandma was here too") if same_place_print else _t("已保存","Saved")
+		_status(_t("照片已保存；附加信息未保存","Photo saved; details not saved") if not metadata_saved else (saved_text if original_saved else _t("照片已保存；原片备份失败","Photo saved; original backup failed")))
 		_develop(preview)
 	_finish_capture_save()
 

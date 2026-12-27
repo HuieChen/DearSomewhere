@@ -102,7 +102,10 @@ func _print_step()->void:
     var pixels:=Bitmap.take_image(path,false)
     pending_prints.pop_front()
     if not pixels or pixels.is_empty():return
-    credits_prints.append(ImageTexture.create_from_image(pixels))
+    var print_art:=ImageTexture.create_from_image(pixels)
+    var inscription:=str(Closing.Camera.photo_metadata(path).get("caption","")).strip_edges()
+    if not inscription.is_empty():print_art.set_meta("album_inscription",inscription)
+    credits_prints.append(print_art)
 
 var detaching:=false
 var opening_stills:Array[String]=[]
