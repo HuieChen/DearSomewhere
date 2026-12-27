@@ -59,6 +59,7 @@ var _replay_preparing:=false
 var _replay_job:Node
 var _replay_key:=""
 var _replay_cache:Dictionary={}
+var _replay_latency:=0.0
 func _init()->void:set_meta("owns_interaction_feedback",true)
 func t(zh:String,en:String)->String:return en if locale=="en" else zh
 func _ready()->void:
@@ -185,6 +186,22 @@ func _unhandled_key_input(event:InputEvent)->void:
 		elif key==KEY_R:toggle_recording();get_viewport().set_input_as_handled()
 		elif key==KEY_P:toggle_playback();get_viewport().set_input_as_handled()
 		elif key==KEY_H and not library_only:visual_hint.button_pressed=not visual_hint.button_pressed;get_viewport().set_input_as_handled()
+func _replay_seconds()->float:
+	return maxf(0.0,playback.get_playback_position()+AudioServer.get_time_since_last_mix()-_replay_latency)
+
+func _replay_level(seconds:float)->Vector2:
+	var bins:PackedVector2Array=_replay_cache.envelope
+	if bins.is_empty():return Vector2.ZERO
+	var index:=clampi(floori(seconds*float(_replay_cache.rate)),0,bins.size()-1)
+	return bins[index]*db_to_linear(playback.volume_db)
+
+func _reset_meter()->void:
+	levels=Vector2.ZERO
+	_meter_peak=Vector2.ZERO
+	_wave_clock=0.0
+	_wave_history.clear()
+	if meter!=null:meter.clear_buffer()
+
 func _process(delta:float)->void:
 	if _closing:return
 	if location_provider.is_valid():location_caption=location_provider.call()
@@ -193,7 +210,11 @@ func _process(delta:float)->void:
 	if is_instance_valid(road):road.field_sound.set_focus(true,_world_aim())
 	details.listen(delta,road,_world_aim(),not library.get_parent().visible and not playback.playing and not _replay_preparing,recording)
 	var peak:=Vector2.ZERO
-	if meter!=null:
+	if playback.playing:
+		# The microphone-free field bus still contains the live street.
+		# Never let a passerby move the meter for a saved recording.
+		peak=_replay_level(_replay_seconds())
+	elif meter!=null and not library_only:
 		var available:=meter.get_frames_available()
 		if available>0:
 			for frame:Vector2 in meter.get_buffer(available):peak=Vector2(maxf(peak.x,absf(frame.x)),maxf(peak.y,absf(frame.y)))
@@ -213,7 +234,7 @@ func _process(delta:float)->void:
 	if recording:
 		elapsed+=delta
 		if elapsed>=MAX_SECONDS:stop_recording()
-	var seconds:=elapsed if recording else (pending_audio.get_length() if pending_audio!=null else (playback.get_playback_position() if playback.playing else _selected_seconds))
+	var seconds:=elapsed if recording else (pending_audio.get_length() if pending_audio!=null else (_replay_seconds() if playback.playing else _selected_seconds))
 	clock_label.text="%02d:%02d"%[int(seconds)/60,int(seconds)%60]
 	var has_recording:=not selected_path.is_empty() or not last_path.is_empty()
 	library_button.visible=has_recording and not library_only
@@ -376,11 +397,14 @@ func _replay_prepared(result:Dictionary,job:Node,key:String)->void:
 	if result.is_empty():
 		_playback_finished();status.text=t("无法打开录音","Recording unavailable");return
 	# Keep only the last decoded clip, rather than accumulating long recordings.
-	_replay_cache={"key":key,"stream":result.stream,"gain":result.gain}
+	_replay_cache=result
+	_replay_cache["key"]=key
 	playback.stream=result.stream;_begin_replay(float(result.gain))
 func _begin_replay(gain:float)->void:
 	_replay_preparing=false;status.text=""
 	# Playback bypasses the recorded environment bus: never records itself.
+	_reset_meter()
+	_replay_latency=AudioServer.get_output_latency()
 	sound.recorder_playback=true;playback.volume_db=gain;playback.play();play_button.text=t("P  停止","P  Stop")
 func stop_playback()->void:
 	if _replay_preparing:status.text=""
@@ -390,7 +414,9 @@ func stop_playback()->void:
 	if playback!=null:playback.stop()
 	_playback_finished()
 func _playback_finished()->void:
-	if is_instance_valid(sound):sound.recorder_playback=false
+	if is_instance_valid(sound) and sound.recorder_playback:
+		_reset_meter()
+		sound.recorder_playback=false
 	if is_instance_valid(play_button):play_button.text=t("P  回听","P  Play")
 func _metadata(path:String)->Dictionary:
 	if path==_pending_metadata_path:return _pending_metadata.duplicate(true)

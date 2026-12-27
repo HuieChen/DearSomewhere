@@ -40,6 +40,11 @@ func run():
 	check(open_ms<50.0,"Play returns within 50 ms without loading or scanning PCM on the main thread")
 	check(recorder.playback.playing and sound.recorder_playback,"finished scan starts playback with ambience ducking")
 	check(absf(recorder.playback.volume_db-.020599913)<.001,"gain includes the final stereo sample exactly")
+	if recorder.playback.playing:
+		check(recorder._replay_cache.envelope.size()==3000,"two minutes keep just 3000 stereo peak pairs")
+		check(recorder._replay_level(0.0)==Vector2.ZERO,"silent intro reads zero on both channels")
+		var end:Vector2=recorder._replay_level(119.999)
+		check(end.x==0 and absf(end.y-db_to_linear(-6.0))<.001,"right-channel peak at the very end follows the same gain")
 	recorder.stop_playback();recorder.toggle_playback()
 	check(not recorder._replay_preparing and recorder.playback.playing,"repeat listening uses bounded exact-gain cache")
 	recorder.stop_playback();recorder._replay_cache.clear();recorder.toggle_playback();recorder.toggle_playback()
@@ -52,6 +57,19 @@ func run():
 	check(recorder._closing and not recorder._replay_preparing and not recorder.playback.playing,"close cancels preparation without deferred playback")
 	check(FileAccess.get_sha256(path)==original_hash,"preparation never rewrites source recording")
 	recorder.queue_free();await process_frame
+	# Older monaural media can end in a bin shorter than 40 ms.
+	var mono:=AudioStreamWAV.new()
+	mono.format=AudioStreamWAV.FORMAT_16_BITS
+	mono.mix_rate=22050
+	var final_sample:=PackedByteArray()
+	final_sample.resize(883*2)
+	final_sample.encode_s16(882*2,-32768)
+	mono.data=final_sample
+	var mono_path:String=out.path_join("mono.wav")
+	check(mono.save_to_wav(mono_path)==OK,"short legacy clip written")
+	var probe:=preload("res://scripts/ui/replay_preparation.gd").Work.new().run(mono_path)
+	var peaks:PackedVector2Array=probe.get("envelope",PackedVector2Array())
+	check(peaks.size()==2 and peaks[0]==Vector2.ZERO and peaks[1]==Vector2.ONE,"mono duplicates both channels, including the partial last bin")
 	# The street's local sources own these events; force many scheduler ticks
 	# to catch probabilistic duplicate voices, including while aiming a recorder.
 	for location:String in ["post_office","community_center","bus_stop","lookout","chess_stall","residential"]:

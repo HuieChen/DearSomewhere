@@ -225,6 +225,38 @@ func _browse()->void:
 	page=selected/PAGE_SIZE
 	_fill_rack()
 
+func _from_shelf(index:int)->void:
+	# The current sleeve is empty, its record is still on the platter.
+	# Looking it up again should not put the needle back at the start.
+	if group[index]==deck.serial-1:
+		_return_to_deck()
+	else:
+		_select(index)
+
+func _sleeve_light(tile:Control)->void:
+	# Each label catches the reading lamp instead of a bright text stroke.
+	Deck.Light.pool(tile,Vector2(132,255),Vector2(247,71),Color("ffebcfc9"))
+
+func _draw_shelf_tab(tag:Control)->void:
+	# The short end stays inside the sleeve. Keep the entire mark clear
+	# of the label scan, the title below it and the adjacent sleeve.
+	var edge:=PackedVector2Array([Vector2(0,0),Vector2(42,0),Vector2(48,6),Vector2(48,52),Vector2(42,58),Vector2(0,58)])
+	tag.draw_set_transform(Vector2(2,4))
+	tag.draw_colored_polygon(edge,Color("4b2d375c"))
+	tag.draw_set_transform(Vector2.ZERO)
+	tag.draw_colored_polygon(edge,Color("974231"))
+	tag.draw_rect(Rect2(11,0,5,58),Color("713633"))
+	tag.draw_line(Vector2(43,6),Vector2(43,52),Color("e09c67"),1.5,true)
+	var ivory:=Color("ffefc7")
+	if paused:
+		for x in [23,32]:tag.draw_rect(Rect2(x,20,5,19),ivory)
+	else:
+		tag.draw_set_transform(Vector2(25,37),-.3,Vector2(1,.75))
+		tag.draw_circle(Vector2.ZERO,6,ivory,true,-1,true)
+		tag.draw_set_transform(Vector2.ZERO)
+		tag.draw_line(Vector2(29,36),Vector2(29,17),ivory,3,true)
+		tag.draw_polyline(PackedVector2Array([Vector2(29,17),Vector2(35,20),Vector2(37,25)]),ivory,3,true)
+
 func _fill_rack()->void:
 	for node in rack.get_children():
 		rack.remove_child(node)
@@ -236,9 +268,17 @@ func _fill_rack()->void:
 		var jacket:=Album.new()
 		jacket.mouse_filter=MOUSE_FILTER_IGNORE
 		_print(jacket,group[n])
-		var tile:=UI.ink_action(rack,"",Rect2(83+i%5*292,10+i/5*289,265,273),_select.bind(n))
+		var marked:=group[n]==deck.serial-1 and (deck.spinning or paused)
+		var tile:=UI.ink_action(rack,"",Rect2(83+i%5*292,10+i/5*289,286 if marked else 265,273),_from_shelf.bind(n))
 		tile.name="Sleeve%d"%n
 		tile.tooltip_text=_caption(catalogue[group[n]])
+		if marked:
+			var tag:=Control.new()
+			tag.name="ListeningTab"
+			tag.mouse_filter=MOUSE_FILTER_IGNORE
+			UI.place(tag,tile,Rect2(236,32,48,58))
+			tag.draw.connect(_draw_shelf_tab.bind(tag))
+			tile.tooltip_text=(t("已暂停","Paused") if paused else t("正在播放","Now playing"))+" · "+tile.tooltip_text
 		tile.accessibility_name=tile.tooltip_text
 		UI.place(jacket,tile,Rect2(14,1,512,512))
 		jacket.scale=Vector2.ONE*236/512
@@ -246,9 +286,12 @@ func _fill_rack()->void:
 		title.add_theme_font_size_override("font_size",21)
 		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		title.mouse_filter=MOUSE_FILTER_IGNORE
+		# Ink stays legible in the cool light of a quiet passage.
+		title.add_theme_color_override("font_color",Color("382639"))
+		tile.draw.connect(_sleeve_light.bind(tile))
 		tile.mouse_entered.connect(func():jacket.position.y=-6)
 		tile.mouse_exited.connect(func():jacket.position.y=1)
-		if i==0:tile.grab_focus()
+		if i==0 or marked:tile.grab_focus()
 	if pages>1:
 		UI.paper_action(rack,t("上一页","Back"),Rect2(230,598,180,58),_turn.bind(-1))
 		UI.paper_action(rack,t("下一页","More"),Rect2(1190,598,180,58),_turn.bind(1))
@@ -317,6 +360,14 @@ func _finished()->void:
 	cue_time=0
 	_status()
 	guide.text=t("这一面听完了。再听一遍，或换一张。","End of this side. Play again or pick another record.")
+	if rack.visible:
+		var slot:=group.find(deck.serial-1)
+		var tile:=rack.get_node_or_null("Sleeve%d"%slot) as Button
+		if tile and tile.has_node("ListeningTab"):
+			tile.get_node("ListeningTab").hide()
+			tile.size.x=265
+			tile.tooltip_text=_caption(catalogue[deck.serial-1])
+			tile.accessibility_name=tile.tooltip_text
 
 func _status()->void:
 	switch.text=t("抬针暂停","Lift needle") if deck.spinning else (t("继续播放","Resume") if paused else t("落针播放","Lower needle"))
@@ -331,7 +382,8 @@ func _time(seconds:float)->String:
 func _process(delta:float)->void:
 	# Leave the sleeve, track time, genre tabs and controls under the reading
 	# lamp. Only the actual wood and back shelves recede as the needle lands.
-	var listening:=player.playing and not paused and not dropping and table.visible
+	# Opening the rack hides the controls, not the sound in the room.
+	var listening:=player.playing and not paused and not dropping
 	if listening or light.presence>0.0:
 		var heard:=player.get_playback_position() if listening else cue_time
 		if listening:
