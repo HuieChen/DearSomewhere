@@ -3835,3 +3835,17 @@ Godot 4.7.2 独立存档执行 tests/paired_photographs_27.gd。第四天已收�
 - At Arthur's invitation only: optional cup shuffle on the board, reveal, slower replay, repeat win, early input, keyboard, escape and return to normal chess. No mandatory puzzle or change to deliveries. Reuse the stall's palette and paper. No new sound recording. Audio output and desktop window focus not assessed.
 - Godot 4.7.2 rendered targeted tests, separate profiles, programmatic input, revision 28b31532 plus the scoped overlay. zh/en: t6-cups 68/68, t6-read 436/530 (270/364 pages, original references checked), t6-ink 35/38 and t7-early 61/62. All 1298 checks passed. A case-sensitive check for Ducks in t6-early-en failed. Verified the rendered wording and corrected the test, then reran both languages with extra help checks. No continuous new-game run or exported build in this suite.
 - Review evidence outside the repo: DearSomewhere-Review-28-01a268f3/index.html and manifest.json, 68 Chinese and 78 English PNGs checked by SHA-256. Includes isolated dialogue pages and full in-scene tests.
+
+## 2026-12-28 | Street invitations and remembered visits
+
+On top of 9d77d1d6. Preserve the recorded conversations and letter contents. A structural comparison of five_days.json leaves 113 steps and 286 turns untouched. The 15 revised pairs of journal entries follow the five days (2, 3, 4, 3, 3). Only eleven question pairs changed in inspection_pages.json. Anne's record reflects Maya’s choice of response and retires the pending recording once Rae has delivered it.
+
+- Day 1. Check both branches of the flyer clue, going for the bone, local directions, two separately foldable hints, the grocer’s first and second conversation, cancel and reload.
+- Day 2. Follow Siri to chess from the market. Keep the choice of reply with Anne and the signature with Star South. Check the invitation to return for Theo.
+- Day 3. Check the bookshop door, the invitation from the bus stop and an uncollected letter at the post office door.
+- Day 4. Check field inspection, relay invitations, an unbroken resident quote, Maya’s answer, Arthur's radio, the exchange at home and the move from the workroom to the photograph and on to day five.
+- Day 5. Check the lookout before collecting the card, the invitation to Sea Steps, the parcel number for cici, and Rae’s recording. No fifth-night object. Days 1 to 4 had both keepsake states checked. Only the fourth night was played through to morning in this pass.
+
+Godot 4.7.2, isolated profiles, rendered inputs. Town28/c checked the streets, notes and journal (212 per language), five-day help in 960, 1280 and 1600 windows (323 each), and day four to morning (62 zh, 66 en). In Town28/d, after naming the suitcase in the expanded hint and keeping the original second-day reply, repeated the two-hint interaction at all three sizes (64 each) and journal choice checks (74 each). 1,474 checks across the focused runs. One paper cue per changed answer. No new recordings. Inspected the rendered game views, including the old split quote and the new continuous one. No desktop mouse, speaker, full normal-speed playthrough or package claim here.
+
+Two earlier test setup errors are retained in Town28/a and b. A completed dependency still had a partial page number, and the new route cases ended at the chess table before a threshold check. Set the completed dependency to its actual end and explicitly walk the fixture back to the post office before checking the door. No save or proximity rule was loosened.

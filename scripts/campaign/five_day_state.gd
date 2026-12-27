@@ -173,11 +173,15 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
                 "naonao":line=[item.memory,item.memory_en]
                 "outside":line=["孩子认出了年糕的爪印。信送到豆包家时，封蜡还是好好的。","The child recognised Niangao’s paw print. The seal was intact when I handed it to Doubao’s family."]
                 "open":line=["我拆了年糕的信，又把它封了回去。邻居看见封口翘起来了。","I opened Niangao’s letter and sealed it again. The neighbour noticed the loose seal."]
+        "maya_truth":
+            match flags.get("maya_response",""):
+                "listen":line=["两份稿子都摊在桌上。我跟 Maya 说：「你要是还想说，我在听。」","We had both copies open at the bookshop. I told Maya I’d listen if she wanted to say more."]
+                "acknowledge":line=["我跟 Maya 说，删掉买药那句，整段话的意思都变了。","I told Maya that cutting the line about buying medicine changed what the whole passage meant."]
         "old_quarrel":
             match flags.get("quarrel_route",""):
                 "edit":line=["Xanni 一眼就看见了墨迹。她问我，那几句是谁涂掉的？","Xanni noticed the ink straight away. She asked who’d blacked out those lines."]
                 "hold":line=["那封信在邮局搁了一阵，还是交给了 Xanni。她说她们早就和好了。","I kept the letter at the post office for a while. When I gave it to Xanni, she said they’d made up ages ago."]
-                "contact":line=["闹闹说，给她吧。我把信送到唱片店，Xanni 说她们早就和好了。","Naonao told me to go ahead. At the record shop, Xanni said they’d made up ages ago."]
+                "contact":line=["闹闹说，给她吧。等我赶到唱片店，才知道她俩早就和好了。","Naonao told me to go ahead. At the record shop, Xanni said they’d made up ages ago."]
                 "intact":line=["我把原封没动的信交给了 Xanni。她还挺想知道闹闹写了什么。","I gave Xanni the letter unopened. She was curious what Naonao had written."]
     if not line.is_empty():return line[int(english)]
     return str(item.get("memory_en" if english else "memory",fallback))

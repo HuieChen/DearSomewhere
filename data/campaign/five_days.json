@@ -527,13 +527,13 @@
           ]
         }
       ],
-      "memory": "晓六画的花被单，连晾歪的那角都在。我把画平放进了盒子。",
+      "memory": "花被单有一角没晾好，晓六连那个角都画了。还好，盒子够宽，画能平放。",
       "after": [
         "offer"
       ],
       "minute": 840,
       "title_en": "Saturday's application",
-      "memory_en": "Saturday even drew the crooked corner of the quilt on the line. I packed her work flat."
+      "memory_en": "Saturday even drew that one crooked corner of the quilt on the line. Her drawings just fit flat in the box."
     },
     {
       "id": "xanni",
@@ -713,13 +713,13 @@
           }
         }
       ],
-      "memory": "Xanni 给了我一张照片。背面写着「周四晚场」。",
+      "memory": "合照背面的「周四晚场」，我还以为是外婆写的。Xanni 说是她的字。",
       "after": [
         "portfolio"
       ],
       "minute": 975,
       "title_en": "The record shop photo",
-      "memory_en": "Xanni gave me a photo. “Thursday, late show” is written on the back."
+      "memory_en": "I took the writing on the back of the photo for Grandma’s. Xanni wrote “Thursday, late show.”"
     },
     {
       "id": "music_found",
@@ -1288,13 +1288,13 @@
           "title_en": "Xianyu"
         }
       ],
-      "memory": "Siri 领我去了棋摊。我把申请交给了咸鱼。",
+      "memory": "跟着 Siri 一路跑到棋摊。把清单交给咸鱼才知道，海鸥还记着上回少给的薯条。",
       "after": [
         "cat_letter"
       ],
       "minute": 720,
       "title_en": "The animals' request for food",
-      "memory_en": "Siri led me to the chess table. I gave the request to Xianyu."
+      "memory_en": "I followed Siri to the chess table. Xianyu says the gull’s still sore about how few fries it got last time."
     },
     {
       "id": "theo",
@@ -1584,13 +1584,13 @@
           "title_en": "Theo"
         }
       ],
-      "memory": "Theo 来邮局取走了姑妈的生日卡，又带我去唱片店，给了我一张外婆演出时的照片。",
+      "memory": "生日卡找着了。Theo 给我看外婆的演出照，说他俩每回吵完编曲就去喝一杯，喝上了接着吵。",
       "after": [
         "food_application"
       ],
       "minute": 825,
       "title_en": "Theo's birthday card",
-      "memory_en": "Theo collected his aunt’s birthday card at the post office. He took me to the record shop and gave me a photo of Grandma on stage."
+      "memory_en": "We found the birthday card. Theo showed me a photo of Grandma on stage. They used to go for a drink after a row about the music and carry on arguing."
     },
     {
       "id": "recipe",
@@ -1761,13 +1761,13 @@
           "title_en": "Xia Touming"
         }
       ],
-      "memory": "外箱压凹了，牌盒也折了角。我跟夏透明数了一遍，少一张。",
+      "memory": "少了一张牌。夏透明说，写上「与本店无关」。话音刚落，又让我划掉。",
       "after": [
         "recipe"
       ],
       "minute": 1020,
       "title_en": "The damaged parcel",
-      "memory_en": "A dent in the parcel and a bent corner on the deck box. Xia Touming and I counted the cards. One short."
+      "memory_en": "One card missing. Xia Touming wanted me to write “Shop not responsible.” Then she asked me to cross that bit out."
     },
     {
       "id": "war_letter",
@@ -2192,11 +2192,11 @@
           "title_en": "cici"
         }
       ],
-      "memory": "信封上叠了好几层退件签。还好，我认出了 cici 的名字。",
+      "memory": "退件签底下露出一点名字，真是 cici 的信。外婆以前碰上退件，总说「放我这儿吧，我再跑一趟。」",
       "after": [],
       "minute": 660,
       "title_en": "A letter returned more than once",
-      "memory_en": "Return labels covered the envelope. I could still make out cici’s name."
+      "memory_en": "A bit of cici’s name was showing under the return labels. Grandma used to say, “Leave it with me. I’ll try again.”"
     },
     {
       "id": "future_self",
@@ -2365,13 +2365,13 @@
           "title_en": "Chenyuan"
         }
       ],
-      "memory": "尘缘收下了那张白纸。原来没什么可写的时候，他们也照样寄信。",
+      "memory": "我以为寄信的人忘了写。尘缘看了一眼白纸就说，她想我了。",
       "after": [
         "future_self"
       ],
       "minute": 900,
       "title_en": "A blank letter",
-      "memory_en": "Chenyuan took the blank page. They send letters even when there’s nothing to say."
+      "memory_en": "I thought the sender had forgotten to write. Chenyuan took one look at the blank page. “She misses me.”"
     },
     {
       "id": "maya_fracture",
@@ -2445,13 +2445,13 @@
           }
         }
       ],
-      "memory": "旧节目单上印着 Maya 的名字。她手里还留着刊出前的那一页。",
+      "memory": "那晚演了两场。Maya 把单子夹在晚场那页，还留着一份折了角的访谈稿。",
       "after": [
         "blank"
       ],
       "minute": 1050,
       "title_en": "Maya's old programme",
-      "memory_en": "Maya’s name was on the old programme. She still has the page as it was before it went to print."
+      "memory_en": "Two shows that night. Maya tucked the slip into the late programme. She still has the interview with the bent corner."
     },
     {
       "id": "anonymous",
@@ -2637,14 +2637,14 @@
           ]
         }
       ],
-      "memory": "三封信都送到了。",
+      "memory": "三封都没写名字。最后那封连夏透明喝薄荷茶不加糖都记得。",
       "after": [
         "maya_fracture"
       ],
       "optional": true,
       "minute": 900,
       "title_en": "Three unsigned letters",
-      "memory_en": "All three letters delivered."
+      "memory_en": "Three letters, no names. Whoever wrote the last one knew Xia Touming took her mint tea without sugar."
     },
     {
       "id": "maya_truth",
@@ -3042,13 +3042,13 @@
           "finish_en": "Post the letter"
         }
       ],
-      "memory": "Maya 写好了地址。我照着旧折痕收好信纸，封上信封。",
+      "memory": "Maya 写好了地址。我顺着老折痕把信折回去，封了口。",
       "after": [
         "old_quarrel"
       ],
       "minute": 750,
       "title_en": "Maya's private letter",
-      "memory_en": "Maya wrote the address. I followed the old folds and sealed the envelope."
+      "memory_en": "Maya had written the address. I folded the letter along the old creases and sealed it."
     },
     {
       "id": "visible",
@@ -3564,13 +3564,13 @@
           }
         ]
       ],
-      "memory": "Rae 一眼就认出了外婆的字。信留给她自己拆。",
+      "memory": "Rae 认出了外婆的字。她拆信的时候，我在栏杆边等她。",
       "after": [
         "solmere"
       ],
       "minute": 1050,
       "title_en": "The torn floral envelope",
-      "memory_en": "Rae knew Grandma’s handwriting at once. I left the letter for her to open."
+      "memory_en": "Rae knew Grandma’s handwriting. I waited by the railing while she opened the letter."
     },
     {
       "id": "radio",
@@ -3755,13 +3755,13 @@
           }
         }
       ],
-      "memory": "Arthur 的收音机又响了。",
+      "memory": "我问 Arthur，一个人下棋也得开着收音机吗？他说，要不我赢了，谁知道啊？",
       "after": [
         "rae"
       ],
       "minute": 1185,
       "title_en": "Arthur's radio",
-      "memory_en": "Arthur’s radio is working again."
+      "memory_en": "I asked Arthur why he needed the radio on when he played chess alone. “If I win, who’s going to know?”"
     },
     {
       "id": "dog_gift",
@@ -4058,13 +4058,13 @@
           }
         }
       ],
-      "memory": "第一晚那声怪兽吼，今天又听见了。是小浣熊朋友寄来的生日贺卡。",
+      "memory": "生日卡一响，小浣熊就认出来了。它最喜欢那只吼一声还得歇口气的怪兽。",
       "after": [
         "dog_gift"
       ],
       "minute": 660,
       "title_en": "The musical card finds its owner",
-      "memory_en": "I heard that monster from my first night again. It came from a birthday card a friend sent Raccoon."
+      "memory_en": "Raccoon knew the birthday card by ear. It’s that monster who has to catch his breath between roars."
     },
     {
       "id": "cover_letter",
@@ -4206,13 +4206,13 @@
           ]
         }
       ],
-      "memory": "寄出前，晓六把求职信又读了一遍。",
+      "memory": "晓六特地嘱咐我，划就行，别擦。她还想看自己原来是怎么写的。",
       "after": [
         "music_home"
       ],
       "minute": 780,
       "title_en": "Saturday's cover letter",
-      "memory_en": "Saturday read her letter once more before I posted it."
+      "memory_en": "“Cross it out, don’t erase it.” Saturday still wanted to see what she’d written."
     },
     {
       "id": "last_letter",
@@ -4381,13 +4381,13 @@
           }
         }
       ],
-      "memory": "Rae 给了我一份那晚的录音。我把它收进本子里了。",
+      "memory": "那晚的录音，Rae 给了我一份。写信时还想再听一遍。",
       "after": [
         "last_letter"
       ],
       "minute": 1050,
       "title_en": "Rae's recording",
-      "memory_en": "Rae gave me a copy of that night’s recording. I tucked it into my notebook."
+      "memory_en": "Rae gave me a copy of that night’s recording. I’d like to play it again while I write."
     },
     {
       "id": "somewhere",

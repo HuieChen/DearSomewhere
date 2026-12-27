@@ -37,6 +37,10 @@ func run()->void:
         j.state.flags[pair[1]]=pair[2]
         var note:String=j.journal_note(pair[0],english)
         verify(not generic.is_empty() and note!=generic and note.contains(pair[3+int(english)]),"recorded choice "+pair[2])
+        if pair[1]=="mayor_reply":
+            var actor:="替南星"
+            if english:actor="I asked" if pair[2]=="ask" else "I sent"
+            verify(note.begins_with(actor),"Anne picked the reply and Star South signed it: "+pair[2])
     j.state.day=5
     j.state.selected="offer"
     j.state.evidence.notebook="外婆的笔记本"

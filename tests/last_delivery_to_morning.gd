@@ -203,7 +203,7 @@ func _route()->void:
     if not await click("ToWorkroom"):return
     await settle(.65)
     await _visit("right")
-    verify(host.campaign.task_hud_text==host._tr("右上角\n点「二楼」","Top right\nSelect Upstairs"),"the slip names the visible control")
+    verify(host.campaign.task_hud_text==host._tr("二楼\n和 Rae 的合照","Upstairs\nRae’s photo"),"the slip names the floor and the unread keepsake")
     if not verify(host.post_office_room_index==1 and node("AtticEntry").is_visible_in_tree(),"upstairs is now available"):return
     phase="upstairs"
     await click("AtticEntry")

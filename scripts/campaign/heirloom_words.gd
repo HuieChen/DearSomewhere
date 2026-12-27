@@ -54,7 +54,7 @@ static func back_of(data:Dictionary,word:String,english:bool)->PackedStringArray
 static func trail(journey, english:bool)->String:
     if not journey.state.evidence.has("attic_key") and not collected(journey):return ""
     if not collected(journey):
-        return "Grandma’s suitcase is by the loft desk." if english else "上楼时看看书桌右手边，那里放着外婆的手提箱。"
+        return "The suitcase is by the loft desk." if english else "手提箱在阁楼书桌右边。"
     var data:=read(journey)
     if data.open:return ""
     for night in range(int(journey.state.day),0,-1):
