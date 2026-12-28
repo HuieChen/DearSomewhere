@@ -9,7 +9,23 @@ func verify(ok:bool, label:String) -> void:
 
 func _initialize() -> void:
 	var catalog := {"egg":{"tags":[]}, "carrot":{"tags":["sweet"]}}
+	var real:Dictionary={}
+	for item in preload("res://modules/restaurant/data/ingredients.json").data:real[item.id]=item
 	for en in [false,true]:
+		var naonao:={"id":"naonao"}
+		for i in 5:
+			Requests.apply(naonao,i+1,en)
+			verify(naonao.brief_kind==["contrast","surprise","free","contrast","pungent"][i],"daily order "+str(i))
+		var plate:={"ingredients":[{"id":"cheese"},{"id":"onion"}]}
+		var reply:={}
+		verify(Requests.review(plate,naonao,real,reply),"onion and cheese")
+		plate.ingredients.append({"id":"sock"})
+		verify(not Requests.review(plate,naonao,real,reply),"no real socks")
+		plate.ingredients=[{"id":"blue_cheese"}]
+		plate.weirdness=.8
+		verify(Requests.review(plate,naonao,real,reply),"blue cheese")
+		plate.burnt=true
+		verify(not Requests.review(plate,naonao,real,reply),"burnt still rejected")
 		for day in range(1,6):
 			var merchant := {"id":"beetman"}
 			Requests.apply(merchant,day,en)

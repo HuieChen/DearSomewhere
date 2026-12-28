@@ -1,0 +1,162 @@
+extends RefCounted
+## Between the Squares. A copy gets its own serial while retaining rank and suit.
+const GOALS:=[12,19,27,36,46]
+const LINES:=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
+const RULES:=["cross","echo","diag","color","wide","pair","flush","straight","triple","corners","scraps","choice","refresh","center","edges"]
+const POINTS:={"pair":2,"flush":4,"straight":5,"triple":8,"run":12,"none":0}
+var data:Dictionary
+
+static func rank_of(id:int)->int:return id%13+1
+static func suit(id:int)->int:return (id%52)/13
+
+static func line(cards:Array,rules:Array)->String:
+    var ranks:=[]
+    var flush:=true
+    for card:int in cards:
+        if card<0:return ""
+        ranks.append(rank_of(card))
+        if suit(card)!=suit(cards[0]) and ("color" not in rules or suit(card)%2!=suit(cards[0])%2):
+            flush=false
+    ranks.sort()
+    if ranks[0]==ranks[2]:return "triple"
+    var pair:bool=ranks[0]==ranks[1] or ranks[1]==ranks[2]
+    if not pair and ranks[2]-ranks[0]<=(3 if "wide" in rules else 2):
+        return "run" if flush else "straight"
+    if flush:return "flush"
+    return "pair" if pair else "none"
+
+static func score(board:Array,rules:Array)->Dictionary:
+    var log:=[]
+    var hits:=[0,0,0,0,0,0,0,0,0]
+    var middle:=[]
+    for i in (8 if "diag" in rules else 6):
+        var ids:Array=LINES[i]
+        var kind:=line([board[ids[0]],board[ids[1]],board[ids[2]]],rules)
+        if kind.is_empty():continue
+        var base:int=POINTS[kind]
+        var points:=base
+        if base>0:
+            for id in ids:hits[id]+=1
+            if kind in rules:points+={"pair":3,"flush":4,"straight":4,"triple":6}[kind]
+            if kind=="run":
+                if "straight" in rules:points+=4
+                if "flush" in rules:points+=4
+            if i in [1,4]:middle.append(base)
+        elif "scraps" in rules:points=3
+        log.append([kind,i,points])
+    if "cross" in rules and middle.size()==2:log.append(["cross",-1,middle[0]+middle[1]])
+    if "echo" in rules:log.append(["echo",-1,2*hits.filter(func(n):return n>=2).size()])
+    if "center" in rules:log.append(["center",-1,hits[4]*3])
+    if "corners" in rules:
+        var corners:=[board[0],board[2],board[6],board[8]]
+        if -1 not in corners:
+            var same:=corners.all(func(c):return suit(c)==suit(corners[0]))
+            var color:=corners.all(func(c):return suit(c)%2==suit(corners[0])%2)
+            if color:log.append(["corners",-1,14 if same else 8])
+    if "edges" in rules:
+        var n:=0
+        for i in 9:
+            if board[i]<0:continue
+            for j in [i+1,i+3]:
+                if j>=9 or (j==i+1 and i%3==2) or board[j]<0:continue
+                if rank_of(board[j])==rank_of(board[i]):n+=3
+        if n:log.append(["edges",-1,n])
+    var total:=0
+    for item in log:total+=int(item[2])
+    return {"log":log,"total":total}
+
+func start(number:int)->void:
+    data={"seed":number,"round":0,"deck":range(52),"rules":[],"history":[]}
+    _deal()
+
+func shuffled(pool:Array,offset:int)->Array:
+    var rng:=RandomNumberGenerator.new()
+    rng.seed=int(data.seed)+int(data.round)*193+offset
+    var result:=pool.duplicate()
+    for i in range(result.size()-1,0,-1):
+        var j:=rng.randi_range(0,i)
+        var tmp=result[i]
+        result[i]=result[j]
+        result[j]=tmp
+    return result
+
+func _deal()->void:
+    data.phase="play"
+    data.board=[-1,-1,-1,-1,-1,-1,-1,-1,-1]
+    data.draw=shuffled(data.deck,0)
+    data.hand=[]
+    data.discard=[]
+    data.swaps=4 if "refresh" in data.rules else 2
+    data.offers=[]
+    data.undo={}
+    data.used=false
+    _fill()
+
+func _fill()->void:
+    while data.hand.size()<(5 if "choice" in data.rules else 4) and not data.draw.is_empty():
+        data.hand.append(data.draw.pop_back())
+
+func refresh()->bool:
+    if data.phase!="play" or data.swaps<=0 or data.draw.is_empty():return false
+    data.discard.append_array(data.hand)
+    data.hand=[]
+    data.swaps-=1
+    _fill()
+    return true
+
+func place(slot:int,i:int)->bool:
+    if data.phase!="play" or i<0 or i>8 or slot<0 or slot>=data.hand.size() or data.board[i]!=-1:return false
+    if not data.used:
+        data.undo={}
+        for k in ["board","hand","draw","discard"]:data.undo[k]=data[k].duplicate()
+        data.undo.swaps=data.swaps
+    data.board[i]=data.hand.pop_at(slot)
+    _fill()
+    if -1 not in data.board:data.phase="lock"
+    return true
+
+func undo()->bool:
+    if data.phase not in ["play","lock"] or data.undo.is_empty() or data.used:return false
+    data.merge(data.undo,true)
+    data.undo={}
+    data.used=true
+    data.phase="play"
+    return true
+
+func settle()->bool:
+    if data.phase!="lock":return false
+    var total:int=score(data.board,data.rules).total
+    data.history.append(total)
+    data.undo={}
+    if total<GOALS[int(data.round)]:data.phase="lost"
+    elif data.round==4:data.phase="won"
+    else:
+        data.phase="upgrade"
+        data.offers=shuffled(RULES.filter(func(k):return k not in data.rules),91).slice(0,3)
+    return true
+
+func upgrade(id:String)->bool:
+    if data.phase!="upgrade" or id not in data.offers:return false
+    data.rules.append(id)
+    data.phase="edit"
+    return true
+
+func edit(kind:String,i:int)->bool:
+    if data.phase!="edit" or kind not in ["remove","clone","skip"]:return false
+    if kind!="skip":
+        if i<0 or i>8:return false
+        var card:int=data.board[i]
+        var index:int=data.deck.find(card)
+        if index<0:return false
+        if kind=="remove":data.deck.remove_at(index)
+        else:data.deck.append(52*(1+int(data.round))+card%52)
+    data.round+=1
+    _deal()
+    return true
+
+func restore(save:Dictionary)->void:
+    data=save.duplicate(true)
+    for key in ["seed","round","swaps"]:data[key]=int(data[key])
+    for state:Dictionary in [data,data.undo]:
+        for key in ["hand","board","draw","discard","deck","history"]:
+            if state.has(key):state[key]=state[key].map(func(n):return int(n))

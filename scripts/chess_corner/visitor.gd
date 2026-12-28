@@ -192,7 +192,9 @@ func _dialogue(choosing:bool,page:=0) -> void:
 	var ids:Array=["chess","go","gomoku"] if choosing else ["yes","no"]
 	var likes_gomoku:=guest in ["Naonao","chef"]
 	if choosing and likes_gomoku:ids=["gomoku","chess","go"]
-	if not choosing and guest=="resident":ids.insert(1,"cups")
+	if not choosing and guest=="resident":
+		ids.insert(1,"cups")
+		if can_play_squares(host):ids.insert(1,"squares")
 	var dog_story:=guest=="南星" and not choosing
 	var d:=new_dialogue(host,"ChessInvitation")
 	if dog_story:
@@ -200,6 +202,9 @@ func _dialogue(choosing:bool,page:=0) -> void:
 		d.set_meta("dog_page",page)
 	if not dog_story or page==2:
 		for id:String in ids:
+			if id=="squares":
+				options.append({"id":id,"text":host._tr("玩方寸之间","Between the Squares")})
+				continue
 			var words:=_words("favorite" if likes_gomoku and id=="gomoku" else id)
 			if choosing:
 				var previous:=_saved_game(id)
@@ -214,6 +219,8 @@ func _dialogue(choosing:bool,page:=0) -> void:
 	var line:=_words("choose") if choosing else _words(guest)
 	if not choosing and not appointment() and guest=="resident" and not host.campaign.journey.delivery_record("radio:3").is_empty():
 		line=host._tr("收音机一报时就得落子。刚才那声？那是试播。来一盘？","You have to move when the radio chimes. That last one? Sound check. Fancy a game?")
+	if not choosing and guest=="resident" and can_play_squares(host):
+		line=host._tr("收音机旁边那副牌，看见了吗？只占九个格子。来一局？","See the deck beside the radio? All we need is nine squares. Care for a game?")
 	if not choosing and guest=="community" and not host.campaign.journey.delivery_record("music_home:2").is_empty():
 		line=host._tr("刚才那两声，第一声是贺卡，第二声是我！小浣熊笑得棋子都掉了。换你来一盘？","First roar was the card. Second one was me! Raccoon laughed so hard he dropped a stone. Your turn?")
 	if guest=="Naonao" and not choosing and get_parent()==figure:
@@ -224,6 +231,9 @@ func _dialogue(choosing:bool,page:=0) -> void:
 		d.advanced.connect(_dialogue.bind(false,page+1))
 	d.chosen.connect(_answer.bind(d))
 
+static func can_play_squares(game)->bool:
+	return game.campaign.active() and game.campaign.journey.state.events.radio.done
+
 func _answer(id:String,dialogue:Control) -> void:
 	match id:
 		"no":dialogue.finish()
@@ -233,6 +243,9 @@ func _answer(id:String,dialogue:Control) -> void:
 					host._show_save_problem(host.campaign.localized_error(host.campaign.journey.last_error))
 					return
 			_dialogue(true)
+		"squares":
+			if guest=="resident" and can_play_squares(host):
+				preload("res://scripts/chess_corner/square_table.gd").open(host)
 		"cups":
 			var root:Control=host._overlay(true,.39,false)
 			root.name="ChessCups"

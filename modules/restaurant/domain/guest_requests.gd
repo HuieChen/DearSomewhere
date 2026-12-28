@@ -56,6 +56,9 @@ static func apply(guest: Dictionary, day: int, english: bool) -> void:
 	if options.is_empty(): return
 	var slot := posmod(day - 1, options.size())
 	var request: Array = options[slot]
+	# The fifth day otherwise repeats her second-day order. Keep days 1–4.
+	if guest.id=="naonao" and day==5:
+		request=["pungent","来份臭袜子味的！哎，袜子别放。洋葱加奶酪，隔着窗都闻得到的那种。","Something that smells like old socks! Hold the socks. Onion and cheese, strong enough to smell through the window."]
 	guest["brief_kind"] = request[0]
 	guest["brief_en"] = english
 	guest["quote"] = request[2 if english else 1]
@@ -93,6 +96,7 @@ static func conversation(guest: Dictionary, turn: int) -> String:
 	if kind == "recipe" and guest.has("ordered_recipe"):
 		return ("The one called ‘%s’. You can change it." if en else "就是《%s》那道。换个做法也行。") % guest.ordered_recipe.get("title", "")
 	var lines := {
+		"pungent": ["洋葱和奶酪都要。要是有蓝纹奶酪，单吃那个也行。","Onion and cheese together. Or just blue cheese, if you have some."],
 		"surprise": ["不必照菜谱。反正我真会吃一口。", "No need for a recipe. I really will try a bite."],
 		"palette": ["颜色、形状都行，我想看看你怎么摆。", "Colours, shapes—I'd like to see how you arrange it."],
 		"contrast": ["分开放就好，我自己挑着吃。", "Keep them separate. I'll pick what to try."],
@@ -303,12 +307,20 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 			colours[colour_group(definition)] = true
 	var matched := false
 	var words: Array
-	var curious:bool = kind=="surprise" or guest.get("kind","")=="adventurous"
+	var curious:bool = kind in ["surprise","pungent"] or guest.get("kind","")=="adventurous"
 	var unusual := float(snapshot.get("weirdness",0)) >= .48
 	var who := str(guest.get("id", ""))
 	if dry_edge:
 		words = ["边上这儿有点硬，嚼不动。", "The edges are a bit tough to chew."] if who == "chenyuan" else ["边上有点硬。", "It's a bit tough around the edges."]
 		result.reason = "overdone"
+	elif kind=="pungent" and who=="naonao":
+		var inedible:=false
+		for id in ids:
+			if "non_food" in catalog[id].get("tags",[]):inedible=true
+		matched=not inedible and (ids.has("blue_cheese") or (ids.has("onion") and ids.has("cheese")))
+		if inedible:words=["我只要那个味儿！换成洋葱和奶酪吧。","Just the smell! Let’s stick to onion and cheese."]
+		elif matched:words=["对，就是这个味儿！先别开窗，我还没吃完。","That’s the smell! Don’t open the window yet. I’m still eating."]
+		else:words=["还差点意思。洋葱和奶酪，得让它俩碰个面。","Almost. Let the onion and the cheese meet on the plate."]
 	elif unusual and not curious:
 		words = ["啊，这个味儿我吃不惯。", "Oh, I don't think this one's for me."]
 		result.reason = "unexpected"
