@@ -56,7 +56,13 @@ func run()->void:
     if not errors.is_empty():quit(1);return
     verify(j.token()=="future_self:1","all three manuscripts read")
     verify(not j.state.events.future_self.work.get("0",{}).has("reading_place"),"finished three letters clear the marker")
-    verify(node("CampaignPaper")==null,"reading leaves the envelope on the loft desk")
+    await settle(.36)
+    verify(node("CampaignPaper")!=null and node("SequenceAction")!=null,"Put away goes straight to the first fold")
+    if node("CampaignPaper")!=null:
+        await shot("fold-after-reading")
+        await key(KEY_ESCAPE)
+        await settle(.45)
+        verify(node("CampaignPaper")==null and j.token()=="future_self:1" and not j.state.events.future_self.done,"cancel before folding leaves the letters on the loft desk")
     await click("AtticSelfLetters")
     if not verify(node("CampaignPaper")!=null,"taking the envelope again lets Anne put the same sheets away"):quit(1);return
     for i in 3:

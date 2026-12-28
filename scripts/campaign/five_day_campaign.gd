@@ -1422,6 +1422,9 @@ func _interaction_label(current:Dictionary)->String:
         "food_application:2":
             if _needs_food_stash():return host._tr("看看棋摊前的红色薯条盒","Check the red fry carton by the chess table")
         "blank:1":return host._tr("出示布面信封","Show cloth envelope")
+        "xanni:1":return host._tr("看合照","Look at the photo")
+        "tarot_damage:0":return host._tr("检查包裹","Inspect the parcel")
+        "tarot_damage:1":return host._tr("清点塔罗牌","Check the cards")
         "maya_fracture:0":return host._tr("看节目单","Read the programme")
         "maya_truth:1":return host._tr("对照两份访谈","Compare the interviews")
         "maya_truth:2":return host._tr("把原稿交给 Maya","Show Maya the draft")
@@ -3460,9 +3463,12 @@ func _show_next_step(next:Dictionary,in_passage:bool=false)->void:
     if journey.token()=="cat_letter:3" and next.get("kind")=="read" and at("residential"):
         _open_paper(next)
         return
-    # A street or shop visit leaves the next resident or object in the world.
-    # Mail spread on the same postal table can stay in Anne's hands.
-    if next.is_empty() or next.kind=="talk" or host.view!="post_office_room" or next.place!="post_office":return
+    # Keep the three letters in hand after “Put away”. The reading has
+    # committed, but each fold still belongs to the player. Esc can leave
+    # the stack here and picking it up later resumes the same sequence.
+    if next.is_empty() or next.kind=="talk":return
+    var folding:bool=journey.token()=="future_self:1" and host.view=="postal_loft" and next.kind=="sequence"
+    if not folding and (host.view!="post_office_room" or next.place!="post_office"):return
     var station:Control=host.stage
     var token:String=journey.token()
     var continue_on_table:=func():

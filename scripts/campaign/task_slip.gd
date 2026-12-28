@@ -655,7 +655,14 @@ static func _nearby(campaign:Node)->BaseButton:
     var host:Control=campaign.host
     var j=campaign.journey
     var target:BaseButton
-    if host.view=="postal_loft":
+    if host.view in host.SHOP_INTERIORS:
+        # Follow the existing object only in the room where it is offered.
+        # Keep conversations, choices and delivery confirmations separate.
+        var step:Dictionary=j.current_step()
+        if step.get("place")!=host.view or step.get("kind") not in ["inspect","sort"]:return null
+        if not campaign.has_current_bag_item():return null
+        target=host.stage.get_node_or_null("CampaignInteract") as BaseButton
+    elif host.view=="postal_loft":
         var room:=host.stage.get_node_or_null("PostalSecondFloor") as Control
         if room==null:return null
         if j.token() in ["future_self:0","future_self:1"]:

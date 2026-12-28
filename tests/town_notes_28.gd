@@ -396,6 +396,53 @@ func card_return()->void:
         await shot("card-on-return" if dx==0 else "card-away")
     verify(j.token()=="music_home:2","no automatic handover")
 
+# Each entry starts inside the shop with the item already in hand.
+# A note must never accept a choice, skip an inspection or mark it done.
+func shop_notes()->void:
+    var j=host.campaign.journey
+    var cases:={
+        "xanni:1":["看合照","Look at the photo"],
+        "tarot_damage:0":["检查包裹","Inspect the parcel"],
+        "tarot_damage:1":["清点塔罗牌","Check the cards"],
+        "maya_fracture:0":["看节目单","Read the programme"],
+        "maya_truth:1":["对照两份访谈","Compare the interviews"],
+    }
+    for token:String in cases:
+        var id:=token.get_slice(":",0)
+        setup_step(id,int(token.get_slice(":",1)))
+        j.state.minute=660
+        var where:String=j.current_step().place
+        host._shop_room(where)
+        await wait_ready()
+        await settle(.48)
+        var object:=node("CampaignInteract") as Button
+        if not verify(is_instance_valid(object) and object.is_visible_in_tree() and not object.disabled,token+" action in the room"):return
+        verify(object.text==cases[token][int(english)],token+" object named on the button")
+        var tag:=token.replace(":","-")
+        await shot(tag+"-shop")
+        if not await click("OpenTasks"):return
+        await settle(.35)
+        var row:="FindMail_"+id if node("FindMail_"+id)!=null else "FollowTask"
+        verify(node("TasksToBag")!=null,token+" ordinary bag remains separate")
+        await shot(tag+"-line")
+        if not await click(row):return
+        await settle(.43)
+        var paper:=node("CampaignPaper")
+        verify(is_instance_valid(paper) and paper.is_visible_in_tree() and node("CloseBag")==null,token+" one press opens the actual paper")
+        verify(j.token()==token and host.view==where,token+" no decision or travel")
+        print("NOTE_ROUTE ",token," ",row," paper=",is_instance_valid(paper)," bag=",node("CloseBag")!=null)
+        await shot(tag+"-opened")
+        if is_instance_valid(paper):
+            await key(KEY_ESCAPE)
+            await settle(.42)
+            verify(j.token()==token and host.view==where and not is_instance_valid(host.modal),token+" cancel returns to shop")
+        if is_instance_valid(host.modal):host._close()
+    setup_step("maya_truth",2)
+    host._shop_room("bookstore")
+    await wait_ready()
+    await settle(.4)
+    verify(preload("res://scripts/campaign/task_slip.gd")._nearby(host.campaign)==null,"a shop choice is not an inspection")
+
 func run()->void:
     if not OS.get_user_data_dir().contains("letter-office-qa"):
         quit(2)
@@ -421,7 +468,9 @@ func run()->void:
     fresh=j.state.duplicate(true)
     host.sound.cue_played.connect(func(kind,_file):
         if kind=="paper_touch":touches+=1)
-    if "--qa-return-only" in OS.get_cmdline_user_args():
+    if "--qa-shop-notes" in OS.get_cmdline_user_args():
+        await shop_notes()
+    elif "--qa-return-only" in OS.get_cmdline_user_args():
         await write_back()
         if is_instance_valid(host.modal):host._close()
         await card_return()
