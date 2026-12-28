@@ -3859,3 +3859,9 @@ PocketQA25/review28/workshop-qa04 and workshop-qa05small passed 783 checks over 
 ## 2026-12-28 · 录音簿与唱片架
 
 初版翻架时曲名重复，回听页改名处纸纹中断。改为架沿单列曲名和完整纸面。复核七个图形用例 4,725 项通过，含两语五天按日进店、阁楼回听与同曲光色。未作真人试听或正式包验收。[逐日范围与复现](docs/testing/PLAYER_KEYS_20261228.md)
+
+## 2026-12-28 | The note stays open where Anne left it
+
+Follow a chosen reply from the note to the pink envelope. Check a different letter or a map and come back to the same hint. Stay with Mossner until the morning handoff. Once Anne knows about the chess table, the note changes as she approaches and leaves.
+
+[Five mornings, return paths and day-specific checks](docs/testing/NOTES_RETURN_20261228.md) passed 2148 assertions across 12 isolated Chinese and English input runs. Checked the engine logs too. An earlier empty tween on a hint-only page was fixed and rerun. Rendered frames and rejected trials are separate. No continuous five-day or package acceptance in this pass.

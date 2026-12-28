@@ -340,9 +340,9 @@ func _counter_mail(day:int)->Array:
         2:
             return [{"speaker":"Mossner","zh":"喏，昨天那封又退回来了。回执就在旁边。那只压瘪的包裹先别拆，留着和收件人一起看。","en":"Look what came back. Yesterday’s letter. The receipt’s right beside it. Leave the dented parcel shut till you can open it with its owner."}]
         3:
-            return [{"speaker":"Mossner","zh":"桌上有两封。一封写着旧地址，我给你贴了张条。另一封转了好几手，哪封顺手就先拿哪封。对了，楼上那封「给将来的我」，你外婆说过，你能拆。","en":"Two letters today. I stuck a note on the one with the old address. The other’s been forwarded a few times. Either one first. Oh, and that ‘For my future self’ letter upstairs? Your grandma said you could open it."}]
+            return [{"speaker":"Mossner","zh":"今天三封。布面那封不急，另两封随你挑。写着旧地址的，我贴了张条。另一封转了好几手。对了，楼上那封「给将来的我」，你外婆说过，你能拆。","en":"Three letters today. The cloth one can wait. Take your pick of the other two. I put a note on the one with the old address. The other’s been forwarded a few times. Oh, and that ‘For my future self’ letter upstairs? Your grandma said you could open it."}]
         4:
-            return [{"speaker":"Mossner","zh":"你瞧，这戳都快看不清了。碰见写信的人，问一句，还寄不寄？台角写着「音乐交流」的那封，送社区中心就好。","en":"You can barely read that postmark. If you run into whoever wrote it, ask if they still want it sent. The one marked ‘Music Exchange’ goes to the community centre."}]
+            return [{"speaker":"Mossner","zh":"你瞧，这戳都快看不清了。碰见写信的人，问一句，还寄不寄？还有这封，写着「Visible」的。咱们可以拆开核对。你看看他写给谁的。","en":"You can barely read that postmark. If you run into whoever wrote it, ask if they still want it sent. We can open the one marked ‘Visible’ to check the address. See who he’s writing to."}]
         5:
             return [{"speaker":"Mossner","zh":"待认领那格还剩张贺卡。","en":"There’s still a card in the unclaimed tray."}]
     return []

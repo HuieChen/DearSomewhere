@@ -45,8 +45,46 @@ func morning(day:int, initial:Dictionary)->bool:
     if not verify(node("CampaignConversation")!=null and node("MapInspection")==null,"Mossner speaks on day %d"%day):return false
     verify(j.token()==token and not c._morning_seen(),"still waiting for the player on day %d"%day)
     await shot("greeting-%d"%day)
+    if day in [3,4]:
+        if not await check_morning_record(day):return false
     host._close()
     await settle(.22)
+    return true
+
+func check_morning_record(day:int)->bool:
+    var c=host.campaign
+    var en:bool=host.preferences.values.language=="en"
+    var heard:=""
+    var pages:=0
+    while node("CampaignConversation")!=null and pages<12:
+        await settle(.3)
+        var line:=node("SpokenLine") as RichTextLabel
+        if not verify(line!=null and line.get_content_height()<=line.size.y+1,"every word fits on page %d"%pages):return false
+        var words:=line.get_parsed_text()
+        heard+=words.replace(" ","").replace("\n","")
+        if "Visible" in words:await shot("check-visible")
+        if not await click(host.modal.advance_name):return false
+        pages+=1
+    if not verify(c._morning_seen() and node("DailyMailDesk")!=null,"the conversation ends at the desk"):return false
+    await key(KEY_ESCAPE)
+    await settle(.4)
+    if not await click("OpenFieldNotes"):return false
+    await settle(.35)
+    if not await click("MorningChat"):return false
+    await settle(.28)
+    var body:=node("CampaignJournalText")
+    if not verify(body!=null,"handovers are available in the journal"):return false
+    var recalled:String=body.text.replace(" ","").replace("\n","")
+    var clues:Array
+    if day==3:
+        clues=["Threeletters","cloth","oldaddress","forwarded"] if en else ["三封","布面","旧地址","转了好几手"]
+        verify(Desk.BATCHES[day-1].size()==3 and "blank" in Desk.BATCHES[day-1],"two immediate choices plus cloth")
+    else:
+        clues=["Visible","open","whohe’swritingto"] if en else ["Visible","拆开核对","写给谁"]
+        verify("社区中心" not in heard and "communitycentre" not in heard,"no destination before reading Visible's letter")
+    for clue:String in clues:
+        verify(clue in heard and clue in recalled,"heard and remembered "+clue)
+    await shot("conversation-%d"%day)
     return true
 
 func run()->void:
