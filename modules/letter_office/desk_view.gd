@@ -30,9 +30,10 @@ static func stock_color(warm:bool)->Color:
 static func sheet(canvas:CanvasItem,rect:Rect2,warm:=false)->void:
 	canvas.draw_texture_rect_region(STOCK,rect,STOCK_REGION,stock_color(warm))
 
-static func envelope_face(canvas:CanvasItem,rect:Rect2,kraft:bool)->void:
+static func envelope_face(canvas:CanvasItem,rect:Rect2,kraft:bool,ruled:=true)->void:
 	canvas.draw_texture_rect_region(STOCK,Rect2(rect.position+Vector2(-4,6),rect.size),STOCK_REGION,Color("2b150c68"))
 	canvas.draw_texture_rect_region(STOCK,rect,STOCK_REGION,Color("d4a66b") if kraft else Color("fcf2db"))
+	if not ruled:return
 	var line:=Color("89503285") if kraft else Color("a7806066")
 	for h in [.68,.81]:
 		canvas.draw_line(rect.position+rect.size*Vector2(.14,h),rect.position+rect.size*Vector2(.86,h),line,1.3,true)

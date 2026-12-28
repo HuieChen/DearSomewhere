@@ -3849,3 +3849,9 @@ On top of 9d77d1d6. Preserve the recorded conversations and letter contents. A s
 Godot 4.7.2, isolated profiles, rendered inputs. Town28/c checked the streets, notes and journal (212 per language), five-day help in 960, 1280 and 1600 windows (323 each), and day four to morning (62 zh, 66 en). In Town28/d, after naming the suitcase in the expanded hint and keeping the original second-day reply, repeated the two-hint interaction at all three sizes (64 each) and journal choice checks (74 each). 1,474 checks across the focused runs. One paper cue per changed answer. No new recordings. Inspected the rendered game views, including the old split quote and the new continuous one. No desktop mouse, speaker, full normal-speed playthrough or package claim here.
 
 Two earlier test setup errors are retained in Town28/a and b. A completed dependency still had a partial page number, and the new route cases ended at the chess table before a threshold check. Set the completed dependency to its actual end and explicitly walk the fixture back to the post office before checking the door. No save or proximity rule was loosened.
+
+## 2026-12-28 | Returning to a sea letter and addressing the last page
+
+Found the hidden reply path on the shore and the missing compose option after launch. Preserved the unlaunched bottle, linked drafts and private originals. On the first proof, a long address spilled over the envelope on a separate slip. The final proof wraps directly on the paper. See [bilingual shore and farewell checks](docs/testing/SHORE_PLAY_20261228.md).
+
+PocketQA25/review28/workshop-qa04 and workshop-qa05small passed 783 checks over eight isolated Godot runs, including the 960-wide album. Reviewed the rendered views. Earlier setup in workshop-qa01 lacked imports. Corrected in the isolated copy before baseline and final checks. No desktop input, listening, continuous five-day run or build replacement claimed.

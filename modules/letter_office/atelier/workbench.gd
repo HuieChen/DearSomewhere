@@ -1,5 +1,6 @@
 extends "../postal_desk.gd"
 const Coast=preload("tide.gd")
+const Shore=preload("shore_mail.gd")
 const Folio=preload("folio.gd")
 const Leaves=preload("leaves.gd")
 const PAGE=Desk.PAGE
@@ -158,11 +159,16 @@ func _draw()->void:
 	if review and not sealed:Tools.pen(self)
 	desk_tools()
 	if sealed:return
-	Desk.envelope_face(self,Desk.OUTGOING,work().get("envelope_stock","cream")=="kraft")
+	var kraft:bool=work().get("envelope_stock","cream")=="kraft"
+	var name_on_proof:=controls.get_node_or_null("ProofRecipient") as Label if is_instance_valid(controls) else null
+	if name_on_proof:
+		Desk.envelope_face(self,name_on_proof.get_rect().grow(16),kraft,false)
+		return
+	Desk.envelope_face(self,Desk.OUTGOING,kraft)
 	var stamp:=Rect2(1300,444,48,48)
 	var selected_stamp:String=work().get("postage","")
 	if selected_stamp!="":Post.paint(self,stamp,selected_stamp)
-	elif not review:
+	elif not review and session.context!="farewell":
 		var edge:=stamp.grow(-3)
 		for point:Vector2 in [Vector2(1,1),Vector2(-1,1),Vector2(1,-1),Vector2(-1,-1)]:
 			var start:=edge.get_center()-point*edge.size*.5
@@ -238,6 +244,17 @@ func surface_tools()->void:
 	address.placeholder_text=t("写给…","To…")
 	address.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	for id in ["normal","focus","read_only"]:address.add_theme_stylebox_override(id,StyleBoxEmpty.new())
+	if session.context=="farewell":
+		address.size.x=208
+		address.position.y=491
+		address.placeholder_text=t("收信人姓名","Their name")
+		address.accessibility_name=t("信封上的收信人","Name on the envelope")
+		address.add_theme_color_override("caret_color",Color("71392b"))
+		address.draw.connect(func():
+			if address.editable and (address.has_focus() or address.text.is_empty()):
+				address.draw_line(Vector2(3,40),Vector2(200,40),Color("9c4a36"),2.0,true))
+		address.text_submitted.connect(func(value:String):
+			if not address.has_ime_text() and not value.strip_edges().is_empty():pick_tool("type"))
 	ui.add_child(address)
 	address.focus_entered.connect(editor.release_focus)
 	folio.query.focus_entered.connect(editor.release_focus)
@@ -821,7 +838,13 @@ func recipient_tags()->void:
 	for i in names.size():
 		var row_data:Array=names[i]
 		var tag:=action(row_data[0],t(row_data[1],row_data[2]),Rect2(1067+165*(i%2),597+57*(i/2),159,50),choose_recipient.bind(row_data[3]))
-		if kind==row_data[3]:tag.add_theme_color_override("font_color",Color("a44834"))
+		if kind==row_data[3]:
+			tag.accessibility_name=t("已选 · ","Selected · ")+tag.text
+			tag.add_theme_stylebox_override("normal",StockUI.label_stock(Color("f4d3a4")/StockUI.LABEL_FACE,StockUI.ACTION_INSET))
+			for ink in ["font_color","font_hover_color","font_focus_color","font_pressed_color"]:
+				tag.add_theme_color_override(ink,Color("763421"))
+			tag.draw.connect(func():
+				tag.draw_line(Vector2(34,41),Vector2(125,40),Color("a25836"),2,true))
 	if not session.loft_draft.is_empty() and not has_content():
 		action("UsePrivateSheet",t("带入阁楼草稿","Use loft draft"),Rect2(1048,7,258,44),func():
 			record()
@@ -831,6 +854,10 @@ func recipient_tags()->void:
 
 func choose_recipient(kind:String)->void:
 	if editor.has_ime_text() or address.has_ime_text():return
+	if kind==draft().get("to_kind",""):
+		if kind=="other":address.grab_focus()
+		else:pick_tool("type")
+		return
 	record()
 	if not draft().myself and draft().get("to_kind","other")=="other":
 		draft().custom_name=draft().recipient
@@ -923,15 +950,17 @@ func open_coast()->void:
 		bottle.hide()
 		bottle.set_process(false)
 	ui.hide()
-	coast=preload("shore_mail.gd").new()
+	coast=Shore.new()
 	coast.size=Desk.SURFACE.size
 	add_child(coast)
-	if not is_instance_valid(bottle) and session.context=="personal_compose":
+	# A launched bottle is already archived. An unlaunched one still owns
+	# the work surface and must survive a detour to read an incoming letter.
+	if session.context=="personal_compose" and (not is_instance_valid(bottle) or bottle.released):
 		coast.compose_requested.connect(compose_sea)
 		coast.scrap_taken.connect(_reply_from_sea)
 		coast.keepable=_available_scraps
 	coast.letter_read.connect(func():keepsake_action.emit("Exchange","opened_bottle"))
-	coast.open(Text.locale,day,close_coast,true,audio)
+	coast.open(Text.locale,day,close_coast,true,audio,state)
 	queue_redraw()
 
 func compose_sea(source:String)->void:
@@ -942,16 +971,15 @@ func compose_sea(source:String)->void:
 	if save_game():message(t("写一封漂流信","A letter to sea") if source.is_empty() else t("回信给第 %s 只瓶子","Reply to bottle %s")%source.right(2))
 
 func _take_sea_sheet(source:String)->void:
+	if is_instance_valid(bottle) and bottle.released:close_bottle()
 	# A clipping and the reply button both resume the original letter ID.
 	# Older saves already keep their borrowed word and artwork in that slot.
 	select_draft("sea_personal" if source.is_empty() else source)
-	for entry in state.get("archive",[]):
-		if entry.kind=="bottle" and entry.work==draft():
-			state.draft={}
-			initialize()
-			history.clear()
-			future.clear()
-			break
+	if Shore.bottled(state,draft()):
+		state.draft={}
+		initialize()
+		history.clear()
+		future.clear()
 	if not draft().has("sea_source"):
 		draft().sea_source=source
 		if not source.is_empty() and draft().recipient.is_empty() and not draft().myself:
@@ -1010,6 +1038,18 @@ func review_controls()->void:
 		action("Reply",t("回信","Reply"),Rect2(1110,740,248,57),reply)
 		action("Export",t("导出","Export"),Rect2(215,746,155,52),export_work)
 	elif session.context=="farewell":
+		# A read-only LineEdit shows only the last few letters after typing.
+		# Wrap directly on an unruled envelope before committing the ending.
+		if FONT.get_string_size(address.text,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x>address.size.x-8:
+			address.hide()
+			var slip:=label(controls,"",Rect2(1093,446,274,120),20,Color("58372d"))
+			slip.name="ProofRecipient"
+			slip.add_theme_font_override("font",FONT)
+			slip.resized.connect(queue_redraw)
+			slip.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			slip.text=address.text
+			slip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		action("CampaignFinish",t("折成纸飞机","Fold into a plane"),Rect2(1045,733,305,59),session.finish_letter)
 	elif session.context=="bookshop":
 		action("SaveParcel",t("收回书店草稿箱","Keep in bookshop"),Rect2(1032,739,331,59),session.leave)

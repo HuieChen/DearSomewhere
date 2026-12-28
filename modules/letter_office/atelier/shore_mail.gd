@@ -45,10 +45,37 @@ var afloat:Array[Button]=[]
 var hulls:Array[Coast.FloatGlass]=[]
 var positions:Array[Vector2]=[]
 var unread_count:=0
+var writing_own:=false
+var replies:Array[int]=[]
 
-func open(locale:String,today:int,leave:Callable,outer_close:=false,desk_audio:Node=null)->void:
+# Use the same archived sheet check on the shore and at the writing desk.
+# Never put letter bodies or recipient names into the tide log.
+static func bottled(book:Dictionary,sheet:Dictionary)->bool:
+	for entry in book.get("archive",[]):
+		if entry.get("kind","")=="bottle" and entry.get("work",{})==sheet:return true
+	return false
+
+static func _started(book:Dictionary,key:String)->bool:
+	var sheet:Dictionary=book.get("draft",{}) if book.get("active_letter","own")==key else book.get("shelved",{}).get(key,{})
+	for leaf in sheet.get("pages",[]):
+		if not leaf.get("text","").strip_edges().is_empty() or not leaf.get("layers",[]).is_empty():
+			return not bottled(book,sheet)
+	return false
+
+func _find_drafts(book:Dictionary)->void:
+	writing_own=_started(book,"sea_personal")
+	replies.clear()
+	for index in Coast.list_mail(log,true):
+		var key:String=Coast.Letters.sea_letters[index].letter_id
+		if _started(book,key):
+			if book.get("active_letter","own")==key:replies.push_front(index)
+			else:replies.append(index)
+
+func open(locale:String,today:int,leave:Callable,outer_close:=false,desk_audio:Node=null,book:Dictionary={})->void:
 	name="SeaLetterShore"
 	log=Coast.arrived(today)
+	if compose_requested.has_connections():
+		_find_drafts(preload("../postal_desk.gd").read_saved_desk() if book.is_empty() else book)
 	en=locale=="en"
 	day=today
 	close_action=leave
@@ -113,13 +140,22 @@ func list_bottles()->void:
 	var switch_to:=("New bottles (%d)" if en else "新到的瓶子  %d")%unread_count if opened else ("Letters kept (%d)" if en else "已收下  %d")%kept
 	UI.paper_action(content,switch_to,Rect2(49,52,262,66),toggle_list).name="ToggleSeaArchive"
 	if compose_requested.has_connections():
-		UI.paper_action(content,"Send a bottle" if en else "写一封瓶信",Rect2(1090,52,234,66),compose_requested.emit.bind("")).name="WriteSeaBottle"
+		var title:="Write a message" if en else "写一封瓶信"
+		if writing_own:title="Continue letter" if en else "继续写瓶信"
+		UI.paper_action(content,title,Rect2(1090,52,234,66),compose_requested.emit.bind("")).name="WriteSeaBottle"
+		if not opened and not replies.is_empty():
+			var id:=replies[0]
+			var resume:=("Resume reply #%d" if en else "续写给 %d 号的回信")%(id+1)
+			UI.paper_action(content,resume,Rect2(49,132,262,57),compose_requested.emit.bind(Coast.Letters.sea_letters[id].letter_id)).name="ResumeSeaReply"
 	var hint:="Choose a bottle to open it." if en else "点一只随浪漂来的瓶子，展开里面的信。"
-	if opened:hint="Choose a letter to read it again." if en else "点一封信，重读海浪带来的话。"
+	if opened:
+		hint="Choose a letter to read it again." if en else "点一封信，重读海浪带来的话。"
+		if compose_requested.has_connections():hint="Open a letter to read it again or write back." if en else "点开旧信，可以重读，也可以回信。"
 	if ids.is_empty():
 		hint=("Nothing here yet." if en else "还没有读过的漂流瓶。") if opened else ("No new bottles on this tide." if en else "这一潮的瓶子都已收下。")
-	Coast.paper(content,hint,Rect2(406,646,628,56),24)
-	Coast.paper(content,Coast.OFFLINE_EN if en else Coast.OFFLINE,Rect2(487,715,466,46),19)
+	var tabs:=opened and not replies.is_empty()
+	Coast.paper(content,hint,Rect2(406,674 if tabs else 646,628,47 if tabs else 56),24)
+	Coast.paper(content,Coast.OFFLINE_EN if en else Coast.OFFLINE,Rect2(487,733 if tabs else 715,466,46),19)
 	var count:=mini(3,ids.size()-page*3)
 	for i in count:
 		var id:=ids[page*3+i]
@@ -272,6 +308,11 @@ func add_kept(id:int,slot:int,total:int)->void:
 		motion.tween_property(sample,"rotation",0.0 if active else angle,.13)
 	for event:Signal in [item.mouse_entered,item.mouse_exited,item.focus_entered,item.focus_exited]:
 		event.connect(lift)
+	if id in replies:
+		var title:="Resume reply" if en else "续写回信"
+		var tab:=UI.paper_action(content,title,Rect2(center.x-107,center.y+item.size.y*.5+8,214,52),compose_requested.emit.bind(Coast.Letters.sea_letters[id].letter_id))
+		tab.name="ResumeKept"+str(id)
+		tab.accessibility_name=("%s · %d"%[title,id+1])
 	shelves.append(item)
 	item.pressed.connect(read_kept.bind(page*3+slot,0))
 
@@ -328,7 +369,9 @@ func return_tab()->Button:
 func offer_scraps()->void:
 	letter_read.emit()
 	if compose_requested.has_connections():
-		var reply:=UI.paper_action(content,"Write back" if en else "回信",Rect2(1125,706,232,58),compose_requested.emit.bind(card.data.letter_id))
+		var caption:="Write back" if en else "回信"
+		if reading in replies:caption="Resume reply" if en else "续写回信"
+		var reply:=UI.paper_action(content,caption,Rect2(1125,706,232,58),compose_requested.emit.bind(card.data.letter_id))
 		reply.name="ReplySeaBottle"
 	if keepable.is_valid():
 		card.enable_scraps(scrap_taken.emit,keepable.call(card.data.letter_id))
