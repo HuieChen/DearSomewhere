@@ -137,7 +137,7 @@ func run()->void:
     await click("MorningChat")
     verify(absf(body.get_v_scroll_bar().value-notes_y)<2.0,"independent notes bookmark")
     await click("ReviewReceipts")
-    verify(node("ReturnReceipt").text==host._tr("放回手记","Back to notes"),"return remembers field notes")
+    verify(node("ReturnReceipt").text==host._tr("放回手记","Back to journal"),"return remembers field notes")
     await click("CloseDeliveryReceipt")
     verify(node("MailRecords")!=null,"cross returns to paper")
     body=node("CampaignJournalText") as RichTextLabel

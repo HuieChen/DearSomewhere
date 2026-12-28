@@ -173,11 +173,15 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
                 "naonao":line=[item.memory,item.memory_en]
                 "outside":line=["孩子认出了年糕的爪印。信送到豆包家时，封蜡还是好好的。","The child recognised Niangao’s paw print. The seal was intact when I handed it to Doubao’s family."]
                 "open":line=["我拆了年糕的信，又把它封了回去。邻居看见封口翘起来了。","I opened Niangao’s letter and sealed it again. The neighbour noticed the loose seal."]
+        "maya_truth":
+            match flags.get("maya_response",""):
+                "listen":line=["两份稿子都摊在桌上。我跟 Maya 说：「你要是还想说，我在听。」","We had both copies open at the bookshop. I told Maya I’d listen if she wanted to say more."]
+                "acknowledge":line=["我跟 Maya 说，删掉买药那句，整段话的意思都变了。","I told Maya that cutting the line about buying medicine changed what the whole passage meant."]
         "old_quarrel":
             match flags.get("quarrel_route",""):
                 "edit":line=["Xanni 一眼就看见了墨迹。她问我，那几句是谁涂掉的？","Xanni noticed the ink straight away. She asked who’d blacked out those lines."]
                 "hold":line=["那封信在邮局搁了一阵，还是交给了 Xanni。她说她们早就和好了。","I kept the letter at the post office for a while. When I gave it to Xanni, she said they’d made up ages ago."]
-                "contact":line=["闹闹说，给她吧。我把信送到唱片店，Xanni 说她们早就和好了。","Naonao told me to go ahead. At the record shop, Xanni said they’d made up ages ago."]
+                "contact":line=["闹闹说，给她吧。等我赶到唱片店，才知道她俩早就和好了。","Naonao told me to go ahead. At the record shop, Xanni said they’d made up ages ago."]
                 "intact":line=["我把原封没动的信交给了 Xanni。她还挺想知道闹闹写了什么。","I gave Xanni the letter unopened. She was curious what Naonao had written."]
     if not line.is_empty():return line[int(english)]
     return str(item.get("memory_en" if english else "memory",fallback))
@@ -1363,9 +1367,11 @@ func file_pickup(tree:SceneTree,id:String,batch:Array,location:Dictionary)->bool
 # Use the normal validation and backup path on a detached journey.
 const COUNTER_WRITES:={"grandmother:2":"unfold",
     "offer:0":"flyer","returned_mayor:0":"filing",
-    "old_quarrel:2":"filing","old_quarrel:5":"filing","old_quarrel:6":"seal"}
+    "old_quarrel:2":"filing","old_quarrel:5":"filing","old_quarrel:6":"seal",
+    "portfolio:1":"filing","portfolio:2":"seal",
+    "dog_gift:2":"filing","dog_gift:3":"seal"}
 
-func file_step(tree:SceneTree,expected:String,answer:Dictionary,location:Dictionary,place:String)->String:
+func file_step(tree:SceneTree,expected:String,answer:Dictionary,location:Dictionary,place:String,motion:Tween=null)->String:
     while _letter_write!=null:
         await tree.process_frame
     if token()!=expected or (not COUNTER_WRITES.has(expected) and current_step().get("kind")!="talk"):
@@ -1375,16 +1381,18 @@ func file_step(tree:SceneTree,expected:String,answer:Dictionary,location:Diction
     job.step_key=expected
     job.operation=COUNTER_WRITES.get(expected,"conversation")
     job.place=place
-    if await _file_step(tree,job,location):return ""
+    if await _file_step(tree,job,location,motion):return ""
     return job.error if not job.error.is_empty() else "暂时无法写入旅程记录。"
 
-func _file_step(tree:SceneTree,job:LetterWrite,location:Dictionary)->bool:
+func _file_step(tree:SceneTree,job:LetterWrite,location:Dictionary,motion:Tween=null)->bool:
     job.slot=path
     job.snapshot=state.duplicate(true)
     job.location=location.duplicate(true)
     job.recovered=recovered_backup
     _letter_write=job
     job.task=WorkerThreadPool.add_task(job.write.bind(get_script()),true,"Journey "+job.operation)
+    # Publish progress and the next task only once the visible check ends.
+    if motion and motion.is_running():await motion.finished
     return await finish_arrival(tree,job)
 
 func finish_arrival(tree:SceneTree,job:LetterWrite)->bool:

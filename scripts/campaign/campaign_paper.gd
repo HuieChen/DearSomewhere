@@ -1896,7 +1896,8 @@ func _sequence() -> void:
         if locked:return
         if count == total:
             if outgoing:answer.dispatched=true
-            _submit()
+            await _submit()
+            if not is_inside_tree() or controller.host.modal!=self:return
             if not locked:
                 if outgoing:answer.erase("dispatched")
                 _build()
@@ -2321,7 +2322,7 @@ func _shake_gift_box() -> bool:
     sound.play("letter_wood" if issue == "scrape" else "paper")
     return false
 
-func _steady_gift_box() -> void:
+func _steady_gift_box() -> Tween:
     notice.text=""
     _packing_note()
     _packed_mark(area.get_node("PackingHint") as Label)
@@ -2333,7 +2334,9 @@ func _steady_gift_box() -> void:
         piece.position=piece.get_meta("resting_position")
         piece.rotation=0.0
         objects.append(piece)
-    var tween := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+    # Filing disables the controls, but the carton must still move.
+    var tween := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+    tween.set_parallel().set_trans(Tween.TRANS_SINE)
     for object: Control in objects:
         var home := object.position
         tween.tween_property(object, "position", home + Vector2(5.0, -1.0), .075)
@@ -2345,7 +2348,7 @@ func _steady_gift_box() -> void:
     for object: Control in objects:
         tween.tween_property(object, "position", object.position, .095)
     sound.play("letter_wood", -2.0)
-    await tween.finished
+    return tween
 
 # A bone and a rope can trade places in a full carton. Only exchange
 # equal footprints already in the box, never a partial overlap or a turn.
@@ -3569,8 +3572,6 @@ func _submit()->void:
     if expected_token=="dog_gift:2" and not _shake_gift_box():return
     _cancel_packing_drag()
     locked=true
-    if expected_token=="dog_gift:2":
-        await _steady_gift_box()
     if expected_token=="somewhere:0":
         # Never discard an in-progress IME composition by closing the editor.
         if editor.has_ime_text() or address.has_ime_text():

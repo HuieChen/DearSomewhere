@@ -3814,3 +3814,62 @@ Godot 4.7.2，Windows OpenGL / WASAPI，独立工程和独立存档。以下为 
 - 454 条原始对白记录和原场景归档逐项未变。测试核对原文、说话人和编号的摘要，对有原始编号的 44 处改读逐句校验。其余关联句继续匹配原话。沿用原有字体、立绘和音频。
 - 早期测试目录缺少已导入的贴图，未计入通过。改用 4ea38d3e 完整资源和隔离用户目录，程序内加载受测文件并核验哈希。Godot 4.7.2 图形专项 nw3 六例通过。中文 1280×720 按日 56、65、51、50、33 页，另有闲聊 12 页，共 267 页，433 项通过。英文 960×540 按日 71、88、67、71、43 页，另有闲聊 18 页，共 358 页，524 项通过。小窗切语与续谈 68 段、673 页、3561 项通过。Rae 回访 530 项，南星选回信及缺角申请中英文各 35、38 项通过。
 - 快进到 424250bb 后在相同资源上加载全部受测差异再跑 nw4 中英文逐页和小窗切语，三项计数一致，零失败。查看了 Xanni、Rae、尘缘和周晓六的实际分页。背景为对白组件测试底色。此轮为对白专项，未重跑整版四次原速。证据在 D:/Codex-build-cache/Seven20-01a268f3/checkpoint25 的 nw3、nw4 各目录和 voice-27/index.html。
+
+## 2026-12-28 · Maya 给的合照
+
+第三天 Maya 给安妮的照片，标题改为「外婆和 Maya」及「Grandma and Maya」。核对照片资料，只有这两个标题发生变化。背注、原图、保存用的编号及取得条件均未改动。
+
+Godot 4.7.2 独立存档执行 tests/paired_photographs_27.gd。第四天已收照片的情形，中文 1600×900 和英文 960×540 各 67 项通过。目视核对相册对页，标题完整，玩家题字保留。翻面、返回和保存状态检查通过。两份引擎日志无警告或报错。实图见本轮独立目录 trail27/photo28/bilingual 下两语各自的 04-pair.png。第一、二天尚未取得这张合照，第三天实际交接和第五天未另跑。本次为相册专项，不计入合版通关。
+
+## 2026-12-28 · 录音便笺 A、同纸回听和唱片纸签
+
+常规进店和打开录音机采用正式绘制。中英文逐日打开唱机，第三天逐一切换 16 张纸签，各 2141 项通过。五天录音样本进入唱片制作台各 118 项通过。旧稿对照复现空录音簿两语焦点及新档关窗三条异常，修正焦点与开场测试时点后完整性 73 项通过。隔离图形窗口与 Dummy 声道，未代替系统听音或整包通关。详见[专项记录](docs/testing/STAMPED_RECORDER_20261228.md)。
+
+
+## 2026-12-28 · Letters28 · clues, optional walks and Arthur's cups
+
+- Keep the family story and authored mail. Anne can act on evidence or a conversation, then choose to walk to the next stop. Arrival still requires the player's handoff. All six links use the existing stationery action.
+- D1: carry both items early, visit the flats before getting the bone, speak to Saturday, unfold the reminder and compare the artist clue with cici, Maya or Xianyu. No loss of mail reproduced. Check the community centre to Sea Steps walk. Four spoken edits.
+- D2: the note agrees with Star South asking Anne to pick. Recheck both reply paths, the torn food request and enclosure, and walking to Theo. Six spoken edits.
+- D3: bus stop to Maya's shop. Four spoken edits. D4: community centre to Xanni, chess stall to post office, two new personal recollections for review. Seven spoken edits. D5: chess stall to Sea Steps. Three spoken edits.
+- At Arthur's invitation only: optional cup shuffle on the board, reveal, slower replay, repeat win, early input, keyboard, escape and return to normal chess. No mandatory puzzle or change to deliveries. Reuse the stall's palette and paper. No new sound recording. Audio output and desktop window focus not assessed.
+- Godot 4.7.2 rendered targeted tests, separate profiles, programmatic input, revision 28b31532 plus the scoped overlay. zh/en: t6-cups 68/68, t6-read 436/530 (270/364 pages, original references checked), t6-ink 35/38 and t7-early 61/62. All 1298 checks passed. A case-sensitive check for Ducks in t6-early-en failed. Verified the rendered wording and corrected the test, then reran both languages with extra help checks. No continuous new-game run or exported build in this suite.
+- Review evidence outside the repo: DearSomewhere-Review-28-01a268f3/index.html and manifest.json, 68 Chinese and 78 English PNGs checked by SHA-256. Includes isolated dialogue pages and full in-scene tests.
+
+## 2026-12-28 | Street invitations and remembered visits
+
+On top of 9d77d1d6. Preserve the recorded conversations and letter contents. A structural comparison of five_days.json leaves 113 steps and 286 turns untouched. The 15 revised pairs of journal entries follow the five days (2, 3, 4, 3, 3). Only eleven question pairs changed in inspection_pages.json. Anne's record reflects Maya’s choice of response and retires the pending recording once Rae has delivered it.
+
+- Day 1. Check both branches of the flyer clue, going for the bone, local directions, two separately foldable hints, the grocer’s first and second conversation, cancel and reload.
+- Day 2. Follow Siri to chess from the market. Keep the choice of reply with Anne and the signature with Star South. Check the invitation to return for Theo.
+- Day 3. Check the bookshop door, the invitation from the bus stop and an uncollected letter at the post office door.
+- Day 4. Check field inspection, relay invitations, an unbroken resident quote, Maya’s answer, Arthur's radio, the exchange at home and the move from the workroom to the photograph and on to day five.
+- Day 5. Check the lookout before collecting the card, the invitation to Sea Steps, the parcel number for cici, and Rae’s recording. No fifth-night object. Days 1 to 4 had both keepsake states checked. Only the fourth night was played through to morning in this pass.
+
+Godot 4.7.2, isolated profiles, rendered inputs. Town28/c checked the streets, notes and journal (212 per language), five-day help in 960, 1280 and 1600 windows (323 each), and day four to morning (62 zh, 66 en). In Town28/d, after naming the suitcase in the expanded hint and keeping the original second-day reply, repeated the two-hint interaction at all three sizes (64 each) and journal choice checks (74 each). 1,474 checks across the focused runs. One paper cue per changed answer. No new recordings. Inspected the rendered game views, including the old split quote and the new continuous one. No desktop mouse, speaker, full normal-speed playthrough or package claim here.
+
+Two earlier test setup errors are retained in Town28/a and b. A completed dependency still had a partial page number, and the new route cases ended at the chess table before a threshold check. Set the completed dependency to its actual end and explicitly walk the fixture back to the post office before checking the door. No save or proximity rule was loosened.
+
+## 2026-12-28 | Returning to a sea letter and addressing the last page
+
+Found the hidden reply path on the shore and the missing compose option after launch. Preserved the unlaunched bottle, linked drafts and private originals. On the first proof, a long address spilled over the envelope on a separate slip. The final proof wraps directly on the paper. See [bilingual shore and farewell checks](docs/testing/SHORE_PLAY_20261228.md).
+
+PocketQA25/review28/workshop-qa04 and workshop-qa05small passed 783 checks over eight isolated Godot runs, including the 960-wide album. Reviewed the rendered views. Earlier setup in workshop-qa01 lacked imports. Corrected in the isolated copy before baseline and final checks. No desktop input, listening, continuous five-day run or build replacement claimed.
+
+## 2026-12-28 · 录音簿与唱片架
+
+初版翻架时曲名重复，回听页改名处纸纹中断。改为架沿单列曲名和完整纸面。复核七个图形用例 4,725 项通过，含两语五天按日进店、阁楼回听与同曲光色。未作真人试听或正式包验收。[逐日范围与复现](docs/testing/PLAYER_KEYS_20261228.md)
+
+## 2026-12-28 | The note stays open where Anne left it
+
+Follow a chosen reply from the note to the pink envelope. Check a different letter or a map and come back to the same hint. Stay with Mossner until the morning handoff. Once Anne knows about the chess table, the note changes as she approaches and leaves.
+
+[Five mornings, return paths and day-specific checks](docs/testing/NOTES_RETURN_20261228.md) passed 2148 assertions across 12 isolated Chinese and English input runs. Checked the engine logs too. An earlier empty tween on a hint-only page was fixed and rerun. Rendered frames and rejected trials are separate. No continuous five-day or package acceptance in this pass.
+
+## 2026-12-28 · 作品集、礼盒与阁楼备图
+
+装箱与交寄保存共用原校验通道，保留原物件与失败重试。装箱图形测试中文 1,103 项、英文 1,100 项。慢写、失败和恢复另测 32 / 31 项，写入中关窗后两档可读。两语片头正常与跳过路径通过。三种画幅的南星三张表情、两张合影渲染一致。原英文 102.303 毫秒单次等待未确定底层来源。[对照、早期失败与实测范围](docs/testing/STEADY_BOX_20261228.md)。本项未计入合版四轮。
+
+## 2026-12-28 · Grand trio 盘标对位
+
+第 255 号扫描在大封套、唱片架和旋转盘标上按同一轴孔取景，保留原始图文和来源。中英 record_listening 各 2,647 项通过，核对其余 499 张保持整图。[复核说明](docs/testing/PLAYER_KEYS_20261228.md)

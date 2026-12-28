@@ -227,9 +227,9 @@ func _localize()->void:
 	if _notes:
 		_notes.visible=not book.visible
 		_notes.focus_mode=Control.FOCUS_ALL if _notes.visible else Control.FOCUS_NONE
-		_notes.caption="Notes" if locale=="en" else "随信手记"
+		_notes.caption="Journal" if locale=="en" else "随信手记"
 		_notes.caption_size=16
-		_notes.tooltip_text="Field notes" if locale=="en" else "随信手记"
+		_notes.tooltip_text=_notes.caption
 		_notes.accessibility_name=_notes.tooltip_text
 		_notes.queue_redraw()
 	if _has_notebook:

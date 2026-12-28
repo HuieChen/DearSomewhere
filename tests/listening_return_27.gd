@@ -127,6 +127,10 @@ func run()->void:
 	await wait_for(.19)
 	print("START ",rec.levels," ",rec.playback.get_playback_position())
 	check(rec.playback.playing and rec.levels.x>.14 and rec.levels.y<.001,"meter follows the left recording channel")
+	var trace:PackedVector2Array=rec.dock.trace
+	check(trace.size()==rec.dock.SAMPLES and trace[0].x==rec.dock.TRACE.position.x and trace[-1].x==rec.dock.TRACE.end.x,"paper uses the whole recorded interval")
+	var baseline:float=rec.dock.TRACE.get_center().y
+	check(trace.size()>0 and absf(trace[0].y-baseline)>5 and absf(trace[-1].y-baseline)>5 and is_equal_approx(trace[trace.size()/2].y,baseline),"ink matches both sound passages and the silent gap")
 	await shot("05-replay")
 	await wait_for_position(rec,1.48)
 	print("GAP ",rec.levels," ",rec.playback.get_playback_position())

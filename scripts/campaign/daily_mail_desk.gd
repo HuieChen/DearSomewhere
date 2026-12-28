@@ -161,7 +161,12 @@ func refresh_room_pile()->bool:
     # Transfer the wood's focus and click route instead of baking the entire
     # pile into new viewports in the frame which opens the full-size sheet.
     var next:=_work_on_counter()
-    if _working_token!=next and _working_token.begins_with("old_quarrel:") and next.begins_with("old_quarrel:"):
+    if (_working_token=="portfolio:1" and next=="portfolio:2") or (_working_token=="dog_gift:2" and next=="dog_gift:3"):
+        # The lid goes onto the same box. Its remote view, label and hit
+        # area are unchanged. Keep the other envelopes and their projections.
+        if not has_node("CounterWork_"+next.get_slice(":",0)):return false
+        _working_token=next
+    elif _working_token!=next and _working_token.begins_with("old_quarrel:") and next.begins_with("old_quarrel:"):
         # Pulling out the letter and striking words change the open desk only.
         var letter:=get_node_or_null("CounterWork_old_quarrel") as DeskLetter
         if letter==null:return false

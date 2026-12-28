@@ -36,10 +36,27 @@ static func _upload_region(key:String,entry:Dictionary)->Rect2i:
 		return Rect2i(160,416,1952,2304)
 	return Rect2i()
 
+# At 1600 × 900 the largest view of Star South fits a 450-wide portrait.
+# Keep the full source level if any attached display needs more than 2×.
+static func _portrait_filter(area:Rect2i)->Callable:
+	if not area.has_area():return Callable()
+	for screen in DisplayServer.get_screen_count():
+		var size:=DisplayServer.screen_get_size(screen)
+		if size.x>3200 and size.y>1800:return Callable()
+	return _portrait_mip
+
+static func _portrait_mip(pixels:Image)->Image:
+	# Build the same alpha bleed and mip levels as the native portrait.
+	# Drop the unused top level on the decoding worker, before GPU upload.
+	preload("res://scripts/rebuild/authored_bitmap.gd").prepare_mipmaps(pixels)
+	pixels.shrink_x2()
+	return null
+
 static func prepare_portrait(key:String)->void:
 	var entry:=_asset(key)
 	if not entry.is_empty() and not cache.has(key):
-		preload("res://scripts/rebuild/authored_bitmap.gd").prepare_image(str(entry.get("display_path",entry.path)),true,_upload_region(key,entry))
+		var area:=_upload_region(key,entry)
+		preload("res://scripts/rebuild/authored_bitmap.gd").prepare_image(str(entry.get("display_path",entry.path)),true,area,_portrait_filter(area))
 
 # Poll only the next pose. The ordinary texture path remains the only
 # uploader, including if a resume needs the portrait before the job finishes.
@@ -64,7 +81,7 @@ static func texture(key:String)->Texture2D:
 	var entry:=_asset(key)
 	if entry.is_empty():return null
 	var area:=_upload_region(key,entry)
-	var pixels:=preload("res://scripts/rebuild/authored_bitmap.gd").take_image(str(entry.get("display_path",entry.path)),true,area)
+	var pixels:=preload("res://scripts/rebuild/authored_bitmap.gd").take_prepared(str(entry.get("display_path",entry.path)),true,area,_portrait_filter(area)).pixels
 	if pixels==null:return null
 	var r: Array = entry.region
 	var bounds := Rect2i(r[0], r[1], r[2], r[3])
@@ -72,7 +89,11 @@ static func texture(key:String)->Texture2D:
 	if entry.has("display_path"):
 		bounds = pixels.get_used_rect()
 	var atlas := AtlasTexture.new()
-	atlas.atlas = ImageTexture.create_from_image(pixels)
+	var uploaded:=ImageTexture.create_from_image(pixels)
+	if area.has_area() and pixels.get_size()*2==area.size:
+		# The gift print samples the same 1710-pixel square in atlas space.
+		uploaded.set_size_override(area.size)
+	atlas.atlas=uploaded
 	atlas.region = Rect2(bounds)
 	atlas.filter_clip = true
 	cache[key]=atlas

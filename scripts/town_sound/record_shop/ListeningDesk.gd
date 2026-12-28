@@ -4,7 +4,12 @@ const UI=preload("res://scripts/ui/paper_ui.gd")
 const Art=preload("res://scripts/town_sound/record_shop/PackagingArtwork.gd")
 const Album=preload("res://scripts/town_sound/record_shop/AlbumCover.gd")
 const Deck=preload("res://scripts/town_sound/record_shop/ShopDeck.gd")
+const IndexCards=preload("res://scripts/town_sound/record_shop/SleeveIndex.gd")
+const Keys=preload("res://scripts/town_sound/record_shop/PlayerKeys.gd")
 const ROOT:="res://assets/record_library/"
+# Victor 35195 is a full tilted platter on white stock. Frame its printed
+# centre around the spindle hole in the supplied 1129 × 1073 scan.
+const VICTOR_35195_SCAN:="571caf6b7bf125d3e6c0bc33b2a9df5c6768efe9ebcdf86a85c175069d16606d"
 const GENRES:={
 	"jazz":["爵士","Jazz","cc7671"],"blues":["蓝调","Blues","65889b"],
 	"rag":["拉格泰姆","Ragtime","b88454"],"dance":["圆舞曲","Waltzes","9882a6"],
@@ -36,6 +41,8 @@ var genre:="jazz"
 var cover:=Album.new()
 var guide:Label
 var clock_label:Label
+var time_scale:Control
+var _scale_mark:=-1
 var count:Label
 var switch:Button
 var dropping:=false
@@ -73,16 +80,22 @@ func _ready()->void:
 	add_child(player)
 	player.finished.connect(_finished)
 	sound.focus_story_recording(player)
+	IndexCards.rail(self)
 	for key:String in GENRES:
-		var tab:=UI.paper_action(self,GENRES[key][int(locale=="en")],Rect2(65+tabs.size()%8*176,49+tabs.size()/8*74,164,54),_section.bind(key))
-		tab.name="Genre_"+key
-		tabs.append(tab)
+		var item:Array=GENRES[key]
+		tabs.append(IndexCards.card(self,tabs.size(),key,item[int(locale=="en")],Color(item[2]),_section.bind(key)))
 	UI.place(table,self,Rect2(0,0,1600,900))
 	table.mouse_filter=MOUSE_FILTER_IGNORE
 	table.draw.connect(func():
 		Deck.Light.pool(table,Vector2(759,482),Vector2(988,555),Color("ffbc68",.34-.28*light.level))
 		Deck.Light.pool(table,Vector2(482,830),Vector2(780,234),Color("ffe2b9",.70-.15*light.level))
-		Art.shadow(table,JACKET,10))
+		Art.shadow(table,JACKET,10)
+		# The cabinet label and the inventory number sit on the counter.
+		table.draw_texture_rect_region(UI.NOTEBOOK_PAPER,Rect2(128,771,701,41),Rect2(680,454,1032,61),Color(1,1,1,.70))
+		for x in [142,815]:
+			table.draw_circle(Vector2(x,792),3.1,Color("926958"),true,-1,true)
+		table.draw_line(Vector2(1118,813),Vector2(1258,813),Color("725267a0"),1.5)
+		table.draw_line(Vector2(1118,854),Vector2(1258,854),Color("725267a0"),1.5))
 	UI.place(deck,table,Rect2(102,223,752,540))
 	deck.name="Turntable"
 	deck.toggle_requested.connect(_toggle)
@@ -94,21 +107,23 @@ func _ready()->void:
 	cover.mouse_default_cursor_shape=CURSOR_DRAG
 	cover.gui_input.connect(_cover_input)
 	get_window().focus_exited.connect(_put_back)
-	guide=UI.label(table,"",Rect2(105,774,750,45),22,Album.BLUE)
+	guide=UI.label(table,"",Rect2(105,772,750,43),22,Album.BLUE)
 	guide.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	guide.add_theme_color_override("font_color",Color("36283e"))
 	guide.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	switch=UI.paper_action(table,"",Rect2(104,822,196,54),_toggle,true)
 	switch.name="Needle"
-	clock_label=UI.label(table,"",Rect2(321,823,220,49),23,Album.BLUE)
+	clock_label=UI.label(table,"",Rect2(320,819,250,35),23,Album.BLUE)
 	clock_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	UI.paper_action(table,t("翻唱片架","Browse sleeves"),Rect2(590,822,260,54),_browse).name="Browse"
-	UI.paper_action(table,t("上一张","Previous"),Rect2(924,794,165,56),_step.bind(-1)).name="Previous"
-	count=UI.label(table,"",Rect2(1098,795,178,52),24,Album.BLUE)
+	UI.paper_action(table,t("上一张","Previous"),Rect2(924,807,165,56),_step.bind(-1)).name="Previous"
+	count=UI.label(table,"",Rect2(1098,808,178,50),24,Album.BLUE)
 	count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	UI.paper_action(table,t("下一张","Next"),Rect2(1287,794,165,56),_step.bind(1)).name="Next"
+	UI.paper_action(table,t("下一张","Next"),Rect2(1287,807,165,56),_step.bind(1)).name="Next"
 	UI.place(rack,self,Rect2(0,203,1600,697))
+	rack.draw.connect(Keys.shelves.bind(rack))
 	rack.hide()
+	time_scale=Keys.install(self)
 	_section(genre)
 	switch.grab_focus()
 
@@ -139,9 +154,7 @@ func _section(key:String)->void:
 	for i in catalogue.size():
 		if catalogue[i].genre==key:group.append(i)
 	for i in tabs.size():
-		var active:bool=GENRES.keys()[i]==key
-		tabs[i].position.y=49+i/8*74+(9 if active else 0)
-		tabs[i].add_theme_color_override("font_color",Color("a74949") if active else UI.ACTION_INK)
+		IndexCards.choose(tabs[i],i,GENRES.keys()[i]==key,locale=="en")
 	if rack.visible:
 		page=0
 		_fill_rack()
@@ -176,6 +189,9 @@ func _caption(row:Dictionary)->String:
 func _print(jacket:Control,index:int)->void:
 	var row:Dictionary=catalogue[index]
 	jacket.picture=_picture(index)
+	jacket.crop=Rect2()
+	if row.get("scan",{}).get("sha256","")==VICTOR_35195_SCAN:
+		jacket.crop=Rect2(203,274,562,562)
 	jacket.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	jacket.stock=[Album.PAPER,Color("e9e5ef"),Color("e3ece5"),Color("f6e1d7")][index%4]
 	jacket.album_title=row.title
@@ -200,9 +216,10 @@ func _select(index:int)->void:
 	deck.spinning=false
 	deck.serial=number+1
 	light.select(number,row)
-	deck.label_scan=cover.picture if row.has("scan") else null
+	deck.mount_label(cover.picture if row.has("scan") else null,cover.crop)
 	deck.tint=Color(GENRES[genre][2])
 	deck.fraction=0
+	time_scale.queue_redraw()
 	deck.rotation_phase=0
 	deck._release()
 	deck.motor=0
@@ -233,10 +250,6 @@ func _from_shelf(index:int)->void:
 	else:
 		_select(index)
 
-func _sleeve_light(tile:Control)->void:
-	# Each label catches the reading lamp instead of a bright text stroke.
-	Deck.Light.pool(tile,Vector2(132,255),Vector2(247,71),Color("ffebcfc9"))
-
 func _draw_shelf_tab(tag:Control)->void:
 	# The short end stays inside the sleeve. Keep the entire mark clear
 	# of the label scan, the title below it and the adjacent sleeve.
@@ -266,6 +279,8 @@ func _fill_rack()->void:
 	for i in mini(PAGE_SIZE,group.size()-page*PAGE_SIZE):
 		var n:=page*PAGE_SIZE+i
 		var jacket:=Album.new()
+		jacket.name="ShelfJacket"
+		jacket.on_shelf=true
 		jacket.mouse_filter=MOUSE_FILTER_IGNORE
 		_print(jacket,group[n])
 		var marked:=group[n]==deck.serial-1 and (deck.spinning or paused)
@@ -288,14 +303,14 @@ func _fill_rack()->void:
 		title.mouse_filter=MOUSE_FILTER_IGNORE
 		# Ink stays legible in the cool light of a quiet passage.
 		title.add_theme_color_override("font_color",Color("382639"))
-		tile.draw.connect(_sleeve_light.bind(tile))
+		tile.draw.connect(Keys.shelf_label.bind(tile))
 		tile.mouse_entered.connect(func():jacket.position.y=-6)
 		tile.mouse_exited.connect(func():jacket.position.y=1)
 		if i==0 or marked:tile.grab_focus()
 	if pages>1:
-		UI.paper_action(rack,t("上一页","Back"),Rect2(230,598,180,58),_turn.bind(-1))
-		UI.paper_action(rack,t("下一页","More"),Rect2(1190,598,180,58),_turn.bind(1))
-	UI.paper_action(rack,t("回到唱片机","Back to player")+"   ·   %d / %d"%[page+1,pages],Rect2(617,598,366,58),_return_to_deck)
+		Keys.key(UI.paper_action(rack,t("上一页","Back"),Rect2(230,598,180,58),_turn.bind(-1)),"left")
+		Keys.key(UI.paper_action(rack,t("下一页","More"),Rect2(1190,598,180,58),_turn.bind(1)),"right")
+	Keys.key(UI.paper_action(rack,t("回到唱片机","Back to player")+"   ·   %d / %d"%[page+1,pages],Rect2(617,598,366,58),_return_to_deck),"deck")
 
 func _turn(direction:int)->void:
 	page+=direction
@@ -357,6 +372,7 @@ func _finished()->void:
 	paused=false
 	deck.spinning=false
 	deck.fraction=0
+	time_scale.queue_redraw()
 	cue_time=0
 	_status()
 	guide.text=t("这一面听完了。再听一遍，或换一张。","End of this side. Play again or pick another record.")
@@ -404,6 +420,10 @@ func _process(delta:float)->void:
 	var total:float=catalogue[deck.serial-1].seconds
 	var now:=player.get_playback_position() if player.playing and not paused else cue_time
 	if not dropping:deck.fraction=clampf(now/total,0,1)
+	var mark:=roundi(440*deck.fraction)
+	if table.visible and mark!=_scale_mark:
+		_scale_mark=mark
+		time_scale.queue_redraw()
 	clock_label.text=_time(now)+"   /   "+_time(total)
 
 func _input(event:InputEvent)->void:

@@ -84,7 +84,11 @@ func run():
 		if not recorder.library.get_parent().visible:quit(1);return
 		await key(KEY_ESCAPE);await create_timer(.2).timeout
 		check(not recorder.library.get_parent().visible and view.gui_get_focus_owner()==recorder.library_button,locale+" recorder nested close restores opener focus")
-		check(recorder.record_button.position==Vector2(1060,128),locale+" preserves latest author-directed record position")
+		var dock:Control=recorder._page.get_node("RecorderDock")
+		check(dock.is_visible_in_tree() and dock.get_script()==preload("res://scripts/ui/recorder_paper.gd") and not dock.has_node("PaintedStock"),locale+" the stamped paper replaces the generic meter leaf")
+		check(recorder.record_button.get_rect()==Rect2(966,44,88,88) and dock.get_rect().encloses(recorder.record_hint.get_rect()),locale+" full record target and R hint fit on the note")
+		check(not dock.get_rect().intersects(recorder.library_button.get_rect()) and not dock.get_rect().intersects(recorder.library.get_parent().get_rect()),locale+" list and actions are clear of paper")
+		check(recorder.library.get_parent().has_node("FieldNotes"),locale+" replay list uses field stationery")
 		await RenderingServer.frame_post_draw;view.get_texture().get_image().save_png(out.path_join("recorder_"+locale+".png"))
 		recorder.request_close();await create_timer(.3).timeout
 	game._street_road.field_sound.shutdown();game.sound.shutdown();game.queue_free();await process_frame;await process_frame;view.queue_free();await process_frame

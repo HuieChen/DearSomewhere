@@ -123,6 +123,9 @@ var _closeup_hidden_residents:Array[WeakRef]=[]
 var _camera_hidden_ui:Array[WeakRef]=[]
 var _photo_composition:RefCounted
 var _bag_photos_visible:=false
+# A detour into the bag can include a letter, a photograph or the map.
+# Keep only the note's position, never the old Control or a saved decision.
+var _bag_note_bookmark:Dictionary={}
 var _photo_place_filter:=""
 var _photo_favorites_only:=false
 var _bag_photo_scroll:=0
@@ -531,8 +534,16 @@ func _tool_shortcut(code:Key)->bool:
 		if not in_bag and modal.name not in ["MapInspection","CampaignTasks"]:return false
 		var focused:=get_viewport().gui_get_focus_owner()
 		if focused is LineEdit or focused is TextEdit:return false
-		if modal.name=="CampaignTasks" and action=="map" and modal.has_meta("resume_task_sheet"):
-			_map(modal.get_meta("resume_task_sheet"),false)
+		if modal.name=="CampaignTasks" and action=="bag":
+			_bag("",true,true)
+			return true
+		if action=="tasks" and modal.has_meta("return_to_notes"):
+			_dismiss_modal(true)
+			return true
+		if modal.name=="CampaignTasks" and modal.has_meta("task_bookmark") and action in ["map","book"]:
+			var resume_sheet:=_restore_notes.bind(_note_position())
+			if action=="map":_map(resume_sheet,false)
+			else:preload("res://scripts/campaign/grandma_notebook.gd").show_book(self,resume_sheet)
 			return true
 		if modal.name=="MapInspection" and action=="book" and modal.has_node("BookFromMap"):
 			modal.get_node("BookFromMap").pressed.emit()
@@ -589,6 +600,7 @@ func _unhandled_input(event:InputEvent) -> void:
 		elif _tool_shortcut(event.keycode):get_viewport().set_input_as_handled()
 
 func _new_stage(next_view:String) -> void:
+	_bag_note_bookmark={}
 	_observation=null;_observation_hidden.clear()
 	var notice:=get_node_or_null("SaveFailureNotice")
 	if is_instance_valid(notice):remove_child(notice);notice.queue_free()
@@ -2784,13 +2796,47 @@ func _wire_cover_paper(paper:Control)->void:
 	for child in paper.get_children():
 		if child is CoverPaperButton:child.paper_hovered.connect(func():sound.play("title_hover"))
 
+func _note_position(letter:String="")->Dictionary:
+	var mark:Dictionary=modal.get_meta("task_bookmark").duplicate()
+	var focused:=get_viewport().gui_get_focus_owner()
+	mark.row=""
+	if not letter.is_empty():mark.row="FindMail_"+letter
+	elif focused is BaseButton and focused.get_parent()==modal.get_node("TaskSlip"):mark.row=str(focused.name)
+	return mark
+
+func _bag_back_to_notes()->void:
+	var mark:=_bag_note_bookmark
+	_bag_note_bookmark={}
+	_restore_notes(mark)
+
+func _restore_notes(mark:Dictionary)->void:
+	if busy or is_instance_valid(modal) or not campaign.active() or mark.is_empty():return
+	# A different piece of mail may have been selected via the map. Its
+	# clues and page order need not match the one we were looking at.
+	if mark.day!=campaign.journey.state.day or mark.token!=campaign.journey.token():return
+	campaign.TaskSlip.open(campaign,mark)
+	if mark.row.is_empty():return
+	var row:=modal.get_node_or_null("TaskSlip/"+str(mark.row)) as BaseButton
+	if row and not row.disabled:row.grab_focus()
+
 func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) -> void:
 	if busy:return
 	if campaign.active() and not _bag_photos_visible and not campaign_mode:_bag(focus_letter,feedback,true);return
-	if not focus_letter.is_empty():_bag_photos_visible=false
 	var rebuilding_bag:=is_instance_valid(modal) and modal.name in ["MailBag","CampaignSatchel"]
+	if is_instance_valid(modal) and modal.name=="CampaignTasks" and modal.has_meta("task_bookmark"):
+		_bag_note_bookmark=_note_position(focus_letter)
+		if _bag_note_bookmark.row.is_empty():_bag_note_bookmark.row="TasksToBag"
+		_bag_photos_visible=false
+	elif feedback and not rebuilding_bag:
+		_bag_note_bookmark={}
+	if not _bag_note_bookmark.is_empty() and (not campaign.active() or _bag_note_bookmark.token!=campaign.journey.token() or _bag_note_bookmark.day!=campaign.journey.state.day):
+		_bag_note_bookmark={}
+	if not focus_letter.is_empty():_bag_photos_visible=false
 	var root:=_overlay(not rebuilding_bag)
 	root.name="CampaignSatchel" if campaign_mode else "MailBag"
+	if not _bag_note_bookmark.is_empty():
+		root.set_meta("return_to_notes",true)
+		root.set_meta("on_dismiss",_bag_back_to_notes)
 	if view=="world" and is_instance_valid(walker):
 		PaperPresentation.bind_street(root,walker,_closeup_hidden_residents)
 	if _bag_photos_visible:
@@ -2851,7 +2897,11 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	_bag_entries=_collect_bag_entries()
 	_bag_slots.clear()
 
-	preload("res://scripts/ui/bag_item_view.gd").close_tab(contents,_dismiss_modal.bind(true)).name="CloseBag"
+	var close_tab:=preload("res://scripts/ui/bag_item_view.gd").close_tab(contents,_dismiss_modal.bind(true))
+	close_tab.name="CloseBag"
+	if root.has_meta("return_to_notes"):
+		close_tab.accessibility_name=_tr("回到备忘","Back to notes")
+		close_tab.tooltip_text=close_tab.accessibility_name
 	var scroll:=preload("res://scripts/ui/bag_object_item.gd").Rows.new();scroll.name="BagItemScroll"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
@@ -3577,9 +3627,13 @@ func _nearest_landmark()->String:
 
 func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:String="",replacing:=false,spread:int=-1) -> void:
 	if busy:return
+	# A map opened from the journal also has a return callback. Only
+	# pressing T from a note's own map should bring that sheet back.
+	var from_note:=is_instance_valid(modal) and (modal.name=="CampaignTasks" or (modal.name=="MapInspection" and modal.has_meta("return_to_notes")))
 	var root:=_overlay(not replacing)
 	root.name="MapInspection"
 	if return_to_paper.is_valid():
+		if from_note:root.set_meta("return_to_notes",true)
 		root.set_meta("on_dismiss",return_to_paper)
 		root.set_meta("returns_to_bag",from_bag)
 	var map:=PaperMap.new()

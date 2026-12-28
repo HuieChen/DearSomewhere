@@ -70,7 +70,7 @@
     ]
   },
   "offer:0": {
-    "question": ["如果只把纸上的图案给人看，谁可能认得这张广告单？", "Who might recognise this flyer from the drawing on it?"],
+    "question": ["红纸上画了什么？", "What’s drawn on the red paper?"],
     "title": [
       "一张红色广告单",
       "A red flyer"
@@ -164,7 +164,7 @@
     ]
   },
   "returned_mayor:0": {
-    "question": ["名字被划掉了。退件和昨天的回执还有什么相同？", "The name is crossed out. What still matches yesterday’s receipt?"],
+    "question": ["昨天那张回执上也有这个印子吗？", "Is this the same mark as on yesterday’s receipt?"],
     "title": [
       "回到邮局的公函",
       "Back in the mail"
@@ -242,7 +242,7 @@
     ]
   },
   "food_application:0": {
-    "question": ["写地址的那一角被撕掉了。纸上还留下了什么？", "The corner with the address is torn off. What’s left on the paper?"],
+    "question": ["地址那角撕掉了。这是谁的脚印？", "The address is torn off. Whose tracks are these?"],
     "title": [
       "餐车的食物申请",
       "Food request for the truck"
@@ -319,7 +319,7 @@
     ]
   },
   "tarot_damage:0": {
-    "question": ["外箱哪里受了力？里面的牌也伤在同一处吗？", "Where did the box take the impact? Check the cards on that side."],
+    "question": ["外箱凹的地方，牌盒也压坏了吗？", "Is the card case dented in the same place as the parcel?"],
     "title": [
       "当面验件",
       "Checking the parcel"
@@ -439,8 +439,8 @@
   },
   "maya_fracture:0": {
     "question": [
-      "节目单和采访并排放，哪一处值得再问 Maya？",
-      "Set the programme beside the interview. What would you ask Maya about?"
+      "节目单上也有 Maya 的名字？",
+      "Is that Maya’s name on the programme?"
     ],
     "title": [
       "演出留档",
@@ -480,7 +480,7 @@
     ]
   },
   "anonymous:0": {
-    "question": ["三件待查。先核对哪一件？", "Three items on hold. Which address will you check first?"],
+    "question": ["三封都没写收件人的名字。先看哪封？", "No names on the envelopes. Which one first?"],
     "title": [
       "三封无名信",
       "Three letters without names"
@@ -505,8 +505,8 @@
   },
   "maya_truth:1": {
     "question": [
-      "同一段话，原稿里哪几个字到了刊印本就找不到了？",
-      "Compare the same passage twice. Which words disappeared in print?"
+      "原稿里哪一句没登出来？",
+      "Which line never made it into print?"
     ],
     "title": [
       "两份访谈",
@@ -553,7 +553,7 @@
     ]
   },
   "old_quarrel:0": {
-    "question": ["旧邮戳和旁边的缩写，能帮谁想起这场演出？", "Who might remember the show from the postmark and the initials beside it?"],
+    "question": ["邮戳旁边那几个字母，是谁的缩写？", "Whose initials are beside the postmark?"],
     "title": [
       "几年前的退件",
       "An old returned letter"
@@ -577,7 +577,7 @@
     ]
   },
   "solmere:0": {
-    "question": ["信要交给谁看？先找孩子们留下的传阅许可。", "Who may read this? Look for the children’s permission to pass it on."],
+    "question": ["孩子们同意把信传给别人看吗？", "Did the children say I could pass this around?"],
     "title": [
       "写给小镇的信",
       "A letter to the town"
@@ -601,7 +601,7 @@
     ]
   },
   "rae:0": {
-    "question": ["哪一场是那个周四？把日期和听过演出的人的话对一对。", "Which show fell on that Thursday? Compare the date with the listeners’ accounts."],
+    "question": ["借听单上是哪一场演出？", "Which show is on the loan slip?"],
     "title": [
       "周四的约定",
       "The Thursday appointment"
@@ -689,7 +689,7 @@
     ]
   },
   "music_home:1": {
-    "question": ["刚才听到的动静，和贺卡打开时的声音一样吗？", "Open the card. Does it sound like the noise you heard earlier?"],
+    "question": ["是刚才听见的那声吼吗？", "Is that the same roar?"],
     "title": [
       "贺卡的声音",
       "The card's sound"

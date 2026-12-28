@@ -29,6 +29,7 @@ func run()->void:
 		if not check(is_instance_valid(desk) and desk.name=="ShopListeningDesk","open player day %d"%day):
 			finish()
 			return
+		check_cards(desk,"enter day %d"%day)
 		if day==3:
 			await shot("desk")
 			check(desk.guide.get_line_count()==1,"intro fits above time")
@@ -43,19 +44,53 @@ func run()->void:
 		check(not is_instance_valid(host.modal) and not is_instance_valid(desk),"closed day %d"%day)
 	finish()
 
+func check_cards(desk,where:String)->void:
+	var active:=0
+	var aligned:=true
+	var plain_removed:=true
+	var visible:=true
+	for i in desk.tabs.size():
+		var tab:Button=desk.tabs[i]
+		var chosen:=bool(tab.get_meta("chosen",false))
+		if chosen:active+=1
+		aligned=aligned and chosen==(desk.GENRES.keys()[i]==desk.genre)
+		plain_removed=plain_removed and tab.get_theme_stylebox("normal") is StyleBoxEmpty and tab.get_theme_color("font_color").a==0
+		visible=visible and tab.is_visible_in_tree() and tab.size==Vector2(164,54) and not tab.draw.get_connections().is_empty()
+		for prev in i:
+			visible=visible and not tab.get_rect().intersects(desk.tabs[prev].get_rect())
+	check(desk.has_node("ShelfLip") and visible and plain_removed,where+" printed cards replace plain buttons without overlapping")
+	check(active==1 and aligned,where+" only the selected genre lifts its record")
+
 func exercise_deck(desk)->void:
 	check(desk.catalogue.size()==500 and desk.tabs.size()==16,"full catalogue")
 	# Timed lamp cues are indexed by the actual pressing, never by the
 	# shelf currently visible while browsing. Validate every signature.
 	var meter=desk.light
+	var sample=desk.Album.new()
+	var whole:PackedVector2Array=desk.deck.label_uv.duplicate()
 	for n in desk.catalogue.size():
 		meter.select(n,desk.catalogue[n])
 		check(meter.intervals>0 and absf(.08*(meter.trace.size()-meter.STRIDE*meter.intervals)-desk.catalogue[n].seconds)<.32,"matched light strip %d"%n)
 		desk.deck.serial=n+1
 		check(desk._picture(n)!=null and desk.jackets.size()<=24,"art and cache %d"%n)
+		desk._print(sample,n)
+		var has_scan:bool=desk.catalogue[n].has("scan")
+		desk.deck.mount_label(sample.picture if has_scan else null,sample.crop)
+		if n==254:
+			var rim:PackedVector2Array=desk.deck.label_uv
+			var bounds:Vector2=sample.picture.get_size()
+			var spindle:Vector2=(rim[0]+rim[36])*.5*bounds
+			check(sample.crop==Rect2(203,274,562,562) and spindle.distance_to(Vector2(484,555))<.1,"Victor 35195 is centred on its own spindle")
+			var radius_ok:=true
+			for uv in rim:
+				if absf((uv*bounds).distance_to(spindle)-269.76)>.1:radius_ok=false
+			check(radius_ok,"the complete rim stays inside the printed label")
+		else:
+			check(not sample.crop.has_area() and desk.deck.label_uv==whole,"full original, no inherited crop %d"%(n+1))
 		if n%10==0:await process_frame
 		if check(desk._load_track(),"load %d"%n):
 			check(absf(desk.catalogue[n].seconds-desk.player.stream.get_length())<.15,"duration %d"%n)
+	sample.free()
 	meter.select(4,desk.catalogue[5])
 	check(meter.trace.is_empty() and meter.intervals==0,"mismatched recording cannot borrow another light")
 	meter.follow(7.0,true,.04)
@@ -152,6 +187,7 @@ func exercise_deck(desk)->void:
 	check(desk.page==4,"last page")
 	for i in range(1,8):
 		await click_at(desk.tabs[i].get_global_rect().get_center())
+		check_cards(desk,"genre %d"%i)
 		check(desk.genre==desk.GENRES.keys()[i],"category %d"%i)
 	await shot("experiments")
 	check(desk.genre=="sonic" and desk.group.size()==6,"experimental selection")
@@ -164,14 +200,33 @@ func exercise_deck(desk)->void:
 	await click_at(Vector2(741,850))
 	await click_at(desk.tabs[0].get_global_rect().get_center())
 	await key(KEY_ESCAPE)
+	check_cards(desk,"Escape restores playing section")
 	check(desk.table.visible and desk.genre=="sonic" and desk.player.playing,"return without replacing")
 	check(absf(desk.player.get_playback_position()-meter._last_sample)<.3,"listening light follows current side after browsing")
 	await click_at(Vector2(741,850))
 	for i in range(8,16):
 		await click_at(desk.tabs[i].get_global_rect().get_center())
+		check_cards(desk,"genre %d"%i)
 		check(desk.genre==desk.GENRES.keys()[i] and desk.page==0,"new category %d"%i)
 		await key(KEY_LEFT)
 		check(desk.page==(desk.group.size()-1)/desk.PAGE_SIZE,"last spread %d"%i)
+		if i==12:
+			await key(KEY_RIGHT)
+			var first=desk.rack.get_node("Sleeve0")
+			var next=desk.rack.get_node("Sleeve1")
+			check(first.get_node("ShelfJacket").crop.has_area() and not next.get_node("ShelfJacket").crop.has_area(),"Grand trio and its neighbour on the rack")
+			await shot("brass-shelf")
+			await click_at(first.get_global_rect().get_center())
+			check(desk.deck.serial==255 and desk.cover.crop.get_center()==Vector2(484,555) and desk.deck.label_uv!=whole,"same framed label on both sides")
+			await click_at(Vector2(204,848))
+			await wait_for(.85)
+			check(desk.player.playing,"Grand trio rotates")
+			await shot("brass-playing")
+			await key(KEY_RIGHT)
+			check(desk.deck.serial==256 and not desk.cover.crop.has_area() and desk.deck.label_uv==whole,"adjacent scan recovers full framing")
+			await key(KEY_LEFT)
+			check(desk.deck.serial==255 and desk.cover.crop.has_area() and desk.deck.label_uv!=whole,"reselect cached scan")
+			await click_at(Vector2(741,850))
 		if i==8:
 			await key(KEY_RIGHT)
 			await click_at(Vector2(196,329))

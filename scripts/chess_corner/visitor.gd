@@ -192,6 +192,7 @@ func _dialogue(choosing:bool,page:=0) -> void:
 	var ids:Array=["chess","go","gomoku"] if choosing else ["yes","no"]
 	var likes_gomoku:=guest in ["Naonao","chef"]
 	if choosing and likes_gomoku:ids=["gomoku","chess","go"]
+	if not choosing and guest=="resident":ids.insert(1,"cups")
 	var dog_story:=guest=="南星" and not choosing
 	var d:=new_dialogue(host,"ChessInvitation")
 	if dog_story:
@@ -232,6 +233,15 @@ func _answer(id:String,dialogue:Control) -> void:
 					host._show_save_problem(host.campaign.localized_error(host.campaign.journey.last_error))
 					return
 			_dialogue(true)
+		"cups":
+			var root:Control=host._overlay(true,.39,false)
+			root.name="ChessCups"
+			var cups:=preload("res://scripts/chess_corner/cup_game.gd").new()
+			cups.name="ArthurCups"
+			cups.english=host.preferences.values.language=="en"
+			cups.cue.connect(host.sound.play)
+			cups.leave.connect(host._dismiss_modal.bind(true))
+			UI.place(cups,root,Rect2(0,0,1600,900))
 		_:_sit(id)
 
 static func new_dialogue(game,id:String) -> Control:

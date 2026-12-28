@@ -11,6 +11,7 @@ var serial := 1
 var imprint := ""
 var stock := PAPER
 var print_font: Font
+var on_shelf:=false
 
 static func bake(host: Control, source: Image, title: String, by: String, number: int) -> Image:
 	var viewport:=SubViewport.new()
@@ -36,6 +37,14 @@ func _draw() -> void:
 		var panel_rect:=Rect2((PANEL.get_center()-extent*.5).round(),extent)
 		draw_texture_rect_region(picture,panel_rect,region)
 	draw_texture_rect(preload("res://scripts/ui/paper_fibre.gd").MASK,Rect2(0,0,512,512),false,Color(1,1,1,.10))
+	# The title lives on the shelf edge at browsing size. Leave a single
+	# larger artist credit and catalogue imprint on the actual sleeve.
+	if on_shelf:
+		draw_string(font,Vector2(20,455),_fit(font,artist,29,472),HORIZONTAL_ALIGNMENT_CENTER,472,29,BLUE)
+		draw_line(Vector2(20,481),Vector2(133,481),Color(BLUE,.54),2)
+		draw_line(Vector2(379,481),Vector2(492,481),Color(BLUE,.54),2)
+		draw_string(font,Vector2(133,490),imprint,HORIZONTAL_ALIGNMENT_CENTER,246,25,BLUE)
+		return
 	var point:=title_size(font,album_title)
 	draw_string(font,Vector2(20,456),_fit(font,album_title,point,470),HORIZONTAL_ALIGNMENT_LEFT,470,point,BLUE)
 	draw_string(font,Vector2(21,489),_fit(font,artist,18,296),HORIZONTAL_ALIGNMENT_LEFT,296,18,BLUE)

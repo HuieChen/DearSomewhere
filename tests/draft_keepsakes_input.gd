@@ -74,7 +74,34 @@ func run()->void:
         editor.insert_text_at_caret("今天天气很好。")
     await settle(.3)
     var message:=editor.text
+    await click("ForSomeone")
+    verify(desk.address.has_focus() and desk.address.editable and not desk.address.placeholder_text.is_empty(),"recipient is on the envelope")
+    await shot("address")
+    await click("FinishWriting")
+    verify(desk.address.has_focus() and not desk.review,"name needed before preview")
+    var destination:="At the bookshop, for the neighbor who saved my seat by the window" if en else "写给那年冬天在书店给我留下窗边座位的朋友"
+    for ch:String in destination:
+        var press:=InputEventKey.new()
+        press.pressed=true
+        press.unicode=ch.unicode_at(0)
+        root.push_input(press,true)
+    await process_frame
+    await key(KEY_ENTER)
+    verify(editor.has_focus() and editor.text==message and not desk.review,"Enter from the name continues writing")
+    await click("FinishWriting")
+    await settle(.3)
+    var slip:=node("ProofRecipient") as Label
+    if not verify(slip!=null and slip.text==destination and not desk.address.visible,"full recipient on the proof"):quit(1);return
+    verify(slip.size.x<=331 and slip.position.y+slip.size.y<728 and slip.get_line_count()>1,"address wraps above the plane")
+    await shot("long-name")
+    await click("Edit")
+    await click("ForMyself")
+    await click("ForSomeone")
+    verify(desk.address.visible and desk.address.text==destination and editor.text==message,"switching back keeps the name and body")
     await click("ForGrandma")
+    var past:int=desk.history.size()
+    await click("ForGrandma")
+    verify(desk.history.size()==past and desk.address.text==("Grandma" if en else "外婆"),"reselecting makes no extra undo step")
     for n in 3:
         desk.insert("aic_25825",Vector2(190,336))
         await click("Undo")

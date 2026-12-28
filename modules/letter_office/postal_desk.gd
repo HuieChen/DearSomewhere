@@ -43,11 +43,16 @@ var delay:Timer
 var preview:Texture2D
 var tape_work
 
-func _ready()->void:
-	Text.locale=str(get_meta("workshop_locale","zh"))
+static func read_saved_desk()->Dictionary:
 	if FileAccess.file_exists(SAVE):
 		var saved=JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-		if saved is Dictionary and saved.get("draft") is Dictionary and saved.get("sent") is Array:state=saved
+		if saved is Dictionary and saved.get("draft") is Dictionary and saved.get("sent") is Array:return saved
+	return {}
+
+func _ready()->void:
+	Text.locale=str(get_meta("workshop_locale","zh"))
+	var saved:=read_saved_desk()
+	if not saved.is_empty():state=saved
 	audio=preload("res://extensions/collage_letter/scripts/audio_manager.gd").new()
 	add_child(audio)
 	delay=Timer.new();delay.one_shot=true;delay.wait_time=.35;add_child(delay);delay.timeout.connect(save_game)
