@@ -522,8 +522,22 @@ func gift() -> void:
     await do_sealing_action()
     await do_sealing_action()
     verify(j.token()=="dog_gift:3", "closing, banding and tagging prepares the original gift")
+    var pile:Node=host.stage.get_node("CounterMailPile")
+    var glass:Node=pile.get_node("CounterMagnifier")
+    var music:=pile.get_node("DeskLetter_music_home") as Button
+    var print_before:Texture2D=music.get_node("LetterFace").get_child(0).texture
     await do_sealing_action()
     verify(j.token()=="dog_gift:4", "the parcel is posted before the tracking conversation")
+    verify(is_instance_valid(glass) and host.stage.get_node("CounterMailPile/CounterMagnifier")==glass,"the magnifier stays on the counter")
+    verify(is_instance_valid(music) and music.get_node("LetterFace").get_child(0).texture==print_before,"the unopened music card keeps its painted face")
+    if is_instance_valid(music):
+        verify((music.position+music.pivot_offset).is_equal_approx(Vector2(726,720)) and music._has_point(music.pivot_offset) and not music._has_point(Vector2(-20,-20)),"the remaining card and its hit area return together")
+        verify(not pile.has_node("CounterWork_dog_gift") and glass.counter==pile.get_node("ApproachSortingTable"),"the empty parcel slot no longer takes keyboard feedback")
+        if host.post_office_room_index==1:
+            await click("ToCounter")
+            await settle(.6)
+        verify(music.is_visible_in_tree() and glass.is_visible_in_tree(),"the unclaimed card and loupe can be reached after dispatch")
+        await shot("after-gift-dispatch")
     var english: bool = host.preferences.values.language=="en"
     var notes: Array = host.campaign._observed_facts("dog_gift",english)
     verify(notes.any(func(line:String):return "ball braces the frame" in line or "胶球抵着相框" in line),"the journal records the chosen photo and packing")

@@ -38,12 +38,36 @@ static func _upload_region(key:String,entry:Dictionary)->Rect2i:
 
 # At 1600 × 900 the largest view of Star South fits a 450-wide portrait.
 # Keep the full source level if any attached display needs more than 2×.
-static func _portrait_filter(area:Rect2i)->Callable:
+static func _portrait_filter(area:Rect2i,key:String,prepare:=false)->Callable:
+	if key=="chenyuan_portrait":return _measure_cutout.bind(prepare and _fits_portrait_mip())
 	if not area.has_area():return Callable()
 	for screen in DisplayServer.get_screen_count():
 		var size:=DisplayServer.screen_get_size(screen)
 		if size.x>3200 and size.y>1800:return Callable()
 	return _portrait_mip
+
+# The paper cutout has a large irregular alpha border. Measure the actual
+# image on its decoder, before the texture can compete with the first line.
+static func _fits_portrait_mip()->bool:
+	if DisplayServer.get_name()=="headless":return false
+	# The 1040-unit dialogue portrait is 832 px high at 1280 x 720.
+	# Its first mip covers 979 px of ink, with the original framing.
+	var size:=DisplayServer.window_get_size()
+	return size.x>0 and size.y>0 and size.x<=1280 and size.y<=720
+
+static func _measure_cutout(pixels:Image,small:bool)->Image:
+	var box:=pixels.get_used_rect()
+	pixels.set_meta("painted_bounds",box)
+	if not small or box.size.y<1900:return null
+	preload("res://scripts/rebuild/authored_bitmap.gd").prepare_mipmaps(pixels)
+	var half:=pixels.duplicate() as Image
+	half.shrink_x2()
+	return half
+
+static func _restore_cutout(atlas:AtlasTexture,pixels:Image)->void:
+	# The atlas is shared with a conversation already on screen. Replace
+	# its backing on the first resize without opening the file again.
+	atlas.atlas=ImageTexture.create_from_image(pixels)
 
 static func _portrait_mip(pixels:Image)->Image:
 	# Build the same alpha bleed and mip levels as the native portrait.
@@ -56,7 +80,7 @@ static func prepare_portrait(key:String)->void:
 	var entry:=_asset(key)
 	if not entry.is_empty() and not cache.has(key):
 		var area:=_upload_region(key,entry)
-		preload("res://scripts/rebuild/authored_bitmap.gd").prepare_image(str(entry.get("display_path",entry.path)),true,area,_portrait_filter(area))
+		preload("res://scripts/rebuild/authored_bitmap.gd").prepare_image(str(entry.get("display_path",entry.path)),true,area,_portrait_filter(area,key,true))
 
 # Poll only the next pose. The ordinary texture path remains the only
 # uploader, including if a resume needs the portrait before the job finishes.
@@ -81,16 +105,25 @@ static func texture(key:String)->Texture2D:
 	var entry:=_asset(key)
 	if entry.is_empty():return null
 	var area:=_upload_region(key,entry)
-	var pixels:=preload("res://scripts/rebuild/authored_bitmap.gd").take_prepared(str(entry.get("display_path",entry.path)),true,area,_portrait_filter(area)).pixels
+	var decoded:=preload("res://scripts/rebuild/authored_bitmap.gd").take_prepared(str(entry.get("display_path",entry.path)),true,area,_portrait_filter(area,key))
+	var pixels:=decoded.pixels
 	if pixels==null:return null
 	var r: Array = entry.region
 	var bounds := Rect2i(r[0], r[1], r[2], r[3])
 	bounds.position-=area.position
 	if entry.has("display_path"):
-		bounds = pixels.get_used_rect()
+		if pixels.has_meta("painted_bounds"):
+			bounds=pixels.get_meta("painted_bounds")
+		else:
+			bounds = pixels.get_used_rect()
 	var atlas := AtlasTexture.new()
-	var uploaded:=ImageTexture.create_from_image(pixels)
-	if area.has_area() and pixels.get_size()*2==area.size:
+	var ink:=decoded.detail if decoded.detail!=null and _fits_portrait_mip() else pixels
+	var uploaded:=ImageTexture.create_from_image(ink)
+	if ink!=pixels:
+		uploaded.set_size_override(pixels.get_size())
+		var tree:=Engine.get_main_loop() as SceneTree
+		tree.root.size_changed.connect(_restore_cutout.bind(atlas,pixels),CONNECT_ONE_SHOT)
+	elif area.has_area() and pixels.get_size()*2==area.size:
 		# The gift print samples the same 1710-pixel square in atlas space.
 		uploaded.set_size_override(area.size)
 	atlas.atlas=uploaded

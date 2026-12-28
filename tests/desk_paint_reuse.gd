@@ -43,6 +43,14 @@ func run()->void:
                 texture=Props.radio().atlas if i==0 else Props.table()
             var image:=Raw.read(path)
             Bitmap.prepare_mipmaps(image)
+            if day==2:
+                var full_size:=image.get_size()
+                if Vector2i(texture.get_size())!=full_size:
+                    failures.append(path+" changed the card border")
+                # Compare every retained mip to the original source chain.
+                var levels:=Props._card_levels()
+                for level in levels:image.shrink_x2()
+                if image.get_height()<320:failures.append(path+" lacks hover detail")
             same(path,image,texture)
     for id:String in PRODUCE:
         var deadline:=Time.get_ticks_msec()+3000

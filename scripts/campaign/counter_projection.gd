@@ -65,7 +65,9 @@ static func mount_loupe(button:Button,owner_node:Node,frame:Texture2D,dimensions
         viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
     _mount_print(button,viewport,dimensions,centre,0.0)
 
-static func _mount_print(button:Button,viewport:SubViewport,dimensions:Vector2,centre:Vector2,yaw:float)->PackedVector2Array:
+# Keep the paper's baked viewport when a neighbouring parcel leaves.
+# Projection and hit testing must still use the new centre and depth.
+static func _place_sheet(button:Button,dimensions:Vector2,centre:Vector2,yaw:float)->PackedVector2Array:
     var corners := PackedVector2Array()
     for uv:Vector2 in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN]:
         corners.append(project((uv - Vector2(.5,.5)) * dimensions,centre,yaw))
@@ -75,8 +77,19 @@ static func _mount_print(button:Button,viewport:SubViewport,dimensions:Vector2,c
     button.position = bounds.position
     button.size = bounds.size
     button.pivot_offset = centre - bounds.position
-    var baked_size:=dimensions+MARGIN*2.0
-    var mesh := _paper_mesh(baked_size,centre,yaw,bounds.position)
+    return corners
+
+static func reposition(button:Button,dimensions:Vector2,centre:Vector2,yaw:float)->PackedVector2Array:
+    var corners:=_place_sheet(button,dimensions,centre,yaw)
+    var mesh:=_paper_mesh(dimensions+MARGIN*2.0,centre,yaw,button.position)
+    for layer_name:String in ["ContactShadow","LetterFace"]:
+        var picture:=button.get_node(layer_name).get_child(0) as MeshInstance2D
+        picture.mesh=mesh
+    return corners
+
+static func _mount_print(button:Button,viewport:SubViewport,dimensions:Vector2,centre:Vector2,yaw:float)->PackedVector2Array:
+    var corners:=_place_sheet(button,dimensions,centre,yaw)
+    var mesh := _paper_mesh(dimensions+MARGIN*2.0,centre,yaw,button.position)
     var material:=ShaderMaterial.new()
     material.shader=PAPER_FILTER
     for layer_name:String in ["ContactShadow","LetterFace"]:

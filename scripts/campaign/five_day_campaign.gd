@@ -310,7 +310,12 @@ func has_current_bag_item()->bool:
     if not _morning_seen():return false
     return not _awaiting_pickup()
 
+var _briefing_draw_until:=-1
+
 func _morning_handoff()->void:
+    # A restored morning may not have passed through the overnight cover.
+    # Let Mossner and his first line be drawn before other portrait uploads.
+    _briefing_draw_until=Engine.get_process_frames()+2
     _start_conversation({"speaker":"Mossner","briefing":true,"ambient":true,"turns":_counter_exchange(int(journey.state.day))})
 
 # The first object is already on the counter. Save the longer recollection for
@@ -1054,6 +1059,8 @@ func _warm_mail()->void:
 # An immediate bedtime hands the unstarted requests back to the transition.
 # Let the existing request finish before a second caller can claim its result.
 func take_morning(paths:Array[String])->void:
+    if int(journey.state.day)==2:
+        SuppliedCast.prepare_portrait("chenyuan_portrait")
     for path in paths:_desk_queue.erase(path)
     while _desk_request in paths and is_inside_tree():
         await get_tree().process_frame
@@ -4547,7 +4554,11 @@ func _sleep()->void:
         host.core.state.location="post_office"
         # sleep() already saved the new day and the office location. Keep
         # the previous night as the rollback point until the next action.
-        await host._post_office_room(0,true),true)
+        await host._post_office_room(0,true)
+        # The envelopes have drawn. Use the existing covered frame before
+        # uncovering the counter, and never wait for an unfinished decode.
+        if is_inside_tree() and int(journey.state.day)==3:
+            SuppliedCast.prepare_one("chenyuan_portrait"),true)
 
 # Short invitations have their own controls and no mail step. Keep a
 # separate place for each exchange, never a receipt or a choice.
@@ -4643,11 +4654,15 @@ func _process(delta:float)->void:
             if RadioTuner.prepare_audio(_radio_bank):_paper_index+=1
         elif preload("res://scripts/campaign/desk_props.gd").prepare_one(_portrait_day,_paper_index):
             _paper_index+=1
-    elif not host.busy and not _upcoming_portraits.is_empty() and active() and host.view!="title" and host.view!="ending_still":
+    elif not host.busy and not _upcoming_portraits.is_empty() and active() and host.view!="title" and host.view!="ending_still" and Engine.get_process_frames()>_briefing_draw_until:
         var next_portrait:=_upcoming_portraits[0]
         if next_portrait.begins_with("cast/"):
             if preload("res://scripts/rebuild/authored_dialogue_art.gd").prepare_cast(next_portrait):_upcoming_portraits.pop_front()
         elif SuppliedCast.prepare_one(next_portrait):_upcoming_portraits.pop_front()
+    elif _portrait_day==2 and host.view=="postal_loft" and not host.busy and not SuppliedCast.cache.has("chenyuan_portrait") and _desk_queue.is_empty() and _desk_request.is_empty():
+        # The print in the loft is already visible. Use its quiet reading
+        # time, keeping a short path through bedtime for a quick return.
+        SuppliedCast.prepare_one("chenyuan_portrait")
     if not is_instance_valid(music):return
     if not active() or host.view!="world" or not is_instance_valid(host.walker) or is_instance_valid(host.modal):
         music.stop()

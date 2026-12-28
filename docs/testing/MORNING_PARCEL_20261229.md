@@ -1,0 +1,21 @@
+# Morning paper, dialogue and parcel handoff • 2026-12-29
+
+## Diagnosis
+
+The reference is 3b62a76d, four continuous new games at normal text 40 and engine 1.0. The numbered records are intervals between completed draws, not the time spent in the named function. No original driver call stacks were recorded. On the same PC, separate diagnostic runs bracketed the relevant calls, using the unmodified art. Those measurements explain reproducible work, not every millisecond of an earlier event.
+
+| Player action | Historical observation | Independent timing |
+|---|---|---|
+| Day 2 before the bubble | English direct frame 19277, 101.612 ms including 82.716 ms processing. Successive reads matched the first Cups04, Pents06, Pents05 and Cups07 scans. | The worker finished the PNGs but the game still passed all 720-wide mip chains to the renderer. Seven individual completions in one night control took 10.78–44.77 ms. With smaller levels the fourth card spent 19.68 of its 19.72 ms in texture creation. |
+| Day 3 opening the briefing | Chinese direct 27004, 107.877 ms including 87.101 ms processing. The first portrait read matches Chenyuan, not Maya. | Same overnight path, one frame after the test press, alpha scan 5.16 ms and upload 45.97 ms in a 68.26 ms interval. Opening the conversation cost 10.9 ms in the next frame. An intermediate change that only shifted upload into the transition still spent 78.42 ms there. |
+| Day 5 last dispatch | Chinese follow-up 51854, 117.718 ms. Read and write counters had each advanced 214309 bytes before the interval. CPU ticks and I/O were flat during the gap. | An outgoing gift is not a member of the daily incoming batch, so refresh rejected the pile and repainted a music card that hadn't moved in the mail queue. A measured 24.53 ms for the card was part of a 26.21 ms mount. The 10.41 ms worker commit overlapped playback. The original unobserved wait cannot be assigned entirely to the disk or to painting. |
+
+## Player-facing checks
+
+- Day 1 retains the portfolio box, lid, signing and dispatch. The table still projects paper and its tap polygon from the same corners.
+- Day 2 keeps the source scans. Select existing mip levels for a 145-unit high card with its 1.09 lift, accounting for the largest attached display. Preserve the border coordinates. Desktop, drag preview, cancellation, keyboard and reloading the recorded gap are covered by the two-language reconciliation test (64 and 66 checks). All 42 prepared artwork comparisons passed against freshly derived source levels.
+- Day 3 prepares the full cutout bounds on the decoding worker. The loft and overnight passage can finish preparation without waiting for a task or extending a timer. Avoid unrelated portrait uploads in the first briefing frames even on a direct restore. The small texture uses 2956480 bytes instead of 11842160. A separate graphics check compared both the smaller mip and all original RGBA data after resizing a live 960×540 portrait to 1600×900. The shared atlas and 767×1959 ink bounds at (108,129) stayed fixed. Alpha and paint sampling passed 23 checks. Covered uploads in two targeted runs took 8.94 and 14.88 ms.
+- Day 4 keeps the radio and table on full originals. It does not use the seven card scans or gift dispatch. Full route acceptance is separate.
+- Day 5 keeps the magnifier, table, and any music card already on the counter. Remove the parcel only after successful dispatch. Update the mesh, shadow, keyboard target and footprint without making a new viewport. In the timed runs the room remount took 1.14 and 0.89 ms. A failed dispatch returns the box. The two storage error and recovery tests passed 32 and 31 checks with durable retry. Save ordering, text, sounds and volume were not changed here.
+
+The two initial external test harness failures (a variable lacking a type, and a patch missing the collaborator's data folder) were corrected before recording the results. No patched or interrupted run counts as a full journey. Diagnostic evidence is in D:/Codex-build-cache/Seven20-01a268f3/checkpoint25 under pre30, post30, resize30b and actual30. The final acceptance uses a separate SHA-labelled directory, each run from opening to three undelivered letters in a single process with isolated saves. The historical comparison has no bearing on whether that new revision passes.

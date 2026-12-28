@@ -9,6 +9,7 @@ const INK := Color("fff0cf")
 const LOUPE_REST := Rect2(Vector2(1230, 194), Loupe.DESK_SIZE)
 const MAIL_SURFACE := Rect2(94, 187, 1412, 542)
 const SLOT_DEPTH := [720,752,722,755]
+const SLOT_YAW := [-.085,.058,-.043,.091]
 const BATCHES := [
     ["mayor","offer"],
     ["returned_mayor","cat_letter","food_application"],
@@ -175,9 +176,20 @@ func refresh_room_pile()->bool:
         _working_token=next
     elif next.is_empty() and not _working_token.is_empty():
         var id:=_working_token.get_slice(":",0)
-        if id not in batch or id in pending:return false
+        # The outgoing gift takes a temporary slot beside the music card.
+        # The card can also be in the bag already. Only remove the box once
+        # the dispatch has been committed and there is no new desk action.
+        var gift:=_room_day==5 and _working_token=="dog_gift:3"
+        if (id not in batch and not gift) or id in pending:return false
         var letter:=get_node_or_null("CounterWork_"+id) as DeskLetter
         if letter==null:return false
+        if gift and not pending.is_empty():
+            if pending!=["music_home"] or batch!=["music_home"]:return false
+            var card:=get_node_or_null("DeskLetter_music_home") as DeskLetter
+            if card==null or card.picked_up:return false
+            var size_on_wood:=AuthoredMail.envelope_size(AuthoredMail.sealed_for("music_home"))
+            card.footprint=CounterProjection.reposition(card,size_on_wood,Vector2(726,SLOT_DEPTH[0]),SLOT_YAW[0])
+            card.rest_pose()
         letter.follow_counter(null)
         remove_child(letter)
         letter.queue_free()
@@ -322,7 +334,7 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null,working:=fa
     var y:float=SLOT_DEPTH[index%4] if small else 476.0+[0,36,93,32][index%4]
     UI.place(btn,self,Rect2(x-w*.5,y-h*.5,w,h))
     btn.pivot_offset=Vector2(w,h)*.5
-    var yaw:float=[-.085,.058,-.043,.091][index%4]
+    var yaw:float=SLOT_YAW[index%4]
     if not small:btn.rotation=yaw
     var face:=Control.new()
     face.name="LetterFace"
