@@ -66,14 +66,31 @@ func exercise_deck(desk)->void:
 	# Timed lamp cues are indexed by the actual pressing, never by the
 	# shelf currently visible while browsing. Validate every signature.
 	var meter=desk.light
+	var sample=desk.Album.new()
+	var whole:PackedVector2Array=desk.deck.label_uv.duplicate()
 	for n in desk.catalogue.size():
 		meter.select(n,desk.catalogue[n])
 		check(meter.intervals>0 and absf(.08*(meter.trace.size()-meter.STRIDE*meter.intervals)-desk.catalogue[n].seconds)<.32,"matched light strip %d"%n)
 		desk.deck.serial=n+1
 		check(desk._picture(n)!=null and desk.jackets.size()<=24,"art and cache %d"%n)
+		desk._print(sample,n)
+		var has_scan:bool=desk.catalogue[n].has("scan")
+		desk.deck.mount_label(sample.picture if has_scan else null,sample.crop)
+		if n==254:
+			var rim:PackedVector2Array=desk.deck.label_uv
+			var bounds:Vector2=sample.picture.get_size()
+			var spindle:Vector2=(rim[0]+rim[36])*.5*bounds
+			check(sample.crop==Rect2(203,274,562,562) and spindle.distance_to(Vector2(484,555))<.1,"Victor 35195 is centred on its own spindle")
+			var radius_ok:=true
+			for uv in rim:
+				if absf((uv*bounds).distance_to(spindle)-269.76)>.1:radius_ok=false
+			check(radius_ok,"the complete rim stays inside the printed label")
+		else:
+			check(not sample.crop.has_area() and desk.deck.label_uv==whole,"full original, no inherited crop %d"%(n+1))
 		if n%10==0:await process_frame
 		if check(desk._load_track(),"load %d"%n):
 			check(absf(desk.catalogue[n].seconds-desk.player.stream.get_length())<.15,"duration %d"%n)
+	sample.free()
 	meter.select(4,desk.catalogue[5])
 	check(meter.trace.is_empty() and meter.intervals==0,"mismatched recording cannot borrow another light")
 	meter.follow(7.0,true,.04)
@@ -193,6 +210,23 @@ func exercise_deck(desk)->void:
 		check(desk.genre==desk.GENRES.keys()[i] and desk.page==0,"new category %d"%i)
 		await key(KEY_LEFT)
 		check(desk.page==(desk.group.size()-1)/desk.PAGE_SIZE,"last spread %d"%i)
+		if i==12:
+			await key(KEY_RIGHT)
+			var first=desk.rack.get_node("Sleeve0")
+			var next=desk.rack.get_node("Sleeve1")
+			check(first.get_node("ShelfJacket").crop.has_area() and not next.get_node("ShelfJacket").crop.has_area(),"Grand trio and its neighbour on the rack")
+			await shot("brass-shelf")
+			await click_at(first.get_global_rect().get_center())
+			check(desk.deck.serial==255 and desk.cover.crop.get_center()==Vector2(484,555) and desk.deck.label_uv!=whole,"same framed label on both sides")
+			await click_at(Vector2(204,848))
+			await wait_for(.85)
+			check(desk.player.playing,"Grand trio rotates")
+			await shot("brass-playing")
+			await key(KEY_RIGHT)
+			check(desk.deck.serial==256 and not desk.cover.crop.has_area() and desk.deck.label_uv==whole,"adjacent scan recovers full framing")
+			await key(KEY_LEFT)
+			check(desk.deck.serial==255 and desk.cover.crop.has_area() and desk.deck.label_uv!=whole,"reselect cached scan")
+			await click_at(Vector2(741,850))
 		if i==8:
 			await key(KEY_RIGHT)
 			await click_at(Vector2(196,329))

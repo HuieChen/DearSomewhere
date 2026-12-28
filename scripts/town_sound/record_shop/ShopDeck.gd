@@ -27,10 +27,22 @@ var serial:=1
 var label_scan:Texture2D
 var label_rim:=PackedVector2Array()
 var label_uv:=PackedVector2Array()
+var _full_label_uv:=PackedVector2Array()
 var arm_held:=false
 var _start:=Vector2.ZERO
 var _moved:=false
 var _case:=StyleBoxFlat.new()
+
+# Reuse the exact jacket framing when the sleeve goes on the deck.
+# The ordinary label mapping is restored even when the next side has no scan.
+func mount_label(scan:Texture2D,frame:Rect2)->void:
+	label_scan=scan
+	label_uv=_full_label_uv
+	if scan==null or not frame.has_area():return
+	var extent:=scan.get_size()
+	var scale_uv:=frame.size/extent
+	var region:=Transform2D(Vector2(scale_uv.x,0),Vector2(0,scale_uv.y),frame.position/extent)
+	label_uv=region*_full_label_uv
 
 func _ready()->void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -43,7 +55,8 @@ func _ready()->void:
 			sky_rim.append(direction*110)
 			sky_uv.append(direction*.49*minf(extent.x,extent.y)/extent+Vector2(.5,.5))
 		label_rim.append(direction*39.0)
-		label_uv.append(direction*.48+Vector2(.5,.5))
+		_full_label_uv.append(direction*.48+Vector2(.5,.5))
+	label_uv=_full_label_uv
 	mouse_default_cursor_shape=CURSOR_POINTING_HAND
 	focus_mode=FOCUS_ALL
 	focus_entered.connect(queue_redraw)

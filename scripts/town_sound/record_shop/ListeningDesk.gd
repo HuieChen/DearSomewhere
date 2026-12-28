@@ -7,6 +7,9 @@ const Deck=preload("res://scripts/town_sound/record_shop/ShopDeck.gd")
 const IndexCards=preload("res://scripts/town_sound/record_shop/SleeveIndex.gd")
 const Keys=preload("res://scripts/town_sound/record_shop/PlayerKeys.gd")
 const ROOT:="res://assets/record_library/"
+# Victor 35195 is a full tilted platter on white stock. Frame its printed
+# centre around the spindle hole in the supplied 1129 × 1073 scan.
+const VICTOR_35195_SCAN:="571caf6b7bf125d3e6c0bc33b2a9df5c6768efe9ebcdf86a85c175069d16606d"
 const GENRES:={
 	"jazz":["爵士","Jazz","cc7671"],"blues":["蓝调","Blues","65889b"],
 	"rag":["拉格泰姆","Ragtime","b88454"],"dance":["圆舞曲","Waltzes","9882a6"],
@@ -186,6 +189,9 @@ func _caption(row:Dictionary)->String:
 func _print(jacket:Control,index:int)->void:
 	var row:Dictionary=catalogue[index]
 	jacket.picture=_picture(index)
+	jacket.crop=Rect2()
+	if row.get("scan",{}).get("sha256","")==VICTOR_35195_SCAN:
+		jacket.crop=Rect2(203,274,562,562)
 	jacket.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	jacket.stock=[Album.PAPER,Color("e9e5ef"),Color("e3ece5"),Color("f6e1d7")][index%4]
 	jacket.album_title=row.title
@@ -210,7 +216,7 @@ func _select(index:int)->void:
 	deck.spinning=false
 	deck.serial=number+1
 	light.select(number,row)
-	deck.label_scan=cover.picture if row.has("scan") else null
+	deck.mount_label(cover.picture if row.has("scan") else null,cover.crop)
 	deck.tint=Color(GENRES[genre][2])
 	deck.fraction=0
 	time_scale.queue_redraw()
