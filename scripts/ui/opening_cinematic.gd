@@ -102,6 +102,34 @@ var _handoff_cover: Control
 var score:AudioStream
 var desk_sheet:Texture2D
 
+# Theora pulls source blocks synchronously as the movie advances. Start a
+# bounded sequential read during the private letter, without decoding a
+# second movie or retaining a copy. Playback never waits on this task.
+static var _film_task := -1
+
+static func prepare_reel(tree:SceneTree)->void:
+	if _film_task >= 0:return
+	_film_task = WorkerThreadPool.add_task(_read_reel, false, "Opening film read-ahead")
+	var task := _film_task
+	while task == _film_task and not WorkerThreadPool.is_task_completed(task):
+		await tree.process_frame
+	if task == _film_task:finish_reel_read()
+
+static func _read_reel()->void:
+	var source := FileAccess.open(PLAYBACK_VIDEO, FileAccess.READ)
+	if source == null:return
+	var remaining := source.get_length()
+	while remaining > 0:
+		var count := mini(remaining, 256 * 1024)
+		if source.get_buffer(count).size() != count:break
+		remaining -= count
+	source.close()
+
+static func finish_reel_read()->void:
+	if _film_task < 0:return
+	WorkerThreadPool.wait_for_task_completion(_film_task)
+	_film_task = -1
+
 static func load_score()->AudioStream:
 	return load("res://assets/authoring/opening_20261204/solmere_opening_embedded_audio.ogg") as AudioStream
 

@@ -226,6 +226,7 @@ func _warm_arrival_art()->void:
 	if is_inside_tree():PaperMap.prepare_map(self)
 
 func _exit_tree()->void:
+	preload("res://scripts/ui/opening_cinematic.gd").finish_reel_read()
 	if _sky_job>=0:
 		WorkerThreadPool.wait_for_task_completion(_sky_job)
 		_sky_job=-1
@@ -958,6 +959,7 @@ func _fresh() -> void:
 	_begin_private_letter()
 
 func _begin_private_letter()->void:
+	preload("res://scripts/ui/opening_cinematic.gd").prepare_reel(get_tree())
 	_new_stage("private_letter")
 	var brown:=ColorRect.new()
 	brown.name="LetterBackground"
@@ -965,6 +967,10 @@ func _begin_private_letter()->void:
 	brown.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(brown,stage,Rect2(0,0,1600,900))
 	campaign._open_paper(campaign.journey.current_step())
+	# Give the first letter its own draw before preparing the office.
+	await get_tree().create_timer(1.0).timeout
+	if is_inside_tree() and view=="private_letter":
+		preload("res://modules/letter_office/atelier/folio.gd").prime()
 
 func _play_arrival()->void:
 	if has_node("OpeningCinematic") or _priming_intro:return

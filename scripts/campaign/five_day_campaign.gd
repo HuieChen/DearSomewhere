@@ -1075,13 +1075,17 @@ func _queue_portraits()->void:
         1:_upcoming_portraits.assign(["nanxing_smile","nanxing_neutral","nanxing_happy","zhou_portrait",
             "cast/community_portrait.png","cast/chef_portrait.png","cast/record_clerk_portrait.png"])
         2:_upcoming_portraits.assign([SuppliedCast.NAONAO_PORTRAIT,"xia_portrait","cast/resident_portrait.png","cast/chef_portrait.png"])
-        3:_upcoming_portraits.assign(["chenyuan_portrait"])
+        3:_upcoming_portraits.assign(["chenyuan_portrait","cast/bookseller_portrait.png"])
         4:_upcoming_portraits.assign([SuppliedCast.NAONAO_PORTRAIT])
         5:
             _upcoming_portraits.assign(["nanxing_smile","yu_portrait","zhou_portrait"])
             if not journey.state.events.dog_gift.done:
                 _upcoming_portraits.append_array(["nanxing_neutral","nanxing_happy","cast/community_portrait.png"])
         _:_upcoming_portraits.clear()
+    # A save loaded after the private letter may not have its score yet.
+    # Reuse the finale's worker. This never starts playback.
+    if day>=3:
+        preload("res://scripts/campaign/ending_reel.gd").warm_letter_score(host.sound)
 
 func mount(spread_arrival:bool=false)->void:
     if not active():return
@@ -1142,6 +1146,10 @@ func mount(spread_arrival:bool=false)->void:
         if host.stage.get_meta("keeper_location")!=keeper_location(host.view) or host.stage.get_meta("shop_actor")!=host._shop_actor(host.view):
             host._shop_room(host.view)
             return
+        # Hold the print for the duration of this visit. Its handoff, diary
+        # entry and dialogue still require the original conversation.
+        if host.view=="bookstore" and journey.token()=="maya_fracture:1" and not host.stage.has_meta("next_print"):
+            _prepare_print(host.stage,current)
         if host.view=="tarot_shop":
             var note:=host.stage.get_node_or_null("CardTableNote") as Control
             var away:=_wednesday_stall()

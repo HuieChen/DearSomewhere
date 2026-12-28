@@ -125,7 +125,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
         answer = Reconciliation.Rules.initial(step.desk_work,answer,step)
     name="CampaignPaper"
     if expected_token=="somewhere:0":
-        _open_farewell()
+        await _open_farewell()
         return
     var with_star_south:=expected_token in ["returned_mayor:2","dog_gift:1"]
     var handled_envelope:=expected_token=="old_quarrel:2"
@@ -3621,6 +3621,12 @@ func _open_farewell()->void:
     office.finish_letter=_post_farewell
     office.closed.connect(_close_recorded)
     UI.place(office,self,Rect2(0,0,1600,900))
+    # Allocate the hidden target separately from the desk and its tools.
+    # Language changes still rebuild a visible page synchronously.
+    if has_meta("mounting_letter"):
+        office.prepare_surface(true)
+        await get_tree().process_frame
+        if not is_inside_tree() or controller.host.modal!=self:return
     office.open("farewell",controller.host.preferences.values.language,5,false,controller.round_postmarks(),controller.heard_round_visits())
     var desk=office.desk
     office.show_proof=_proof_visible
@@ -3636,6 +3642,9 @@ func _open_farewell()->void:
     tools.name="WritingTools"
     tools.mouse_filter=Control.MOUSE_FILTER_IGNORE
     UI.place(tools,surface,Rect2(0,0,1600,900))
+    if has_meta("mounting_letter"):
+        await get_tree().process_frame
+        if not is_inside_tree() or controller.host.modal!=self:return
     if not has_node("ReadyToFold"):
         var reel:=preload("res://scripts/campaign/ending_reel.gd").new()
         reel.name="ReadyToFold"

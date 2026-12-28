@@ -82,8 +82,13 @@ static var furniture_cache:Dictionary={}
 static var preparing:Dictionary={}
 
 static func prime()->void:
+	# Serialise the two uploads. Workers finishing together can otherwise
+	# put both large textures on the same frame as the counter is mounted.
+	if not preparing.is_empty():return
 	for id:String in ["mixtape","rings"]:
-		if not preparing.has(id) and not furniture_cache.has(id):prepare_part(id)
+		if not furniture_cache.has(id):
+			prepare_part(id)
+			return
 
 static func prepare_part(id:String)->void:
 	var job:=PrintJob.new()
@@ -102,6 +107,7 @@ static func part_ready(job:PrintJob)->void:
 	if job.pixels and not furniture_cache.has(job.id):
 		furniture_cache[job.id]=ImageTexture.create_from_image(job.pixels)
 	preparing.erase(job.id)
+	if job.pixels:prime()
 
 static func furniture(file:String)->Texture2D:
 	if not furniture_cache.has(file):

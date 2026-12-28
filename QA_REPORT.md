@@ -3873,3 +3873,7 @@ Follow a chosen reply from the note to the pink envelope. Check a different lett
 ## 2026-12-28 · Grand trio 盘标对位
 
 第 255 号扫描在大封套、唱片架和旋转盘标上按同一轴孔取景，保留原始图文和来源。中英 record_listening 各 2,647 项通过，核对其余 499 张保持整图。[复核说明](docs/testing/PLAYER_KEYS_20261228.md)
+
+## 2026-12-29 · 片头播放与首次进场
+
+逐一核对上一版 6 个超过 100 ms 的绘制间隔。中文、英文分别验证影片到邮局及跳过入口，书店和写信台各 13 项、旧稿恢复各 34 项通过。后台延迟注入与真实影片计时分列。同版四个完整新档另存独立逐帧记录。[分项证据与局限](docs/testing/OPENING_WAITS_20261229.md)

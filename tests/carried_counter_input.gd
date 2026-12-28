@@ -156,6 +156,9 @@ func check_writer(older_save:=false)->void:
         await settle(.45)
         var editor:=node("LetterText") as TextEdit
         if verify(editor!=null and host.modal is PaperScreen and host.modal.expected_token=="somewhere:0","the tray opens Anne's final letter"):
+            var office=host.modal.office
+            verify(not host.busy and not host.modal.has_meta("mounting_letter") and editor.has_focus(),"first visible page is ready to type")
+            verify(office.room_view.size==office.backing_size() and office.room_view.size_2d_override==Vector2i(1440,810),"native render target preserves the writing coordinates")
             if older_save:
                 verify(editor.text==draft,"the legacy text appears on the actual page")
                 await shot("legacy-letter")
@@ -171,7 +174,7 @@ func check_writer(older_save:=false)->void:
             await wait_ready()
             await click("OpenPostalDesk")
             await settle(.45)
-            verify(node("LetterText")!=null and node("LetterText").text==line,"same tray resumes the saved letter")
+            verify(node("LetterText")!=null and node("LetterText").text==line and node("LetterText").has_focus(),"same tray resumes the saved letter with focus")
             host._close()
             if not private_digest.is_empty():
                 verify(FileAccess.get_sha256(private_path)==private_digest,"Anne's letter never replaces the private collage")

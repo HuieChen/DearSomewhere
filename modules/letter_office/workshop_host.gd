@@ -23,24 +23,7 @@ func open(kind: String, locale: String, day: int, round_complete := false, postm
 	set_meta("owns_viewport_focus",true)
 	var letters := kind in ["seated","bookshop","farewell"]
 	context="personal_compose" if kind=="seated" else kind
-	var dimensions := Vector2i(1440,810) if letters else Vector2i(1600,900)
-	surface = SubViewportContainer.new()
-	surface.name = "WorkshopSurface"
-	surface.size = dimensions
-	surface.scale = Vector2(1600,900) / Vector2(dimensions)
-	add_child(surface)
-	room_view = SubViewport.new()
-	room_view.size = dimensions
-	room_view.size_2d_override = dimensions
-	room_view.size_2d_override_stretch = true
-	room_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	if letters:
-		# Keep paper edges smooth when rotating the finished sheet.
-		room_view.canvas_item_default_texture_filter=Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
-		surface.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	surface.add_child(room_view)
-	get_viewport().size_changed.connect(fit_surface)
-	fit_surface()
+	if not is_instance_valid(room_view):prepare_surface(letters)
 	if letters:
 		desk = preload("res://modules/letter_office/atelier/workbench.gd").new()
 		desk.session=self
@@ -79,10 +62,35 @@ func open(kind: String, locale: String, day: int, round_complete := false, postm
 	if context=="bookshop":exit_button.tooltip_text="回到书店" if locale=="zh" else "Back to the bookshop"
 	exit_button.accessibility_name = exit_button.tooltip_text
 
+# A story desk can prepare the render target before instantiating the page.
+# Direct callers still create both synchronously.
+func prepare_surface(letters:bool)->void:
+	var dimensions := Vector2i(1440,810) if letters else Vector2i(1600,900)
+	surface = SubViewportContainer.new()
+	surface.name = "WorkshopSurface"
+	surface.size = dimensions
+	surface.scale = Vector2(1600,900) / Vector2(dimensions)
+	add_child(surface)
+	room_view = SubViewport.new()
+	room_view.size = backing_size()
+	room_view.size_2d_override = dimensions
+	room_view.size_2d_override_stretch = true
+	room_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	if letters:
+		# Keep paper edges smooth when rotating the finished sheet.
+		room_view.canvas_item_default_texture_filter=Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
+		surface.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	surface.add_child(room_view)
+	get_viewport().size_changed.connect(fit_surface)
+	fit_surface()
+
+func backing_size()->Vector2i:
+	var transform_to_screen:=get_viewport().get_final_transform()*get_global_transform_with_canvas()
+	return Vector2i((Vector2(1600,900)*transform_to_screen.get_scale().abs()).round()).max(Vector2i.ONE)
+
 func fit_surface()->void:
 	var logical_size:=Vector2(1600,900)
-	var transform_to_screen:=get_viewport().get_final_transform()*get_global_transform_with_canvas()
-	var backing:=Vector2i((logical_size*transform_to_screen.get_scale().abs()).round()).max(Vector2i.ONE)
+	var backing:=backing_size()
 	if room_view.size!=backing:room_view.size=backing
 	surface.size=Vector2(backing)
 	surface.scale=logical_size/Vector2(backing)
