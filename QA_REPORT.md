@@ -3855,3 +3855,7 @@ Two earlier test setup errors are retained in Town28/a and b. A completed depend
 Found the hidden reply path on the shore and the missing compose option after launch. Preserved the unlaunched bottle, linked drafts and private originals. On the first proof, a long address spilled over the envelope on a separate slip. The final proof wraps directly on the paper. See [bilingual shore and farewell checks](docs/testing/SHORE_PLAY_20261228.md).
 
 PocketQA25/review28/workshop-qa04 and workshop-qa05small passed 783 checks over eight isolated Godot runs, including the 960-wide album. Reviewed the rendered views. Earlier setup in workshop-qa01 lacked imports. Corrected in the isolated copy before baseline and final checks. No desktop input, listening, continuous five-day run or build replacement claimed.
+
+## 2026-12-28 · 录音簿与唱片架
+
+初版翻架时曲名重复，回听页改名处纸纹中断。改为架沿单列曲名和完整纸面。复核七个图形用例 4,725 项通过，含两语五天按日进店、阁楼回听与同曲光色。未作真人试听或正式包验收。[逐日范围与复现](docs/testing/PLAYER_KEYS_20261228.md)

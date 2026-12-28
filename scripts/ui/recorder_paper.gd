@@ -23,7 +23,9 @@ func _draw()->void:
 	draw_texture_rect_region(POST,Rect2(26,22,104,76),Rect2(252,19,98,66))
 	if not playback_only:
 		draw_line(Vector2(446,21),Vector2(446,107),Color("a867597e"),1.5,true)
+		draw_circle(Vector2(504,59),36,Color("71323872"),true,-1,true)
 		draw_circle(Vector2(504,56),36,Color("a85548"),false,1.6,true)
+		draw_arc(Vector2(504,56),34,3.28,4.99,20,Color("ffe6bd"),2,true)
 
 func setup(d)->void:
 	name="RecorderDock"
@@ -39,9 +41,12 @@ static func controls(d)->void:
 	for state in ["normal","hover","pressed","hover_pressed","focus","disabled"]:
 		var plate:=StyleBoxFlat.new()
 		plate.bg_color=Color("bd5b43") if state in ["hover","focus"] else Color("a44037")
-		if state in ["pressed","hover_pressed"]:plate.bg_color=Color("823a32")
+		if state in ["pressed","hover_pressed"]:
+			plate.bg_color=Color("823a32")
+		plate.border_width_bottom=1 if state in ["pressed","hover_pressed"] else 4
 		if state=="disabled":plate.bg_color=Color("9d8c75")
 		plate.set_corner_radius_all(34)
+		plate.border_color=Color("7e3934")
 		plate.set_expand_margin_all(-11)
 		if state=="focus":
 			plate.bg_color=Color.TRANSPARENT
@@ -59,18 +64,24 @@ static func controls(d)->void:
 	heading.mouse_filter=MOUSE_FILTER_IGNORE
 	Paper.place(heading,page,Rect2(Vector2.ZERO,page.size))
 	page.move_child(heading,1)
-	heading.draw.connect(_page.bind(heading,d.t("街声","Field notes")))
+	heading.draw.connect(_page.bind(heading,d))
+	d.title_edit.draw.connect(_line.bind(d.title_edit))
+	d.title_edit.focus_entered.connect(d.title_edit.queue_redraw)
+	d.title_edit.focus_exited.connect(d.title_edit.queue_redraw)
+	Tool.bare(d.visual_hint)
+	d.visual_hint.draw.connect(_check.bind(d.visual_hint))
+	d.visual_hint.toggled.connect(func(_state:bool):d.visual_hint.queue_redraw())
 	var inset:=StyleBoxEmpty.new()
-	inset.content_margin_left=8
+	inset.content_margin_left=14
 	inset.content_margin_right=6
 	d.library.add_theme_stylebox_override("panel",inset)
 	d.library.add_theme_constant_override("v_separation",16)
 	d.library.add_theme_color_override("font_color",TEAL)
 	d.library.add_theme_color_override("font_selected_color",INK)
 	var tag:=StyleBoxFlat.new()
-	tag.bg_color=Color("b9c6a58f")
+	tag.bg_color=Color("b7c4a682")
 	tag.border_color=TEAL
-	tag.border_width_left=3
+	tag.border_width_left=5
 	tag.expand_margin_left=7
 	tag.set_corner_radius_all(2)
 	for key in ["selected","selected_focus"]:
@@ -91,14 +102,53 @@ static func fit_list(d)->void:
 	page.size.y=h+(206 if d.visual_hint.visible else 156)
 	head.queue_redraw()
 
-static func _page(c:Control,title:String)->void:
+static func _page(c:Control,d)->void:
+	# Printed markings stay on the sheet, clear of the scrollable list.
+	var title:String=d.t("街声","Field notes")
+	var bottom:float=c.get_parent().size.y-1
+	var paper:=PackedVector2Array([Vector2(2,25),Vector2(25,1),Vector2(484,1),Vector2(509,25),
+		Vector2(509,bottom-24),Vector2(484,bottom),Vector2(25,bottom),Vector2(2,bottom-24)])
+	var uv:=PackedVector2Array()
+	for point in paper:
+		var sample:=Vector2(670+point.x*1.3,420+point.y*minf(1,343/bottom))
+		uv.append(sample/Paper.NOTEBOOK_PAPER.get_size())
+	c.draw_polygon(paper,PackedColorArray([Color(1,1,1,.26)]),uv,Paper.NOTEBOOK_PAPER)
+	c.draw_line(Vector2(23,65),Vector2(23,c.size.y-19),Color("bb756452"),1.4,true)
 	c.draw_texture_rect_region(CLIP,Rect2(25,-9,201,47),Rect2(120,27,181,44))
 	c.draw_string(Tool.FONT,Vector2(79,24),title,HORIZONTAL_ALIGNMENT_LEFT,-1,22,INK)
 	c.draw_texture_rect_region(STAMP,Rect2(394,4,79,49),Rect2(301,37,84,59),Color(TEAL,.75))
 	c.draw_line(Vector2(35,47),Vector2(477,47),Color("985247a1"),1.6,true)
 	c.draw_line(Vector2(35,51),Vector2(477,51),Color("98524769"),1,true)
 	c.draw_line(Vector2(35,c.size.y-7),Vector2(477,c.size.y-7),Color("98524782"),1.4,true)
-	c.draw_line(Vector2(23,65),Vector2(23,c.size.y-19),Color("bb756452"),1.4,true)
+	if d.library.item_count>0:
+		# A pair of reels on the binding, away from the entry captions.
+		for x in [274,301]:
+			c.draw_circle(Vector2(x,25),9,TEAL,false,2,true)
+			c.draw_circle(Vector2(x,25),2.4,TEAL,true,-1,true)
+		c.draw_line(Vector2(274,34),Vector2(301,34),TEAL,1.8,true)
+		c.draw_string(Tool.FONT,Vector2(318,32),"%02d"%d.library.item_count,HORIZONTAL_ALIGNMENT_LEFT,65,21,INK)
+
+static func _line(c:LineEdit)->void:
+	var ink:=TEAL if c.has_focus() else Color("91634e")
+	c.draw_line(Vector2(6,45),Vector2(c.size.x-6,45),ink,2 if c.has_focus() else 1.2,true)
+	c.draw_set_transform(Vector2(21,23),-.78)
+	c.draw_rect(Rect2(-10,-4,19,8),Color("c78844"))
+	c.draw_rect(Rect2(-10,1,19,3),Color("9d593c"))
+	c.draw_rect(Rect2(9,-4,4,8),Color("686062"))
+	c.draw_rect(Rect2(13,-4,5,8),Color("c96757"))
+	c.draw_colored_polygon(PackedVector2Array([Vector2(-10,4),Vector2(-10,-4),Vector2(-17,0)]),Color("dfba87"))
+	c.draw_line(Vector2(-17,0),Vector2(-14,0),INK,2,true)
+	c.draw_set_transform(Vector2.ZERO)
+
+static func _check(b:Button)->void:
+	var ink:=RUST if b.button_pressed else TEAL
+	var edge:=Vector2(19,16)
+	b.draw_rect(Rect2(8,5,22,22),ink,false,1.8,true)
+	if b.button_pressed:
+		b.draw_polyline(PackedVector2Array([edge+Vector2(-7,0),edge+Vector2(-1,7),edge+Vector2(13,-12)]),ink,3.7,true)
+	b.draw_string(Tool.FONT,Vector2(43,23),b.text,HORIZONTAL_ALIGNMENT_LEFT,375,20,ink)
+	if b.has_focus() or b.is_hovered():
+		b.draw_line(Vector2(42,31),Vector2(42+Tool.FONT.get_string_size(b.text,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x,31),ink,1.8,true)
 
 static func _index(b:Button,d)->void:
 	var list_mode:bool=b==d.library_button
@@ -133,14 +183,14 @@ func prepare(bins:PackedVector2Array,gain:float)->void:
 		for j in range(i*bins.size()/SAMPLES,ceili((i+1)*bins.size()/float(SAMPLES))):
 			peak=maxf(peak,bins[j].length())
 		var amplitude:=clampf((linear_to_db(maxf(peak*volume,.00001))+48.0)/45.0,0,1)
-		trace.append(_point(i/float(SAMPLES-1),amplitude*amplitude))
+		trace.append(_point(i/float(SAMPLES-1),amplitude*lerpf(.48,1.0,amplitude)))
 
 static func _point(at:float,amplitude:float)->Vector2:
 	return TRACE.position+Vector2(TRACE.size.x*at,TRACE.size.y*.5*(1.0-amplitude))
 
 static func _stroke(c:Control,tip:Vector2,tint:Color)->void:
 	var axis:=TRACE.get_center().y
-	var height:=maxf(.85,axis-tip.y)
+	var height:=maxf(.9,axis-tip.y)
 	c.draw_line(Vector2(tip.x,axis-height),Vector2(tip.x,axis+height),tint,2.7,true)
 
 func feedback(c:Control,d)->void:

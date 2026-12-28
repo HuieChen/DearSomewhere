@@ -49,7 +49,7 @@ var status:Label
 var library:ItemList
 var title_edit:LineEdit
 var empty_library:Label
-var visual_hint:CheckButton
+var visual_hint:Button
 var levels:=Vector2.ZERO
 var aim_point:=Vector2(800,420)
 var _closing:=false
@@ -91,9 +91,11 @@ func _ready()->void:
 	play_button=button(t("P  回听","P  Play"),ToolUI.FIRST_ACTION,toggle_playback);play_button.name="PlaybackToggle"
 	library_button=button(t("录音簿","Recordings"),ToolUI.SECOND_ACTION,_toggle_library);library_button.name="RecordingLibrary"
 	var close:=button("×",ToolUI.CLOSE,request_close);close.name="CloseRecorder";close.add_theme_font_size_override("font_size",30);close.tooltip_text=t("关闭录音机","Close recorder")
-	visual_hint=CheckButton.new();visual_hint.text=t("方向提示 · H","Direction hints · H");visual_hint.add_theme_font_override("font",FONT);visual_hint.add_theme_font_size_override("font_size",18);visual_hint.add_theme_color_override("font_color",UI.ACTION_INK)
-	for state:String in ["font_hover_color","font_focus_color","font_pressed_color","font_hover_pressed_color"]:
-		visual_hint.add_theme_color_override(state,UI.ACTION_INK)
+	visual_hint=Button.new()
+	visual_hint.toggle_mode=true
+	visual_hint.text=t("方向提示 · H","Direction hints · H")
+	visual_hint.name="DirectionHint"
+	visual_hint.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	visual_hint.toggled.connect(func(_enabled:bool):cue.emit("paper"))
 	visual_hint.visible=is_instance_valid(road)
 	var list_panel:=UI.paper_leaf(_page,Rect2(64,188,510,550))
@@ -104,12 +106,12 @@ func _ready()->void:
 	empty_library=UI.label(list_panel,t("还没有录音","No recordings yet"),Rect2(36,170,438,60),22,Color("776f61"));empty_library.name="EmptyRecordingLibrary";empty_library.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;empty_library.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	title_edit=LineEdit.new();title_edit.placeholder_text=t("名称","Name");title_edit.max_length=60;title_edit.add_theme_font_override("font",FONT);title_edit.add_theme_font_size_override("font_size",21);UI.place(title_edit,list_panel,Rect2(34,428,442,46));title_edit.text_submitted.connect(func(_v:String):_save_name());title_edit.focus_exited.connect(_save_name)
 	title_edit.focus_entered.connect(_release_movement)
-	var title_paper:=UI.ink_focus(Color("b49a7022"))
-	title_paper.content_margin_left=8
+	var title_paper:=StyleBoxEmpty.new()
+	title_paper.content_margin_left=46
 	title_paper.content_margin_right=8
 	title_edit.add_theme_stylebox_override("normal",title_paper)
 	title_edit.add_theme_stylebox_override("read_only",title_paper)
-	title_edit.add_theme_stylebox_override("focus",UI.ink_focus())
+	title_edit.add_theme_stylebox_override("focus",title_paper)
 	title_edit.add_theme_color_override("font_color",UI.ACTION_INK);title_edit.add_theme_color_override("font_placeholder_color",Color("776f61"))
 	_ink=Control.new();UI.place(_ink,self,Rect2(0,0,1600,900));_ink.mouse_filter=Control.MOUSE_FILTER_IGNORE;_ink.draw.connect(_draw_feedback)
 	playback=AudioStreamPlayer.new();playback.bus="SolmereFoley";add_child(playback);playback.finished.connect(_playback_finished)
