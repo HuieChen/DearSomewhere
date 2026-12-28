@@ -322,9 +322,11 @@ func application() -> void:
     await put("process_template",Vector2(4,3))
     verify(hint.get_meta("packed",false) and hint.draw.get_connections().size()==tick_count,"the second complete box draws one tick")
     await shot("application-packed")
+    var carton:Node=host.stage.get_node_or_null("CounterMailPile/CounterWork_portfolio")
     await click("CampaignFinish")
     verify(j.token()=="portfolio:2","the application advances straight to closing its lid")
     verify_carton()
+    verify(is_instance_valid(carton) and carton==host.stage.get_node_or_null("CounterMailPile/CounterWork_portfolio"),"fitting the lid keeps the original portfolio box")
     await shot("application-lid")
     await do_sealing_action()
     verify(host.modal.answer.actions==["封口"], "closing the lid saves the first step without refolding the material")
@@ -526,6 +528,78 @@ func gift() -> void:
     var notes: Array = host.campaign._observed_facts("dog_gift",english)
     verify(notes.any(func(line:String):return "ball braces the frame" in line or "胶球抵着相框" in line),"the journal records the chosen photo and packing")
 
+# A close can arrive during the shake, before verification or after it.
+# Deny the first write, then retry the same arrangement without moving a piece.
+func gift_filing() -> void:
+    var j = host.campaign.journey
+    j.state.flags.dog_photo="desk"
+    if not verify(await open_packing(5,"dog_gift",2),"open the gift before testing filing"):return
+    var carton:Node=host.stage.get_node_or_null("CounterMailPile/CounterWork_dog_gift")
+    var sheet:Control=host.modal
+    var layout:={"bone":[0,3,false],"toy":[2,1,false],"frame":[4,0,true],
+        "knot":[1,0,false],"treat":[3,3,false],"pad":[1,1,true]}
+    sheet.answer.positions=layout.duplicate(true)
+    sheet._sync_packing()
+    if not verify(sheet._persist(),"save the unsealed gift"):return
+    await settle()
+    var slot:String=j.path
+    var previous:=FileAccess.get_file_as_bytes(slot)
+    var button:=node("CampaignFinish")
+    var center:=button.get_global_rect().get_center()
+    var box:=node("PackingBox")
+    var resting:=box.position
+    j.path=slot+"/blocked"
+    click_at(center)
+    for i in 10:
+        await process_frame
+        if sheet.locked:break
+    var during_shake:bool=sheet.locked and host.busy and j.token()=="dog_gift:2"
+    if not verify(during_shake,"the whole shake is protected"):return
+    host._close_window_after_save()
+    verify(host._window_close_deferred and not host._window_close_pending,"wait before leaving")
+    sheet._submit()
+    await settle(.055)
+    verify(box.position.distance_to(resting)>.1 and j.token()=="dog_gift:2","the carton moves while input is disabled")
+    var deadline:=Time.get_ticks_msec()+4000
+    while host.busy and Time.get_ticks_msec()<deadline:await process_frame
+    j.path=slot
+    verify(not host.busy and not host._window_close_deferred and not sheet.locked,"failed write cancels close and unlocks")
+    verify(j.token()=="dog_gift:2" and box.position.is_equal_approx(resting) and sheet.answer.positions==layout,"all six pieces stay in place")
+    verify(FileAccess.get_file_as_bytes(slot)==previous,"no partial save on failure")
+    var retry:String=host._tr("没能保存，请再试一次。","Couldn’t save. Try again.")
+    verify(sheet.notice.is_visible_in_tree() and sheet.notice.text==retry,"visible retry message")
+    await shot("filing-retry")
+    await click("CampaignFinish")
+    deadline=Time.get_ticks_msec()+4000
+    while host.busy and Time.get_ticks_msec()<deadline:await process_frame
+    await settle()
+    verify(j.token()=="dog_gift:3" and node("Packed_pad")!=null,"retry advances once to the packed box")
+    verify(is_instance_valid(carton) and host.stage.get_node_or_null("CounterMailPile/CounterWork_dog_gift")==carton,"the same box stays on the counter")
+    var restored=j.get_script().new()
+    restored.path=slot
+    if verify(restored.load_journey() and restored.token()=="dog_gift:3","fresh restore starts at sealing"):
+        # Godot reads numeric JSON coordinates back as floats.
+        var expected:Dictionary=JSON.parse_string(JSON.stringify(layout))
+        verify(restored.state.events.dog_gift.choices["2"].positions==expected,"saved photo, rotation and cushion survive")
+    await shot("filing-restored")
+    for action in 3:await do_sealing_action()
+    var sealed:=FileAccess.get_file_as_bytes(slot)
+    j.path=slot+"/blocked"
+    await do_sealing_action()
+    deadline=Time.get_ticks_msec()+4000
+    while host.busy and Time.get_ticks_msec()<deadline:await process_frame
+    j.path=slot
+    await settle()
+    verify(j.token()=="dog_gift:3" and not host.modal.locked and not host.modal.answer.has("dispatched"),"a failed dispatch gives back the box")
+    verify(FileAccess.get_file_as_bytes(slot)==sealed and node("SequenceAction")!=null,"the last gesture remains available")
+    verify(host.modal.notice.is_visible_in_tree() and host.modal.notice.text==retry,"visible retry on dispatch")
+    await shot("dispatch-retry")
+    await do_sealing_action()
+    deadline=Time.get_ticks_msec()+4000
+    while host.busy and Time.get_ticks_msec()<deadline:await process_frame
+    verify(j.token()=="dog_gift:4","a second handoff succeeds")
+    verify(restored.load_journey() and restored.token()=="dog_gift:4" and restored.state.events.dog_gift.choices["3"].dispatched,"dispatch is durable")
+
 func run() -> void:
     if not OS.get_user_data_dir().contains("gift"):
         quit(2)
@@ -545,8 +619,11 @@ func run() -> void:
     host.campaign.journey.path="user://qa/gift-carton.json"
     host.preferences.values.language="en" if "--english" in OS.get_cmdline_user_args() else "zh"
     verify(host.campaign.journey.new_journey(),"isolated packing save opens")
-    await application()
-    await gift()
+    if "--qa-gift-filing" in OS.get_cmdline_user_args():
+        await gift_filing()
+    else:
+        await application()
+        await gift()
     host.sound.shutdown()
     var deadline:=Time.get_ticks_msec()+1500
     while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:

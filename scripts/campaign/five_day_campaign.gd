@@ -3275,7 +3275,10 @@ func complete_filed_step(sheet:Control,expected:String,answer:Dictionary,place:=
     var mode:=sheet.process_mode
     sheet.process_mode=Node.PROCESS_MODE_DISABLED
     host.busy=true
-    var error:String=await journey.file_step(get_tree(),expected,answer,_location_snapshot(),place)
+    # Keep the physical check and the verified save in the same interval.
+    # Neither a quick disk nor a second click should cut the shake short.
+    var motion:Tween=sheet._steady_gift_box() if expected=="dog_gift:2" else null
+    var error:String=await journey.file_step(get_tree(),expected,answer,_location_snapshot(),place,motion)
     if not is_inside_tree():return "这一步已经变化，请重新查看。"
     host.busy=false
     if is_instance_valid(sheet):sheet.process_mode=mode
@@ -4445,7 +4448,7 @@ func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0
 
 func localized_error(message:String)->String:
     if message.is_empty():return ""
-    if message==journey.last_error and journey.current_step().get("kind")=="sequence":
+    if message==journey.last_error and journey.current_step().get("kind") in ["sequence","pack"]:
         return host._tr("没能保存，请再试一次。","Couldn’t save. Try again.")
     if message in ["按物件当前状态继续操作。","邮件还在邮局桌上。"] and journey.current_step().get("kind")=="sequence":
         return _task_summary()

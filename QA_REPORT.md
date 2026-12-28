@@ -3865,3 +3865,7 @@ PocketQA25/review28/workshop-qa04 and workshop-qa05small passed 783 checks over 
 Follow a chosen reply from the note to the pink envelope. Check a different letter or a map and come back to the same hint. Stay with Mossner until the morning handoff. Once Anne knows about the chess table, the note changes as she approaches and leaves.
 
 [Five mornings, return paths and day-specific checks](docs/testing/NOTES_RETURN_20261228.md) passed 2148 assertions across 12 isolated Chinese and English input runs. Checked the engine logs too. An earlier empty tween on a hint-only page was fixed and rerun. Rendered frames and rejected trials are separate. No continuous five-day or package acceptance in this pass.
+
+## 2026-12-28 · 作品集、礼盒与阁楼备图
+
+装箱与交寄保存共用原校验通道，保留原物件与失败重试。装箱图形测试中文 1,103 项、英文 1,100 项。慢写、失败和恢复另测 32 / 31 项，写入中关窗后两档可读。两语片头正常与跳过路径通过。三种画幅的南星三张表情、两张合影渲染一致。原英文 102.303 毫秒单次等待未确定底层来源。[对照、早期失败与实测范围](docs/testing/STEADY_BOX_20261228.md)。本项未计入合版四轮。

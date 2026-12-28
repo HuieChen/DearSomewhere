@@ -1367,9 +1367,11 @@ func file_pickup(tree:SceneTree,id:String,batch:Array,location:Dictionary)->bool
 # Use the normal validation and backup path on a detached journey.
 const COUNTER_WRITES:={"grandmother:2":"unfold",
     "offer:0":"flyer","returned_mayor:0":"filing",
-    "old_quarrel:2":"filing","old_quarrel:5":"filing","old_quarrel:6":"seal"}
+    "old_quarrel:2":"filing","old_quarrel:5":"filing","old_quarrel:6":"seal",
+    "portfolio:1":"filing","portfolio:2":"seal",
+    "dog_gift:2":"filing","dog_gift:3":"seal"}
 
-func file_step(tree:SceneTree,expected:String,answer:Dictionary,location:Dictionary,place:String)->String:
+func file_step(tree:SceneTree,expected:String,answer:Dictionary,location:Dictionary,place:String,motion:Tween=null)->String:
     while _letter_write!=null:
         await tree.process_frame
     if token()!=expected or (not COUNTER_WRITES.has(expected) and current_step().get("kind")!="talk"):
@@ -1379,16 +1381,18 @@ func file_step(tree:SceneTree,expected:String,answer:Dictionary,location:Diction
     job.step_key=expected
     job.operation=COUNTER_WRITES.get(expected,"conversation")
     job.place=place
-    if await _file_step(tree,job,location):return ""
+    if await _file_step(tree,job,location,motion):return ""
     return job.error if not job.error.is_empty() else "暂时无法写入旅程记录。"
 
-func _file_step(tree:SceneTree,job:LetterWrite,location:Dictionary)->bool:
+func _file_step(tree:SceneTree,job:LetterWrite,location:Dictionary,motion:Tween=null)->bool:
     job.slot=path
     job.snapshot=state.duplicate(true)
     job.location=location.duplicate(true)
     job.recovered=recovered_backup
     _letter_write=job
     job.task=WorkerThreadPool.add_task(job.write.bind(get_script()),true,"Journey "+job.operation)
+    # Publish progress and the next task only once the visible check ends.
+    if motion and motion.is_running():await motion.finished
     return await finish_arrival(tree,job)
 
 func finish_arrival(tree:SceneTree,job:LetterWrite)->bool:
