@@ -170,10 +170,20 @@ func run()->void:
         await key(KEY_T)
         var sheet:=node("TaskSlip")
         if not verify(sheet!=null,"open task slip on day %d"%day):quit(1);return
-        var next_action:=node("TasksToMap") if node("TasksToMap")!=null else node("TasksToBag")
+        var next_action:=node("TasksToBag")
+        verify(node("TasksToMap")==null,"day %d stays at the counter until handoff"%day)
         verify(sheet.stock_sheet==artwork and sheet.get_global_rect().get_center().distance_to(folded_center)<1.0 and next_action!=null and sheet.get_global_rect().encloses(next_action.get_global_rect()),"day %d keeps the original paper and footer alignment"%day)
         await settle(.32)
         await shot("before-handoff-%d-%s"%[day,locale])
+        var snapshot_day:Dictionary=journey.state.duplicate(true)
+        if not await click("TasksToBag"):quit(1);return
+        await settle(.3)
+        if not verify(node("CampaignSatchel")!=null,"bag from day %d before greeting"%day):quit(1);return
+        if day%2:await key(KEY_ESCAPE)
+        else:await click("CloseBag")
+        await settle(.42)
+        if not verify(node("TaskSlip")!=null and journey.state==snapshot_day,"day %d still needs its greeting after returning"%day):quit(1);return
+        verify(root.gui_get_focus_owner()==node("TasksToBag"),"day %d restores the bag link"%day)
         verify(node("CurrentTask").text.contains("Mossner"),"before handoff the slip names the person to talk to on day %d"%day)
         verify(node("TaskSlipHeading").text.contains(str(day)) and node("CurrentTask").size.y<=72 and not node("CurrentTask").text.is_empty(),"day %d has its own heading and task"%day)
         await key(KEY_ESCAPE)

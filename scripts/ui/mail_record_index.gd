@@ -136,7 +136,7 @@ func _show_leaf()->void:
     selected=-1
     var leaf:=int(reading)
     if toggle:
-        var titles:=["Field notes","Morning chat"] if english else ["随信手记","交班对话"]
+        var titles:=["Journal","Morning chat"] if english else ["随信手记","交班对话"]
         heading.text=titles[leaf]
         toggle.text=titles[1-leaf]
         UI.fit_action(toggle,22)
@@ -232,7 +232,7 @@ func add_receipts(kept:Dictionary,journal:Array,reopen:Callable)->void:
     var paper:=get_parent() as Control
     var review:=func(start:int,source:String):
         var come_back:=return_to(reopen)
-        var label:String=host._tr("回到交班对话","Back to chat") if reading else host._tr("放回手记","Back to notes")
+        var label:String=host._tr("回到交班对话","Back to chat") if reading else host._tr("放回手记","Back to journal")
         var root:Control=host._overlay(false,0.0,true)
         root.name="FiledReceipts"
         var bundle:=ReceiptBundle.new()

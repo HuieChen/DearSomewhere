@@ -81,8 +81,8 @@ const SORTING_NOTES = preload("res://scripts/campaign/map_mail.gd").SLIPS
 const ROUND_LEADS := {
     "cici_forward:2": ["上次她陪南星按爪印，是在哪儿来着？","Where was she when Star South left that paw print?",
         "社区中心的值班台旁边，南星一听见纸袋响就抬头。","Star South’s by the community centre desk."],
-    "mayor:1": ["哪儿有「社区值班」的柜台？","Where is the community duty desk?",
-        "值班台在社区中心。","The duty desk is at the community center."],
+    "mayor:1": ["谁会用这枚「社区值班」的章？","Who uses the “community duty” stamp?",
+        "社区中心有个值班台。","Try the desk at the community centre."],
     "offer:1": ["红纸角上这支铅笔，谁常用它画画？","Who uses a pencil like this one?",
         "cici 或餐车的咸鱼，也许认得。","Cici or Xianyu at the food truck might know."],
     "returned_mayor:1": ["这枚爪印，昨天在哪儿签过？","Where did I see this paw print yesterday?",
@@ -988,7 +988,7 @@ func _refresh_task_caption()->void:
         if journey.token() in WALK_WITH or journey.token() in RETURN_VISITS or journey.token() in ["music_found:0","food_application:2","mayor:1","mayor:3","offer:1","portfolio:0"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
             _slip_stop=str(WALK_WITH[journey.token()][0]) if journey.token() in WALK_WITH else place
             _slip_near=at(_slip_stop)
-        elif journey.token()=="old_quarrel:2":
+        elif token=="old_quarrel:2" or (token=="music_home:2" and _card_plan_heard()):
             _slip_stop="chess_stall"
             _slip_near=at(_slip_stop)
         elif int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():
@@ -2456,7 +2456,7 @@ func round_question()->String:
     var informed:=_route_witness(token,heard) if token=="offer:1" else _last_informed_witness(token,heard)
     if not informed.is_empty():return _referral_words(token,informed)[en]
     if token=="offer:1" and _saw_flyer_pencil():
-        return host._tr("海阶楼下画画的那个人，用的是这种铅笔吗？","Does the artist at Sea Steps use a pencil like this?")
+        return host._tr("海阶楼下画画的那个人，用的是这种铅笔吗？","Sea Steps… Does the artist there use this pencil?")
     if token=="music_home:2" and _card_plan_heard():
         return host._tr("把音乐贺卡带回树下的棋摊。","Take the musical card back to the chess table.")
     return ROUND_LEADS.get(token,["拿信封问问街坊。","Show the envelope to a neighbour."])[en]
@@ -2707,11 +2707,13 @@ func map_letter_note()->String:
         "radio:3":return host._tr("把收音机带给树下棋摊的 Arthur。","Take the radio to Arthur at the chess table.")
         "dog_gift:2":
             if not at("post_office"):return host._tr("回邮局帮南星装礼盒。","Pack Star South’s gift at the post office.")
-        "dog_gift:4":return host._tr("回社区中心，把寄件号报给 cici。","Take the tracking number to the community centre so Cici can write it down for Star South.")
+        "dog_gift:4":return host._tr("回社区中心，把寄件号报给 cici。","Give Cici the tracking number at the community centre.")
         "returned_mayor:3":
             if at("post_office") and host.post_office_room_index==1:
-                return host._tr("替南星写回信。","Write back for Star South.")
-            return host._tr("回邮局右间的书信事务所，替南星写回信。","Write for Star South at the Letter Office, in the right room of the post office.")
+                var actions:Array=journey.work("returned_mayor").get("answer",{}).get("actions",[])
+                if not actions.is_empty():return Paper.sequence_caption(journey.token(),journey.current_step(),actions.size(),host.preferences.values.language=="en")
+                return host._tr("把南星的回信装进粉色信封。","Put Star South’s reply in the pink envelope.")
+            return host._tr("去邮局右间的书信事务所，帮南星寄回信。","Post Star South’s reply at the Letter Office, on the right inside the post office.")
         "cover_letter:3":return host._tr("晓六读过这份了。带回邮局，把她点头的那一稿寄走。","Saturday has read this draft. Take the copy she chose to the post office and send it.")
         "performance:0":return host._tr("Rae 昨天答应带录音来。去观景台找她。","Rae said yesterday she’d bring the recording. Meet her at the lookout.")
         "offer:0":return host._tr("在邮局柜台看看红色广告单。","Examine the red flyer at the post office counter.")
@@ -3991,7 +3993,10 @@ func _short_task(full:String)->String:
         var memory:=_heard_round_line(token)
         if not memory.is_empty():return host._tr(memory.note[0],memory.note[1])
     if not is_instance_valid(host.modal) and not _awaiting_pickup():
-        if token in ROUND_CUES and has_mail_to_present() and not at(journey.step_place()):
+        # Keep Anne’s own plan on the folded paper even before she asks a
+        # neighbour. The full note and the map use the same heard flag.
+        var knows_card_stop:=token=="music_home:2" and _card_plan_heard()
+        if token in ROUND_CUES and not knows_card_stop and has_mail_to_present() and not at(journey.step_place()):
             var work_here:Dictionary=journey.work(journey.current_id())
             if _heard_referrals(token,work_here).is_empty() and not work_here.has("asked") and not work_here.has("hypothesis"):
                 if token=="offer:1" and _saw_flyer_pencil():return host._tr("海阶楼下\n画画的人？","The artist at\nSea Steps?")
@@ -4021,7 +4026,7 @@ func _short_task(full:String)->String:
         if not at("post_office") or host.post_office_room_index==0:
             return host._tr("邮局右间\n书信事务所","Post office\nRight room\nLetter Office")
         if journey.work("returned_mayor").get("answer",{}).get("actions",[]).is_empty():
-            return host._tr("替南星回信","Write for\nStar South")
+            return host._tr("南星的回信\n装进粉色信封","Pink envelope\nStar South’s\nreply")
     if token=="somewhere:0":
         if at("post_office") and host.post_office_room_index==1:return host._tr("书信事务所 · 写信","Letter Office · Write")
         return host._tr("邮局右间 · 书信事务所","Post office · Right room")
@@ -4371,7 +4376,7 @@ func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0
     UI.paper_shadow(paper, paper.size)
     paper.move_child(paper.get_node("PaperStock"), -1)
     UI.reading_scale(paper,1.24)
-    UI.paper_heading(paper,host._tr("随信手记","Field notes"),Rect2(65,41,449,47)).name="MailRecordsHeading"
+    UI.paper_heading(paper,host._tr("随信手记","Journal"),Rect2(65,41,449,47)).name="MailRecordsHeading"
     UI.tool_close(paper,Vector2(530,22),host._dismiss_modal.bind(true)).name="CloseMailRecords"
     var english:bool=host.preferences.values.language=="en"
     var marks:Dictionary={}

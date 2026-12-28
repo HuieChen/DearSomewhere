@@ -513,7 +513,7 @@ static func refresh(button:TaskPreview,campaign:Node)->void:
         button.shown_task=""
         campaign.task_pencil_pending=false
     campaign.set_meta("task_preview_language",locale)
-    var title:String=campaign.host._tr("随手记","Notes")
+    var title:String=campaign.host._tr("备忘","Notes")
     var task:String=campaign._task_summary() if campaign.active() else ""
     button.accessibility_name=title+" · T"
     if not task.is_empty():button.accessibility_name+=" · "+task
@@ -560,6 +560,7 @@ class TaskSheet extends TextureRect:
     var revealed_rows:Array[int]=[]
     var stock_sheet:Texture2D
     var fold:=0
+    var footer_gap:=0
 
     # The three strips in clipped.png have slightly irregular spacing.
     static func ruling(i:int)->Rect2:
@@ -574,6 +575,9 @@ class TaskSheet extends TextureRect:
         # Fold only wholly unused rulings. All pages of a longer list
         # keep the same footprint, navigation and reading position.
         fold=224 if slots==1 else 96 if slots==2 else 0
+        # The third ruling ended just two pixels above the buttons. Extend
+        # the unprinted area, never the writing or the painted circles.
+        footer_gap=18 if slots>=3 else 0
         expand_mode=TextureRect.EXPAND_IGNORE_SIZE
         stretch_mode=TextureRect.STRETCH_KEEP
         if fold:
@@ -582,14 +586,16 @@ class TaskSheet extends TextureRect:
             top.region=Rect2(0,0,558,548-fold)
             texture=top
         else:texture=original
-        size=original.get_size()-Vector2(0,fold)
-        position=REGIONS.clipped.position+Vector2(800,456+fold*.5)-FRONT.get_center()
+        size=original.get_size()-Vector2(0,fold-footer_gap)
+        position=REGIONS.clipped.position+Vector2(800,456+(fold-footer_gap)*.5)-FRONT.get_center()
 
     func _draw()->void:
         # Empty circles look like work the player must check manually.
         # Continue the supplied paper or ruling behind non-interactive rows.
-        if fold:
-            draw_texture_rect_region(stock_sheet,Rect2(0,548-fold,558,88),Rect2(0,548,558,88))
+        if footer_gap:
+            draw_texture_rect_region(stock_sheet,Rect2(0,548,558,footer_gap),Rect2(0,548,558,10))
+        if fold or footer_gap:
+            draw_texture_rect_region(stock_sheet,Rect2(0,548-fold+footer_gap,558,88),Rect2(0,548,558,88))
         if quote_rows>1:
             # One resident's sentence is one note. Extend the original paper
             # between the rulings, keeping the clip and navigation untouched.
@@ -710,7 +716,6 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var door:String=campaign.task_door()
     var walk:String=campaign.walking_invitation()
     var in_hand:bool=campaign.field_mail()
-    var local_action:bool=in_hand or not door.is_empty() or not walk.is_empty()
     var action_row:Button
     var nearby:=_nearby(campaign)
     var current_slot:=-1
@@ -838,6 +843,8 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             caption.position.y=paper.quote_area().position.y+4
         caption.clip_text=true
         caption.text=slot.text
+        # A last page may consist entirely of one hint. It still needs ink.
+        captions.append(caption)
         if entry==ask_row or entry==box_row or entry in revealed:
             var opened:bool=entry in revealed
             var is_route:bool=entry==ask_row or revealed.get(entry,"")=="asked_route"
@@ -863,13 +870,12 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             for ratio in [.72,.84,.93,1.0]:
                 caption.size.x=roundf(ROW_LABEL_WIDTH*ratio)
                 if caption.get_line_count()==2:break
-        captions.append(caption)
         if slot.first and entry==0:current_slot=i
         if slot.first and entry<mail_ids.size() and not mail_ids[entry].is_empty():
             var label_text:String = host._bag_mail_label(mail_ids[entry],journey.event(mail_ids[entry]))
             var pick:=_link_row(paper,i,"FindMail_"+mail_ids[entry],rows[entry])
             pick.accessibility_name = host._tr("在背包里看%s","Find %s in the bag") % label_text
-            if entry==0 and (local_action or counter_letter or campaign.carried_inspection() or nearby!=null or not counter_label.is_empty() or journey.token()=="music_found:0" or campaign.task_room()>=0 or not campaign.task_stairs().is_empty()):
+            if entry==0:
                 action_row=pick
             else:
                 pick.pressed.connect(host._bag.bind(mail_ids[entry],true,true))
@@ -881,7 +887,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     UI.contain_caption(title)
     title.text=host._tr("第 %d 天 · 备忘","Day %d · Notes")%int(journey.state.day)
     if not marks.is_empty():
-        var tally_pos:=Vector2(728,738-paper.fold)
+        var tally_pos:=Vector2(728,738-paper.fold+paper.footer_gap)
         var tally:=UI.label(paper,"",Rect2(tally_pos-region.position,Vector2(137,36)),20,Color("396557"))
         tally.name="DailyTaskMarks"
         tally.accessibility_description=Marks.describe(campaign,str(marks.back()))
@@ -895,14 +901,19 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     close.name="CloseTaskSlip"
     close.accessibility_name=host._tr("合上备忘","Close notes")
     var current:Dictionary=journey.current_step()
-    var away:bool=not current.is_empty() and not campaign.at(str(current.place))
+    # Until Mossner hands over the mail, the upcoming delivery (which
+    # sometimes starts outside) isn't a reason to leave the counter.
+    var morning_here:bool=host.view=="post_office_room" and not campaign._morning_seen()
+    var away:bool=not morning_here and not current.is_empty() and not campaign.at(str(current.place))
     # At shift end there is no current delivery. The way back to the
     # post office still matters, including after a detour without the mail.
     var shift_over:bool=active_id.is_empty() and int(journey.state.day)<5 and journey.day_complete()
     if host.view not in ["post_office_room","postal_loft"] and (shift_over or campaign._awaiting_pickup()):
         away=true
-    var resume:=open.bind(campaign,{"token":journey.token(),"day":journey.state.day,"page":page_index,
-        "asked_route":root.get_meta("asked_route",false),"asked_suitcase":root.get_meta("asked_suitcase",false)})
+    var bookmark:={"token":journey.token(),"day":journey.state.day,"page":page_index,
+        "asked_route":root.get_meta("asked_route",false),"asked_suitcase":root.get_meta("asked_suitcase",false)}
+    root.set_meta("task_bookmark",bookmark)
+    var resume:=open.bind(campaign,bookmark)
     var next_action:Callable=campaign.satchel
     var caption_text:String=host._tr("背包","Bag")
     var room:int=campaign.task_room()
@@ -918,7 +929,8 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         next_action=campaign.go_to_task_room
         action_name="TasksToRoom"
     elif host.view=="post_office_room" and host.post_office_room_index==1 and campaign.writing_reply():
-        caption_text=host._tr("写回信","Write back")
+        var started:bool=not journey.work("returned_mayor").get("answer",{}).get("actions",[]).is_empty()
+        caption_text=host._tr("继续寄信","Continue") if started else host._tr("装回信","Envelope")
         next_action=campaign.open_current
         action_name="TasksToSeat"
     elif not stairs.is_empty():
@@ -959,7 +971,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         action_name="TasksToInspect"
         caption_text=host._tr("查看信件","Inspect mail") if campaign.carried_inspection() else host._tr("到柜台查看","Inspect mail")
         next_action=campaign.open_current
-    var bag:=UI.tool_action(paper,caption_text,Rect2(Vector2(874,729-paper.fold)-region.position,Vector2(159,52)),next_action)
+    var bag:=UI.tool_action(paper,caption_text,Rect2(Vector2(874,729-paper.fold+paper.footer_gap)-region.position,Vector2(159,52)),next_action)
     UI.fit_action(bag,24)
     if action_name=="TasksWalkTogether":bag.accessibility_name=walk
     if resume_reading:
@@ -973,6 +985,13 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         var pickup:bool=at_counter and campaign._morning_seen() and campaign._awaiting_pickup()
         if action_name!="TasksToBag" or pickup or counter_letter or nearby!=null:
             action_row=_link_row(paper,current_slot,"FollowTask",rows[0])
+    # Decide only after the footer has resolved the actual action. A
+    # specific action (including the reply) belongs to both targets.
+    # When the footer is just a map or a bag, a named envelope still
+    # selects that envelope, without choosing an address for the player.
+    if action_row!=null and not mail_ids[0].is_empty() and action_name in ["TasksToMap","TasksToBag"] and not counter_letter and nearby==null:
+        action_row.pressed.connect(host._bag.bind(mail_ids[0],true,true))
+        action_row=null
     if action_row!=null:
         if action_name=="TasksToBag":
             next_action=campaign.open_current
@@ -985,10 +1004,9 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         # The optional suitcase hint can be constructed before the link.
         # Enter should follow the visible errand when the slip first opens.
         if previous==null:action_row.grab_focus()
-    root.set_meta("resume_task_sheet",resume)
-    var notes:=UI.tool_action(paper,host._tr("随信手记","Journal"),Rect2(Vector2(1046,729-paper.fold)-region.position,Vector2(160,52)),campaign.show_mail_records.bind(0.0,false,0.0,resume))
+    var notes:=UI.tool_action(paper,host._tr("随信手记","Journal"),Rect2(Vector2(1046,729-paper.fold+paper.footer_gap)-region.position,Vector2(160,52)),campaign.show_mail_records.bind(0.0,false,0.0,resume))
     notes.name="OpenMailRecords"
-    notes.accessibility_name=host._tr("随信手记","Field notes")
+    notes.accessibility_name=notes.text
     if page_count>1:
         var nav:=Vector2(974,340)-region.position
         var prev:=UI.ink_action(paper,"◀",Rect2(nav,Vector2(45,46)),_show_page.bind(campaign,root,page_index-1,false))

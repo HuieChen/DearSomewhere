@@ -187,7 +187,7 @@ class FieldNotes extends Control:
         set_process_input(false)
         sources=sources.filter(func(line:String)->bool:return not line.strip_edges().is_empty())
         if sources.is_empty():return
-        title="Field notes" if english else "随信手记"
+        title="Journal" if english else "随信手记"
         tab=UI.tool_action(self,title,Rect2(envelope.get_center().x-132,envelope.end.y+6,264,58),_toggle)
         tab.name="ReadCarriedObservations"
         tab.add_theme_font_size_override("font_size",28)

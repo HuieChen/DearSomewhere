@@ -235,6 +235,167 @@ func evenings()->void:
             j.state.attic[str(day)]=[0] if index==0 else [0,1]
         verify(host.campaign._short_task(host.campaign._task_summary())==host._tr("上二楼休息","Upstairs to rest"),"the last object is put away")
 
+# A direct bag visit and a peek from a note should end in different places.
+func detour()->void:
+    var j=host.campaign.journey
+    setup_step("mayor",1)
+    j.state.events.offer.collected=true
+    j.state.evidence.attic_key="阁楼钥匙"
+    host._post_office_room(0)
+    await wait_ready()
+    var before:Dictionary=j.state.duplicate(true)
+    var journal:String=host._tr("随信手记","Journal")
+    verify(node("OpenFieldNotes").accessibility_name==journal,"the quickbar names the journal")
+    if not await click("OpenTasks"):return
+    var clue:String=node("CurrentTask").text
+    verify(host._tr("社区值班","community duty") in clue and host._tr("社区中心","community centre") not in clue and host._tr("南星","Star South") not in clue,"only the visible stamp before a hint")
+    await settle(.3)
+    await shot("on-the-stamp")
+    if not await click("AskForDirection"):return
+    await settle(.25)
+    if not verify(node("FindMail_offer")!=null and node("FoldDirection")!=null,"pending envelope below an open clue"):return
+    var gap:float=node("OpenMailRecords").get_global_rect().position.y-node("FindMail_offer").get_global_rect().end.y
+    verify(gap>=16 and node("OpenMailRecords").text==journal,"clear footer and consistent journal")
+    await shot("before-bag")
+    if not await click("FindMail_offer"):return
+    await settle(.28)
+    verify(host._bag_entries[host._bag_selected_index].id=="offer","named red paper selected")
+    await shot("offer-in-bag")
+    await key(KEY_ENTER)
+    if not verify(node("CampaignPaper")!=null and host.modal.waiting_mail and host.modal.event_id=="offer","inspect the exterior without delivering"):return
+    # The unfolded red pieces sit on top of their envelope. Put the
+    # insert back first, then return the envelope to the bag.
+    if not verify(node("EvidenceFolio")!=null,"the loose insert opens with the envelope"):return
+    await key(KEY_ESCAPE)
+    await settle(.28)
+    if not verify(node("EvidenceFolio")==null and node("CampaignPaper")!=null,"return only the insert"):return
+    await shot("inside-bag")
+    await key(KEY_ESCAPE)
+    await settle(.4)
+    if not await click("CloseBag"):return
+    await settle(.4)
+    if not verify(node("FoldDirection")!=null and node("FindMail_offer")!=null,"return to the same question"):return
+    verify(root.gui_get_focus_owner()==node("FindMail_offer"),"focus on the same envelope row")
+    await shot("after-bag")
+    if not await click("OpenMailRecords"):return
+    await settle(.32)
+    verify(node("MailRecordsHeading").text==journal,"the same title at the destination")
+    await shot("journal")
+    if not await click("BackToTasks"):return
+    if not await click("NextTaskPage"):return
+    var count:String=node("TaskPageNumber").text
+    if not await click("AskForSuitcase"):return
+    # Previously browsing camera photos must not replace the mailbag.
+    host._bag_photos_visible=true
+    for k:int in [KEY_ESCAPE,KEY_T,KEY_B]:
+        await key(KEY_B)
+        if not verify(node("CampaignSatchel")!=null,"keyboard switches to the bag"):return
+        await key(k)
+        await settle(.25)
+        if not verify(node("FoldSuitcase")!=null and node("TaskPageNumber").text==count,"stay on the second sheet"):return
+        verify(root.gui_get_focus_owner()==node("FoldSuitcase"),"keyboard lands where the detour began")
+    await key(KEY_J)
+    if not verify(node("FoldSuitcase")!=null and node("GrandmaNotebook")==null,"no notebook before it is given"):return
+    j.state.evidence.notebook="kept"
+    for k:int in [KEY_M,KEY_T,KEY_J]:
+        await key(KEY_J if k==KEY_J else KEY_M)
+        if not verify(node("GrandmaNotebook" if k==KEY_J else "MapInspection")!=null,"a reference from the second page"):return
+        await key(KEY_T if k==KEY_T else KEY_ESCAPE)
+        await settle(.42)
+        if not verify(node("FoldSuitcase")!=null and node("TaskPageNumber").text==count,"return from a reference to the same hint"):return
+        verify(root.gui_get_focus_owner()==node("FoldSuitcase"),"keep focus after checking a reference")
+    j.state.evidence.erase("notebook")
+    await shot("second-page")
+    if not await click("PreviousTaskPage"):return
+    verify(node("FoldDirection")!=null,"both hints are still unfolded")
+    await key(KEY_ESCAPE)
+    await key(KEY_B)
+    await key(KEY_ESCAPE)
+    await settle(.32)
+    verify(not is_instance_valid(host.modal),"standalone bag closes to the room")
+    verify(j.state.events.mayor==before.events.mayor and j.current_id()=="mayor","the public letter still comes first")
+    if not await click("OpenTasks"):return
+    verify(node("AskForDirection")!=null and node("FoldSuitcase")==null,"new visit starts fresh")
+    await key(KEY_ESCAPE)
+
+func write_back()->void:
+    var j=host.campaign.journey
+    setup_step("returned_mayor",3)
+    var choice:Dictionary=j.event("returned_mayor").steps[2].options[int(english)]
+    j.state.flags.mayor_reply=choice.id
+    for dep:String in j.event("returned_mayor").get("after",[]):
+        j.state.events[dep].step=j.event(dep).steps.size()
+    host._post_office_room(1)
+    await wait_ready()
+    for entry:String in ["FindMail_returned_mayor","TasksToSeat"]:
+        if not await click("OpenTasks"):return
+        await settle(.33)
+        var line:=node("FindMail_returned_mayor") as Button
+        if not verify(line!=null and line.accessibility_name==node("TasksToSeat").text,"both targets promise a reply"):return
+        await shot("reply-note")
+        if not await click(entry):return
+        await settle(1.1)
+        if not verify(node("LetterOfficeTable")!=null and node("CampaignSatchel")==null,"reach the desk directly from "+entry):return
+        verify(node("PublicLetterSignoff").text==choice.get("label_en" if english else "label"),"same reply, no reselection")
+        if entry=="TasksToSeat":
+            if not await click("SequenceAction") or not await click("SequenceTarget"):return
+            await settle(.72)
+            await click("CampaignClose")
+        else:
+            await shot("write-at-desk")
+            await key(KEY_ESCAPE)
+        await settle(.44)
+        verify(j.token()=="returned_mayor:3" and host.post_office_room_index==1 and host.modal==null,"closing the letter never signs or sends")
+
+    if not verify(j.load_journey() and not j.recovered_backup and j.token()=="returned_mayor:3","reload the inserted reply before sealing"):return
+    host.campaign._refresh_task_caption()
+    if not await click("OpenTasks"):return
+    await settle(.35)
+    verify(node("TasksToSeat").text==host._tr("继续寄信","Continue"),"continue with the same letter")
+    verify(node("CurrentTask").text==host.campaign.map_letter_note(),"map and expanded note give the same next gesture")
+    await shot("after-insertion")
+    if not await click("FindMail_returned_mayor"):return
+    await settle(.4)
+    verify(node("LetterOfficeTable")!=null and host.modal.answer.get("actions",[]).size()==1 and node("ReplyQuill")==null,"the letter stays inside on return")
+    await shot("envelope-closed")
+    await key(KEY_ESCAPE)
+    await settle(.4)
+
+func card_return()->void:
+    setup_step("music_home",2)
+    var c=host.campaign
+    var j=c.journey
+    host._post_office_room(0)
+    await wait_ready()
+    verify("Siri" in c.task_hud_text and not c.route_suggestion().is_empty(),"no invented lead for an old save")
+    j.state.events.music_home.choices["0"]={"heard":true}
+    for dep:String in j.event("music_home").get("after",[]):
+        j.state.events[dep].step=j.event(dep).steps.size()
+    verify(j.save() and j.load_journey() and not j.recovered_backup and j.token()=="music_home:2","read today’s save after hearing Anne’s plan")
+    c._refresh_task_caption()
+    await settle(.7)
+    var stop:String=host._tr("棋摊","Chess")
+    verify(stop in c.task_hud_text and c.route_suggestion().is_empty() and "Siri" not in c.task_hud_text,"recall the chess table")
+    await shot("card-at-counter")
+    j.state.minute=660
+    host.core.state.location="chess_stall"
+    host._world("chess_stall")
+    await wait_ready()
+    await settle(.5)
+    verify(c.at("chess_stall") and host._tr("小浣熊","raccoon") in c.task_hud_text,"a specific action on arrival")
+    await shot("card-arrived")
+    var x:float=c._anchor("chess_stall")
+    var offset:=550 if x<1100 else -550
+    for dx:int in [offset,0]:
+        host.walker.walk_to(Vector2(x+dx,host.walker.foot.y))
+        var deadline:=Time.get_ticks_msec()+5000
+        while c.at("chess_stall")!=(dx==0) and Time.get_ticks_msec()<deadline:await process_frame
+        await settle(.44)
+        verify(c.at("chess_stall")==(dx==0),"cross the boundary on foot")
+        verify((host._tr("小浣熊","raccoon") if dx==0 else stop) in c.task_hud_text,"folded message changes on foot")
+        await shot("card-on-return" if dx==0 else "card-away")
+    verify(j.token()=="music_home:2","no automatic handover")
+
 func run()->void:
     if not OS.get_user_data_dir().contains("letter-office-qa"):
         quit(2)
@@ -260,7 +421,14 @@ func run()->void:
     fresh=j.state.duplicate(true)
     host.sound.cue_played.connect(func(kind,_file):
         if kind=="paper_touch":touches+=1)
-    if "--qa-hints-only" in OS.get_cmdline_user_args():
+    if "--qa-return-only" in OS.get_cmdline_user_args():
+        await write_back()
+        if is_instance_valid(host.modal):host._close()
+        await card_return()
+        if is_instance_valid(host.modal):host._close()
+        await detour()
+        if is_instance_valid(host.modal):host._close()
+    elif "--qa-hints-only" in OS.get_cmdline_user_args():
         for width in [960,1280,1600]:
             root.size=Vector2i(width,width*9/16)
             await settle(.27)

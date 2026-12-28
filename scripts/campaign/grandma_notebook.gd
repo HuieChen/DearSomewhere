@@ -591,7 +591,7 @@ func _place_excerpt_target(block:RichTextLabel)->void:
 func _update_target(target:Button)->void:
 	var selected:bool=_excerpt.get("page",-1)==_page and _excerpt.get("paragraph",-1)==target.get_meta("paragraph")
 	target.get_node("ExcerptMark").visible=selected
-	target.tooltip_text=_host._tr("取下摘录","Remove excerpt") if selected else _host._tr("摘到随信手记","Copy to field notes")
+	target.tooltip_text=_host._tr("取下摘录","Remove excerpt") if selected else _host._tr("摘到随信手记","Copy to journal")
 	target.accessibility_name=target.tooltip_text+" · "+str(target.get_meta("passage_text"))
 
 func _copy_passage(paragraph:int)->void:
