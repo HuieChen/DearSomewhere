@@ -2473,6 +2473,7 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 	var sign:=UI.paper_action(stage,"",Rect2(270,764,192,54),chair.pressed.emit)
 	sign.name="LetterOfficeSign"
 	_label_letter_office()
+	preload("res://scripts/campaign/sandwich_team.gd").mount(self,room)
 	chair.visible=post_office_room_index==1
 	sign.visible=chair.visible
 	ledge.visible=chair.visible

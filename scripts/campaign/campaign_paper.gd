@@ -479,7 +479,7 @@ func _build()->void:
             _desk_tab(back,Vector2(1458,finish_button.position.y+surface.position.y-8))
     if area.has_node("SealedAddressWork") or area.has_node("ReturnRaeEnclosure") or is_instance_valid(repair_dialogue):return
     if not at_post_office_counter or expected_token=="radio:2":return
-    if expected_token in ["somewhere:0","returned_mayor:3"]:return # No counter glass over the writing desk.
+    if expected_token in ["somewhere:0","returned_mayor:3","old_quarrel:5"]:return # No counter glass over the writing desk.
     # Anne uses the tool already lying on the counter, not a second glass.
     var hand:=area.get_node_or_null("LetterHandling") as LetterHandling
     if hand!=null and is_instance_valid(hand.receipt_lens):
@@ -557,6 +557,9 @@ func _build_contents()->void:
                 if answer.get("extracted",false):_ease_in_leaf(Vector2(0,16),false))
             return
         finish_button.show()
+    if expected_token=="old_quarrel:5":
+        _strikes()
+        return
     if step.has("letter_pages") and manuscript_page >= 0:
         _read_enclosure()
         return
@@ -1671,6 +1674,7 @@ func _handled_envelope_choice()->void:
             await _submit()
             if is_inside_tree() and controller.host.modal==self and not locked:answer.erase("choice"))
         button.name="Choice_"+str(option.id)
+    _caption(area,_tr("闹闹同意你拆阅、删改。","Naonao says you may open and edit it."),Rect2(356,52,670,46),24,MailDesk.INK,true)
     pull.grab_focus()
 
 func _signature_choices()->void:
@@ -2904,107 +2908,149 @@ func _cover_paragraph(column:VBoxContainer,words:String,en:bool)->void:
     ink.scroll_active=false
     ink.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
+var reviewing_ink:=false
+
+func _revise_ink(marks:Array,undo:=false)->bool:
+    var before:=answer.duplicate(true)
+    var history:Array=answer.get("ink_history",[]).duplicate()
+    if undo:
+        if history.is_empty():return false
+        marks=history.pop_back().map(func(v):return int(v))
+    else:
+        history.append(answer.get("strikes",[]).duplicate())
+        if history.size()>48:history.pop_front()
+    answer.ink_history=history
+    answer.strikes=marks
+    if not _persist():
+        answer=before
+        return false
+    sound.play("paper")
+    return true
+
+func _turn_ink(anchor:int)->void:
+    var previous:int=answer.get("ink_anchor",0)
+    answer.ink_anchor=anchor
+    if not _persist():
+        answer.ink_anchor=previous
+        return
+    sound.play("flip")
+    _build()
+
 func _strikes()->void:
     if event_id=="cover_letter":
         _cover_draft(true)
         return
     const Stroke=preload("res://scripts/campaign/manuscript_stroke.gd")
-    var strikes:Array=answer.get("strikes",[])
     var english:bool=controller.host.preferences.values.language=="en"
-    var pen
-    if event_id=="old_quarrel":
-        pen=Stroke.InkPen.new()
-        pen.lay_on_desk(area,english)
-        finish_button.disabled=strikes.is_empty()
-    var role:String=step.get("pull_sheet",AuthoredMail.COMMON_SHEET)
-    var paper:=AuthoredMail.place_reading_sheet(area,role,Rect2(-19,-62,876,538),
-        AuthoredMail.letter_tint(event_id),true)
-    area.get_node("Authored_"+role).name="Manuscript"
+    var pen:=Stroke.InkPen.new()
+    pen.lay_on_desk(area,english)
+    pen.visible=not reviewing_ink
     title_label.hide()
+    var paper:=AuthoredMail.place_reading_sheet(area,step.pull_sheet,Rect2(-88,-114,938,646),
+        AuthoredMail.letter_tint(event_id),true)
+    area.get_node("Authored_"+str(step.pull_sheet)).name="Manuscript"
     var sentences:=_labels("sentences")
-    var draft:=_labels("draft")
+    var strikes:Array=answer.get("strikes",[])
     var writer:String=LetterInk.AUTHORS[event_id]
     var font:Font=LetterInk.Hand.font_for(writer,english)
     var tint:=Color(str(LetterInk.Hand.profile(writer)[2]))
-    var text_width:=paper.size.x-76.0
-    var print_size:=25 if english else 24
-    # Line breaks follow the ink width. A revisable phrase always keeps its own
-    # row and index, even when the surrounding prose wraps in another language.
-    var rows:Array[String]=[]
-    for phrase:String in draft:
-        if phrase in sentences:
-            while print_size>18 and font.get_string_size(phrase,HORIZONTAL_ALIGNMENT_LEFT,-1,print_size).x>text_width:
-                print_size-=1
-    for phrase:String in draft:
+    var width:=paper.size.x-96.0
+    var pt:=28 if english else 27
+    var leading:=maxf(40,ceilf(font.get_height(pt))+5)
+    var limit:=floori((paper.size.y-84)/leading)
+    # Wrap each semantic span once. Every rendered row in that span shares a
+    # single mask and the translated sheet returns to the same passage.
+    var leaves:Array=[[]]
+    var page:=0
+    var anchor:=int(answer.get("ink_anchor",0))
+    for i in range(-1,sentences.size()+1):
+        var phrase:String
+        if i<0:phrase=_tr("Xanni：","Xanni,")
+        elif i==sentences.size():phrase=_tr("闹闹","Naonao")
+        else:phrase=sentences[i]
+        var lines:Array=[]
         var line:=""
-        # Keep Chinese clauses together, including the question mark.
-        if not english and phrase.length()>1 and font.get_string_size(phrase,HORIZONTAL_ALIGNMENT_LEFT,-1,print_size).x>text_width:
-            var cut:=phrase.find("，")
-            if cut>0 and phrase.ends_with("。"):cut=phrase.rfind("，")
-            if cut>0:
-                rows.append(phrase.left(cut+1))
-                rows.append(phrase.substr(cut+1))
-                continue
         for word:String in phrase.split(" " if english else "",false):
             var next:=line+(" " if english and not line.is_empty() else "")+word
-            if not line.is_empty() and font.get_string_size(next,HORIZONTAL_ALIGNMENT_LEFT,-1,print_size).x>text_width:
-                rows.append(line)
+            if not line.is_empty() and font.get_string_size(next,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>width-24 and word not in ["。","，","？","！","、"]:
+                lines.append(line)
                 line=word
             else:line=next
-        rows.append(line)
-    var line_spacing:float=(paper.size.y-59.0)/rows.size()
-    for n in rows.size():
-        var words:=rows[n]
-        var i:=sentences.find(words)
-        var row:=Rect2(paper.position+Vector2(36,27+n*line_spacing),Vector2(text_width,line_spacing))
-        if i<0:
-            var ink:=Label.new()
-            ink.name="QuarrelText"+str(n)
-            ink.text=words
-            ink.mouse_filter=MOUSE_FILTER_IGNORE
-            ink.add_theme_font_override("font",font)
-            ink.add_theme_font_size_override("font_size",print_size)
-            ink.add_theme_color_override("font_color",tint)
-            ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-            if n==rows.size()-1:ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-            UI.place(ink,area,row)
+        lines.append(line)
+        if leaves.back().size()+lines.size()>limit:leaves.append([])
+        if i<=anchor:page=leaves.size()-1
+        for text:String in lines:leaves.back().append([i,text])
+    var groups:={}
+    var undo:=_action(area,_tr("撤销","Undo"),Rect2(860,108,192,54),func():
+        if _revise_ink([],true):
+            reviewing_ink=false
+            _build())
+    undo.name="InkUndo"
+    undo.disabled=answer.get("ink_history",[]).is_empty()
+    var reset:=_action(area,_tr("恢复原文","Restore all"),Rect2(860,173,192,54),func():
+        if _revise_ink([]):
+            reviewing_ink=false
+            _build())
+    reset.name="InkReset"
+    reset.disabled=strikes.is_empty()
+    for row in leaves[page].size():
+        var id:int=leaves[page][row][0]
+        var words:String=leaves[page][row][1]
+        var box:=Rect2(paper.position+Vector2(46,34+row*leading),Vector2(width,leading))
+        if reviewing_ink or id<0 or id==sentences.size():
+            if id in strikes:continue
+            var label:=_caption(area,words,box,pt,tint)
+            label.add_theme_font_override("font",font)
+            if id==sentences.size():label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
             continue
-        row.size.x=ceilf(font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,print_size).x)+36
-        row.position.x-=18
-        var button:=preload("res://scripts/campaign/manuscript_stroke.gd").new()
+        if not groups.has(id):groups[id]=[]
+        var button:=Stroke.new()
         MailDesk.bare(button)
         button.set_meta("owns_interaction_feedback",true)
         button.text=words
-        button.marked=i in strikes
-        button.name="Sentence_"+str(i)
-        button.accessibility_name=button.text
-        button.accessibility_description=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if button.marked else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
-        button.mouse_default_cursor_shape=Control.CURSOR_IBEAM
+        button.marked=id in strikes
+        button.name="Sentence_"+str(id)+("" if groups[id].is_empty() else "_"+str(row))
+        groups[id].append(button)
         for style:String in ["font_color","font_focus_color","font_pressed_color","font_hover_color"]:
-            button.add_theme_color_override(style,Color(str(LetterInk.Hand.profile(writer)[2])))
+            button.add_theme_color_override(style,tint)
         button.add_theme_font_override("font",font)
-        button.add_theme_font_size_override("font_size",print_size)
+        button.add_theme_font_size_override("font_size",pt)
         button.add_theme_constant_override("outline_size",0)
-        UI.place(button,area,row)
-        if pen:button.use_pen(pen,english)
+        box.size.x=ceilf(font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x)+36
+        box.position.x-=18
+        UI.place(button,area,box)
+        button.use_pen(pen,english)
         button.revised.connect(func(mark:bool):
-            var previous:Array=answer.get("strikes",[]).duplicate()
-            var changed:=previous.duplicate()
-            if mark and i not in changed:changed.append(i)
-            if not mark:changed.erase(i)
-            answer.strikes=changed
-            if _persist():
-                button.marked=mark
-                if pen:
-                    button.refresh_ink()
-                    finish_button.disabled=changed.is_empty()
-                else:
-                    button.accessibility_description=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if mark else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
-                sound.play("paper")
-            else:answer.strikes=previous
-            button.queue_redraw())
-
+            if locked:return
+            var changed:Array=answer.get("strikes",[]).duplicate()
+            if mark and id not in changed:changed.append(id)
+            if not mark:changed.erase(id)
+            if not _revise_ink(changed):return
+            for other in groups[id]:
+                other.marked=mark
+                other.refresh_ink()
+            undo.disabled=false
+            reset.disabled=changed.is_empty())
+    _caption(area,"%d / %d"%[page+1,leaves.size()],Rect2(860,-50,192,48),26,MailDesk.INK,true)
+    for delta:int in [-1,1]:
+        var target:=page+delta
+        var turn:=_action(area,"‹" if delta<0 else "›",Rect2(860 if delta<0 else 962,5,90,65),func():
+            if target>=0 and target<leaves.size():_turn_ink(maxi(0,leaves[target][0][0])))
+        turn.name="InkPrevious" if delta<0 else "InkNext"
+        turn.add_theme_font_size_override("font_size",38)
+        turn.disabled=target<0 or target>=leaves.size()
+    var review:=_action(area,_tr("继续修改","Edit") if reviewing_ink else _tr("预览","Preview"),Rect2(860,392,192,58),func():
+        reviewing_ink=not reviewing_ink
+        _build())
+    review.name="InkPreview"
     finish_button.text=_tr("放回信封","Put back")
+    finish_button.disabled=false
+    notice.text=_tr("点一下或划过一句话，再点一次恢复。","Tap or stroke a passage. Tap again to restore it.")
+    if reviewing_ink:
+        notice.text=_tr("这是 Xanni 会看到的信。","This is what Xanni will see.")
+        if strikes.size()==sentences.size():
+            notice.text=_tr("只剩称呼和署名了。可以照寄，也可以撤销。","Only the greeting and signature remain. Send it this way or undo.")
+            finish_button.text=_tr("保留空白","Keep blank")
 
 func _recipient_label(data:Dictionary,index:int)->String:
     var names:Array=data.get("recipients_en",data.recipients) if controller.host.preferences.values.language=="en" else data.recipients
@@ -3554,6 +3600,10 @@ func _close_recorded()->void:
 func _submit()->void:
     if locked or (table_saving and is_instance_valid(case_page)):return
     if is_instance_valid(active_sheets) and active_sheets.lifted:return
+    if expected_token=="old_quarrel:5" and not reviewing_ink and answer.get("strikes",[]).size()==step.sentences.size():
+        reviewing_ink=true
+        _build()
+        return
     if kept_letter:request_close();return
     if waiting_mail:
         if table_saving:return

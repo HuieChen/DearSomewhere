@@ -268,6 +268,9 @@ func _attach_bed()->void:
 		_bed.loop_end=roundi(_bed.get_length()*_bed.mix_rate)
 		_reading_music.stream=_bed
 
+var _anne_ink:Label
+var _finish_line:=false
+
 func _input(event:InputEvent) -> void:
 	if not is_visible_in_tree():return
 	if _revealed:
@@ -281,6 +284,14 @@ func _input(event:InputEvent) -> void:
 			if Rect2(Vector2.ZERO,_skip_button.size).has_point(point):
 				get_viewport().set_input_as_handled()
 				_request_skip()
+				return
+		if is_instance_valid(_anne_ink):
+			_finish_line=true
+			get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(_anne_ink) and event.is_action_pressed("ui_accept",false):
+		_finish_line=true
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.is_action("ui_cancel"):
 		_request_skip()
@@ -328,6 +339,8 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 			await _show_film_memory(scene, lines[scene])
 	if not _skip_requested:
 		await _read_at_desk(lines[LAST_SCENE])
+	if not _skip_requested:
+		await _write_anne()
 	if is_instance_valid(_skip_button):
 		_skip_button.hide()
 	await _reveal_and_finish(prepare_arrival)
@@ -591,6 +604,50 @@ func _read_at_desk(pages: Array) -> void:
 	await _wait_for_motion(dissolve)
 	await _wait_or_skip(1.10)
 
+
+# After Grandma's last filmed stroke, the handwriting changes to Anne's.
+const ANNE_ZH := "这封信，我已经读过很多遍了。外婆去世以后，我有时还是会下意识地想给她写信。最近尤其如此，我对自己的生活有些迷茫，也有很多事情想听听她的看法。以前总觉得日子还长，攒着一些琐碎的小事，想着下次见面再慢慢讲给她听。现在才发现，原来连这些小事，我都那么想念。外婆曾在 Solmere 经营一家小小的邮局。小时候，我很喜欢听她讲送信途中遇到的人和事。有些故事听过好几遍，我还是会缠着她再讲一次。我想去那里住上一段时间，替她照看几天邮局，走一走她每天送信经过的街道，也去认识那些曾经陪伴她生活的人。我知道，无论我去哪里，都不可能再见到她了。可我还是想离她近一点。"
+const ANNE_EN := "I've read this letter so many times. Even after Grandma died, I still catch myself wanting to write to her. Especially lately. I'm not quite sure where my life is going, and there are so many things I'd like to hear her thoughts on. I used to think we had plenty of time. I'd save up all sorts of little things to tell her the next time I saw her. Now I realise how much I miss even those little things.\nGrandma used to run a small post office in Solmere. When I was little, I loved hearing about the people she met and the things that happened on her rounds. I'd ask her to tell some of those stories again, even if I'd already heard them a dozen times. I want to spend a little while there, look after her post office for a few days, walk the streets she used to deliver letters on, and meet the people who were part of her life. I know that wherever I go, I won't get to see her again. But I'd still like to feel a little closer to her."
+
+func _write_anne()->void:
+	var stock:=UI.paper_leaf(self,Rect2(144,64,1276,802))
+	stock.name="AnneLetter"
+	stock.modulate.a=0
+	_skip_button.position=Vector2(1416,12)
+	move_child(_skip_button,-1)
+	var en:=locale=="en"
+	var copy:=ANNE_EN if en else ANNE_ZH
+	_anne_ink=UI.label(stock,"",Rect2(88,66,1100,674),34,Color("50464a"))
+	_anne_ink.name="Handwriting"
+	_anne_ink.clip_text=true
+	_anne_ink.size=Vector2(1100,674)
+	_anne_ink.text=copy
+	var hand:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",en)
+	_anne_ink.add_theme_font_override("font",hand)
+	_anne_ink.add_theme_constant_override("line_spacing",6)
+	_anne_ink.visible_characters_behavior=TextServer.VC_CHARS_AFTER_SHAPING
+	_anne_ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	for pt in range(36,21,-1):
+		_anne_ink.add_theme_font_size_override("font_size",pt)
+		if _anne_ink.get_line_count()*(_anne_ink.get_line_height()+6)<=674:break
+	_anne_ink.visible_characters=0
+	_scene_cut=create_tween().set_parallel(true)
+	_scene_cut.tween_property(_end_title,"modulate:a",0.0,.45)
+	_scene_cut.tween_property(stock,"modulate:a",1.0,.6).set_delay(.12)
+	if is_instance_valid(feedback):feedback.play("paper",-8.0)
+	await _wait_for_motion(_scene_cut)
+	if _skip_requested:return
+	var rate:=float({"slow":9,"normal":14,"fast":24,"instant":32}.get(text_speed,14))
+	if en:rate*=2.55
+	var elapsed:=0.0
+	while not _skip_requested and not _finish_line and _anne_ink.visible_characters<copy.length():
+		await get_tree().process_frame
+		elapsed+=minf(.08,get_process_delta_time())
+		_anne_ink.visible_characters=mini(copy.length(),int(elapsed*rate))
+	if _skip_requested:return
+	_anne_ink.visible_characters=copy.length()
+	await _wait_or_skip(7.0 if text_speed=="slow" else 4.5)
+	_anne_ink=null
 
 func _wait_or_skip(seconds:float) -> void:
 	# Use the same clock as the image tweens, including during fixed-rate capture.

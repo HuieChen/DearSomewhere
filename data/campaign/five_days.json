@@ -2730,18 +2730,18 @@
     {
       "id": "old_quarrel",
       "day": 4,
-      "title": "几年前的争吵",
+      "title": "三年前的争吵",
       "steps": [
         {
           "kind": "inspect",
           "place": "post_office",
           "title": "一封旧退件",
           "pages": [
-            "寄件人：闹闹。收件人：Xanni。说的是几年前的一场演出。"
+            "三年前的邮戳。旁边是两个字母，N. 和 X.。"
           ],
           "title_en": "An old returned letter",
           "pages_en": [
-            "From Naonao, to Xanni. It's about a show a few years ago."
+            "A postmark from three years ago. Two initials beside it, N. and X."
           ]
         },
         {
@@ -2750,26 +2750,25 @@
           "title": "闹闹",
           "speaker": "闹闹",
           "lines": [
-            "这封还在啊？我还以为早就丢了。",
-            "那是几年前我跟 Xanni 吵完架写的。具体写了什么，早忘了。就记得当时气得很，说话肯定不好听。",
-            "你想好了我再送。要不，我先替你放在邮局？"
+            "这封还在啊？三年前那场演出，旁边的座位空了一晚上。",
+            "那天我气坏了。你帮我看看吧，想留的就留，觉得太过分的就擦掉。我信你。",
+            "好。你要是想原样寄，我也可以直接送过去。"
           ],
           "turns": [
             {
               "speaker": "闹闹",
-              "zh": "这封还在啊？我还以为早就丢了。",
-              "en": "You still have that? I thought it was long gone."
+              "zh": "这封还在啊？三年前那场演出，旁边的座位空了一晚上。",
+              "en": "You still have that? Three years ago, at the gig. The seat next to me stayed empty all night."
             },
             {
               "speaker": "闹闹",
-              "zh": "那是几年前我跟 Xanni 吵完架写的。具体写了什么，早忘了。就记得当时气得很，说话肯定不好听。",
-              "en": "I wrote it a few years ago after a row with Xanni. Can’t remember what I wrote now. I was furious, though. I doubt it was very nice.",
-              "source_id": "c20_0777"
+              "zh": "那天我气坏了。你帮我看看吧，想留的就留，觉得太过分的就擦掉。我信你。",
+              "en": "I was furious. Will you read it for me? Keep what you like. Cross out anything that goes too far. I trust you."
             },
             {
               "speaker": "Anne",
-              "zh": "你想好了我再送。要不，我先替你放在邮局？",
-              "en": "I’ll wait until you’re sure. Should I keep it at the post office for now?"
+              "zh": "好。你要是想原样寄，我也可以直接送过去。",
+              "en": "All right. I can take it over just as it is, too."
             }
           ],
           "title_en": "Naonao"
@@ -2796,8 +2795,8 @@
             },
             {
               "id": "edit",
-              "label": "私拆，涂掉气话",
-              "label_en": "Open it and black out the harsh words"
+              "label": "按闹闹的委托打开信",
+              "label_en": "Open it with Naonao’s permission"
             }
           ],
           "flag": "quarrel_route",
@@ -2844,59 +2843,105 @@
         {
           "kind": "strike",
           "place": "post_office",
-          "title": "用羽毛笔涂掉气话",
+          "title": "闹闹的信",
           "sentences": [
-            "难道我是你可以随意对待的对象吗？",
-            "你是不是根本不在乎我的心情！",
-            "你连我明天有没有钱吃饭都不在乎！",
-            "我还能指望你什么呢！"
+            "我真后悔认识你。",
+            "那天我从下午一直等到晚上，给你发了那么多消息，你甚至懒得回一个字。",
+            "我不知道你有什么了不起的事情要忙，但凡你有一点教养，也知道应该提前告诉我一声吧？",
+            "我特意给你留了最好的位置，因为我记得你说过你喜欢那个乐队。",
+            "现在想想真够可笑的。",
+            "你是不是觉得无论你做什么，我都会原谅你？",
+            "反正我总是那个主动来找你的人，所以你根本不用在乎我的感受。",
+            "说真的，你这种人根本不配有朋友。",
+            "我记得你喜欢的每一支乐队，记得你随口提过的那些唱片，甚至记得你不喜欢吃什么。",
+            "而你连我们约好的时间都记不住。",
+            "每次听到一首好听的歌，我第一个想到的都是你。",
+            "那天演出的时候，我也一直在想，如果你在这里就好了。",
+            "我怎么会这么蠢？",
+            "有时候我觉得，跟你做朋友简直是在浪费时间。",
+            "我宁愿那天旁边坐的是个陌生人，至少人家不会让我白等几个小时。",
+            "我喜欢和你待在一起。",
+            "就算什么都不做，随便找个地方坐一下午，我也觉得挺开心的。",
+            "但我受够了永远只有我在期待这些事情。",
+            "你最好以后也遇到一个跟你一样自私的人。",
+            "到时候别来找我诉苦，我一定会笑得特别大声。",
+            "其实我还有好多话想跟你说，还有好多歌想和你一起听。",
+            "我也不知道下一次见到你是什么时候。",
+            "如果可以的话，我还是很想见你。",
+            "算了，你爱来不来。"
           ],
           "flag": "quarrel_strikes",
           "when": {
             "key": "quarrel_route",
             "value": "edit"
           },
-          "title_en": "Black out the harsh words",
+          "title_en": "Naonao’s letter",
           "sentences_en": [
-            "Do you think you can just treat me any way you like?",
-            "You don’t give a damn how I feel!",
-            "You don’t even care if I can afford to eat tomorrow!",
-            "What the hell can I count on you for?"
+            "I really wish I'd never met you.",
+            "I waited from the afternoon until it was dark. I sent you all those messages, and you couldn't even be bothered to reply.",
+            "I don't know what was so important, but if you had any manners at all, you could've let me know in advance.",
+            "I saved you the best spot because I remembered you liked that band.",
+            "What a joke, looking back on it.",
+            "Do you think I'll forgive you no matter what you do?",
+            "I'm always the one who comes looking for you, so I guess you don't even have to care how I feel.",
+            "Honestly, someone like you doesn't deserve friends.",
+            "I remember every band you like, the records you've mentioned in passing, even the things you don't like to eat.",
+            "And you can't even remember when we agreed to meet.",
+            "Whenever I hear a really good song, you're the first person I think of.",
+            "All through the gig that day, I kept thinking how nice it would be if you were there.",
+            "How could I be so stupid?",
+            "Sometimes I think being your friend is a complete waste of time.",
+            "I'd rather have had a stranger next to me that day. At least a stranger wouldn't have kept me waiting for hours.",
+            "I like spending time with you.",
+            "Even if we do absolutely nothing but sit somewhere for an afternoon, I'm happy.",
+            "But I'm sick of being the only one who looks forward to it.",
+            "I hope you meet someone every bit as selfish as you are.",
+            "Don't come crying to me when you do. I'll laugh so hard.",
+            "There are still so many things I want to tell you, and so many songs I want us to listen to together.",
+            "I don't know when I'll see you next.",
+            "I'd still really like to see you, if I can.",
+            "Whatever. Come or don't."
           ],
           "pull_sheet": "cici_sheet",
           "letter_pages": [
-            "给Xanni：\n\n问候的话以后再说。我想你知道我找你是来说什么的。\n\n那天我在会场门口等了你很久，我相信你会来，所以我甚至错过了整场演出。但你为什么什么都没有和我说，如果你有事的话为什么不提前和我说？难道我是你可以随意对待的对象吗？你是不是根本不在乎我的心情！",
-            "哦对了，还有垫款的事你也从来没有提过，你连我明天有没有钱吃饭都不在乎！\n\n我还能指望你什么呢！\n\n再见吧！\n\n闹闹"
+            "Xanni：\n\n我真后悔认识你。\n\n那天我从下午一直等到晚上，给你发了那么多消息，你甚至懒得回一个字。我不知道你有什么了不起的事情要忙，但凡你有一点教养，也知道应该提前告诉我一声吧？\n\n我特意给你留了最好的位置，因为我记得你说过你喜欢那个乐队。",
+            "现在想想真够可笑的。\n\n你是不是觉得无论你做什么，我都会原谅你？反正我总是那个主动来找你的人，所以你根本不用在乎我的感受。\n\n说真的，你这种人根本不配有朋友。\n\n我记得你喜欢的每一支乐队，记得你随口提过的那些唱片，甚至记得你不喜欢吃什么。",
+            "而你连我们约好的时间都记不住。\n\n每次听到一首好听的歌，我第一个想到的都是你。那天演出的时候，我也一直在想，如果你在这里就好了。\n\n我怎么会这么蠢？\n\n有时候我觉得，跟你做朋友简直是在浪费时间。我宁愿那天旁边坐的是个陌生人，至少人家不会让我白等几个小时。",
+            "我喜欢和你待在一起。就算什么都不做，随便找个地方坐一下午，我也觉得挺开心的。\n\n但我受够了永远只有我在期待这些事情。\n\n你最好以后也遇到一个跟你一样自私的人。到时候别来找我诉苦，我一定会笑得特别大声。\n\n其实我还有好多话想跟你说，还有好多歌想和你一起听。",
+            "我也不知道下一次见到你是什么时候。\n\n如果可以的话，我还是很想见你。\n\n算了，你爱来不来。\n\n闹闹"
           ],
           "letter_pages_en": [
-            "Xanni,\n\nLet’s skip the pleasantries. You know why I’m writing.\n\nI waited outside the hall so long I missed the whole show. I was sure you’d come. Why didn’t you tell me? If something came up, why couldn’t you let me know? Do you think you can just treat me any way you like? You don’t give a damn how I feel!",
-            "Oh, and you haven’t said a word about the money I put up for you. You don’t even care if I can afford to eat tomorrow!\n\nWhat the hell can I count on you for?\n\nGoodbye!\n\nNaonao"
+            "Xanni,\n\nI really wish I'd never met you.\n\nI waited from the afternoon until it was dark. I sent you all those messages, and you couldn't even be bothered to reply. I don't know what was so important, but if you had any manners at all, you could've let me know in advance.\n\nI saved you the best spot because I remembered you liked that band.",
+            "What a joke, looking back on it.\n\nDo you think I'll forgive you no matter what you do? I'm always the one who comes looking for you, so I guess you don't even have to care how I feel.\n\nHonestly, someone like you doesn't deserve friends.\n\nI remember every band you like, the records you've mentioned in passing, even the things you don't like to eat.",
+            "And you can't even remember when we agreed to meet.\n\nWhenever I hear a really good song, you're the first person I think of. All through the gig that day, I kept thinking how nice it would be if you were there.\n\nHow could I be so stupid?\n\nSometimes I think being your friend is a complete waste of time. I'd rather have had a stranger next to me that day. At least a stranger wouldn't have kept me waiting for hours.",
+            "I like spending time with you. Even if we do absolutely nothing but sit somewhere for an afternoon, I'm happy.\n\nBut I'm sick of being the only one who looks forward to it.\n\nI hope you meet someone every bit as selfish as you are. Don't come crying to me when you do. I'll laugh so hard.\n\nThere are still so many things I want to tell you, and so many songs I want us to listen to together.",
+            "I don't know when I'll see you next.\n\nI'd still really like to see you, if I can.\n\nWhatever. Come or don't.\n\nNaonao"
           ],
-          "draft": [
-            "给Xanni：",
-            "问候的话以后再说。我想你知道我找你是来说什么的。",
-            "那天我在会场门口等了你很久，我相信你会来，所以我甚至错过了整场演出。",
-            "但你为什么什么都没有和我说，如果你有事的话为什么不提前和我说？",
-            "难道我是你可以随意对待的对象吗？",
-            "你是不是根本不在乎我的心情！",
-            "哦对了，还有垫款的事你也从来没有提过，",
-            "你连我明天有没有钱吃饭都不在乎！",
-            "我还能指望你什么呢！",
-            "再见吧！",
-            "闹闹"
-          ],
-          "draft_en": [
-            "Xanni,",
-            "Let’s skip the pleasantries. You know why I’m writing.",
-            "I waited outside the hall so long I missed the whole show. I was sure you’d come.",
-            "Why didn’t you tell me? If something came up, why couldn’t you let me know?",
-            "Do you think you can just treat me any way you like?",
-            "You don’t give a damn how I feel!",
-            "Oh, and you haven’t said a word about the money I put up for you.",
-            "You don’t even care if I can afford to eat tomorrow!",
-            "What the hell can I count on you for?",
-            "Goodbye!",
-            "Naonao"
+          "tone": [
+            "anger",
+            "anger",
+            "anger",
+            "warm",
+            "anger",
+            "anger",
+            "anger",
+            "anger",
+            "warm",
+            "anger",
+            "warm",
+            "warm",
+            "anger",
+            "anger",
+            "anger",
+            "warm",
+            "warm",
+            "anger",
+            "anger",
+            "anger",
+            "warm",
+            "neutral",
+            "warm",
+            "anger"
           ]
         },
         {
@@ -2923,45 +2968,52 @@
           "title": "Xanni",
           "speaker": "Xanni",
           "lines": [
-            "给我吧。我们早就和好了。那时候她气成那样，我还真想知道她写了什么。"
+            "啊啊，没想到她记了这么久！那天突然一堆事抽不开身。我得现在去找她再道个歉。谢谢你把信带来。"
           ],
-          "variants": {
-            "flag": "quarrel_route",
-            "value": "edit",
-            "lines": [
-              "这些线是谁划的？这是我们之间的信。",
-              "我会收下，但请不要替我们删掉那时候的话。"
-            ],
-            "turns": [
-              {
-                "speaker": "Xanni",
-                "zh": "这些线是谁划的？这是我们之间的信。",
-                "en": "Who crossed these out? This was between the two of us."
-              },
-              {
-                "speaker": "Xanni",
-                "zh": "我会收下，但请不要替我们删掉那时候的话。",
-                "en": "I'll keep it. Please leave what we said back then alone."
-              }
-            ]
-          },
           "turns": [
             {
               "speaker": "Xanni",
-              "zh": "给我吧。我们早就和好了。那时候她气成那样，我还真想知道她写了什么。",
-              "en": "Here, let me see. We made up ages ago. She was furious with me. I do wonder what she wrote."
+              "zh": "啊啊，没想到她记了这么久！那天突然一堆事抽不开身。我得现在去找她再道个歉。谢谢你把信带来。",
+              "en": "Oh, she remembered all this time! Everything went wrong at once that day. I owe her another apology. I’ll go now. Thanks for bringing this.",
+              "line_id": "old_quarrel:7/whole"
             }
           ],
-          "title_en": "Xanni"
+          "title_en": "Xanni",
+          "replies": {
+            "whole": {
+              "speaker": "Xanni",
+              "zh": "啊啊，没想到她记了这么久！那天突然一堆事抽不开身。我得现在去找她再道个歉。谢谢你把信带来。",
+              "en": "Oh, she remembered all this time! Everything went wrong at once that day. I owe her another apology. I’ll go now. Thanks for bringing this.",
+              "line_id": "old_quarrel:7/whole"
+            },
+            "mixed": {
+              "speaker": "Xanni",
+              "zh": "我就知道她还记着。看得我又愧疚又感动的，我得去找她聊聊。谢谢啦。",
+              "en": "I knew she’d remember. I feel awful, but I’m touched, too. I’ll go talk to her. Thanks.",
+              "line_id": "old_quarrel:7/mixed"
+            },
+            "warm": {
+              "speaker": "Xanni",
+              "zh": "这是什么时候写的？怎么这么突然，都没有上下文……这是情书吗？哈哈，我得亲自去问问她。",
+              "en": "When did she write this? Right out of the blue, no explanation… Is this a love letter? Ha! I’ll have to ask her myself.",
+              "line_id": "old_quarrel:7/warm"
+            },
+            "quiet": {
+              "speaker": "Xanni",
+              "zh": "她还留着这封信啊。我去找她聊聊。谢谢你送过来。",
+              "en": "She kept this letter all this time. I’ll go talk to her. Thanks for bringing it over.",
+              "line_id": "old_quarrel:7/quiet"
+            }
+          }
         }
       ],
-      "memory": "信交给 Xanni 了。她说她们早就和好了。",
+      "memory": "闹闹写给 Xanni 的信，隔了三年才送到。",
       "after": [
         "maya_truth"
       ],
       "minute": 660,
-      "title_en": "An argument from a few years ago",
-      "memory_en": "Xanni took the letter. She said they made up ages ago."
+      "title_en": "Three years ago",
+      "memory_en": "Three years later, Naonao’s letter reached Xanni."
     },
     {
       "id": "maya_private",

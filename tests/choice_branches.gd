@@ -135,7 +135,7 @@ func dispute(method:String)->void:
             for strokes:Array in [journey.state.flags.quarrel_strikes,journey.state.events.old_quarrel.choices["5"].strikes]:
                 verify(strokes.size()==1 and strokes[0]==0,"only the first sentence was struck")
     if not verify(journey.token()=="old_quarrel:7","arrive at Xanni after "+method):return
-    await follow("xanni-"+method,"涂掉" if method=="edit" else "和好了","blacked out" if method=="edit" else "made up")
+    await follow("xanni-"+method,"还记着" if method=="edit" else "没想到","I knew" if method=="edit" else "Oh,")
     if not errors.is_empty():return
     move_to("maya_private",0)
     await follow("maya-"+method,"先前" if listen else "Anne","listening" if listen else "Anne")

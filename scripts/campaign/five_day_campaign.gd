@@ -53,7 +53,7 @@ const LETTER_REFERRALS := {
     },
     "old_quarrel:1": {
         "Maya":["我那份节目单上，出场顺序也改了。铅笔写的，擦过两回，斜着看还看得见。","The running order changed on my copy too. Pencil, rubbed out twice. You can still see it at an angle."],
-        "Xanni":["X. 是我。那场演出，另一个人非要跟我换顺序。昨天在棋摊碰上，她还坚持说是我先提的。","I’m X. The other one insisted we swap places on the bill. At the chess corner yesterday she still swore it was my idea."]
+        "Xanni":["X. 是我。那晚我没去成。昨天在棋摊碰上给我留座的人，我还没来得及打招呼。","I’m X. I missed that show. I saw the friend who saved me a seat at the chess table yesterday, but I didn’t get to say hello."]
     },
     "visible:1": {
         "Xanni":["节目我倒是能帮你瞧。要报镇上的音乐交流，收申请的桌子在社区中心。","I can look at a set list. For the town music exchange, though, they take applications at the community center."]
@@ -552,7 +552,7 @@ func _waiting_turn(id:String,current:Dictionary,carried:String)->Dictionary:
         "radio:1","radio:2":
             if id=="resident":reminder=journey.event("radio").steps[0].turns.front()
         "old_quarrel:2":
-            if id=="Naonao":reminder={"speaker":"闹闹","zh":"先放在邮局吧。让我再想想。","en":"Could you keep it at the post office for now? I need to think."}
+            if id=="Naonao":reminder={"speaker":"闹闹","zh":"拿回邮局看看吧。留哪句，你来定。","en":"Take it back to the post office. I trust you to decide what stays."}
         "theo:1","theo:2":
             if id=="guitarist":reminder={"speaker":"Theo","zh":"姑妈上周从北岸寄的。信封嘛，应该是浅黄色的。","en":"My aunt sent it from the North Shore last week. A pale yellow envelope, I think."}
         "dog_gift:2","dog_gift:3":
@@ -2855,9 +2855,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     var variant:Dictionary=current.get("variants",{})
     if not variant.is_empty() and journey.state.get("flags",{}).get(variant.flag)==variant.value:
         turns=variant.turns
-        if journey.token()=="old_quarrel:7" and not journey.state.flags.get("quarrel_strikes",[]).is_empty():
-            turns=turns.duplicate()
-            turns[0]={"speaker":"Xanni","line_id":"old_quarrel:7/ink","zh":"这几句是谁涂掉的？这是我们之间的信。","en":"Who blacked out these lines? This was between us."}
+    if journey.token()=="old_quarrel:7" and current.has("replies"):
+        var reply:String=journey.state.flags.get("quarrel_reply","mixed" if not journey.state.flags.get("quarrel_strikes",[]).is_empty() else "whole")
+        turns=[current.replies.get(reply,current.turns.front()).duplicate(true)]
     var question:Array=current.get("optional_question",[])
     var extra:Array=[]
     var counter:bool=current.get("briefing",false)

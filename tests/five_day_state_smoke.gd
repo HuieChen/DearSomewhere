@@ -270,6 +270,7 @@ func run()->void:
             if current.kind=="sort":
                 for option:Dictionary in current.options:
                     if option.id!=current.correct:check(not state.validate(current,{"choice":option.id}).is_empty(),"wrong inference recoverable")
+            if expected=="old_quarrel:5":answer.ink_text=State.QUARREL_INK
             check(state.remember(state.current_id(),"answer",answer),"partial work saved")
             var resumed=State.new();resumed.path=state.path
             check(resumed.load_journey(),"reload every step")
