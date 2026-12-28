@@ -1,5 +1,8 @@
 extends RefCounted
 ## Between the Squares. A copy gets its own serial while retaining rank and suit.
+# The introductory shuffle is public, fixed and outside the ordinary seed range.
+const LESSON:=1228000
+const OPENING:=[17,29,5,43,30]
 const GOALS:=[12,19,27,36,46]
 const LINES:=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
 const RULES:=["cross","echo","diag","color","wide","pair","flush","straight","triple","corners","scraps","choice","refresh","center","edges"]
@@ -84,6 +87,9 @@ func _deal()->void:
     data.phase="play"
     data.board=[-1,-1,-1,-1,-1,-1,-1,-1,-1]
     data.draw=shuffled(data.deck,0)
+    if data.seed==LESSON and data.round==0:
+        for card in OPENING:data.draw.erase(card)
+        for i in range(OPENING.size()-1,-1,-1):data.draw.append(OPENING[i])
     data.hand=[]
     data.discard=[]
     data.swaps=4 if "refresh" in data.rules else 2

@@ -46,7 +46,7 @@ static func open(host)->void:
 func _ready()->void:
     en=game.preferences.values.language=="en"
     var saved:Dictionary=game.campaign.journey.state.get("squares",{})
-    if saved.is_empty():model.start(randi_range(1,999999))
+    if saved.is_empty():model.start(Rules.LESSON)
     else:model.restore(saved)
     repaint()
 
@@ -148,6 +148,45 @@ func card(id:int,box:Rect2,tag:String,cb:Callable,selected:=false)->void:
         b.draw_string(UI.ACTION_FONT,Vector2(0,52),title,HORIZONTAL_ALIGNMENT_CENTER,box.size.x,44,color)
         emblem(b,suit,Vector2(box.size.x*.5,box.size.y*.69),25,color))
 
+func finish_count()->void:
+    if playing:
+        playing=false
+        repaint()
+
+func settle_table()->void:
+    if playing or model.data.phase!="lock":return
+    # Persist the result before playback. Leaving the table never settles it twice.
+    commit(model.settle)
+    if model.data.phase=="lock":return
+    playing=true
+    var screen:=page
+    var lines:Label=page.get_node("Lines")
+    var points:Label=page.get_node("Total")
+    var tally:=0
+    var log:Array=Rules.score(model.data.board,model.data.rules).log
+    var note:Label=page.get_node("HintLine")
+    note.text=tr2("按行、列依次计分，再加额外奖励。","Count rows and columns first, then add bonuses.")
+    for button in page.get_children():
+        if button is Button and button.name!="LeaveSquares" and not str(button.name).begins_with("Slot"):
+            button.disabled=true
+    var shade:=ColorRect.new()
+    shade.color=Color("352315fb")
+    UI.place(shade,page,Rect2(468,597,670,277))
+    action("SkipCount",tr2("查看结果","Show result"),Rect2(657,685,290,71),finish_count,true)
+    for n in log.size():
+        if not playing or page!=screen:return
+        var row:Array=log[n]
+        tally+=int(row[2])
+        lines.lines_skipped=0
+        lines.max_lines_visible=n+1
+        points.text="%d / %d"%[tally,Rules.GOALS[model.data.round]]
+        for i in 9:
+            var tile:Button=screen.get_node("Slot"+str(i))
+            tile.modulate=Color.WHITE if row[1]<0 or i in Rules.LINES[row[1]] else Color("aba095")
+        if row[2]>0:game.sound.play("paper",-11)
+        await get_tree().create_timer(.22).timeout
+    if page==screen:finish_count()
+
 func repaint()->void:
     if is_instance_valid(page):
         remove_child(page)
@@ -163,13 +202,15 @@ func repaint()->void:
     UI.paper_leaf(page,Rect2(1140,86,423,694))
     label(tr2("方寸之间","Between the Squares"),Rect2(82,123,345,63),32,RED)
     label(tr2("第 %d 轮  /  5","Round %d  /  5")%(d.round+1),Rect2(83,198,313,45),26)
-    label("%d / %d"%[result.total,goal],Rect2(81,249,324,68),49,RED)
+    label("%d / %d"%[result.total,goal],Rect2(81,249,324,68),49,RED).name="Total"
     var hints:=tr2("选一张牌，再选一个空位。每行每列只取最高牌型。中心牌能同时帮两条线。","Choose a card, then a square. Count the best hand in each row and column. The centre helps both ways.")
+    if phase=="play" and d.seed==Rules.LESSON and d.round==0 and d.swaps==2:
+        hints=tr2("教学牌序。点一张牌，再点空格。横排 4、5、6 是顺子，竖排三个 5 是三条。共用中间的 5 就有 13 分。","Practice deal. Pick a card, then a square. A row of 4, 5, 6 and a column of three 5s can share the centre 5 for 13 points.")
     if phase=="lost":hints=tr2("还差 %d 分。","Short by %d points.")%(goal-result.total)
     elif phase=="won":hints=tr2("五轮都过了！","All five rounds cleared!")
     elif phase=="edit":hints=tr2("点桌上一张牌，再选复制或移除。下轮生效。","Pick a card on the table. Copy or remove it for future rounds.")
     elif phase=="upgrade":hints=tr2("选一条新规则，后面每轮都生效。","Choose a rule for all remaining rounds.")
-    label(error if error else hints,Rect2(84,327,335,168),23)
+    label(error if error else hints,Rect2(84,327,335,168),23).name="HintLine"
     label(tr2("对子 2　同花 4　顺子 5\n三条 8　同花顺 12\nA 算 1，K 算 13。","Pair 2   Flush 4   Straight 5\nThree alike 8   Straight flush 12\nA is 1. K is 13."),Rect2(83,504,334,123),22)
     label(tr2("余牌 %d　局号 %d","Draw %d    Seed %d")%[d.draw.size(),d.seed],Rect2(84,629,329,48),20)
     action("Deck",tr2("查看牌库","View deck"),Rect2(89,683,303,58),toggle.bind("deck"))
@@ -180,7 +221,7 @@ func repaint()->void:
         var prefix:=""
         if i>=0:prefix=([tr2("行","Row "),tr2("列","Col "),tr2("斜","Diag ")][i/3]+str(i%3+1))+"   "
         rows.append(prefix+NAMES[part[0]][lang]+"   +"+str(part[2]))
-    label("\n".join(rows) if rows else tr2("凑齐一条线就能看到分数。","Complete a line to see its score."),Rect2(1178,177,338,377),23)
+    label("\n".join(rows) if rows else tr2("凑齐一条线就能看到分数。","Complete a line to see its score."),Rect2(1178,177,338,377),23).name="Lines"
     var active:=[]
     for rule in d.rules:active.append(NAMES[rule][lang])
     label("  ·  ".join(active),Rect2(1179,562,345,104),22,RED)
@@ -194,7 +235,7 @@ func repaint()->void:
         if phase=="play":
             for i in d.hand.size():card(d.hand[i],Rect2(800-d.hand.size()*68+i*136,689,121,152),"Hand"+str(i),pick.bind(i),choice==i)
             action("Refresh",tr2("换牌 × %d","Redraw × %d")%d.swaps,Rect2(557,603,230,57),commit.bind(model.refresh)).disabled=d.swaps<=0
-        else:action("Settle",tr2("结算","Score round"),Rect2(549,603,235,65),commit.bind(model.settle),true)
+        else:action("Settle",tr2("结算","Score round"),Rect2(549,603,235,65),settle_table,true)
         action("UndoCard",tr2("撤销一次","Undo once"),Rect2(811,603,228,57),commit.bind(model.undo)).disabled=d.undo.is_empty()
     elif phase=="upgrade":
         for i in 3:

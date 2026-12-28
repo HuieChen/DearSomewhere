@@ -1,0 +1,129 @@
+extends "res://tests/choice_branches.gd"
+const Job=preload("res://scripts/campaign/parcel_puzzles.gd")
+
+func geometry()->void:
+    var sum:=0.0
+    for i in 20:
+        var p:=Job.shape(i)
+        sum+=Job.area(p)
+        verify(not Geometry2D.triangulate_polygon(p).is_empty(),"valid mask "+str(i))
+        for prev in i:
+            for overlap in Geometry2D.intersect_polygons(p,Job.shape(prev)):
+                verify(Job.area(overlap)<.2,"no overlap")
+    verify(absf(sum-Job.SIZE.x*Job.SIZE.y)<1,"complete rectangle")
+    var wood:=Job.new()
+    wood.number=2026
+    wood.tray=Rect2(139,167,544,544)
+    wood.generate()
+    sum=0
+    for i in 7:
+        for j in i:
+            verify(Geometry2D.intersect_polygons(wood.polygon(i),wood.polygon(j)).is_empty(),"initial separation %d %d"%[i,j])
+    for i in 7:
+        sum+=Job.area(wood.shapes[i])
+        wood.tiles[i].p=wood.tray.position+wood.pivot[i]
+        wood.tiles[i].angle=0
+        wood.tiles[i].flip=false
+    verify(absf(sum-wood.tray.get_area())<.1 and wood.fits(),"seven pieces fill box")
+    for i in 7:
+        wood.tiles[i].p=wood.tray.get_center()+(wood.tiles[i].p-wood.tray.get_center()).rotated(PI*.5)
+        wood.tiles[i].angle=2
+    verify(wood.fits(),"second legal arrangement")
+    wood.tiles[0].p+=Vector2.ONE*30
+    verify(not wood.fits(),"outside")
+    wood.tiles[1].p=wood.tiles[2].p
+    verify(not wood.fits(),"overlap")
+    wood.free()
+
+func run()->void:
+    geometry()
+    if "--logic" in OS.get_cmdline_user_args():
+        print("GEOMETRY ",checks," ",errors)
+        quit(int(not errors.is_empty()))
+        return
+    root.unfocusable=true
+    root.content_scale_size=Vector2i(1600,900)
+    root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    english="--english" in OS.get_cmdline_user_args()
+    en_locale="en" if english else "zh"
+    root.size=Vector2i(1280,720) if english else Vector2i(1920,1080)
+    DirAccess.make_dir_recursive_absolute(evidence)
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.size=Vector2(1600,900)
+    host.core.save_path="user://qa/cip/p-world.json"
+    host.preferences.path="user://qa/cip/p-prefs.json"
+    host.preferences.values.language=en_locale
+    journey=host.campaign.journey
+    journey.path="user://qa/cip/parcels.json"
+    for photo in [false,true]:
+        var tag:=("photo-" if photo else "wood-")+en_locale
+        await start_route("dog_gift" if photo else "solmere",0 if photo else 2,5 if photo else 4)
+        var token:String=journey.token()
+        host._post_office_room(1)
+        await settle(.5)
+        if not await click("ParcelJob"):break
+        await settle(.6)
+        var box:Job=node("PackingPuzzle")
+        if not verify(box!=null,"reach "+tag):break
+        if photo:
+            for i in box.tiles.size():
+                verify(not box.polygon(i).is_empty() and Array(box.polygon(i)).all(func(v):return box.tray.grow(.1).has_point(v)),"piece under lid")
+        await shot("start-"+tag)
+        if photo:await click("BoxLid")
+        if not verify(box.phase=="play","lid "+tag):break
+        await click("BoxLid")
+        verify(box.phase=="play","reject incomplete")
+        var last:int=box.stack.back()
+        var spot:Vector2=box.tiles[last].p
+        await slide_on_desk(spot,Vector2(1070,341))
+        verify(box.picked==last and box.tiles[last].p.distance_to(spot)>5,"drag")
+        await key(KEY_R)
+        if not photo:await key(KEY_F)
+        var snap:=box.snapshot()
+        await key(KEY_ESCAPE)
+        await settle(.4)
+        verify(journey.load_journey() and journey.token()==token,"main unchanged")
+        await click("ParcelJob")
+        await settle(.4)
+        box=node("PackingPuzzle")
+        if not verify(box!=null,"resume"):break
+        verify(box.snapshot()==snap,"positions and angle restored")
+        box.undo()
+        verify(box.snapshot()!=snap,"undo after reload")
+        for i in box.tiles.size():
+            await key(KEY_TAB)
+            if not verify(box.picked==i,"select piece "+str(i)):break
+            if box.tiles[i].flip:await key(KEY_F)
+            for t in (4 if photo else 8):
+                if box.tiles[i].angle==0:break
+                await key(KEY_R)
+            var target:Vector2=(Vector2(836,159) if photo else box.tray.position)+box.pivot[i]
+            await slide_on_desk(box.tiles[i].p,target)
+            verify(box.picked==i,"drag selected "+str(i))
+            if i==3:await shot("building-"+tag)
+        if photo:
+            verify(box.members(0).size()==20,"all edges connect")
+            await key(KEY_F)
+            verify(box.members(0).size()==1,"separate")
+            box.undo()
+        verify(box.fits(),"accept "+tag)
+        await click("BoxLid")
+        await shot("restored-"+tag)
+        await click("BoxLid")
+        verify(box.phase==("sealed" if photo else "sent"),"close and store")
+        await click("BoxLid")
+        await settle(.4)
+        if photo:
+            await visit("community_center")
+            await settle(.7)
+            if await click("PresentPuzzle"):
+                await shot("delivery-"+tag)
+                verify(journey.load_journey() and journey.state.south_box.phase=="sent","delivery saved")
+                verify(journey.token()==token,"preserve gift")
+    print("CIP PARCELS ",checks," ",errors)
+    host.sound.shutdown()
+    host.queue_free()
+    await process_frame
+    quit(int(not errors.is_empty()))

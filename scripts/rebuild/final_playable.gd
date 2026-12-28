@@ -2105,6 +2105,7 @@ func _resident_conversation(character_id:String,_index:int,via_cue:=false)->void
 	if _supplied_conversation(character_id,via_cue):return
 
 func _hud(_id:String, show_carried:bool=true) -> void:
+	preload("res://scripts/campaign/parcel_puzzles.gd").mount_delivery(self)
 	var bar=preload("res://scripts/rebuild/authored_quickbar.gd").new()
 	bar.locale=preferences.values.language
 	if campaign.active():bar.carries_notebook=func():return campaign.journey.state.evidence.has("notebook")
@@ -2474,6 +2475,7 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 	sign.name="LetterOfficeSign"
 	_label_letter_office()
 	preload("res://scripts/campaign/sandwich_team.gd").mount(self,room)
+	preload("res://scripts/campaign/parcel_puzzles.gd").mount(self,room)
 	chair.visible=post_office_room_index==1
 	sign.visible=chair.visible
 	ledge.visible=chair.visible
