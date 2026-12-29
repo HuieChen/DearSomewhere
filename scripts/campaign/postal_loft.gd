@@ -178,6 +178,8 @@ static func _album_print(state:Dictionary)->String:
 
 static func passage_images(journey)->Array[String]:
     var result:Array[String]=[str(Art.get_binding("loft_background"))]
+    # Anne already owns her childhood photo before she gets the key.
+    if not journey.state.get("evidence",{}).has("attic_key"):return result
     for night in mini(4,journey.attic_unlocked_day()):
         for object:Dictionary in journey.catalog.nights[night].objects:
             if object.has("manuscript") or not object.has("photo"):continue
