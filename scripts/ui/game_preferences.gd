@@ -1,7 +1,7 @@
 extends Node
 ## Validated, atomic preferences; independent from campaign and physical mail saves.
 signal changed(key:String,value:Variant)
-const DEFAULTS={"output_device":"Default","language":"zh","display_mode":"windowed","resolution":"auto","master":1.0,"music":0.75,"sfx":0.85,"ambience":0.85,"sensitivity":1.0,"text_speed":"instant"}
+const DEFAULTS={"output_device":"Default","language":"zh","display_mode":"windowed","resolution":"auto","master":1.0,"music":0.75,"sfx":0.85,"ambience":0.85,"sensitivity":1.0,"text_speed":"instant","reduced_motion":false}
 const ENUMS={"language":["zh","en"],"display_mode":["windowed","fullscreen","borderless"],"resolution":["auto","1280x720","1600x900","1920x1080"],"text_speed":["slow","normal","fast","instant"]}
 var path:="user://final_v2/preferences_v1.json"
 var values:Dictionary=DEFAULTS.duplicate(true)
@@ -29,6 +29,7 @@ func load_settings() -> bool:
 		dirty=true
 	loaded=true;return true
 func _valid(key:String,value:Variant) -> Variant:
+	if key=="reduced_motion":return value if value is bool else false
 	if key=="output_device":
 		# Store the chosen name even when a headset is temporarily absent.
 		# The host checks availability before applying it to the audio driver.

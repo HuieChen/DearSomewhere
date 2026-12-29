@@ -71,6 +71,14 @@ func run()->void:
     intro._write_anne()
     await settle(1.6)
     verify(intro._anne_ink.visible_characters>0,"ink starts without input")
+    await shot("nib-"+en_locale)
+    await key(KEY_SPACE)
+    var frozen:=intro._anne_ink.visible_characters
+    await settle(.4)
+    verify(intro._anne_ink.visible_characters==frozen,"hold to read")
+    await key(KEY_SPACE)
+    await slide_on_desk(Vector2(410,329),Vector2(969,339))
+    verify(intro._anne_ink.visible_characters>frozen+7 and intro._anne_ink.visible_characters<intro._anne_ink.text.length(),"hand moves ink without skipping")
     await key(KEY_ENTER)
     await settle(.35)
     print("INK ",intro._anne_ink.visible_characters," / ",intro._anne_ink.text.length()," ",intro._anne_ink.get_line_count()," ",intro._anne_ink.get_line_height()," ",intro._anne_ink.size)
@@ -81,7 +89,5 @@ func run()->void:
     intro._request_skip()
     await settle(.2)
     print("CIP LETTER ",checks," checks ",errors)
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
+    await retire_fixture()
     quit(0 if errors.is_empty() else 1)

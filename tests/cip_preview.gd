@@ -5,6 +5,7 @@ const Cards=preload("res://scripts/chess_corner/square_table.gd")
 func run()->void:
     var args:=OS.get_cmdline_user_args()
     var check:="--check-preview" in args
+    DirAccess.make_dir_recursive_absolute(evidence)
     if not FileAccess.file_exists(OS.get_environment("APPDATA").path_join("cip-preview.flag")) and not (check and OS.get_user_data_dir().replace("\\","/").contains("/isolated/APPDATA/")):
         push_error("Use the isolated scene launcher.")
         quit(2)
@@ -23,8 +24,8 @@ func run()->void:
     host.preferences.values.language=en_locale
     journey=host.campaign.journey
     journey.path="user://preview.json"
-    for mode in ["team","ink","cards","wood","photo"]:
-        if not check and not args.has("--"+mode):continue
+    for mode in ["team","ink","cards","wood","photo","loft","pen"]:
+        if (not check or args.has("--focus")) and not args.has("--"+mode):continue
         match mode:
             "team":
                 await start_route("food_application",2,2)
@@ -32,10 +33,10 @@ func run()->void:
                 journey.state.events.food_application.done=true
                 journey.state.selected="theo"
                 journey.save()
-                host._post_office_room(1)
-                await settle(.65)
+                await visit("community_center")
                 await click("TeamVisit")
-                verify(node("TeamAccept")!=null,"invitation")
+                if check:await answer_option("open")
+                if check:verify(node("TeamAccept")!=null,"invitation")
             "ink":
                 await start_route("old_quarrel",2,4)
                 await decide("edit","quarrel_route")
@@ -47,9 +48,77 @@ func run()->void:
                 journey.state.events.radio.done=true
                 journey.state.events.radio.step=journey.event("radio").steps.size()
                 journey.save()
+                await visit("chess_stall")
                 Cards.open(host)
-                await settle(.4)
+                await settle(.6)
                 verify(node("Hand0")!=null,"cards")
+            "loft":
+                await start_route("performance",0,5)
+                for id in preload("res://scripts/campaign/grandma_photos.gd").all():
+                    if id!="last_photo":journey.state.evidence[id]="preview"
+                journey.state.events.maya_truth.step=3
+                journey.state.events.maya_truth.done=true
+                journey.state.flags.maya_letter_read=true
+                journey.state.attic={"1":[0,1],"2":[0,1],"3":[0,1],"4":[0,1]}
+                journey.save()
+                host.campaign._render_loft()
+                await settle(.55)
+                await click("SortPrints")
+                verify(node("LoftSorting")!=null,"table")
+            "pen":
+                await start_route("mayor",0,1)
+                var intro:=preload("res://scripts/ui/opening_cinematic.gd").new()
+                intro.locale=en_locale
+                intro.z_index=220
+                host.add_child(intro)
+                intro.size=Vector2(1600,900)
+                intro.modulate.a=1
+                intro._closing_title=true
+                intro._skip_button.show()
+                intro._write_anne()
+                if check:
+                    await settle(2.2)
+                    var ink:Label=intro._anne_ink
+                    verify(ink.visible_characters>0 and node("AnneQuill").visible,"animated ink")
+                    await key(KEY_SPACE)
+                    var frozen:int=ink.visible_characters
+                    await settle(.28)
+                    verify(ink.visible_characters==frozen and intro._pen_paused,"space rests")
+                    var press:=InputEventMouseButton.new()
+                    press.position=root.get_final_transform()*Vector2(390,550)
+                    press.global_position=press.position
+                    press.button_index=MOUSE_BUTTON_LEFT
+                    press.pressed=true
+                    Input.parse_input_event(press)
+                    await settle(.32)
+                    for k in 18:
+                        var move:=InputEventMouseMotion.new()
+                        move.button_mask=MOUSE_BUTTON_MASK_LEFT
+                        move.relative=Vector2(31,1)
+                        move.position=press.position+move.relative*(k+1)
+                        move.global_position=move.position
+                        Input.parse_input_event(move)
+                        await process_frame
+                    await shot("stroke-"+en_locale)
+                    var release:=press.duplicate() as InputEventMouseButton
+                    release.pressed=false
+                    Input.parse_input_event(release)
+                    await settle(.22)
+                    verify(ink.visible_characters>frozen and ink.visible_characters<ink.text.length() and intro._pen_paused,"lift the nib to rest")
+                    frozen=ink.visible_characters
+                    await key(KEY_SPACE)
+                    verify(ink.visible_characters>frozen and not intro._pen_paused,"hands-free resumes")
+                    await click_at(Vector2(611,520))
+                    await settle(.55)
+                    verify(ink.visible_characters==ink.text.length() and not intro._skip_requested,"quick read keeps last lines")
+                    verify(ink.get_line_count()*(ink.get_line_height()+6)<=ink.size.y,"letter fits on the sheet")
+                    await shot("paper-"+en_locale)
+                    intro._request_skip()
+                    await settle(.2)
+                    intro.queue_free()
+                    continue
+                while not intro._skip_requested and is_instance_valid(intro._anne_ink):await process_frame
+                intro.queue_free()
             "wood","photo":
                 var photo:bool=mode=="photo"
                 await start_route("dog_gift" if photo else "solmere",0 if photo else 2,5 if photo else 4)
@@ -61,7 +130,20 @@ func run()->void:
         await key(KEY_ESCAPE)
         await settle(.35)
     print("PREVIEWS ",checks," ",errors)
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
+    await retire_fixture()
     quit(int(not errors.is_empty()))
+
+func answer_option(id:String)->bool:
+    for wait in 135:
+        if is_instance_valid(host.modal):break
+        await process_frame
+    await settle(.47)
+    for pass_index in 20:
+        if is_instance_valid(node("Choice_"+id)):return await click("Choice_"+id)
+        if is_instance_valid(node("ChoicePageNext")):
+            await click("ChoicePageNext")
+            continue
+        if not is_instance_valid(node("AdvanceDialogue")):break
+        await key(KEY_SPACE)
+        await settle(.11)
+    return verify(false,"Reach choice "+id)

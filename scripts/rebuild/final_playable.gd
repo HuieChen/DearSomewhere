@@ -1000,6 +1000,7 @@ func _play_arrival()->void:
 	opening.z_index=220
 	opening.locale=preferences.values.language
 	opening.text_speed=preferences.values.text_speed
+	opening.reduce_desk_motion=preferences.values.get("reduced_motion",false)
 	opening.feedback=sound
 	var fade:=_make_scene_passage(false,false)
 	fade.z_index=opening.z_index+1
@@ -1937,7 +1938,8 @@ func _world(arrival:String="",first_office_exit:=false) -> void:
 	# ambient neighbours; no invented dialogue or false interaction affordance.
 	var loop_day:bool=campaign.active() and int(campaign.journey.state.day)==3
 	var guest_place:=[ "residential","FoodTruckGuest",Vector2(9750,850) ] if loop_day else [ "community","FoodTruckGuest",Vector2(11730,850) ]
-	var naonao_place:=["postal","Naonao",Vector2(1060,850)]
+	var team_at_stall:bool=campaign.active() and campaign.journey.state.get("sandwich_team",{}).get("stage","")=="posted"
+	var naonao_place:=["postal","Naonao",Vector2(1428 if team_at_stall else 1060,850)]
 	if campaign.active() and int(campaign.journey.state.day)==2:
 		naonao_place=["residential","Naonao",Vector2(campaign._anchor("residential")+224,850)]
 	for figure:Array in [naonao_place,guest_place,["community","Siri",AuthoredCast.SIRI_WORLD_FOOT]]:
@@ -2474,7 +2476,6 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 	var sign:=UI.paper_action(stage,"",Rect2(270,764,192,54),chair.pressed.emit)
 	sign.name="LetterOfficeSign"
 	_label_letter_office()
-	preload("res://scripts/campaign/sandwich_team.gd").mount(self,room)
 	preload("res://scripts/campaign/parcel_puzzles.gd").mount(self,room)
 	chair.visible=post_office_room_index==1
 	sign.visible=chair.visible
@@ -2944,6 +2945,8 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		if not entry.is_empty():
 			match str(entry.get("kind","")):
 				"kept_letter":slot.name="BagKept_"+str(entry.id)
+				"invitation":slot.name="BagTeamInvitation"
+				"puzzle_box":slot.name="BagPuzzleCase"
 				"bone":slot.name="BagBones"
 				"photo":
 					slot.name="SatchelPhotos" if campaign_mode and not named_campaign_photo else "BagPhotoItem_%02d"%index
@@ -3067,6 +3070,13 @@ func _collect_bag_entries()->Array[Dictionary]:
 			if str(id)==current_id or not progress.get("collected",false) or progress.get("done",false):continue
 			var label:String=_bag_mail_label(str(id),campaign.journey.event(str(id)))
 			entries.append({"kind":"campaign_letter","id":str(id),"label":label,"description":campaign.mailbag_note(str(id))})
+		if campaign.journey.state.get("team_invited",false):
+			var posted:bool=campaign.journey.state.get("sandwich_team",{}).get("stage","")=="posted"
+			var line:=_tr("我们三个人的回函已经寄出去了。","We posted our answer together.") if posted else _tr("咸蛋黄和小浣熊在社区中心等我。","Yolk and Siri are at the Community Center.")
+			if not posted and int(campaign.journey.state.day)!=2:line=_tr("那天，咸蛋黄和小浣熊给我留了个位置。","Yolk and Siri saved me a place that day.")
+			entries.append({"kind":"invitation","id":"team_invitation","label":_tr("组队邀请函","Team invitation"),"description":line})
+		if campaign.journey.state.get("south_box",{}).get("phase","")=="sealed":
+			entries.append({"kind":"puzzle_box","id":"south_box","label":_tr("拼图贺卡","Jigsaw card"),"description":_tr("透过盖子，能看清下面的字了。","I can read the writing through the lid now.")})
 		var bone_count:int=campaign.journey.bone_count()
 		if campaign.journey.state.flags.get("last_letter_place","")=="bag":
 			entries.append({"kind":"kept_letter","id":"last_letter","label":_tr("外婆的最后一封信","Grandma’s last letter")})
@@ -3155,6 +3165,15 @@ func _bag_entry_texture(entry:Dictionary,thumbnail:bool)->Texture2D:
 
 func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail:bool)->Control:
 	var kind:=str(entry.get("kind",""))
+	if kind=="puzzle_box":
+		return preload("res://scripts/campaign/parcel_puzzles.gd").print_icon(parent,bounds,preferences.values.language=="en")
+	if kind=="invitation":
+		const Stock=preload("res://scripts/ui/town_stationery.gd")
+		var width:=minf(bounds.size.x,bounds.size.y*1.35)
+		var dims:=Vector2(width,width*.74)
+		var invite:=Stock.paper(parent,Rect2(bounds.get_center()-dims*.5,dims),-.08)
+		Stock.picture(invite,Stock.emblem(1),Rect2(dims*Vector2(.26,.17),dims*Vector2(.49,.64)))
+		return invite
 	if kind=="bone":
 		return CampaignBoneTrade._bone(parent,bounds)
 	var id:=str(entry.get("id",""))
@@ -3259,6 +3278,8 @@ func _bag_open_selected()->void:
 				preload("res://scripts/campaign/grandma_notebook.gd").show_book(self,_bag.bind(str(entry.id),false,true))
 			elif str(entry.id).begins_with("campaign:"):_bag_inspect_item(entry)
 			else:_observe(str(entry.id))
+		"invitation":preload("res://scripts/campaign/sandwich_team.gd").view_invitation(self,_bag.bind(str(entry.id),false,true))
+		"puzzle_box":preload("res://scripts/campaign/parcel_puzzles.gd").check_address(self,_bag.bind(str(entry.id),false,true))
 		"bone":_bag_inspect_item(entry)
 		"campaign":
 			var step:Dictionary=entry.get("step",campaign.journey.current_step())

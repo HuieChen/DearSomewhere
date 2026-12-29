@@ -105,6 +105,7 @@ const FOCUS_SURFACES := [
 var recorder_focus:=false
 var _story_recording: WeakRef
 var _opening_active := false
+var _welcome_guitar := false
 var recorder_playback:=false
 var _playback_duck:=1.0
 var positional_field:=false
@@ -274,6 +275,12 @@ func settings_music(enabled:bool)->void:
 
 
 func set_opening_active(enabled: bool) -> void:
+	# The film calls this again on tree exit. Only the first release after
+	# the recorded opening can queue the one-time arrival at the counter.
+	if enabled:
+		_welcome_guitar = false
+	elif _opening_active and location_id == "post_office" and indoors:
+		_welcome_guitar = true
 	_opening_active = enabled
 	if enabled and location_id == "title":
 		for shot in _shots:
@@ -340,6 +347,8 @@ func _score_level_db(focused: bool, camera_open: bool) -> float:
 	match _score_context:
 		"walk":
 			level = -12.0 if WALK_CUES[_walk_index] == "D" else -15.0
+		"welcome":
+			level = -15.0
 		"playful":
 			level = -17.0 if focused else -15.0
 		"C":
@@ -360,13 +369,17 @@ func _score_request() -> String:
 			&"GrandmaNotebook": return "C"
 			&"FoodTruckKitchen": return "playful"
 			&"ShopListeningDesk": return ""
+	if _welcome_guitar and location_id == "post_office" and indoors: return "welcome"
 	if indoors: return ""
 	if minute >= 1020 or minute < 360: return "F"
 	if location_id == "chess_stall": return "playful"
 	return "walk"
 
 func _score_finished() -> void:
-	if _score_context == "walk":
+	if _score_context == "welcome":
+		_welcome_guitar = false
+		_rest_left = 0.0
+	elif _score_context == "walk":
 		_walk_index = (_walk_index + 1) % WALK_CUES.size()
 		_walk_position = 0.0
 		_rest_left = 28.0
@@ -392,7 +405,7 @@ func _sync_score() -> void:
 			_walk_position = 0.0
 	if request.is_empty() or music.playing or _rest_left > 0 or recorder_focus or _closing_paused: return
 	var start := 0.0
-	if request in ["cover","ending","playful"]:
+	if request in ["cover","ending","playful","welcome"]:
 		if not _guitar_stream: _guitar_stream = _score_stream(TOWN_GUITAR)
 		music.stream = _guitar_stream
 		if request == "playful": start = GUITAR_BEAT_IN
@@ -409,6 +422,7 @@ func _sync_score() -> void:
 func set_location(id: String, at_minute: int = 540, inside: bool = false) -> void:
 	var entering_cover := _configured and location_id != "title" and id == "title"
 	var changed: bool = not _configured or id != location_id or inside != indoors
+	if changed:_welcome_guitar = false
 	if changed and location_id=="ending_still":
 		hold_ending(false)
 		_closing_guitar=0.0

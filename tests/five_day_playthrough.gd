@@ -43,6 +43,23 @@ func verify(value:bool,label:String)->bool:
         push_error(label)
     return value
 func node(id:String)->Control:return root.find_child(id,true,false) as Control
+# Focused routes detach the host without closing the process through
+# its window. Retire owned voices first, just as the game's close path does.
+func retire_fixture()->void:
+    if is_instance_valid(host._street_road) and is_instance_valid(host._street_road.field_sound):
+        host._street_road.field_sound.shutdown()
+    host.process_mode=Node.PROCESS_MODE_DISABLED
+    if is_instance_valid(host.modal) and host.modal.has_method("shutdown_audio_for_quit"):
+        await host.modal.shutdown_audio_for_quit()
+    host.sound.shutdown()
+    var start:=Time.get_ticks_msec()
+    while host.sound.has_pending_playbacks() and Time.get_ticks_msec()-start<1000:await process_frame
+    print("AUDIO DRAIN ms=",Time.get_ticks_msec()-start," pending=",host.sound.has_pending_playbacks())
+    if host.sound.has_pending_playbacks():verify(false,"audio did not drain on fixture exit")
+    host.queue_free()
+    await process_frame
+    await process_frame
+
 func settle(seconds:float=.25)->void:await create_timer(seconds).timeout
 func click_at(point:Vector2)->void:
     var window_point:Vector2=root.get_final_transform()*point
@@ -164,7 +181,9 @@ func shot(label:String)->void:
     if DisplayServer.get_name()=="headless":return
     await RenderingServer.frame_post_draw
     if "--qa-no-captures" not in OS.get_cmdline_user_args():
-        root.get_texture().get_image().save_png(evidence+label+".png")
+        var frame:=root.get_texture().get_image()
+        var err:=frame.save_jpg(evidence+label+".jpg",.93) if "--qa-jpeg" in OS.get_cmdline_user_args() else frame.save_png(evidence+label+".png")
+        verify(err==OK,"capture "+label)
 func travel(place:String)->bool:
     await wait_ready()
     if host.campaign.at(place):return true
@@ -784,12 +803,18 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
             verify(journey.state.flags.get("writing_photo","")=="departure_photo","the saved choice survives night "+str(journey.state.day))
         await shot("night_"+str(journey.state.day))
         var day:int=journey.state.day
-        if day==4:
+        var take_pillow:bool=day==4 and "--qa-ask-residents" in OS.get_cmdline_user_args()
+        if take_pillow:
             await click("PillowSlip")
             verify("Rest" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words and journey.state.day==4,"taking the paper under the pillow keeps Anne in the room")
         await click("CampaignSleep");await wait_ready()
         if not verify(int(journey.state.day)==day+1,"bed moves to next day"):return false
-        if day==4:verify("Rest" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words,"fourth-night pillow slip persists with sleeping")
+        var ledger:=preload("res://scripts/campaign/heirloom_words.gd").read(journey)
+        _route_log(str("SUITCASE night=",day," count=",ledger.words.size()," ",ledger.words))
+        verify(ledger.words.size()>=[3,6,7,8][day-1],"route supplies slips by night "+str(day))
+        verify(not ledger.open and "Exhale" not in ledger.words,"no early latch on night "+str(day))
+        if day==4:
+            verify("Rest" in ledger.words and ledger.origins.Rest.source==("pillow" if take_pillow else "fourth_night"),"rest is kept with or without an outing")
         if not verify(node("OpeningMossnerBubble")!=null and node("ReadDialogue")==null,"day %d waits for Mossner at the counter"%(day+1)):return false
         if not await click("OpeningMossnerBubble"):return false
         if not verify(node("CampaignConversation")!=null,"the morning starts with one press"):return false
@@ -929,6 +954,10 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
 func check_finish()->void:
     verify(host.campaign.journey.state.finished,"full input route reaches Dear Somewhere")
     if host.campaign.journey.state.finished:
+        var final_slips:=preload("res://scripts/campaign/heirloom_words.gd").read(host.campaign.journey)
+        verify(final_slips.words.size()==9 and final_slips.order.size()==9 and final_slips.origins.size()==9,"full journey grants nine distinct slips")
+        verify(not final_slips.open and final_slips.origins.Exhale.day==5,"fifth day strip, latch still for Anne to solve")
+        _route_log(str("SUITCASE final=",final_slips.origins))
         var filed:Dictionary=host.campaign.journey.state.events.somewhere.choices["0"]
         var changed:bool="--qa-revise-letter" in OS.get_cmdline_user_args()
         verify(filed.text==("Dear Somewhere, I will keep walking!" if changed else "Dear Somewhere, I will keep walking."),"final keystroke persisted")
@@ -975,7 +1004,14 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
             var attempts:=0
             var offered_topic:=false
             var window_before:Vector2i=root.size
-            var has_topic:bool=current.has("optional_question")
+            const Detour=preload("res://scripts/campaign/round_conversations.gd")
+            var visit:Array=Detour.option(journey.state,token)
+            var question:Array=current.get("optional_question",[])
+            var reply:Array=current.turns.filter(func(turn:Dictionary):return turn.get("asked_line",false))
+            if question.is_empty() and not visit.is_empty():
+                question=visit[0]
+                reply=Detour.conversation(token,visit)
+            var has_topic:bool=not question.is_empty()
             if has_topic and "--qa-small-talk" in OS.get_cmdline_user_args():
                 root.size=Vector2i(960,540)
                 await settle(.25)
@@ -987,7 +1023,7 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 if has_topic and not offered_topic and is_instance_valid(ask) and ask.is_visible_in_tree():
                     offered_topic=true
                     await settle(.25)
-                    verify(ask.text==current.optional_question[int(language=="en")],"question belongs to this letter "+token)
+                    verify(ask.text==question[int(language=="en")],"question belongs to this letter "+token)
                     var spoken:=node("SpokenLine")
                     verify(not ask.get_global_rect().intersects(node("AdvanceDialogue").get_global_rect()) and not ask.get_global_rect().intersects(spoken.get_global_rect()),"question leaves the letter and continue readable "+token)
                     if token in ["offer:1","war_letter:2","radio:3"]:await shot("ask-"+token.get_slice(":",0))
@@ -1000,13 +1036,15 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                             await key(KEY_ENTER)
                         else:await click("AskResident")
                         await settle(.36)
-                        var expected_pages:Array=host.campaign._dialogue_pages(current.turns.filter(func(turn:Dictionary):return turn.get("asked_line",false)),language)
+                        var expected_pages:Array=host.campaign._dialogue_pages(reply,language)
                         verify(journey.token()==token and not ask.visible and str(expected_pages[0].text).strip_edges()==str(node("SpokenLine").get_parsed_text()).strip_edges(),"asking changes the answer without advancing or signing "+token)
                         if token in ["offer:1","war_letter:2","radio:3"]:await shot("heard-"+token.get_slice(":",0))
                 await key(KEY_SPACE)
                 await settle(.3)
             if has_topic:
                 verify(offered_topic,"the optional question is available "+token)
+                if token in Detour.CHATS:
+                    verify(Detour.asked(journey.state,token)==("--qa-ask-residents" in OS.get_cmdline_user_args()),"only a heard reply can be recalled "+token)
                 _route_log(str("DIALOGUE_ROUTE ",token," presses=",attempts," asked=","--qa-ask-residents" in OS.get_cmdline_user_args()))
                 root.size=window_before
         "manuscript":await read_attic_sheets()

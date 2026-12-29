@@ -3,7 +3,8 @@ extends RefCounted
 # The introductory shuffle is public, fixed and outside the ordinary seed range.
 const LESSON:=1228000
 const OPENING:=[17,29,5,43,30]
-const GOALS:=[12,19,27,36,46]
+const GOALS:=[10,15,21,28,35]
+const ORIGINAL_GOALS:=[12,19,27,36,46]
 const LINES:=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
 const RULES:=["cross","echo","diag","color","wide","pair","flush","straight","triple","corners","scraps","choice","refresh","center","edges"]
 const POINTS:={"pair":2,"flush":4,"straight":5,"triple":8,"run":12,"none":0}
@@ -69,7 +70,7 @@ static func score(board:Array,rules:Array)->Dictionary:
     return {"log":log,"total":total}
 
 func start(number:int)->void:
-    data={"seed":number,"round":0,"deck":range(52),"rules":[],"history":[]}
+    data={"curve":2,"seed":number,"round":0,"deck":range(52),"rules":[],"history":[],"recaps":[]}
     _deal()
 
 func shuffled(pool:Array,offset:int)->Array:
@@ -92,6 +93,7 @@ func _deal()->void:
         for i in range(OPENING.size()-1,-1,-1):data.draw.append(OPENING[i])
     data.hand=[]
     data.discard=[]
+    data.sequence=[]
     data.swaps=4 if "refresh" in data.rules else 2
     data.offers=[]
     data.undo={}
@@ -102,20 +104,69 @@ func _fill()->void:
     while data.hand.size()<(5 if "choice" in data.rules else 4) and not data.draw.is_empty():
         data.hand.append(data.draw.pop_back())
 
-func refresh()->bool:
+func goal()->int:
+    return GOALS[int(data.round)] if int(data.get("curve",1))>=2 else ORIGINAL_GOALS[int(data.round)]
+
+func refresh(index:=-1)->bool:
     if data.phase!="play" or data.swaps<=0 or data.draw.is_empty():return false
-    data.discard.append_array(data.hand)
-    data.hand=[]
+    if index < -1 or index>=data.hand.size():return false
+    if index==-1:
+        data.discard.append_array(data.hand)
+        data.hand=[]
+    else:
+        data.discard.append(data.hand.pop_at(index))
     data.swaps-=1
     _fill()
     return true
+
+func preview(slot:int,i:int)->Dictionary:
+    if data.phase!="play" or i<0 or i>8 or slot<0 or slot>=data.hand.size() or data.board[i]!=-1:return {}
+    var board:Array=data.board.duplicate()
+    board[i]=data.hand[slot]
+    var result:=score(board,data.rules)
+    var before:=score(data.board,data.rules)
+    result.delta=int(result.total)-int(before.total)
+    result.lines=[]
+    result.additions=[]
+    var prior:={}
+    for row:Array in before.log:
+        if row[1]<0:prior[row[0]]=int(row[2])
+    for row:Array in result.log:
+        if row[1]>=0 and i in LINES[row[1]]:result.lines.append(row)
+        elif row[1]<0:
+            var delta:=int(row[2])-int(prior.get(row[0],0))
+            if delta>0:result.additions.append([row[0],-1,delta])
+    return result
+
+# Count possible third cards on this square only. The pile is a multiset.
+# Never draw, rank positions or expose which card will replace the placed one.
+func continuations(slot:int,i:int)->Array:
+    if data.phase!="play" or slot<0 or slot>=data.hand.size() or i<0 or i>=9 or data.board[i]>=0:return []
+    var result:=[]
+    for k:int in (8 if "diag" in data.rules else 6):
+        var cells:Array=LINES[k]
+        if i not in cells:continue
+        var pair:=[data.hand[slot]]
+        for j in cells:
+            if data.board[j]>=0:pair.append(data.board[j])
+        if pair.size()!=2:continue
+        var held:=0
+        var unseen:=0
+        for n in data.hand.size():
+            if n!=slot and line([pair[0],pair[1],data.hand[n]],data.rules)!="none":held+=1
+        for candidate in data.draw:
+            if line([pair[0],pair[1],candidate],data.rules)!="none":unseen+=1
+        result.append([k,held,unseen])
+    return result
 
 func place(slot:int,i:int)->bool:
     if data.phase!="play" or i<0 or i>8 or slot<0 or slot>=data.hand.size() or data.board[i]!=-1:return false
     if not data.used:
         data.undo={}
-        for k in ["board","hand","draw","discard"]:data.undo[k]=data[k].duplicate()
+        for k in ["board","hand","draw","discard","sequence"]:
+            if data.has(k):data.undo[k]=data[k].duplicate()
         data.undo.swaps=data.swaps
+    if data.has("sequence"):data.sequence.append(i)
     data.board[i]=data.hand.pop_at(slot)
     _fill()
     if -1 not in data.board:data.phase="lock"
@@ -133,8 +184,14 @@ func settle()->bool:
     if data.phase!="lock":return false
     var total:int=score(data.board,data.rules).total
     data.history.append(total)
+    if not data.has("recaps"):data.recaps=[]
+    # A restored older hand has no placement order. Keep its final board only.
+    var order:Array=data.get("sequence",[])
+    data.recaps.append({"round":int(data.round)+1,"board":data.board.duplicate(),"rules":data.rules.duplicate(),
+        "goal":goal(),"sequence":order.duplicate() if order.size()==9 else []})
+    if data.recaps.size()>5:data.recaps.pop_front()
     data.undo={}
-    if total<GOALS[int(data.round)]:data.phase="lost"
+    if total<goal():data.phase="lost"
     elif data.round==4:data.phase="won"
     else:
         data.phase="upgrade"
@@ -162,7 +219,29 @@ func edit(kind:String,i:int)->bool:
 
 func restore(save:Dictionary)->void:
     data=save.duplicate(true)
-    for key in ["seed","round","swaps"]:data[key]=int(data[key])
+    for key in ["seed","round","swaps","curve"]:
+        if data.has(key):data[key]=int(data[key])
+    if data.undo.has("swaps"):data.undo.swaps=int(data.undo.swaps)
     for state:Dictionary in [data,data.undo]:
-        for key in ["hand","board","draw","discard","deck","history"]:
+        for key in ["hand","board","draw","discard","deck","history","sequence"]:
             if state.has(key):state[key]=state[key].map(func(n):return int(n))
+
+    for row:Dictionary in data.get("recaps",[]):
+        for k in ["round","goal"]:row[k]=int(row[k])
+        for k in ["board","sequence"]:row[k]=row[k].map(func(n):return int(n))
+
+# Rebuild a view of a past move without looking at the current draw pile.
+static func rewind(record:Dictionary,count:int)->Dictionary:
+    var board:Array=record.board.duplicate()
+    var seq:Array=record.sequence
+    var last:=-1
+    var gain:=0
+    if seq.size()==9:
+        count=clampi(count,0,9)
+        for i in range(count,9):board[seq[i]]=-1
+        if count>0:
+            last=seq[count-1]
+            var prior:=board.duplicate()
+            prior[last]=-1
+            gain=int(score(board,record.rules).total)-int(score(prior,record.rules).total)
+    return {"board":board,"last":last,"gain":gain,"tally":score(board,record.rules)}

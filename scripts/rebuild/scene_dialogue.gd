@@ -80,6 +80,7 @@ func _sync_siri_holder(closeup:bool)->void:
 		_holder_hidden=false
 
 func _speaker_caption()->String:
+	if _speaker=="小浣熊" and speaker_portraits.get(_speaker)=="team_siri":return _speaker
 	return "Siri" if _speaker in ["小浣熊","Raccoon"] else _speaker
 
 func _sync_scene_light()->void:
@@ -362,6 +363,8 @@ func _sync_supplied_portrait()->void:
 	_sync_scene_light()
 
 static func resident_bounds(key:String)->Rect2:
+	if key=="team_gull":return Rect2(982,177,657,755)
+	if key=="team_siri":return Rect2(1061,225,492,730)
 	if key=="chess_raccoon":return Rect2(1100,276,366,295)
 	if key.begins_with("supplied/nanxing"):
 		return Rect2(1110,160,450,720)
@@ -370,6 +373,17 @@ static func resident_bounds(key:String)->Rect2:
 	return RESIDENT_PORTRAIT if Authored.is_character(key) else Rect2(1160,180,420,720)
 
 func _image(key:String,rect:Rect2,keep:bool=false) -> TextureRect:
+	if key in ["team_gull","team_siri"]:
+		var animal:=Cast.scene_figure("Siri") if key=="team_siri" else TextureRect.new()
+		if key=="team_gull":animal.texture=preload("res://assets/authoring/town_paper_1229/yolk.png")
+		preload("res://scripts/ui/town_stationery.gd").clean_edge(animal)
+		animal.name=key
+		animal.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		animal.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		animal.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		animal.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		UI.place(animal,self,rect)
+		return animal
 	if key.begins_with("figure/"):
 		var figure:=Cast.scene_figure(key.trim_prefix("figure/"))
 		UI.place(figure,self,rect)

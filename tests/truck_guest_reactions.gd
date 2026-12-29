@@ -12,6 +12,7 @@ func _initialize() -> void:
 	var real:Dictionary={}
 	for item in preload("res://modules/restaurant/data/ingredients.json").data:real[item.id]=item
 	for en in [false,true]:
+		check_fifth_day_service(en)
 		var naonao:={"id":"naonao"}
 		for i in 5:
 			Requests.apply(naonao,i+1,en)
@@ -45,3 +46,26 @@ func _initialize() -> void:
 			verify(not Requests.review(total,guest,catalog,receipt) and receipt.reason=="raw","raw plate")
 	print("GUEST_RESULT ",checks," ",misses)
 	quit(int(not misses.is_empty()))
+
+# Exercise the real daily menu, customer counter, plate and shift accounting.
+func check_fifth_day_service(en:bool)->void:
+	var model:=preload("res://modules/restaurant/domain/kitchen_session.gd").new()
+	model.setup()
+	var people:=preload("res://modules/restaurant/domain/truck_guests.gd").profiles(model.customers,5,en)
+	var guest:Dictionary=people.filter(func(g):return g.id=="naonao")[0]
+	verify(guest.brief_kind=="pungent","fifth day at window")
+	var supply:=model.active_ingredients().map(func(food):return food.id)
+	for id in ["cheese","onion","blue_cheese"]:verify(id in supply,id+" is in stock")
+	for ingredients in [["cheese","onion"],["blue_cheese"],["cheese"],["onion","cheese","sock"]]:
+		model.setup()
+		model.set_customers(people)
+		model.start_shift(guest)
+		verify(model.current_customer.id=="naonao" and model.talk().contains("socks" if en else "袜子"),"spoken order")
+		for id in ingredients:
+			verify(model.add_ingredient(id,{"cut":true,"heat":8.0}),"add "+id)
+		var meal:=model.serve()
+		var expected:bool="sock" not in ingredients and ("onion" in ingredients or "blue_cheese" in ingredients)
+		verify(meal.customer_id==guest.id and meal.feedback.contains("open the window" if en else "别开窗")==expected,"right reaction "+str(ingredients))
+		verify(model.serve().is_empty(),"no duplicate servings")
+		var closing:=model.end_shift()
+		verify(closing.meals.size()==1 and closing.meals[0].feedback==meal.feedback,"one order on shift record")

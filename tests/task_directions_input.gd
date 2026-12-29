@@ -43,7 +43,10 @@ func run()->void:
                 host.campaign.TaskSlip.open(host.campaign)
                 await settle(.34)
                 verify(node("CurrentTask")!=null and node("AskForDirection")==null and hint.is_empty(),"no second trip to a known stop "+token)
-                if token=="blank:1":verify(node("PendingTask1")==null,"no second copy of the route")
+                if token=="blank:1":
+                    verify(node("PendingTask1")==null,"no second copy of the route")
+                    var reasoning:=node("EvidenceHint") as Label
+                    verify(reasoning!=null and node("NextEvidence")!=null and stop not in reasoning.text.to_lower(),"optional hint stays separate from the destination")
                 await shot("known-"+event.id)
                 host._close()
                 await settle(.3)

@@ -644,6 +644,7 @@ static func open(campaign:Node,bookmark:Dictionary={})->void:
     var page:=0
     if not bookmark.is_empty() and bookmark.token==campaign.journey.token() and bookmark.day==campaign.journey.state.day:
         page=bookmark.page
+        if bookmark.get("clue_level",0)>0:root.set_meta("clue_level",bookmark.clue_level)
         for key:String in ["asked_route","asked_suitcase"]:
             if bookmark[key]:root.set_meta(key,true)
     _show_page(campaign,root,page)
@@ -704,9 +705,20 @@ static func _walk_caption(host:Control,token:String,place:String,invitation:Stri
         "post_office":return host._tr("回邮局","Post office")
     return invitation
 
+const Reasoning=preload("res://scripts/campaign/letter_clues.gd")
+
+static func _next_detail(campaign:Node,root:Control,page:int,expected:String,level:int)->void:
+    if campaign.host.busy or campaign.host.modal!=root or campaign.journey.token()!=expected:return
+    if int(root.get_meta("clue_level",0))!=level:return
+    var next:int=[1,2,3,5,0,4][level]
+    root.set_meta("clue_level",next)
+    campaign.host.sound.play("paper_touch")
+    _show_page(campaign,root,page,true,"clue_level")
+
 static func _turn_clue(campaign:Node,root:Control,page:int,route:bool)->void:
     if campaign.host.busy or campaign.host.modal!=root:return
     var flag:="asked_route" if route else "asked_suitcase"
+    if route:root.set_meta("clue_level",0)
     if root.get_meta(flag,false):root.remove_meta(flag)
     else:root.set_meta(flag,true)
     # A fingertip on one line, not a new assignment or a whole page turn.
@@ -769,7 +781,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         if not folded_into_question and not facts.is_empty() and rows[0]!=str(facts.back()) and not rows[0].begins_with(str(facts.back())+" · "):
             rows.append(str(facts.back()))
             mail_ids.append("")
-    # The suitcase is optional. A direction for it can point the opposite
+    # The strips are earned on the route. A hint can point the opposite
     # way to today's delivery. Only unfold that clue on this open sheet.
     var box_row:=-1
     var words:=preload("res://scripts/campaign/heirloom_words.gd")
@@ -788,6 +800,16 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
                 rows.append(host._tr("九张齐了，怎么排？","All nine. In what order?"))
             else:
                 rows.append(host._tr("下一张磁条呢？","Where’s the next strip?"))
+        mail_ids.append("")
+    # Keep existing directions, nearby interactions, pending envelope links and
+    # the suitcase on their familiar lines. Explanations unfold only on demand.
+    var extra_row:=-1
+    var leaf:=Reasoning.page(campaign)
+    var level:=clampi(int(root.get_meta("clue_level",0)),0,5)
+    if not leaf.is_empty() and (suggestion.is_empty() or root.get_meta("asked_route",false)):
+        extra_row=rows.size()
+        var detail:=Reasoning.line(leaf,level,host.preferences.values.language=="en")
+        rows.append(detail+("  ›" if level!=4 else "  ×"))
         mail_ids.append("")
     var marks: Array = journey.state.get("task_marks",{}).get(str(int(journey.state.day)),[])
     # Saved work belongs to the daily tally, never the pending queue.
@@ -852,6 +874,18 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         caption.text=slot.text
         # A last page may consist entirely of one hint. It still needs ink.
         captions.append(caption)
+        if entry==extra_row:
+            if slot.first:caption.name="EvidenceHint"
+            caption.add_theme_color_override("font_color",COMPLETION_INK if level in [1,2,3,4] else UI.ACTION_INK)
+            if slot.first or i==0:
+                var more:=_link_row(paper,i,"NextEvidence",rows[entry])
+                more.accessibility_name=host._tr("收起依据","Hide explanation") if level==4 else rows[entry]
+                more.tooltip_text=host._tr("收起","Fold away") if level==4 else (host._tr("显示依据和做法","Reveal the explanation") if level==5 else host._tr("下一条提示","Next hint"))
+                more.pressed.connect(_next_detail.bind(campaign,root,page_index,journey.token(),level))
+                if changed_hint=="clue_level":
+                    changed_label=caption
+                    more.grab_focus()
+            continue
         if entry==ask_row or entry==box_row or entry in revealed:
             var opened:bool=entry in revealed
             var is_route:bool=entry==ask_row or revealed.get(entry,"")=="asked_route"
@@ -917,7 +951,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var shift_over:bool=active_id.is_empty() and int(journey.state.day)<5 and journey.day_complete()
     if host.view not in ["post_office_room","postal_loft"] and (shift_over or campaign._awaiting_pickup()):
         away=true
-    var bookmark:={"token":journey.token(),"day":journey.state.day,"page":page_index,
+    var bookmark:={"token":journey.token(),"day":journey.state.day,"page":page_index,"clue_level":level,
         "asked_route":root.get_meta("asked_route",false),"asked_suitcase":root.get_meta("asked_suitcase",false)}
     root.set_meta("task_bookmark",bookmark)
     var resume:=open.bind(campaign,bookmark)

@@ -2,19 +2,19 @@ extends RefCounted
 
 # Discovery order doubles as the initial order of the slips on the lid.
 const WORDS := ["Wander","Eat","Hear","Observe","Make","Exchange","Sign","Rest","Exhale"]
-const DAYS := [1,1,2,2,3,3,1,4,5]
+const DAYS := [1,2,1,2,3,2,1,4,5]
 # One optional ruling on the task slip. The closed label already names
 # the suitcase. Do not displace another task or spill the clue onto a new page.
 const HINTS := [
-    ["读完外婆的信，去镇上走走。","After Grandma’s letter, walk into town."],
-    ["点餐车旁的小立牌，吃完收起票根。","Use the sandwich sign. Keep the ticket."],
-    ["唱片店那张旧唱片，还能放吗？","Can you play the shop’s old record?"],
-    ["拿放大镜看看箱盖上的印记。","Try the lens on the suitcase lid."],
-    ["封一封信，或把自己做的唱片上架。","Seal a letter or file a record you made."],
-    ["拆一封漂流信，看看海上捎来了什么。","Open a bottle of sea mail."],
+    ["跟着第一封公函，走一趟社区中心。","Take the first notice to the Community Center."],
+    ["咸鱼还留着一张餐车的照片。","Xianyu has a picture of the food truck."],
+    ["留意路边那张会响的卡片。","Listen for a card on the road."],
+    ["等夏透明一起清点牌盒。","Check the deck with Xia Touming."],
+    ["顺着折痕，收好外婆写给自己的信。","Fold Grandma’s letters along their old creases."],
+    ["退回来的公函还等着答复。","There’s a returned notice to answer."],
     ["第一封公函上，谁留下了爪印？","Whose paw print is on the first receipt?"],
-    ["阁楼的枕头底下露出了一角纸。","Paper peeks out under the loft pillow."],
-    ["点浅滩，按住深呼吸，圈满松开。","At the shore, breathe. Release at a full ring."]
+    ["第四晚，枕头底下有张纸。","On the fourth night, look under the pillow."],
+    ["走到观景台，或在浅滩听一会儿潮水。","Try the lookout or the shore."]
 ]
 const PASSWORD := "SOMEWHERE"
 # Only a completed action supplies a provenance. Old slips keep their original blank back.
@@ -37,6 +37,14 @@ const SOURCES := {
     "reply_scrap":["Exchange","居民回信里夹着的纸片","Paper scrap tucked into a reply"],
     "paw_print":["Sign","南星的爪印回执","Star South’s signed receipt"],
     "pillow":["Rest","阁楼枕下的纸条","Slip from under the loft pillow"],
+    "first_round":["Wander","第一次走到社区中心","My first round to the Community Center"],
+    "first_receipt":["Sign","第一封公函的回执","The first official receipt"],
+    "found_card":["Hear","路上捡到的音乐贺卡","The musical card I found on my round"],
+    "reply_return":["Exchange","退回公函的答复","The reply to the returned notice"],
+    "lemon":["Eat","咸鱼给的相片，背面写着「多挤一点柠檬」","The food truck photo • extra lemon"],
+    "inventory":["Observe","和夏透明核对过的牌盒","The deck I checked with Xia Touming"],
+    "three_folds":["Make","照着原来的折痕，收好三封信","Three letters, folded along their old creases"],
+    "lookout":["Exhale","在观景台，接过 Rae 的录音","Rae’s recording at the lookout"],
     "tide":["Exhale","海岸浅滩的潮水","Tide in the coastal shallows"]
 }
 
@@ -87,7 +95,7 @@ static func read(journey) -> Dictionary:
         if word not in order:order.append(word)
     data.words=earned
     data.order=order
-    data.open=bool(data.get("open",false)) and earned.size()==WORDS.size()
+    data.open=bool(data.get("open",false)) and earned.size()==WORDS.size() and int(journey.state.get("day",1))>=5
     data.disc=bool(data.get("disc",false)) and data.open
     return data
 
@@ -115,7 +123,7 @@ static func _answer(state:Dictionary,id:String,index:int)->Dictionary:
     var answer:Variant=record.get("choices",{}).get(str(index))
     return answer if answer is Dictionary else {}
 
-static func reconcile(journey)->Array[String]:
+static func reconcile(journey,restoring:=false)->Array[String]:
     var state:Dictionary=journey.state
     var day:=int(state.day)
     var data:=read(journey)
@@ -139,11 +147,38 @@ static func reconcile(journey)->Array[String]:
         elif day==5 and _answer(state,"cover_letter",3).get("dispatched")==true:acts.sealed_letter=5
     if day==5 and "Rest" not in data.words and state.get("chapter_saves",{}).has("4") and 1 in state.get("attic",{}).get("4",[]):
         acts.fourth_night=4
+    # Every route passes these milestones. A shop purchase, a special walk,
+    # the pillow interaction and a visit to the shore are never prerequisites.
+    # Only consult the active chapter, never a newer entry in chapter_saves.
+    var events:Dictionary=state.events
+    if _answer(state,"mayor",1).get("heard",false) or events.get("mayor",{}).get("done",false):acts.first_round=1
+    if events.get("mayor",{}).get("done",false):acts.first_receipt=1
+    if events.get("music_found",{}).get("done",false):acts.found_card=1
+    if day>=2:
+        if events.get("returned_mayor",{}).get("done",false):acts.reply_return=2
+        if events.get("recipe",{}).get("done",false):acts.lemon=2
+        if events.get("tarot_damage",{}).get("done",false):acts.inventory=2
+    if day>=3 and events.get("future_self",{}).get("done",false):acts.three_folds=3
+    if day==5:
+        if events.get("radio",{}).get("done",false):acts.fourth_night=4
+        if int(events.get("performance",{}).get("step",0))>=1 and events.get("last_letter",{}).get("done",false):
+            acts.lookout=5
+        # Older completed chapters may predate both the suitcase and the
+        # individual choice fields. Completion proves the required route.
+        # This branch is limited to loading those snapshots, never live play.
+        if restoring and state.get("finished",false) and events.get("somewhere",{}).get("done",false):
+            for source:String in ["first_round","first_receipt","found_card","reply_return","lemon","inventory","three_folds","fourth_night","lookout"]:
+                acts[source]=DAYS[WORDS.find(SOURCES[source][0])]
     for source:String in acts:
         var word:String=SOURCES[source][0]
+        if word in data.words:continue
         _add(data,word,source,acts[source])
         added.append(word)
-    if not added.is_empty():state.heirloom=data
+    # A first visit upstairs can be skipped via chapter replay. Give the
+    # actual case a permanent shortcut once Anne has the loft key.
+    var carried:bool=not collected(journey) and (state.get("evidence",{}).has("attic_key") or (day==5 and data.words.size()==WORDS.size()))
+    if carried:data.collected=true
+    if carried or not added.is_empty():state.heirloom=data
     return added
 
 static func earn(controller, word:String, source:String="") -> bool:
@@ -153,7 +188,7 @@ static func earn(controller, word:String, source:String="") -> bool:
     if word in data.words:return true
     # The studio and correspondence are available before their suggested day.
     # A real seal, pressing or enclosure can be a one-off, so never discard it.
-    var made_early:bool=word in ["Make","Exchange"] and SOURCES.has(source) and SOURCES[source][0]==word
+    var made_early:bool=word in ["Make","Exchange","Eat"] and SOURCES.has(source) and SOURCES[source][0]==word
     if not made_early and int(j.state.day)<DAYS[WORDS.find(word)]:return false
     _add(data,word,source,int(j.state.day))
     if not write(j,data):

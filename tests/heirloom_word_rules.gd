@@ -74,6 +74,9 @@ func _initialize() -> void:
     check(Words.read(legacy).order==["Hear","Sign"],"keep old S in the same slot")
     legacy.state={"day":1,"events":{"mayor":{"step":5,"choices":{"4":{"choice":"paw"}}}}}
     check(Words.reconcile(legacy)==["Sign"] and Words.reconcile(legacy).is_empty(),"one S with the real signed receipt")
+    var guard:=TestJourney.new()
+    guard.state={"day":4,"events":{},"heirloom":{"words":Words.WORDS.duplicate(),"order":["Sign","Observe","Make","Eat","Wander","Hear","Exchange","Rest","Exhale"],"open":true}}
+    check(not Words.read(guard).open and not Words.unlock(guard),"even a malformed day four save cannot open the latch")
     var es := ["Eat","Exchange","Exhale"]
     for first: String in es:
         for second: String in es:

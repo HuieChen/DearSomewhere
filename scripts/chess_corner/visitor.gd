@@ -5,6 +5,7 @@ const Art:=preload("res://scripts/rebuild/authored_dialogue_art.gd")
 const Table:=preload("res://scripts/chess_corner/table.gd")
 const Words:=preload("res://scripts/chess_corner/words.gd")
 const Dialogue:=preload("res://scripts/rebuild/scene_dialogue.gd")
+const Stories=preload("res://scripts/campaign/naonao_stories.gd")
 const FOOT:=Vector2(814,832)
 const PROFILES:={
 	"resident":["Arthur","Arthur",2,"cast/resident_portrait.png"],
@@ -220,11 +221,24 @@ func _dialogue(choosing:bool,page:=0) -> void:
 	if not choosing and not appointment() and guest=="resident" and not host.campaign.journey.delivery_record("radio:3").is_empty():
 		line=host._tr("收音机一报时就得落子。刚才那声？那是试播。来一盘？","You have to move when the radio chimes. That last one? Sound check. Fancy a game?")
 	if not choosing and guest=="resident" and can_play_squares(host):
-		line=host._tr("收音机旁边那副牌，看见了吗？只占九个格子。来一局？","See the deck beside the radio? All we need is nine squares. Care for a game?")
+		var saved:Dictionary=host.campaign.journey.state.get("squares",{})
+		match saved.get("phase",""):
+			"lost":line=host._tr("还差一点。再试试那副牌，还是先去忙？","Close one. Try that deal again, or back to work?")
+			"won":line=host._tr("五轮打完，茶都凉了。换你洗牌？","Five rounds and the tea’s gone cold. Your shuffle?")
+			"":line=host._tr("看见收音机边上那副牌了吗？九个格子就够了。来一局？","See the cards beside the radio? Nine squares are all we need. Fancy a game?")
+			_:line=host._tr("风大，我替你拿杯子压住牌了。接着来？","I weighed the cards down with my cup. Shall we carry on?")
 	if not choosing and guest=="community" and not host.campaign.journey.delivery_record("music_home:2").is_empty():
 		line=host._tr("刚才那两声，第一声是贺卡，第二声是我！小浣熊笑得棋子都掉了。换你来一盘？","First roar was the card. Second one was me! Raccoon laughed so hard he dropped a stone. Your turn?")
-	if guest=="Naonao" and not choosing and get_parent()==figure:
-		line=host._tr("棋摊那边还有空位。安妮，陪我下一盘吗？","There’s a seat free at the chess stall. Fancy a game, Anne?")
+	if guest=="Naonao" and get_parent()==figure:
+		line=host._tr("棋摊那把椅子老是晃。我拿了张旧唱片套，垫好了。你路过，替我试试。","The chair at the stall kept wobbling. I folded up a record sleeve to prop it up. Try it next time you’re there.")
+		options=[{"id":"no","text":host._tr("回头见","See you there")}]
+	if guest=="Naonao" and not choosing and host.campaign.active():
+		var j=host.campaign.journey
+		var lang:String=host.preferences.values.language
+		if Stories.has_next(j,lang,_where_talking(),false):
+			options.insert(0,{"id":"ask_story","text":host._tr("最近有新笑话吗？","Any new jokes?")})
+		elif Stories.has_next(j,lang,_where_talking(),true):
+			options.insert(0,{"id":"old_story","text":host._tr("讲个以前的？","An old favourite?")})
 	if dog_story:line=_words(["南星","bone_reply","bone_invite"][page])
 	d.configure(who,line,options,"courier_source.jpg",PROFILES[guest][3])
 	if dog_story and page<2:
@@ -234,8 +248,37 @@ func _dialogue(choosing:bool,page:=0) -> void:
 static func can_play_squares(game)->bool:
 	return game.campaign.active() and game.campaign.journey.state.events.radio.done
 
+func _where_talking()->String:
+	return "street" if get_parent()==figure else "chess_stall"
+
+func _short_story(d:Control,repeat:bool)->void:
+	var j=host.campaign.journey
+	var lang:String=host.preferences.values.language
+	var spot:=_where_talking()
+	if guest!="Naonao" or not Stories.has_next(j,lang,spot,repeat):
+		d.finish()
+		return
+	var rng:=RandomNumberGenerator.new()
+	rng.randomize()
+	var row:=Stories.draw(j.state,Stories.RELEASED,lang,spot,repeat,rng)
+	if row.is_empty():
+		d.finish()
+		return
+	if not Stories.claim(j,row,lang):
+		d.finish()
+		host._show_save_problem(host.campaign.localized_error(j.last_error))
+		return
+	var options:=[{"id":"no","text":host._tr("回头见","See you")}]
+	if Stories.has_next(j,lang,spot,false):
+		options.push_front({"id":"ask_story","text":host._tr("再讲一个？","One more?")})
+	elif Stories.has_next(j,lang,spot,true):
+		options.push_front({"id":"old_story","text":host._tr("再听个以前的？","An old favourite?")})
+	d.configure(guest_name(),row.text,options,"courier_source.jpg",PROFILES[guest][3])
+
 func _answer(id:String,dialogue:Control) -> void:
+	if dialogue!=host.modal:return
 	match id:
+		"ask_story","old_story":_short_story(dialogue,id=="old_story")
 		"no":dialogue.finish()
 		"yes":
 			if guest=="南星" and not host.campaign.paused_exchange("chess_dog").is_empty():
@@ -288,6 +331,7 @@ func _saved_game(mode:String) -> Dictionary:
 	return stored
 
 func _sit(mode:String) -> void:
+	if not host.campaign.at("chess_stall") or get_parent()==figure:return
 	var key:=guest+"/"+mode
 	var stored:=_saved_game(mode)
 	var root:Control=host._overlay(true,.39,false)

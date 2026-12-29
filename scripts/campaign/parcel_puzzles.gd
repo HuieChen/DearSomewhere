@@ -1,6 +1,7 @@
 extends Control
 ## Small counter jobs. The same transformed polygons drive picking, contact and drawing.
 const UI=preload("res://scripts/ui/paper_ui.gd")
+const P=preload("res://scripts/ui/town_stationery.gd")
 const Desk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const Photo=preload("res://scripts/campaign/gift_photo.gd")
 const Letter=preload("res://scripts/rebuild/character_handwriting.gd")
@@ -21,6 +22,10 @@ var tiles:Array=[]
 var pivot:Array=[]
 var shapes:Array=[]
 var stack:Array=[]
+var joined_tick:=false
+var hint_piece:=-1
+var hint_level:=0
+var clue:Button
 var held:=-1
 var picked:=-1
 var last:Vector2
@@ -29,6 +34,7 @@ var lid_position:=0.0
 var motion:Tween
 var number:int
 var notice:Label
+var inscription:Label
 var go:Button
 var actions:=[]
 var history:=[]
@@ -44,11 +50,60 @@ static func mount(host,room)->void:
     var key:="south_box" if photo_job else "school_box"
     if state.get(key,{}).get("phase","") in ["sent","sealed"]:return
     var text:String=host._tr("透明盒","Clear case") if photo_job else host._tr("冥冥的七巧板","Mingming’s tangram")
-    var tab:=UI.paper_action(host.stage,text,Rect2(548,757,308,62),open_job.bind(host,room,photo_job))
+    # Rest against the front edge of the painted desk, clear of Jo’s letter
+    # at x1074 and the mail tray. The foreshortened top is lower than the lid
+    # in the overhead view. Keep the sender’s identifying mark on the rim.
+    var tab:=Desk.bare(UI.button(host.stage,"",Rect2(644,693,198,113),open_job.bind(host,room,photo_job)))
+    tab.accessibility_name=text
+    tab.tooltip_text=text
+    tab.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    tab.draw.connect(draw_miniature.bind(tab,photo_job))
+    for event:Signal in [tab.mouse_entered,tab.mouse_exited,tab.focus_entered,tab.focus_exited]:
+        event.connect(tab.queue_redraw)
     tab.name="ParcelJob"
     tab.visible=host.post_office_room_index==1
     room.room_changed.connect(func(index:int):
         tab.visible=index==1 and host.campaign.journey.state.get(key,{}).get("phase","") not in ["sent","sealed"])
+
+static func draw_miniature(tab:Button,photo_job:bool)->void:
+    if not tab.is_visible_in_tree():return
+    var edge:=Color("70402b")
+    var raised:=tab.has_focus() or tab.is_hovered()
+    var front:=Rect2(7,79,177,21)
+    var top:=PackedVector2Array([Vector2(23,5),Vector2(178,5),Vector2(184,81),Vector2(7,81)])
+    tab.draw_colored_polygon(Transform2D(0,Vector2(5,26))*top,Color("4622148e"))
+    tab.draw_rect(front,edge)
+    tab.draw_rect(front.grow(-3),Color("a66743"))
+    tab.draw_colored_polygon(top,Color("693b2b"))
+    var rim:=top.duplicate()
+    rim.append(top[0])
+    tab.draw_polyline(rim,Color("ffda81") if raised else Color("cd905b"),6,true)
+    if photo_job:
+        # Small fragments of the original photograph, never a separate address.
+        var dog:=Photo.Supplied.texture("nanxing_happy")
+        var scatter:=[8,11,1,13,16,4,17,7,6,19,9,0,10,12,2,3,5,18,14,15]
+        for j in 20:
+            var part:int=scatter[j]
+            var at:=Vector2(27+29*(j%5),10+(j/5)*16)
+            var clip:=Rect2(Vector2(part%5,part/5)*Vector2(342,427),Vector2(342,427))
+            tab.draw_rect(Rect2(at,Vector2(28,15)),Color("bb4e36" if part<5 else ("ebdcb3" if part>14 else "8baf99")))
+            tab.draw_texture_rect_region(dog,Rect2(at,Vector2(28,15)),clip)
+        tab.draw_colored_polygon(top,Color("bfddd73e"))
+        tab.draw_polyline(rim,Color("ecf8ecc0"),2,true)
+        for offset in [0,9]:tab.draw_line(Vector2(103+offset,76),Vector2(148+offset,12),Color("fbf8dc85"),4,true)
+    else:
+        tab.draw_colored_polygon(top,Color("cb874b"))
+        var ink:=Color("7c412c")
+        for i in 5:
+            tab.draw_line(Vector2(24,17+13*i),Vector2(170,17+13*i),Color("85463227"),1)
+        var mark:=PackedVector2Array([Vector2(65,43),Vector2(99,18),Vector2(135,43),Vector2(98,67),Vector2(65,43)])
+        tab.draw_polyline(mark,ink,3,true)
+        tab.draw_line(mark[1],mark[3],ink,3,true)
+        tab.draw_line(mark[0],mark[2],ink,3,true)
+    for x in [29,146]:
+        tab.draw_rect(Rect2(x,78,17,19),edge)
+        tab.draw_rect(Rect2(x+2,79,13,14),Color("f5c876"))
+    tab.draw_line(Vector2(10,81),Vector2(181,81),Color("ffde916d"),3,true)
 
 static func open_job(host,room,photograph:bool)->void:
     if host.busy or room.transitioning or is_instance_valid(host.modal):return
@@ -60,8 +115,33 @@ static func open_job(host,room,photograph:bool)->void:
     puzzle.game=host
     UI.place(puzzle,overlay,Rect2(0,0,1600,900))
 
+static func print_icon(parent:Control,bounds:Rect2,en:bool)->Control:
+    var width:=minf(bounds.size.x,bounds.size.y*1.25)
+    var size:=Vector2(width,width*.8)
+    var frame:=Control.new()
+    P.quiet(frame,parent,Rect2(bounds.get_center()-size*.5,size))
+    frame.draw.connect(func():
+        frame.draw_rect(Rect2(Vector2.ZERO,size).grow(4),Color("83502d"))
+        frame.draw_set_transform(Vector2.ZERO,0,size/(SIZE*2))
+        paint_print(frame,en)
+        for i in 20:
+            var poly:=shape(i)
+            poly.append(poly[0])
+            frame.draw_polyline(Transform2D(0,Vector2.ZERO).scaled(Vector2.ONE*2)*poly,Color("72453870"),4,true))
+    return frame
+
+static func check_address(host,back:Callable)->void:
+    if host.campaign.journey.state.get("south_box",{}).get("phase","")!="sealed":return
+    var root:Control=host._overlay(true,.48,true)
+    root.name="CheckClearCase"
+    root.set_meta("on_dismiss",back)
+    print_icon(root,Rect2(370,80,860,688),host.preferences.values.language=="en")
+    P.close_tab(root,Rect2(1280,66,72,72),host._dismiss_modal.bind(true)).name="CloseClearCase"
+    UI.paper_action(root,host._tr("放回邮袋","Back to my bag"),Rect2(631,801,333,62),host._dismiss_modal.bind(true)).name="ReturnClearCase"
+
 static func mount_delivery(host)->void:
     if host.view!="world" or not host.campaign.active():return
+    show_kept_gift(host)
     if host.stage.has_node("PresentPuzzle"):return
     var state:Dictionary=host.campaign.journey.state
     if int(state.day)!=5 or state.get("south_box",{}).get("phase","")!="sealed":return
@@ -86,19 +166,41 @@ static func deliver(host)->void:
         host._show_save_problem(journey.last_error)
         return
     host.sound.play("paper")
-    var root:Control=host._overlay(true,.36,false)
-    UI.paper_leaf(root,Rect2(330,280,940,320))
-    var reply:=UI.label(root,"",Rect2(410,338,776,116),29)
-    reply.text=host._tr("cici　南星，别舔！你看，盖子上又多了个鼻印。","Cici   Star South, don’t lick it! Now there’s a nose print on the lid.")
-    UI.paper_close(root,Rect2(1170,298,64,64),host._dismiss_modal.bind(true))
-    UI.paper_action(root,host._tr("收好回执","Keep receipt"),Rect2(670,480,265,61),host._dismiss_modal.bind(true))
+    show_kept_gift(host)
+    var d=preload("res://scripts/chess_corner/visitor.gd").new_dialogue(host,"SouthThanks")
+    d.light_source=host.walker
+    d.configure("cici",host._tr("南星，别舔！你看，盖子上又多了个鼻印。","Star South, don’t lick it! Now there’s a nose print on the lid."),[],"courier_source.jpg","cast/community_portrait.png")
+    d.advanced.connect(d.finish)
+
+static func show_kept_gift(host)->void:
+    if not is_instance_valid(host._street_road) or host._street_road.family!="community":return
+    if host.campaign.journey.state.get("south_box",{}).get("phase","")!="sent":return
+    var world=host._street_road.world
+    if world.has_node("DisplayedPuzzle"):return
+    var frame:=print_icon(world,Rect2(2958,617,102,82),host.preferences.values.language=="en")
+    frame.name="DisplayedPuzzle"
+
+static func paint_print(canvas:Control,english:bool)->void:
+    # This is the same courtyard and the same South as the garden print.
+    # Do not add the second subject of cici's separate paired gift.
+    var bg:=Photo.Supplied.world_texture(Photo.STREET,Photo.COURTYARD)
+    var crop:=bg.get_size()
+    var view:=SIZE*minf(crop.x/SIZE.x,crop.y/SIZE.y)
+    canvas.draw_texture_rect_region(bg,Rect2(Vector2.ZERO,SIZE*2),Rect2((crop-view)*.5,view))
+    var south:=Photo.Supplied.texture("nanxing_happy")
+    canvas.draw_texture_rect_region(south,Rect2(191,107,978,978),Rect2(0,0,1710,1710))
+    canvas.draw_rect(Rect2(0,0,1360,151),Color("ad4037"))
+    canvas.draw_rect(Rect2(0,137,1360,6),Color("e2b971"))
+    canvas.draw_string(UI.ACTION_FONT,Vector2(0,103),"Congratulations!" if english else "恭喜！",HORIZONTAL_ALIGNMENT_CENTER,1360,85,Color("fff0c4"))
+    canvas.draw_rect(Rect2(0,881,1360,207),Color("f9e7cbf8"))
+    canvas.draw_string(Letter.font_for("cici",english),Vector2(0,1009),"Star South, Community Center" if english else "社区中心　南星 收",HORIZONTAL_ALIGNMENT_CENTER,1360,76,Color("473539"))
 
 func words(zh:String,english:String)->String:return english if en else zh
 func key()->String:return "south_box" if photo else "school_box"
 
 func _ready()->void:
     en=game.preferences.values.language=="en"
-    Desk.counter(self,int(game.core.state.minute))
+    P.tabletop(self)
     tray=Rect2(117,159,680,544) if photo else Rect2(139,167,544,544)
     if photo:make_photo()
     number=randi_range(1,999999)
@@ -108,19 +210,26 @@ func _ready()->void:
     if not saved.is_empty():
         restore(saved)
         history=saved.get("history",[]).duplicate(true)
-    elif not photo:phase="play"
+    elif not photo:phase="check"
     if photo and phase in ["play","read"]:lid_position=1.0
     prior=snapshot()
+    # Opening and closing the lid without taking a piece must not reroll the print.
+    if saved.is_empty():
+        var journey=game.campaign.journey
+        journey.state[key()]=prior.duplicate(true)
+        if not journey.save():
+            journey.state.erase(key())
+            status=words("还没能记下摆法。挪动后再试一次。","Couldn’t save this layout. Moving a piece will try again.")
     table=Control.new()
     UI.place(table,self,Rect2(0,0,1600,900))
     table.draw.connect(paint)
     table.gui_input.connect(pointer)
-    var title:=UI.label(self,"",Rect2(146,20,1240 if en else 805,84),26,Color("49322a"))
-    title.add_theme_stylebox_override("normal",UI.label_stock(Color("fff3da"),Vector2(22,4)))
+    var title:=P.text(self,"",Rect2(78,15,1035,91),29,P.IVORY,false,Letter.font_for("Anne",en))
     title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    title.text=words("透明盖松了，盒面上的地址散了。","The lid came loose. The address is in pieces.") if photo else words("冥冥　寄给学校的七巧板，点过七块了。能帮我装回盒里吗？","Mingming   All seven pieces are here. Could you pack them back in the box for school?")
-    UI.paper_close(self,Rect2(1440,31,68,68),game._dismiss_modal.bind(true)).name="LeaveBox"
-    notice=UI.label(self,"",Rect2(78,766,882,100),23,Desk.INK)
+    inscription=title
+    P.close_tab(self,Rect2(1440,31,68,68),game._dismiss_modal.bind(true)).name="LeaveBox"
+    P.paper(self,Rect2(51,767,850,106),-.009)
+    notice=UI.label(self,"",Rect2(88,769,781,100),25,P.INK)
     notice.clip_text=true
     notice.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     actions.append(UI.paper_action(self,words("旋转","Turn"),Rect2(942,786,130,62),turn))
@@ -128,6 +237,11 @@ func _ready()->void:
     actions.append(UI.paper_action(self,words("撤销","Undo"),Rect2(1246,786,120,62),undo))
     go=UI.paper_action(self,"",Rect2(1374,786,183,62),advance,true)
     go.name="BoxLid"
+    actions[0].name="TurnTile"
+    actions[1].name="SeparateTile"
+    actions[2].name="UndoTile"
+    clue=UI.paper_action(self,"",Rect2(1139,36,265,64),edge_hint)
+    clue.name="EdgeHint"
     sync()
 
 func make_photo()->void:
@@ -138,12 +252,58 @@ func make_photo()->void:
     add_child(sheet)
     var print_face:=Control.new()
     UI.place(print_face,sheet,Rect2(Vector2.ZERO,SIZE*2))
-    print_face.draw.connect(func():
-        Photo.draw_pair(print_face,Rect2(Vector2.ZERO,SIZE*2),true)
-        print_face.draw_rect(Rect2(0,0,1360,128),Color("a54236"))
-        print_face.draw_string(UI.ACTION_FONT,Vector2(0,92),words("恭喜！","Congratulations!"),HORIZONTAL_ALIGNMENT_CENTER,1360,80,Color("fff0c4"))
-        print_face.draw_rect(Rect2(0,890,1360,198),Color("f9e7cbea"))
-        print_face.draw_string(Letter.font_for("cici",en),Vector2(0,1013),words("社区中心　南星 收","Star South, Community Center"),HORIZONTAL_ALIGNMENT_CENTER,1360,76,Color("473539")))
+    print_face.draw.connect(paint_print.bind(print_face,en))
+
+func clear_hint()->void:
+    if hint_level>0:status=""
+    hint_piece=-1
+    hint_level=0
+
+func edge_hint()->void:
+    if phase!="play" or held>=0:return
+    if picked<0:
+        status=words("先选一块。按 Tab 也能从下面找出来。","Choose a piece. Tab also picks up pieces underneath.")
+        sync()
+        return
+    if hint_piece!=picked:clear_hint()
+    hint_piece=picked
+    hint_level+=1
+    if hint_level>4:
+        clear_hint()
+    elif fits():
+        status=words("都放平了。再看一眼，就可以合盖了。","Everything lies flat. One last look, then close the lid.")
+        hint_level=4
+    elif photo:
+        match hint_level:
+            1:
+                status=words("先找直边和断开的笔画。拿不准的，先搁在右边盖子上。","Look for flat edges and broken strokes. Set spare pieces on the lid.")
+            2:
+                if picked>=15:status=words("这一片带着地址。试着把字转正，看看哪一笔能接上。","Turn the writing upright. Look for a stroke that continues across the edge.")
+                elif picked<5:status=words("红横幅两端的那道金线，可以接起来。","Follow the gold stripe on the red banner.")
+                elif picked%5 in [0,4]:status=words("这一块有条直边。贴着盒沿试试。","This piece has a flat side. Try it against the rim.")
+                else:status=words("留心耳朵和屋檐交界的颜色。","Look where the ears meet the roofline.")
+            3:
+                var n:int=(4-int(tiles[picked].angle))%4
+                status=words("方向对了。沿着这行找相邻的边。","Right way up. Look along the row for a matching edge.") if n==0 else words("这片再顺时针转 %d 次就正了。","Turn this piece clockwise %d more time(s).")%n
+            4:status=words("铜线圈出这片在盒底的位置。仍由你来放。","The brass outline marks just this piece. Place it when you’re ready.")
+    else:
+        match hint_level:
+            1:status=words("七块正好铺满盒底。先看看两块最大的三角形。","The seven pieces fill the base. Start with the two biggest triangles.")
+            2:status=words("大三角形的长边，和盒子的一条边一样长。","The longest side of either large triangle spans one whole side of the box.")
+            3:
+                if picked==6:status=words("斜着的这块，翻面才会换方向。旋转不会。","Flip the slanted piece to reverse its slope. Turning it won’t do that.")
+                elif picked in [0,1]:status=words("试着把这块的直角朝向盒子正中。","Try putting its right angle at the centre of the box.")
+                elif picked==3:status=words("让小正方形的一个角碰到盒子中心。","Try touching one corner of the square to the centre.")
+                else:status=words("可以让小三角形和方块共用一条边。","A little triangle can share an edge with the square.")
+            4:status=words("铜线是一种摆法里的位置，别的拼法也可以。","The brass outline is one possibility. Other arrangements work too.")
+    sync()
+
+func draw_clue()->void:
+    if hint_level!=4 or hint_piece<0 or phase!="play" or fits():return
+    var outline:PackedVector2Array=Transform2D(0,tray.position)*shapes[hint_piece]
+    outline.append(outline[0])
+    table.draw_polyline(outline,Color("593014c2"),6.0,true)
+    table.draw_polyline(outline,Color("ffdb78"),3.0,true)
 
 # A shared boundary is sampled once in canonical left-to-right or top-to-bottom order.
 static func edge(a:Vector2,b:Vector2,flat:bool,polarity:int)->PackedVector2Array:
@@ -193,7 +353,7 @@ func generate()->void:
             poly=shape(i)
             center=Vector2(i%5+.5,i/5+.5)*STEP
             var k:int=mix[i]
-            rest=tray.position+Vector2(k%5+.5,k/5+.5)*STEP
+            rest=tray.position+Vector2(k%5+.5,k/5+.5)*STEP+Vector2(rng.randf_range(-17,17),rng.randf_range(-17,17))
             angle=rng.randi_range(0,3)
         else:
             for point in TANGRAM[i]:
@@ -207,6 +367,7 @@ func generate()->void:
         shapes.append(poly)
         tiles.append({"p":rest,"angle":angle,"flip":i==6 and not photo,"group":i})
         if photo:
+            tiles[i].lean=rng.randi_range(-140,140)/1000.0
             # Keep the raised tabs under the transparent lid, including rotated edge pieces.
             var bounds:=Rect2(rest,Vector2.ZERO)
             for v in polygon(i):bounds=bounds.expand(v)
@@ -215,7 +376,7 @@ func generate()->void:
 
 func snapshot()->Dictionary:
     var pieces:=[]
-    for piece in tiles:pieces.append([piece.p.x,piece.p.y,piece.angle,piece.flip,piece.group])
+    for piece in tiles:pieces.append([piece.p.x,piece.p.y,piece.angle,piece.flip,piece.group,roundi(float(piece.get("lean",0.0))*1000.0)/1000.0])
     return {"phase":phase,"seed":number,"tiles":pieces,"stack":stack.duplicate()}
 
 func restore(saved:Dictionary)->void:
@@ -223,9 +384,10 @@ func restore(saved:Dictionary)->void:
     stack=saved.stack.map(func(i):return int(i))
     for i in tiles.size():
         var values:Array=saved.tiles[i]
-        tiles[i]={"p":Vector2(values[0],values[1]),"angle":int(values[2]),"flip":values[3],"group":int(values[4])}
+        tiles[i]={"p":Vector2(values[0],values[1]),"angle":int(values[2]),"flip":values[3],"group":int(values[4]),"lean":float(values[5]) if values.size()>5 else 0.0}
 
 func commit(record:=true)->void:
+    clear_hint()
     var next:=snapshot()
     if next==prior:
         sync()
@@ -243,7 +405,8 @@ func commit(record:=true)->void:
         prior=next
         history=past
         status=""
-        game.sound.play("wood",-5)
+        game.sound.play(("letter_slot" if phase in ["sealed","sent"] else ("chess_wood" if joined_tick or not photo else "paper_stop")),-6)
+        joined_tick=false
     else:
         journey.state[key()]=old
         restore(prior)
@@ -261,7 +424,7 @@ func members(i:int)->Array:
     return stack.filter(func(j):return tiles[j].group==tiles[i].group)
 
 func angle(i:int)->float:
-    return tiles[i].angle*(PI*.5 if photo else PI*.25)
+    return tiles[i].angle*(PI*.5 if photo else PI*.25)+float(tiles[i].get("lean",0))
 
 func polygon(i:int)->PackedVector2Array:
     var poly:PackedVector2Array=shapes[i].duplicate()
@@ -284,6 +447,7 @@ func turn()->void:
     var ids:=members(picked)
     var origin:Vector2=tiles[picked].p
     for i in ids:
+        tiles[i].lean=0.0
         tiles[i].angle=(int(tiles[i].angle)+1)%(4 if photo else 8)
         tiles[i].p=origin+(tiles[i].p-origin).rotated(PI*.5 if photo else PI*.25)
     translate(ids,Vector2.ZERO)
@@ -302,12 +466,12 @@ func split_or_flip()->void:
     commit()
 
 func pointer(event:InputEvent)->void:
-    if phase=="lid" and event is InputEventMouseButton and event.pressed and tray.has_point(event.position):
+    if phase in ["lid","check"] and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and tray.has_point(event.position):
         advance()
         return
     if phase!="play":return
     if event is InputEventMouseButton:
-        if event.pressed and held<0:
+        if event.pressed and held<0 and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
             for n in range(stack.size()-1,-1,-1):
                 var i:int=stack[n]
                 if not Geometry2D.is_point_in_polygon(event.position,polygon(i)):continue
@@ -317,6 +481,8 @@ func pointer(event:InputEvent)->void:
                     return
                 if event.button_index!=MOUSE_BUTTON_LEFT:return
                 held=i
+                if photo:tiles[i].lean=0.0
+                game.sound.play("letter_lift" if photo else "chess_lift",-9)
                 last=event.position
                 for j in members(i):
                     stack.erase(j)
@@ -325,7 +491,9 @@ func pointer(event:InputEvent)->void:
                 break
         elif not event.pressed and held>=0 and event.button_index==MOUSE_BUTTON_LEFT:
             if event.canceled:restore(prior)
-            else:snap(held)
+            else:
+                translate(members(held),event.position-last)
+                snap(held)
             held=-1
             commit()
     elif event is InputEventMouseMotion and held>=0:
@@ -370,30 +538,56 @@ func snap(i:int)->void:
                 if v.distance_to(p)<delta.length():delta=p-v
         if delta.length()<18:translate([i],delta)
         return
+    # The lid is a resting surface only. A group must return to the box
+    # before it can join other pieces or be accepted as the finished print.
+    var group:=members(i)
+    for j in group:tiles[j].lean=0.0
+    if not tray.grow(23).has_point(tiles[i].p):return
+    var gap:Vector2=tray.position+pivot[i]-tiles[i].p
+    if tiles[i].angle==0 and gap.length()<=23:
+        for j in group:tiles[j].p=tray.position+pivot[j]
     var joined:=true
     while joined:
         joined=false
         var ids:=members(i)
         for a in ids:
+            if not tray.has_point(tiles[a].p):continue
             for b in stack:
                 if b in ids or tiles[a].angle!=tiles[b].angle:continue
+                if not tray.has_point(tiles[b].p) or absf(tiles[b].get("lean",0.0))>.001:continue
                 if absf(pivot[a].distance_to(pivot[b])-STEP)>.1:continue
                 var target:Vector2=tiles[b].p+(pivot[a]-pivot[b]).rotated(angle(a))
                 if target.distance_to(tiles[a].p)>23:continue
+                if not tray.has_point(target):continue
+                # A large joined group resting on the lid must come back inside too.
+                var delta_to_match:Vector2=target-tiles[a].p
+                var inside:=true
+                for j in ids:
+                    if not tray.has_point(tiles[j].p+delta_to_match):
+                        inside=false
+                        break
+                if not inside:continue
+                for j in members(b):
+                    if not tray.has_point(tiles[j].p):
+                        inside=false
+                        break
+                if not inside:continue
+                if tiles[a].p.distance_to(tray.position+pivot[a])<1 and target.distance_to(tiles[a].p)>1:continue
                 for j in ids:
                     tiles[j].p=target+(pivot[j]-pivot[a]).rotated(angle(a))
                     tiles[j].group=tiles[b].group
                 translate(members(i),Vector2.ZERO)
+                joined_tick=true
                 joined=true
                 break
             if joined:break
-    if members(i).size()==20 and tiles[i].angle==0:
+    if members(i).size()==20 and tiles[i].angle==0 and tiles[i].p.distance_to(tray.position+pivot[i])<=28:
         for j in 20:tiles[j].p=tray.position+pivot[j]
 
 func fits()->bool:
     if photo:
         for i in 20:
-            if tiles[i].angle!=0 or tiles[i].p.distance_to(tray.position+pivot[i])>1:return false
+            if absf(angle(i))>.001 or tiles[i].p.distance_to(tray.position+pivot[i])>1:return false
         return true
     var polys:=[]
     for i in 7:
@@ -413,7 +607,8 @@ static func area(poly:PackedVector2Array)->float:
 
 func advance()->void:
     if held>=0:return
-    if phase=="lid":
+    clear_hint()
+    if phase in ["lid","check"]:
         phase="play"
     elif phase=="play":
         if not fits():
@@ -431,9 +626,16 @@ func advance()->void:
         if tab:tab.hide()
 
 func sync()->void:
+    clue.visible=phase=="play"
+    if picked!=hint_piece and hint_level>0:clear_hint()
+    clue.text=[words("看看边缘","Edges") if photo else words("看看形状","Shapes"),words("再看一眼","A closer look"),words("怎么看方向？","Orientation"),words("看这一块的位置","Show one spot"),words("收起提示","Hide hint")][hint_level]
+    UI.fit_action(clue,22,17)
     if photo:
         var target:=1.0 if phase in ["play","read"] else 0.0
-        if not is_equal_approx(target,lid_position):
+        if game.preferences.values.get("reduced_motion",false):
+            if motion:motion.kill()
+            move_lid(target)
+        elif not is_equal_approx(target,lid_position):
             if motion:motion.kill()
             motion=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
             motion.tween_method(move_lid,lid_position,target,.28)
@@ -441,14 +643,27 @@ func sync()->void:
     actions[0].disabled=picked<0
     actions[1].disabled=picked<0 or (photo and members(picked).size()<2)
     actions[2].disabled=history.is_empty()
-    go.text={"lid":words("打开盖子","Lift lid"),"play":words("看地址","Read") if photo else words("检查","Check"),"read":words("合盖","Close lid") if photo else words("合盖寄出","Seal & post"),"sealed":words("带上","Take it"),"sent":words("收好","Done")}[phase]
+    go.text={"check":words("取出清点","Take out"),"lid":words("打开盖子","Lift lid"),"play":words("看地址","Read") if photo else words("检查","Check"),"read":words("合盖","Close lid") if photo else words("合盖寄出","Seal & post"),"sealed":words("带上","Take it"),"sent":words("收好","Done")}[phase]
     UI.fit_action(go,22,17)
-    var line:=words("拖动拼片或整组。右键或 R 旋转，Tab 换片。","Drag a piece or group. Right click or R to turn. Tab cycles pieces.") if photo else words("拖动木块。R 旋转 45°，F 翻面，Tab 换块。","Drag to move. R rotates 45°, F flips. Tab cycles pieces.")
-    if phase=="lid":line=words("透过盖子看得见字，却读不出地址。","I can see the writing through the lid, but the words are jumbled.")
+    var line:=words("在左边盒里拼，右边暂放。右键或 R 旋转，Tab 换片。","Assemble inside the left case. Rest pieces on the right. R rotates, Tab selects.") if photo else words("七块，正好。装回盒里再寄出。R 转 45°，F 翻面，Tab 换块。","Seven. Pack them back in the box. R turns 45°, F flips, Tab selects.")
+    if phase=="check":line=words("先把木片取出来，数一数。","Take out the wooden pieces and count them.")
+    elif phase=="lid":line=words("透过盖子看得见字，却读不出地址。","I can see the writing through the lid, but the words are jumbled.")
     elif phase=="read":line=words("看清收件人后，把透明盖合好。","Read the address, then close the lid.") if photo else words("七块都平放进去了。","All seven lie flat.")
-    elif phase=="sealed":line=words("盖好啦。带去社区中心，亲手交给南星。","Ready to take to Star South at the Community Center.")
+    elif phase=="sealed":line=words("盖紧了。路上想再看地址，就从邮袋里拿出来。","The lid fits. You can check the address in your bag.")
     elif phase=="sent":line=words("寄给学校的七巧板已经放进发信格。","The school’s tangram is in the outgoing tray.")
+    if photo:
+        inscription.text=words("透明盖松了，盒面上的地址散了。","The lid came loose. The address is in pieces.")
+        if phase=="play" and picked>=0 and members(picked).size()>1:
+            inscription.text=words("已经连在一起了。试着整块挪一挪。","They fit. I can move them together now.")
+        if phase in ["read","sealed"]:
+            inscription.text=words("原来是给南星的。","It’s for Star South.")
+    else:
+        inscription.text=words("冥冥　寄出前帮我数数，七块都在吗？","Mingming   Can you check that all seven pieces are there?")
+        if phase=="play":inscription.text=words("学校的七巧板","The school’s tangram")
+        if phase in ["read","sent"]:inscription.text=words("一块也没少。","All seven. Not a single one missing.")
+    P.fit(inscription,29)
     notice.text=status if status else line
+    P.fit(notice,25)
     table.queue_redraw()
 
 func move_lid(position_ratio:float)->void:
@@ -457,35 +672,139 @@ func move_lid(position_ratio:float)->void:
 
 func paint()->void:
     var wood:=Color("815136")
-    table.draw_rect(tray.grow(16),Color("472e26"))
+    table.draw_rect(Rect2(tray.position+Vector2(2,17),tray.size).grow(21),Color("321d177b"))
+    table.draw_rect(Rect2(tray.position+Vector2(0,12),tray.size).grow(18),Color("55311f"))
+    table.draw_rect(tray.grow(19),Color("472e26"))
     table.draw_rect(tray.grow(12),Color("dfa367"))
     table.draw_rect(tray.grow(5),wood)
-    table.draw_rect(tray,Color("edc591"))
+    table.draw_rect(tray,Color("d8a46f"))
+    for dx in [4,8,12]:
+        table.draw_rect(tray.grow(dx),Color("efbe8060"),false,2)
+    table.draw_rect(Rect2(tray.position,tray.size*Vector2(1,0)+Vector2(0,10)),Color("683b2588"))
+    table.draw_rect(Rect2(tray.position,Vector2(6,tray.size.y)),Color("683b2560"))
+    for pt in [tray.position,Vector2(tray.end.x,tray.position.y),tray.end,Vector2(tray.position.x,tray.end.y)]:
+        var offset:Vector2=(pt-tray.get_center()).sign()
+        table.draw_line(pt,pt+offset*17,Color("85431d"),2,true)
+    if phase=="check":
+        draw_lid(wood)
+        var stamp:=P.emblem(3)
+        table.draw_texture_rect(stamp,Rect2(tray.get_center()-Vector2(113,120),Vector2(226,221)),false)
+        school_tag()
+        return
+    var complete:=photo and fits()
+    if complete:table.draw_texture_rect(sheet.get_texture(),tray,false)
+    if photo and lid_position<.2 and phase=="lid":
+        table.draw_rect(Rect2(866,176,580,476),Color("4328173c"))
+        table.draw_line(Vector2(877,213),Vector2(1430,213),Color("ffe8bf54"),2)
+        table.draw_texture_rect(P.emblem(1),Rect2(1092,248,139,119),false,Color("ffffffdb"))
+        var hand:=Letter.font_for("Anne",en)
+        table.draw_string(hand,Vector2(883,439),words("地址还在。","The address is still here."),HORIZONTAL_ALIGNMENT_CENTER,537,33,P.IVORY)
+        table.draw_string(hand,Vector2(883,505),words("好像每个字都搬了家。","The letters have all moved house."),HORIZONTAL_ALIGNMENT_CENTER,537,29,P.IVORY)
+        table.draw_line(Vector2(877,605),Vector2(1430,605),Color("ffe8bf54"),2)
     var border:=Color("714832")
     if photo and lid_position>=1:draw_lid(wood)
     for i in stack:
         var poly:=polygon(i)
         var moving:bool=held>=0 and tiles[held].group==tiles[i].group
-        var shade:=Transform2D(0,Vector2(5,10) if moving else Vector2(1,3))*poly
-        table.draw_colored_polygon(shade,Color("4026138c"))
+        var active:bool=phase=="play" and picked>=0 and tiles[i].group==tiles[picked].group
+        var rim:=poly.duplicate()
+        rim.append(poly[0])
+        if complete and not moving:
+            table.draw_polyline(rim,Color("542b2237"),1.1,true)
+            continue
+        var rise:=Vector2(0,-8) if moving else Vector2.ZERO
+        var top:=Transform2D(0,rise)*poly
+        var depth:=6 if photo else 11
+        var shade:=Transform2D(0,Vector2(9,depth+10) if moving else Vector2(3,depth+4))*poly
+        table.draw_colored_polygon(shade,Color("361a127a"))
+        table.draw_colored_polygon(Transform2D(0,Vector2(0,depth))*top,Color("532e22"))
+        table.draw_colored_polygon(Transform2D(0,Vector2(0,depth-2))*top,Color("ba8354" if photo else "864326"))
+        table.draw_colored_polygon(Transform2D(0,Vector2(0,2))*top,Color("edd5a9" if photo else "c47947"))
+        poly=top
         if photo:
             var uv:PackedVector2Array=shapes[i].duplicate()
             for j in uv.size():uv[j]/=SIZE
             table.draw_colored_polygon(poly,Color.WHITE,uv,sheet.get_texture())
         else:
-            table.draw_colored_polygon(Transform2D(0,Vector2(0,7))*poly,Color("663924"))
             table.draw_colored_polygon(poly,Color(WOOD[i]))
+            # Faint grain follows the local wood, including the mirrored parallelogram.
+            for band in range(1,8):
+                var ratio:=float(band)/8
+                var a:=poly[0].lerp(poly[1],ratio)
+                var b:=poly[poly.size()-1].lerp(poly[2],ratio)
+                if poly.size()==3:b=poly[0].lerp(poly[2],ratio)
+                if a.distance_to(b)<12:continue
+                var begin:=a.lerp(b,.05+fmod(i*.07+band*.14,.3))
+                var end:=a.lerp(b,.76+fmod(i*.02+band*.05,.2))
+                var mid:=begin.lerp(end,.57)+Vector2(1,-2)
+                table.draw_polyline(PackedVector2Array([begin,mid,end]),Color("6e371622") if band%2==0 else Color("ffe1a842"),1.5,true)
             var inset:=PackedVector2Array()
             for v in poly:inset.append(v.lerp(tiles[i].p,.032))
             inset.append(inset[0])
             table.draw_polyline(inset,Color("ffedba66"),2.5,true)
         poly.append(poly[0])
-        table.draw_polyline(poly,Color("fff5d1") if picked==i and phase=="play" else border,4 if picked==i and phase=="play" else 1.4,true)
+        for n in range(1,poly.size()):
+            var a:=poly[n-1]
+            var b:=poly[n]
+            var normal:=(b-a).orthogonal().normalized()
+            var highlight:=normal.dot(Vector2(-.4,-.9))>0
+            table.draw_line(a-normal*1.6,b-normal*1.6,Color("ffffedbe") if highlight else Color("6b391755"),2.8,true)
+        table.draw_polyline(poly,Color("ffe9ad") if active else border,3.1 if active else 1.2,true)
+    draw_clue()
     if (photo and lid_position<1) or phase=="sent":draw_lid(wood)
+
+func school_tag()->void:
+    var ink:=Letter.font_for("冥冥",en)
+    table.draw_set_transform(Vector2(840,290),.065)
+    var note:=Rect2(0,0,535,254)
+    table.draw_rect(Rect2(3,10,535,254),Color("40251795"))
+    table.draw_rect(Rect2(1,4,535,254),Color("c6925f"))
+    table.draw_texture_rect(P.stock(),note,false,Color("ffedca"))
+    for i in 3:
+        var a:=Vector2(48,105+53*i)
+        table.draw_line(a,a+Vector2(438,0),Color("87705656"),2)
+    table.draw_line(Vector2(83,0),Vector2(83,254),Color("ae423368"),2)
+    table.draw_circle(Vector2(41,35),13,Color("bd9149"))
+    table.draw_circle(Vector2(41,35),8,Color("633e2b"))
+    table.draw_string(ink,Vector2(81,100),words("给学校的孩子们","For the children at school"),HORIZONTAL_ALIGNMENT_CENTER,440,34 if en else 42,P.INK)
+    table.draw_string(ink,Vector2(270,204),words("冥冥","Mingming"),HORIZONTAL_ALIGNMENT_CENTER,212,33,P.INK)
+    table.draw_set_transform_matrix(Transform2D.IDENTITY)
+    var thread:=Curve2D.new()
+    thread.add_point(Vector2(880,325),Vector2.ZERO,Vector2(-67,-129))
+    thread.add_point(Vector2(730,310),Vector2(38,-79),Vector2(-65,121))
+    thread.add_point(Vector2(680,395),Vector2(24,35))
+    var line:=thread.get_baked_points()
+    table.draw_polyline(Transform2D(0,Vector2(0,5))*line,Color("4322158a"),8,true)
+    table.draw_polyline(line,Color("dcaf70"),7,true)
+    table.draw_polyline(line,Color("fff0c0"),2,true)
+    table.draw_circle(Vector2(878,324),7,Color("eed49d"))
 
 func draw_lid(wood:Color)->void:
     var lid:=Rect2(tray.position.lerp(Vector2(836,159),lid_position),tray.size)
-    table.draw_rect(lid,Color("b9deed28") if photo else wood)
+    if photo:
+        table.draw_rect(Rect2(lid.position+Vector2(3,9),lid.size).grow(7),Color("36231b92"),false,8)
+        table.draw_rect(lid.grow(6),Color("a4c7c385"),false,8)
+        table.draw_line(lid.position+Vector2(3,2),Vector2(lid.position.x+4,lid.end.y),Color("fffceb88"),3)
+        for x in [.13,.83]:
+            var at:=lid.position+Vector2(lid.size.x*x,lid.size.y)
+            table.draw_rect(Rect2(at-Vector2(0,6),Vector2(42,22)),Color("82482e"))
+            table.draw_rect(Rect2(at-Vector2(0,7),Vector2(42,15)),Color("edbb70"))
+    table.draw_rect(lid,Color("b9deed19") if photo else wood)
     table.draw_rect(lid,Color("edd9bdad"),false,5)
     table.draw_line(lid.position+Vector2(6,8),lid.position+Vector2(lid.size.x-8,8),Color("ffffff88"),3)
-    table.draw_line(lid.end-Vector2(132,6),lid.end-Vector2(6,132),Color("ffffff22"),22)
+    if photo:
+        table.draw_line(lid.end-Vector2(132,6),lid.end-Vector2(6,132),Color("ffffff22"),22)
+    else:
+        for i in 13:
+            var y:=lid.position.y+i*41+22
+            var start:=lid.position.x+29+fmod(i*337.1,147)
+            var grain:=PackedVector2Array([Vector2(start,y),Vector2(start+131,y-3),Vector2(start+196,y+2),Vector2(lid.end.x-41-i*4,y)])
+            table.draw_polyline(grain,Color("eac38220") if i%2 else Color("4a251724"),2,true)
+        table.draw_rect(lid.grow(-27),Color("eebd80a9"),false,3)
+        table.draw_rect(lid.grow(-33),Color("542f259d"),false,2)
+        for x in [.17,.83]:
+            var at:=lid.position+Vector2(lid.size.x*x,lid.size.y)
+            table.draw_rect(Rect2(at-Vector2(23,17),Vector2(50,39)),Color("4e2b1b"))
+            table.draw_rect(Rect2(at-Vector2(22,18),Vector2(44,32)),Color("dfac61"))
+            table.draw_rect(Rect2(at-Vector2(22,17),Vector2(44,6)),Color("ffda95"))
+            table.draw_circle(at,5,Color("86543e"))

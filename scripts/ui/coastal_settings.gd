@@ -178,7 +178,8 @@ func _build() -> void:
 	_slider("ambience",_t("环境音量","Ambience Volume"),578,0.0,1.0)
 	_slider("sensitivity",_t("鼠标灵敏度","Mouse Sensitivity"),658,0.5,2.0)
 	controls.sensitivity.tooltip_text=_t("纸面缩放与平移；物件仍紧随指针。","Paper zoom and pan; held objects remain attached to the pointer.")
-	_option("text_speed",_t("文字显示速度","Text Speed"),Rect2(526,718,274,40),Rect2(804,715,161,42),["slow","normal","fast","instant"],[_t("慢","Slow"),_t("中","Normal"),_t("快","Fast"),_t("即时","Instant")])
+	_option("text_speed",_t("文字显示速度","Text Speed"),Rect2(526,710,274,40),Rect2(804,707,161,42),["slow","normal","fast","instant"],[_t("慢","Slow"),_t("中","Normal"),_t("快","Fast"),_t("即时","Instant")])
+	_option("reduced_motion",_t("减少桌面动效","Reduce desk motion"),Rect2(526,759,274,40),Rect2(804,759,161,40),[false,true],[_t("关","Off"),_t("开","On")])
 	if _in_game:
 		_session_action("SettingsReturnTitle",_t("保存并回到封面","Save & return to title"),Rect2(640,803,320,54),func():return_title_requested.emit())
 	# A short system status uses the existing clear gap above the first divider,

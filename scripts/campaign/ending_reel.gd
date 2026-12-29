@@ -407,6 +407,11 @@ func _change(i:int)->void:
     photo.size=tex.get_size()*maxf(1600.0/tex.get_width(),900.0/tex.get_height())
     photo.stretch_mode=TextureRect.STRETCH_SCALE
     photo.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    if row[1]==LOFT:
+        var wall_prints:=Closing.Loft.Spread.arrange_on_wall(photo,game.campaign.journey.state)
+        if wall_prints:
+            wall_prints.scale=photo.size/Vector2(1600,900)
+            if i==0:wall_prints.modulate.a=0
     if breezes.has(row[1]):
         var sky:=Closing.photo(photo,tex,Rect2(Vector2.ZERO,photo.size))
         sky.name="Tide"
@@ -748,6 +753,8 @@ func _launch()->void:
             var elapsed:=clock-memory_entry
             var arrival:=clampf(elapsed/ARRIVAL_SPAN,0.0,1.0)
             _loft_wall().set_shader_parameter("arrival",arrival)
+            var beside=current.get_child(0).get_node_or_null("PrintsAboveBed")
+            if beside:beside.modulate.a=smoothstep(.57,1.0,arrival)
             # Continue the same tracking move through the handover. The
             # subtitle mask follows the light, without dimming the bed twice.
             _pan(current,0,minf(elapsed-room_lead,0.0))

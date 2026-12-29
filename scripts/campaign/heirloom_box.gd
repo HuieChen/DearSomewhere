@@ -1,6 +1,7 @@
 extends Control
 
 const UI=preload("res://scripts/ui/paper_ui.gd")
+const P=preload("res://scripts/ui/town_stationery.gd")
 const Words=preload("res://scripts/campaign/heirloom_words.gd")
 const Reader=preload("res://scripts/campaign/kept_letter_viewer.gd")
 const Mail=preload("res://scripts/campaign/authored_mail.gd")
@@ -37,11 +38,12 @@ class Strip extends Button:
         if not is_instance_valid(reverse):return
         if plate_tween:plate_tween.kill()
         reverse.visible=to_back
-        if to_back:
+        if to_back and not box.host.preferences.values.get("reduced_motion",false):
             reverse.pivot_offset=Vector2(size.x*.5,size.y*.5)
             reverse.scale.y=.12
             plate_tween=create_tween()
             plate_tween.tween_property(reverse,"scale:y",1.0,.15).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+        else:reverse.scale.y=1.0
         queue_redraw()
     func _get_drag_data(grip:Vector2)->Variant:
         if disabled or box.state.open:return null
@@ -113,13 +115,21 @@ func render(focus_index:=-1)->void:
         return
     var desk:=Control.new()
     UI.place(desk,page,Rect2(128,70,1344,760))
-    if state.open and not at_lock:UI.painted_stock(desk)
-    var title:=UI.paper_heading(desk,tr2("外婆的遗物箱","Grandma’s keepsake box"),Rect2(68,41,716,64),34)
-    if not state.open or at_lock:scene_text(title)
+    var table:=P.tabletop(page,Color("c9b497") if at_lock else Color.WHITE)
+    page.move_child(table,0)
+    if at_lock:
+        for n in 9:
+            P.paint(desk,Rect2(788,109+n*60,428,55),Color("38201967"),9)
+    else:
+        var card:=P.paper(desk,Rect2(30,17,492,107),-.028)
+        P.picture(card,P.emblem(1),Rect2(353,2,124,100))
+        P.paper(desk,Rect2(155,643,1040,89),.007)
+    var title:=UI.paper_heading(desk,tr2("外婆的遗物箱","Grandma’s keepsake box"),Rect2(62,41,715 if at_lock else 312,64),34 if at_lock else 27)
+    if at_lock:scene_text(title)
+    else:P.fit(title,27)
     title.mouse_filter=MOUSE_FILTER_IGNORE
-    var close:=UI.paper_close(desk,Rect2(1246,33,52,52),close_view)
+    var close:=P.close_tab(desk,Rect2(1246,33,70,70),close_view)
     close.name="CloseHeirloom"
-    if not state.open or at_lock:close.add_theme_color_override("font_color",Color("fff2d6"))
     if state.open and not at_lock:
         contents(desk)
         close.grab_focus()
@@ -188,14 +198,23 @@ func render(focus_index:=-1)->void:
         for look in ["normal","hover","pressed","hover_pressed","disabled"]:
             row.add_theme_stylebox_override(look,UI.label_stock(Color("fff4dc") if look=="hover" else Color("efe0c4"),Vector2(10,2)))
         row.add_theme_font_size_override("font_size",26)
-        UI.place(row,desk,Rect2(789,108+i*60,424,49))
+        UI.place(row,desk,Rect2(789,108+i*60,424,54))
         if have:
             var info:=Words.back_of(state,row.text,host.preferences.values.language=="en")
             row.reverse=UI.paper_leaf(row,Rect2(Vector2.ZERO,row.size),Color("fff0ce"))
             row.reverse.name="WordBack"
-            var stamp:=UI.label(row.reverse,info[0]+"  ·  "+row.text if not info[0].is_empty() else row.text,Rect2(16,1,393,22),16,Color("825744"))
-            var imprint:=UI.label(row.reverse,info[1],Rect2(16,21,393,26),20,INK)
-            for label in [stamp,imprint]:label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+            var stamp:=P.text(row.reverse,info[0]+"  ·  "+row.text if not info[0].is_empty() else row.text,Rect2(16,1,393,22),16,Color("825744"))
+            var imprint:=P.text(row.reverse,info[1],Rect2(16,22,393,31),20,INK)
+            stamp.name="SlipDate"
+            imprint.name="SlipOrigin"
+            for label in [stamp,imprint]:
+                label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+                label.autowrap_mode=TextServer.AUTOWRAP_OFF
+                label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+                var start:=16 if label==stamp else 20
+                for pt in range(start,13,-1):
+                    label.add_theme_font_size_override("font_size",pt)
+                    if label.get_theme_font("font").get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x<392:break
             row.reverse.hide()
             row.accessibility_name=row.text+" · "+tr2("翻看","Turn over")
             row.pressed.connect(turn_slip.bind(row,info))
@@ -214,6 +233,12 @@ func turn_slip(row:Strip,info:PackedStringArray)->void:
             other.flip(false)
             other.accessibility_name=other.text+" · "+tr2("翻看","Turn over")
     row.flip(turning)
+    if turning and message:
+        message.text="  ·  ".join(info) if not info[0].is_empty() else info[1]
+        P.fit(message,25)
+    elif message:
+        message.text=tr2("锁扣上还留着「…HERE」。","The latch still reads ‘…HERE’.")
+        P.fit(message,25)
     row.accessibility_name=(row.text+" · "+(" ".join(info)).strip_edges()) if turning else row.text+" · "+tr2("翻看","Turn over")
     host.sound.play("flip",-8.0)
 
@@ -293,6 +318,10 @@ func move_strip(a:int,b:int)->void:
     render(b)
 
 func try_latch()->void:
+    if state.words.size()==9 and int(host.campaign.journey.state.day)<5:
+        message.text=tr2("还没到第五天。","It isn’t the fifth day yet.")
+        return
+    message.add_theme_font_size_override("font_size",23)
     if state.words.size()!=9 or Words.initials(state)!=Words.PASSWORD:
         if state.words.size()<Words.WORDS.size():
             var next:=Words.trail(host.campaign.journey,host.preferences.values.language=="en")
@@ -301,6 +330,7 @@ func try_latch()->void:
         else:
             message.text=tr2("锁舌顶住了。","The latch catches.")
         var latch:Control=page.find_child("KeepsakeLatch",true,false)
+        if host.preferences.values.get("reduced_motion",false):return
         var x:=latch.position.x
         var tween:=latch.create_tween()
         tween.tween_property(latch,"position:x",x+5,.06)
@@ -313,6 +343,10 @@ func try_latch()->void:
     host.sound.play("snap")
     render()
     var case_art:=page.find_child("OpenCase",true,false) as Control
+    if host.preferences.values.get("reduced_motion",false):return
+    for i in 4:
+        var letter:=page.find_child("BoxLetter"+str(i+1),true,false) as Button
+        P.arrive(letter,Vector2(-91,25),.18+.04*i)
     case_art.modulate.a=.45
     case_art.create_tween().tween_property(case_art,"modulate:a",1,.24)
 
@@ -348,6 +382,7 @@ func _process(dt:float)->void:
         render()
 
 func contents(desk:Control)->void:
+    P.paint(desk,Rect2(100,579,396,33),Color("34251652"),17,8)
     var art:=TextureRect.new()
     art.texture=CLOSED
     art.name="OpenCase"
@@ -359,16 +394,30 @@ func contents(desk:Control)->void:
     for i in 4:
         var card:=Button.new()
         card.flat=true
+        card.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+        for style in ["normal","hover","pressed","hover_pressed"]:card.add_theme_stylebox_override(style,StyleBoxEmpty.new())
         card.name="BoxLetter"+str(i+1)
         var caption:String=[tr2("青年","Youth"),tr2("中年","Middle age"),tr2("老年","Later years"),tr2("给 Anne","For Anne")][i]
         card.accessibility_name=caption
-        UI.place(card,desk,Rect2(544+(i%2)*236,217+floori(i/2.0)*189,218,140))
+        UI.place(card,desk,Rect2(535+(i%2)*242,157+floori(i/2.0)*224,218,140))
+        card.pivot_offset=card.size*.5
+        card.rotation=[-.031,.045,.029,-.043][i]
+        P.paint(card,Rect2(10,11,198,130),Color("321f1454"),6,7)
         var face:=Mail.place(card,"ordinary_closed",Rect2(Vector2.ZERO,card.size))
         face.modulate=[Color("fff0ca"),Color("d6dfc8"),Color("e3c5b9"),Color.WHITE][i]
-        var label:=UI.label(card,caption,Rect2(14,80,190,39),22,INK)
+        var flap:=P.paper(card,Rect2(13,145,189,47),-.019,Color("fff3d7"))
+        var label:=P.text(flap,caption,Rect2(5,2,179,42),23,INK,true)
+        label.name="AgeLabel"
+        label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
         label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         label.mouse_filter=MOUSE_FILTER_IGNORE
+        card.mouse_entered.connect(func():label.add_theme_color_override("font_color",P.VERMILION))
+        card.mouse_exited.connect(func():label.add_theme_color_override("font_color",INK))
         card.pressed.connect(read_letter.bind(i))
+    if not state.disc:
+        var sleeve:=P.paper(desk,Rect2(1053,212,249,270),.09,Color("cadec9"))
+        P.picture(sleeve,P.emblem(2),Rect2(74,4,118,100))
+        P.paint(sleeve,Rect2(11,105,227,3),P.TEAL,0)
     var disc:=Disc.new()
     disc.name="BoxRecord"
     disc.flat=true
@@ -384,7 +433,8 @@ func contents(desk:Control)->void:
         else:host._show_save_problem(host.campaign.localized_error(host.campaign.journey.last_error)))
     var invitation:=tr2("去找 Xanni 听听吧。","Let’s go listen with Xanni.")
     if state.disc:invitation=tr2("唱片收好了。去找 Xanni 听听吧。","The record’s in my bag. Let’s go listen with Xanni.")
-    var hint:=UI.label(desk,invitation,Rect2(248,633,1010,49),25,INK)
+    var hint:=P.text(desk,invitation,Rect2(171,650,1007,70),27,INK,true)
+    disc.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     hint.name="HeirloomRecordHint"
 
 func read_letter(i:int)->void:

@@ -13,6 +13,13 @@ func run()->void:
     host.preferences.set_value("text_speed","fast")
     await settle(.65)
     if not await click("NewShift"):quit(1);return
+    await settle(.5)
+    var journey=host.campaign.journey
+    for token in ["grandmother:2","grandmother:3"]:
+        if not verify(host.view=="private_letter" and journey.token()==token,"personal mail before skip "+token):quit(1);return
+        await operate(journey,journey.current_step(),token,"en" if english else "zh","edit")
+        if not errors.is_empty():quit(1);return
+        if token=="grandmother:2":await settle(.45)
     var entering:="--loft-in" in OS.get_cmdline_user_args()
     var leaving:="--loft-out" in OS.get_cmdline_user_args()
     var deadline:=Time.get_ticks_msec()+(65000 if entering or leaving else 22000)
@@ -77,8 +84,16 @@ func run()->void:
             fading=fading or (score.volume_linear<start_volume*.65 and score.volume_linear>start_volume*.1)
         await process_frame
     verify(not stale and count[0]==1,"no late words or second transition under the loading sheet")
+    print("HANDOFF opening=",start_volume," overlap=",overlap," fade=",fading," next=",host.sound.music.playing," volume=",host.sound.music.volume_linear," stream=",host.sound.music.stream.resource_path if host.sound.music.stream else "-")
     verify(not overlap and fading and host.sound.music.playing,"recorded intro fades before the office guitar")
     verify(is_instance_valid(node("OpeningMossnerBubble")) and not is_instance_valid(node("CampaignConversation")),"Mossner waits for a click after skipping")
+    verify(host.sound.music.stream.resource_path.ends_with("/Guitar.wav") and host.sound.music.volume_linear>.001,"audible supplied guitar")
+    verify(host.sound._score_request()=="welcome","arrival only")
+    host.sound.set_opening_active(false)
+    verify(host.sound._score_request()=="welcome","repeat teardown never cuts the cue")
+    host.sound.set_location("post_office_door",540,false)
+    host.sound.set_location("post_office",545,true)
+    verify(host.sound._score_request().is_empty(),"no second intro returning indoors")
     print("OPENING_SKIP checks=%d failures=%d"%[checks,errors.size()])
     if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
     else:quit(1)

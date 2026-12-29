@@ -67,6 +67,7 @@ const RATE_SLEW := 2.15
 
 var locale := "zh"
 var text_speed := "instant"
+var reduce_desk_motion:=false
 var feedback: AudioFeedback
 const SCORE_GAIN := 0.5623413  # -5 dB, the established film mix.
 const SCORE_ATTACK := 0.50
@@ -270,6 +271,16 @@ func _attach_bed()->void:
 
 var _anne_ink:Label
 var _finish_line:=false
+var _pen_down:=false
+var _pen_time:=0.0
+var _pen_travel:=0.0
+var _pen_ready:=false
+var _pen_paused:=false
+
+func _notification(what:int)->void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_pen_down=false
+
 
 func _input(event:InputEvent) -> void:
 	if not is_visible_in_tree():return
@@ -286,10 +297,30 @@ func _input(event:InputEvent) -> void:
 				_request_skip()
 				return
 		if is_instance_valid(_anne_ink):
-			_finish_line=true
+			_pen_down=_pen_ready
+			_pen_time=0.0
+			_pen_travel=0.0
+			_pen_paused=false
 			get_viewport().set_input_as_handled()
 		return
+	if is_instance_valid(_anne_ink):
+		if event is InputEventMouseMotion and _pen_down:
+			_pen_travel+=event.relative.length()
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventMouseButton and event.button_index==1 and not event.pressed:
+			if _pen_down and not event.canceled:
+				if _pen_time<.24 and _pen_travel<8:_finish_line=true
+				elif _pen_ready:_pen_paused=true
+			_pen_down=false
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventKey and event.keycode==KEY_SPACE:
+			if event.pressed and not event.echo:_pen_paused=not _pen_paused
+			get_viewport().set_input_as_handled()
+			return
 	if is_instance_valid(_anne_ink) and event.is_action_pressed("ui_accept",false):
+		_pen_paused=false
 		_finish_line=true
 		get_viewport().set_input_as_handled()
 		return
@@ -610,43 +641,95 @@ const ANNE_ZH := "这封信，我已经读过很多遍了。外婆去世以后�
 const ANNE_EN := "I've read this letter so many times. Even after Grandma died, I still catch myself wanting to write to her. Especially lately. I'm not quite sure where my life is going, and there are so many things I'd like to hear her thoughts on. I used to think we had plenty of time. I'd save up all sorts of little things to tell her the next time I saw her. Now I realise how much I miss even those little things.\nGrandma used to run a small post office in Solmere. When I was little, I loved hearing about the people she met and the things that happened on her rounds. I'd ask her to tell some of those stories again, even if I'd already heard them a dozen times. I want to spend a little while there, look after her post office for a few days, walk the streets she used to deliver letters on, and meet the people who were part of her life. I know that wherever I go, I won't get to see her again. But I'd still like to feel a little closer to her."
 
 func _write_anne()->void:
-	var stock:=UI.paper_leaf(self,Rect2(144,64,1276,802))
+	const P=preload("res://scripts/ui/town_stationery.gd")
+	const Tools=preload("res://modules/letter_office/desk_tools.gd")
+	var table:=Control.new()
+	UI.place(table,self,Rect2(0,0,1600,900))
+	P.tabletop(table)
+	var print_art:=preload("res://scripts/ui/kept_photo_view.gd").place(table,"childhood_photo",Rect2(-68,205,376,271))
+	print_art.rotation=-.20
+	var stock:=P.paper(table,Rect2(172,38,1256,800),-.012)
 	stock.name="AnneLetter"
-	stock.modulate.a=0
+	table.modulate.a=0
+	_finish_line=false
+	_pen_down=false
+	_pen_ready=false
+	_pen_paused=false
 	_skip_button.position=Vector2(1416,12)
 	move_child(_skip_button,-1)
 	var en:=locale=="en"
 	var copy:=ANNE_EN if en else ANNE_ZH
-	_anne_ink=UI.label(stock,"",Rect2(88,66,1100,674),34,Color("50464a"))
+	_anne_ink=UI.label(stock,"",Rect2(78,51,1100,688),34,Color("50464a"))
 	_anne_ink.name="Handwriting"
 	_anne_ink.clip_text=true
-	_anne_ink.size=Vector2(1100,674)
+	_anne_ink.size=Vector2(1100,688)
 	_anne_ink.text=copy
 	var hand:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",en)
 	_anne_ink.add_theme_font_override("font",hand)
 	_anne_ink.add_theme_constant_override("line_spacing",6)
 	_anne_ink.visible_characters_behavior=TextServer.VC_CHARS_AFTER_SHAPING
 	_anne_ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	for pt in range(36,21,-1):
+	for pt in range(40,21,-1):
 		_anne_ink.add_theme_font_size_override("font_size",pt)
-		if _anne_ink.get_line_count()*(_anne_ink.get_line_height()+6)<=674:break
+		if _anne_ink.get_line_count()*(_anne_ink.get_line_height()+6)<=688:break
 	_anne_ink.visible_characters=0
+	var pen:=Control.new()
+	pen.name="AnneQuill"
+	P.quiet(pen,stock,Rect2(0,0,1,1))
+	pen.scale=Vector2.ONE*.74
+	pen.rotation=.46
+	pen.draw.connect(Tools.pen.bind(pen,-Tools.NIB))
+	var guide:=P.text(table,"",Rect2(174,841,1252,54),21,P.IVORY,true)
+	guide.name="WritingPace"
+	pen.hide()
 	_scene_cut=create_tween().set_parallel(true)
 	_scene_cut.tween_property(_end_title,"modulate:a",0.0,.45)
-	_scene_cut.tween_property(stock,"modulate:a",1.0,.6).set_delay(.12)
+	_scene_cut.tween_property(table,"modulate:a",1.0,.6).set_delay(.12)
+	if not reduce_desk_motion:_scene_cut.tween_property(stock,"position:y",38.0,.62).from(103.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if is_instance_valid(feedback):feedback.play("paper",-8.0)
 	await _wait_for_motion(_scene_cut)
 	if _skip_requested:return
+	_pen_ready=true
 	var rate:=float({"slow":9,"normal":14,"fast":24,"instant":32}.get(text_speed,14))
 	if en:rate*=2.55
-	var elapsed:=0.0
-	while not _skip_requested and not _finish_line and _anne_ink.visible_characters<copy.length():
+	var count:=0.0
+	var pen_hint:="Hold to write   ·   Click to reveal   ·   Space to pause" if en else "按住落笔　·　轻点读完　·　空格停笔"
+	var last:=Vector2.ZERO
+	var reached:=0.0
+	while not _skip_requested and not _finish_line and count<copy.length():
 		await get_tree().process_frame
-		elapsed+=minf(.08,get_process_delta_time())
-		_anne_ink.visible_characters=mini(copy.length(),int(elapsed*rate))
+		var dt:=minf(.08,get_process_delta_time())
+		guide.text=("Hold to write   ·   Space for auto" if en else "按住接着写　·　空格自动落笔") if _pen_paused else (pen_hint if count<rate*5 else "")
+		if _pen_paused:continue
+		if _pen_down:_pen_time+=dt
+		# Movement brings the next strokes forward. Letting go never erases a word.
+		var distance:=minf(64,_pen_travel-reached)
+		reached=_pen_travel if _pen_down else 0.0
+		count+=dt*rate*(1.48 if _pen_down else 1.0)
+		if _pen_down:count+=clampf(distance,0,64)/19.0
+		_anne_ink.visible_characters=mini(copy.length(),int(count))
+		var at:=maxi(_anne_ink.visible_characters-1,0)
+		var glyph:=_anne_ink.get_character_bounds(at)
+		if reduce_desk_motion or not glyph.has_area():continue
+		pen.show()
+		var target:=_anne_ink.position+glyph.position+Vector2(glyph.size.x*(.27+.73*fmod(count,1.0)),glyph.size.y*.8+sin(count*3.5)*2.3)
+		if last==Vector2.ZERO or absf(last.y-target.y)>20:pen.position=target
+		else:pen.position=pen.position.lerp(target,1.0-exp(-dt*32))
+		last=target
+		pen.rotation=.46+.028*cos(count*2.3)
 	if _skip_requested:return
+	_pen_down=false
+	_pen_ready=false
 	_anne_ink.visible_characters=copy.length()
-	await _wait_or_skip(7.0 if text_speed=="slow" else 4.5)
+	guide.text=""
+	var rest:=pen.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	rest.tween_property(pen,"position",Vector2(1296,703),.4)
+	rest.tween_property(pen,"rotation",-.08,.4)
+	var left:=7.0 if text_speed=="slow" else 4.5
+	while not _skip_requested and left>0:
+		await get_tree().process_frame
+		if not _pen_paused:left-=get_process_delta_time()
+		guide.text=("Space to resume" if en else "空格继续") if _pen_paused else ""
 	_anne_ink=null
 
 func _wait_or_skip(seconds:float) -> void:

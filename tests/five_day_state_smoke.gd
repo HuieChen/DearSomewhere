@@ -329,9 +329,28 @@ func run()->void:
                 check(resumed.work(resumed.current_id()).get("answer",{}).get("extracted",false),"physical extraction remains exposed at the next step")
             if expected in State.DELIVERY_MILESTONES:
                 check(not resumed.delivery_record(expected).is_empty(),"committed recipient acknowledgement records delivery "+expected)
+            var ledger:=State.Keepsakes.read(resumed)
+            if int(resumed.state.day)<5:
+                check("Exhale" not in ledger.words and not ledger.open,"no early suitcase "+expected)
+            if expected in ["music_found:2","tarot_damage:2","future_self:1","performance:0"]:
+                var minimum:int={"music_found:2":3,"tarot_damage:2":6,"future_self:1":7,"performance:0":9}[expected]
+                check(ledger.words.size()>=minimum,"required route, no outings "+expected)
             check(not resumed.submit(expected,answer,current.place).is_empty(),"double completion blocked")
             state=resumed
         check(state.state.finished and int(state.state.day)==5,"all five days reach ending")
+        var complete:=State.Keepsakes.read(state)
+        check(complete.words.size()==9 and complete.order.size()==9 and not complete.open,"nine before the flight, latch unsolved")
+        check(State.Keepsakes.collected(state) and complete.origins.size()==9,"nine real origins and case accessible")
+        var migrated=State.new()
+        migrated.state=state.state.duplicate(true)
+        migrated.path=state.path+".loststrips"
+        migrated.state.heirloom={"words":["Hear","Sign"],"order":["Sign","Hear"],"origins":{"Hear":{"source":"old_disc","day":2}}}
+        check(migrated.save() and migrated.load_journey(),"open a legacy completed journey")
+        var repaired:=State.Keepsakes.read(migrated)
+        check(repaired.words.size()==9 and repaired.order.slice(0,2)==["Sign","Hear"] and repaired.origins.Hear.source=="old_disc","migrate in place without moving personal order")
+        check(migrated.save() and migrated.load_journey() and State.Keepsakes.read(migrated).order==repaired.order,"second load is quiet")
+        check(migrated.select_chapter(2) and "Exhale" not in State.Keepsakes.read(migrated).words,"chapter replay does not borrow day five")
+        check(migrated.select_chapter(5) and State.Keepsakes.read(migrated).order==repaired.order,"return to completed ledger")
         check(state.state.events.maya_private.done and state.state.events.rae.done,"private letters stay completable")
         if alternate_post:check_round_order(state,variant)
         check(not state.sleep(),"ending does not create sixth day")

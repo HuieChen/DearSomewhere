@@ -11,6 +11,29 @@ func geometry()->void:
             for overlap in Geometry2D.intersect_polygons(p,Job.shape(prev)):
                 verify(Job.area(overlap)<.2,"no overlap")
     verify(absf(sum-Job.SIZE.x*Job.SIZE.y)<1,"complete rectangle")
+    for n in 64:
+        var puzzle:=Job.new()
+        puzzle.tray=Rect2(117,159,680,544)
+        puzzle.photo=true
+        puzzle.number=n
+        puzzle.generate()
+        verify(not puzzle.fits(),"scrambled seed "+str(n))
+        var original:=puzzle.snapshot()
+        puzzle.restore(JSON.parse_string(JSON.stringify(original,"",false)))
+        verify(puzzle.snapshot()==original,"exact seeded piece positions after reload "+str(n))
+        for i in 20:
+            for pt in puzzle.polygon(i):
+                if not puzzle.tray.grow(.1).has_point(pt):verify(false,"outside lid "+str(n))
+            puzzle.tiles[i].lean=0
+            puzzle.tiles[i].angle=0
+            puzzle.tiles[i].p=Vector2(836,159)+puzzle.pivot[i]
+            puzzle.snap(i)
+        verify(not puzzle.fits() and puzzle.members(0).size()==1,"right side never auto-solves")
+        for i in 20:
+            puzzle.tiles[i].p=puzzle.tray.position+puzzle.pivot[i]+Vector2(-6,9)
+            puzzle.snap(i)
+        verify(puzzle.fits() and puzzle.members(0).size()==20,"restore inside box")
+        puzzle.free()
     var wood:=Job.new()
     wood.number=2026
     wood.tray=Rect2(139,167,544,544)
@@ -63,15 +86,19 @@ func run()->void:
         var token:String=journey.token()
         host._post_office_room(1)
         await settle(.5)
+        await shot("room-"+tag)
         if not await click("ParcelJob"):break
         await settle(.6)
         var box:Job=node("PackingPuzzle")
         if not verify(box!=null,"reach "+tag):break
+        verify(journey.state.get(box.key(),{}).get("seed")==box.number,"seed saved before first move")
         if photo:
             for i in box.tiles.size():
                 verify(not box.polygon(i).is_empty() and Array(box.polygon(i)).all(func(v):return box.tray.grow(.1).has_point(v)),"piece under lid")
         await shot("start-"+tag)
-        if photo:await click("BoxLid")
+        await click("BoxLid")
+        await settle(.34)
+        await shot("loose-"+tag)
         if not verify(box.phase=="play","lid "+tag):break
         await click("BoxLid")
         verify(box.phase=="play","reject incomplete")
@@ -79,6 +106,12 @@ func run()->void:
         var spot:Vector2=box.tiles[last].p
         await slide_on_desk(spot,Vector2(1070,341))
         verify(box.picked==last and box.tiles[last].p.distance_to(spot)>5,"drag")
+        var unassisted:=box.snapshot()
+        for level in range(1,5):
+            await click("EdgeHint")
+            verify(box.hint_level==level and box.snapshot()==unassisted,"clues never move a piece")
+        await shot("hint-"+tag)
+        await click("EdgeHint")
         await key(KEY_R)
         if not photo:await key(KEY_F)
         var snap:=box.snapshot()
@@ -89,6 +122,9 @@ func run()->void:
         await settle(.4)
         box=node("PackingPuzzle")
         if not verify(box!=null,"resume"):break
+        for n in box.tiles.size():
+            var resumed:Array=box.snapshot().tiles[n]
+            if resumed!=snap.tiles[n]:print("MISMATCH ",n,resumed," ",snap.tiles[n])
         verify(box.snapshot()==snap,"positions and angle restored")
         box.undo()
         verify(box.snapshot()!=snap,"undo after reload")
@@ -99,7 +135,7 @@ func run()->void:
             for t in (4 if photo else 8):
                 if box.tiles[i].angle==0:break
                 await key(KEY_R)
-            var target:Vector2=(Vector2(836,159) if photo else box.tray.position)+box.pivot[i]
+            var target:Vector2=box.tray.position+box.pivot[i]
             await slide_on_desk(box.tiles[i].p,target)
             verify(box.picked==i,"drag selected "+str(i))
             if i==3:await shot("building-"+tag)
@@ -116,14 +152,21 @@ func run()->void:
         await click("BoxLid")
         await settle(.4)
         if photo:
+            host._bag("south_box",false,true)
+            await settle(.4)
+            await click("BagPuzzleCase")
+            verify(node("CheckClearCase")!=null,"address in bag")
+            await click("ReturnClearCase")
+            await settle(.5)
+            await key(KEY_ESCAPE)
+            await settle(.4)
             await visit("community_center")
             await settle(.7)
             if await click("PresentPuzzle"):
                 await shot("delivery-"+tag)
                 verify(journey.load_journey() and journey.state.south_box.phase=="sent","delivery saved")
                 verify(journey.token()==token,"preserve gift")
+                verify(node("DisplayedPuzzle")!=null,"the print stays at the centre")
     print("CIP PARCELS ",checks," ",errors)
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
+    await retire_fixture()
     quit(int(not errors.is_empty()))

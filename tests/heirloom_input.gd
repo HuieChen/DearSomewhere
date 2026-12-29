@@ -112,6 +112,10 @@ func run()->void:
     var ink:PackedStringArray=Words.back_of(Words.read(j),"Observe",en)
     verify(ink[0]==("Day 2" if en else "第 2 天") and ("sticker" if en else "贴纸") in ink[1],"slip preserves the day and the observed object")
     verify(slip.reverse.visible and ink[1] in slip.accessibility_name and Words.read(j).order==before,"reading a strip leaves the order untouched")
+    for line in ["SlipDate","SlipOrigin"]:
+        var label:=slip.reverse.find_child(line,true,false) as Label
+        print(line," ",label.get_rect()," / ",slip.size," ",label.get_visible_line_count()," / ",label.get_line_count())
+        verify(label!=null and label.get_visible_line_count()==label.get_line_count() and label.get_line_count()>0 and Rect2(Vector2.ZERO,slip.size).encloses(label.get_rect()),"print fits on the word strip "+line)
     await shot("slip-memory-at-lock")
     await click_at(no_date.get_global_rect().get_center())
     verify(not slip.reverse.visible and no_date.reverse.visible and Words.back_of(Words.read(j),no_date.text,en)[0]=="","undated legacy slip does not invent a date or origin")
@@ -156,7 +160,10 @@ func run()->void:
     verify(case_art.texture.resource_path=="res://assets/authoring/heirloom/suitcase.png" and case_art.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"unlocked case keeps the supplied suitcase and its painted proportions")
     var occupied:Array[Rect2]=[case_art.get_global_rect(),node("BoxRecord").get_global_rect()]
     for i in 4:
-        var envelope:=node("BoxLetter"+str(i+1)).get_global_rect()
+        var cover:=node("BoxLetter"+str(i+1))
+        var envelope:=cover.get_global_rect()
+        var caption:=cover.find_child("AgeLabel",true,false) as Label
+        verify(caption!=null and caption.get_visible_line_count()==caption.get_line_count() and Rect2(Vector2.ZERO,caption.get_parent().size).encloses(caption.get_rect()),"age stays within the tag "+str(i))
         for other:Rect2 in occupied:verify(not envelope.intersects(other),"letters lie separately beside the unlocked suitcase")
         occupied.append(envelope)
     await click("RevisitKeepsakeLock")
@@ -208,7 +215,8 @@ func run()->void:
     await click("PutRecordOnPlatter")
     await click("ListenToggle")
     var audio=host.modal.get_child(-1).audio
-    verify(audio.player.playing and audio.player.stream.resource_path.ends_with("user_guitar_loop.wav"),"inherited record plays at record store")
+    print("INHERITED ",audio.player.playing," ",audio.player.stream.resource_path)
+    verify(audio.player.playing and audio.player.stream.resource_path==preload("res://scripts/ui/audio_feedback.gd").TOWN_GUITAR and audio.player.stream.get_length()>0.0,"inherited record plays the supplied gameplay recording at the record store")
     await key(KEY_ESCAPE)
     host._post_office_room(1)
     for token:String in Exterior.KINDS:

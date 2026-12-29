@@ -1218,7 +1218,7 @@ func _restore_active_chapter()->void:
     for day:String in state.attic:state.attic[day]=state.attic[day].map(func(value:Variant):return int(value))
     Photos.restore_earned(state)
     if state.evidence.get("last_photo") in ["外婆。","Grandma."]:state.evidence.last_photo=Photos.info("last_photo").note
-    Keepsakes.reconcile(self)
+    Keepsakes.reconcile(self,true)
     state["location"]=str(state.get("location","post_office"));state["room"]=clampi(int(state.get("room",0)),0,1)
     state.minute=progress_minute()
 

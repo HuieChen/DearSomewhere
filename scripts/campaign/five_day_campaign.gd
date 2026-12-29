@@ -614,6 +614,7 @@ func refresh_street_residents()->void:
     if visitor!=null:
         visitor.refresh()
         _sync_chess_siri()
+    preload("res://scripts/campaign/team_meeting.gd").refresh(host)
     for child:Node in host._street_road.world.get_children():
         if not child.has_meta("campaign_resident") or not child is CanvasItem:continue
         var id:=str(child.get_meta("campaign_resident"))
@@ -668,6 +669,8 @@ func chess_guest()->String:
     var speaker:String=current.get("speaker","")
     var appointment:=speaker=="Arthur" and place=="chess_stall"
     if day==3 and active() and _visit_paused("war_letter"):appointment=true
+    if active() and (journey.state.events.radio.done or (day==2 and journey.state.get("sandwich_team",{}).get("stage","")=="posted")) and speaker!="Arthur":
+        return "resident"
     var guest:String=preload("res://scripts/chess_corner/visitor.gd").visitor_for(day,minute,appointment)
     if not active() or appointment:return guest
     # Arthur saves the black stones for Anne after she delivers the list.
@@ -691,6 +694,7 @@ func resident_present(id:String)->bool:
     if not active():return true
     var current:Dictionary=journey.current_step()
     var day:=int(journey.state.day)
+    if id in ["community","南星","NanxingWorld","Siri"] and preload("res://scripts/campaign/team_meeting.gd").centre(host):return false
     # The market sprite, its hit area and delayed talk prompts share this
     # schedule. At the chess corner Arthur may be holding Siri instead.
     if id=="Siri":
@@ -2741,7 +2745,7 @@ func map_letter_note()->String:
             return host._tr("Maya 同意了。去邮局右边的工作间读 Jo 的信。","Maya said yes. Read Jo’s letter in the room on the right at the post office.")
         "somewhere:0":
             if at("post_office") and host.post_office_room_index==1:
-                return host._tr("在书信事务所写一封信。","Write a letter at the Letter Office.")
+                return host._tr("点窗下分信格上的「写信」。","Choose “Write” on the sorting tray under the window.")
             if at("post_office"):return host._tr("去邮局右间的书信事务所。","The Letter Office is in the room on the right.")
             return host._tr("回邮局右间的书信事务所写信。","Write at the Letter Office in the right room of the post office.")
         "music_home:1":
@@ -2850,6 +2854,8 @@ func _test_arthur_radio(current: Dictionary, after_conversation: Callable) -> vo
         board.finish()
         _start_conversation(current,after_conversation))
 
+const RoundChats=preload("res://scripts/campaign/round_conversations.gd")
+
 func _start_conversation(current:Dictionary, after_conversation:Callable=Callable())->void:
     if active() and journey.token()=="radio:3" and current.get("speaker")=="Arthur" and not current.get("ambient",false) and not journey.work("radio").get("radio_tuned",false):
         _test_arthur_radio(current,after_conversation)
@@ -2883,6 +2889,12 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         turns=journey.mail_turns(turns,new_details,str(current.speaker) if current.get("casual",false) else "")
         if current.get("kind")=="talk" and not current.get("ambient",false):
             passing=_add_round_line(turns,journey.token())
+            RoundChats.on_the_way(turns,journey.state,journey.token())
+            if question.is_empty() and not current.has("revisit"):
+                var visit:=RoundChats.option(journey.state,journey.token())
+                if not visit.is_empty():
+                    question=visit[0]
+                    extra=RoundChats.conversation(journey.token(),visit)
     var pages:Dictionary={"zh":_dialogue_pages(turns,"zh"),"en":_dialogue_pages(turns,"en")}
     var dialogue:=Dialogue.new()
     dialogue.name="CampaignConversation"
@@ -3189,6 +3201,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 var answer:={"heard":true}
                 if not passing.is_empty():answer["lead"]=passing
                 if asked_mossner:answer["asked_mossner"]=true
+                if cursor.asked and current.get("kind")=="talk":answer["stayed_to_talk"]=true
                 if not new_details.is_empty():answer["heard_mail"]=new_details
                 if current.get("kind")=="talk":
                     error=await complete_filed_step(dialogue,expected,answer,str(current.get("place","post_office")))
@@ -4029,7 +4042,10 @@ func _short_task(full:String)->String:
         match token:
             "mayor:2":return host._tr("照片里还有谁？","Who else is in\nthe photo?")
             "theo:2":return host._tr("哪一封是浅黄色的？","Which one's\npale yellow?")
-            "blank:1":return host._tr("环镇线在哪儿停？","Where does the\nloop bus stop?")
+            "blank:1":
+                if 0 in journey.state.events.blank.choices.get("0",{}).get("seen",[]):
+                    return host._tr("环镇线 · 公交站","Town Loop · Bus stop")
+                return host._tr("环镇线在哪儿停？","Where does the\nloop bus stop?")
             "old_quarrel:2":return host._tr("当年的气话，还寄吗？","Send those\nangry words?")
             "cover_letter:1":return host._tr("哪句不像晓六写的？","What sounds\nunlike Saturday?")
     if at("post_office") and not host.modal is Paper:
@@ -4052,7 +4068,7 @@ func _short_task(full:String)->String:
         if journey.work("returned_mayor").get("answer",{}).get("actions",[]).is_empty():
             return host._tr("南星的回信\n装进粉色信封","Pink envelope\nStar South’s\nreply")
     if token=="somewhere:0":
-        if at("post_office") and host.post_office_room_index==1:return host._tr("书信事务所 · 写信","Letter Office · Write")
+        if at("post_office") and host.post_office_room_index==1:return host._tr("窗下分信格 · 写信","Sorting tray · Write")
         return host._tr("邮局右间 · 书信事务所","Post office · Right room")
     if token=="food_application:2" and _needs_food_stash():
         return host._tr("地上掉了什么？","What fell here?") if at("chess_stall") else host._tr("跟 Siri 去棋摊","Follow Siri to the chess stall")
@@ -4158,6 +4174,8 @@ func _task_summary()->String:
         if at("post_office") and host.post_office_room_index==1:
             return host._tr("读书桌上 Jo 的信。","Read Jo’s letter on the desk.")
         return host._tr("去邮局右边的工作间读 Jo 的信。","Read Jo’s letter in the room on the right at the post office.")
+    if journey.token()=="blank:1" and has_mail_to_present() and 0 in journey.state.events.blank.choices.get("0",{}).get("seen",[]) and not at("bus_stop"):
+        return host._tr("环镇线 · 公交站。带上布面信封。","Town Loop · Bus stop. Bring the cloth envelope.")
     if field_mail() and not host.modal is Paper:
         if journey.token()=="old_quarrel:2":return host._tr("闹闹还在这儿。这封旧信，还寄吗？","Naonao’s still here. Should the old letter go?")
         return _carried_note(false)

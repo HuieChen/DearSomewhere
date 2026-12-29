@@ -3,6 +3,8 @@ const Dialogue = preload("res://scripts/rebuild/scene_dialogue.gd")
 ## Interaction areas over the authored 1600 x 900 room composition.
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Photos = preload("res://scripts/campaign/grandma_photos.gd")
+const Spread=preload("res://scripts/campaign/photo_spread.gd")
+const Table=preload("res://scripts/campaign/loft_table.gd")
 const PhotoView = preload("res://scripts/ui/kept_photo_view.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
 const KeepsakeWords = preload("res://scripts/campaign/heirloom_words.gd")
@@ -279,6 +281,18 @@ func configure(value: Node) -> void:
         func():preload("res://scripts/ui/kept_photo_collection.gd").show_collection(controller.host))
     for point:Vector2 in ALBUM_EDGE:album.outline.append(point-album.position)
     _refresh_album()
+    var stack:=TextureButton.new()
+    stack.name="SortPrints"
+    stack.texture_normal=Table.BoxArt
+    stack.ignore_texture_size=true
+    stack.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+    stack.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    stack.tooltip_text=controller.host._tr("取出照片，在桌上摆一摆","Take out the photographs and arrange them")
+    stack.accessibility_name=stack.tooltip_text
+    UI.place(stack,self,Rect2(1007,708,181,119))
+    stack.pressed.connect(func():
+        if not controller.host.busy and not is_instance_valid(controller.host.modal):Table.open(controller.host))
+    _refresh_placed()
     controller.host.child_exiting_tree.connect(_on_viewer_leaving)
     if day>=3 and controller.journey.available("anonymous") and not controller.journey.state.events.anonymous.done:
         var corners := desk_plane(UNSIGNED_LETTERS)
@@ -318,10 +332,26 @@ func configure(value: Node) -> void:
     evening_complete = controller.journey.day_complete()
     set_process((evening_complete and day < 5) or _pending_manuscript())
 
+func _refresh_placed()->void:
+    if not is_inside_tree():return
+    Spread.arrange_on_wall(self,controller.journey.state)
+    var box:=get_node("SortPrints") as TextureButton
+    for sheet in box.get_children():sheet.free()
+    var x:=0
+    for row in Spread.layout(controller.journey.state):
+        if not row.box:continue
+        var left:=21.0+(x%3)*34.0
+        var y:=59-(x%3)*4
+        var card:=PhotoView.place_on_surface(box,row.id,PackedVector2Array([Vector2(left,y),Vector2(left+64,y-2),Vector2(left+69,80),Vector2(left+4,80)]))
+        (card.material as ShaderMaterial).set_shader_parameter("reverse",row.back)
+        x+=1
+
 func _on_viewer_leaving(child:Node)->void:
     # Covers a pin changed from the satchel too. The pending attic print is
     # not owned until its save succeeds. Never copy the viewer's draft state.
-    if child.name==&"KeptPhotoViewer":_refresh_album.call_deferred()
+    if child.name in [&"KeptPhotoViewer",&"LoftSorting"]:
+        _refresh_album.call_deferred()
+        _refresh_placed.call_deferred()
 
 func _refresh_album()->void:
     if not is_inside_tree():return

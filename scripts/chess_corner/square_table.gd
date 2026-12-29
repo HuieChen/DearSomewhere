@@ -27,16 +27,47 @@ const EFFECTS:={
     "center":["中心每参与一个牌型 +3。","Each hand through the centre adds 3."],
     "edges":["横竖相邻同点每对 +3。","Each horizontal or vertical pair of equal neighbours adds 3."]
 }
+
+const P=preload("res://scripts/ui/town_stationery.gd")
+const Cards=preload("res://scripts/chess_corner/printed_deck.gd")
+const HONEY:=Color("ffce79")
+const STITCH:=Color("82a994")
+const IVORY:=Color("ffefc9")
+const FELT:=Color("195450")
+const SLOT:=Vector2(130,174)
 var game
 var model:=Rules.new()
 var page:Control
+var mat:Panel
+var slots:Array[Button]=[]
+var hand:Array[Button]=[]
 var en:=false
 var choice:=-1
 var detail:=""
 var error:=""
 var playing:=false
+var quiet:=false
+var hint:Label
+var score:Label
+var lines:Label
+var potential:Label
+var last_position:=Vector2.ZERO
+var last_card:=-1
+var pressed:=-1
+var press_at:=Vector2.ZERO
+var grip:=Vector2.ZERO
+var dragging:=false
+var over:=-1
+var trace:Control
+var path:=[]
+var phase_id:=0
+var past_round:=0
+var past_step:=9
+var on_table:Dictionary={}
+var rack:Button
 
 static func open(host)->void:
+    if not host.campaign.active() or not host.campaign.at("chess_stall") or not host.campaign.journey.state.events.radio.done:return
     var overlay:Control=host._overlay(true,.42,false)
     overlay.name="BetweenTheSquares"
     var desk:=new()
@@ -45,229 +76,720 @@ static func open(host)->void:
 
 func _ready()->void:
     en=game.preferences.values.language=="en"
+    quiet=game.preferences.values.get("reduced_motion",false)
     var saved:Dictionary=game.campaign.journey.state.get("squares",{})
     if saved.is_empty():model.start(Rules.LESSON)
     else:model.restore(saved)
+    P.tabletop(self)
+    mat=P.paint(self,Rect2(68,32,1464,579),FELT,64,13)
+    mat.draw.connect(weave)
     repaint()
+    if not quiet:
+        for i in hand.size():
+            var card:=hand[i]
+            P.arrive(card,Vector2(330,-145),.22+i*.045)
+
+func weave()->void:
+    for x in [1,-1]:
+        for y in [1,-1]:
+            var origin:=Vector2(0 if x>0 else mat.size.x,0 if y>0 else mat.size.y)
+            mat.draw_set_transform(origin,0,Vector2(x,y))
+            for edge in [14,21]:
+                var tint:=STITCH if edge==14 else Color("477b66")
+                mat.draw_arc(Vector2(64,64),64-edge,PI,PI*1.5,30,tint,2,true)
+                mat.draw_line(Vector2(64,edge),Vector2(mat.size.x*.5,edge),tint,2,true)
+                mat.draw_line(Vector2(edge,64),Vector2(edge,mat.size.y*.5),tint,2,true)
+            mat.draw_circle(Vector2(45,45),5,HONEY,true,-1,true)
+    mat.draw_set_transform_matrix(Transform2D.IDENTITY)
+    for x in [387,1077]:
+        mat.draw_dashed_line(Vector2(x,45),Vector2(x,536),Color("96af886e"),2,9)
+    for y in [202,388]:
+        mat.draw_line(Vector2(515,y),Vector2(954,y),Color("316965"),1)
 
 func tr2(zh:String,english:String)->String:return english if en else zh
-
-func label(copy:String,box:Rect2,pt:=24,color:=INK)->Label:
-    var ink:=UI.label(page,"",box,pt,color)
-    ink.clip_text=true
-    ink.size=box.size
-    ink.text=copy
-    ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    for size_pt in range(pt,16,-1):
-        ink.add_theme_font_size_override("font_size",size_pt)
-        if ink.get_visible_line_count()>=ink.get_line_count():break
-    return ink
 
 func action(id:String,copy:String,box:Rect2,cb:Callable,strong:=false)->Button:
     var b:=UI.paper_action(page,copy,box,cb,strong)
     b.name=id
-    UI.fit_action(b,23,17)
+    UI.fit_action(b,24,17)
     return b
 
-func commit(change:Callable)->void:
-    if playing:return
+func commit(change:Callable,cue:="paper")->bool:
+    if playing:return false
     var journey=game.campaign.journey
     var old:Dictionary=journey.state.get("squares",{})
     var previous:=model.data.duplicate(true)
-    if change.call()==false:return
+    if change.call()==false:return false
     journey.state.squares=model.data.duplicate(true)
-    if journey.save():
+    var saved:bool=journey.save()
+    if saved:
         error=""
         choice=-1
         detail=""
-        game.sound.play("paper",-5)
+        game.sound.play(cue,-5)
     else:
         journey.state.squares=old
         model.data=previous
-        error=tr2("未能保存，请重试。","Couldn’t save. Try again.")
+        error=tr2("未能保存。手牌没变，可以重试。","Couldn’t save. Your hand is unchanged.")
+        last_card=-1
     repaint()
+    return saved
 
 func restart(same:bool)->void:
     var number:int=model.data.seed if same else randi_range(1,999999)
     commit(func():
         model.start(number)
-        return true)
+        return true,"sheet_turn")
 
 func toggle(kind:String)->void:
+    if playing:return
     detail="" if detail==kind else kind
     repaint()
 
-func pick(index:int)->void:
+func focus_choice(index:int)->void:
     choice=-1 if choice==index else index
-    repaint()
+    if model.data.phase=="edit":
+        repaint()
+        return
+    for i in hand.size():
+        var b:=hand[i]
+        Cards.skins(b,false,choice==i)
+        return_home(i)
+    game.sound.play("paper_touch",-7)
+    update_preview(-1,true)
+    if choice>=0 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+        for i in 9:
+            if model.data.board[i]<0:
+                slots[i].grab_focus()
+                break
 
 func place(index:int)->void:
-    if choice>=0:commit(model.place.bind(choice,index))
-
-func emblem(canvas:Control,kind:int,center:Vector2,r:float,tint:Color)->void:
-    var axis:=Vector2.UP if kind==0 else Vector2.DOWN
-    if kind==3:
-        canvas.draw_colored_polygon(PackedVector2Array([center+Vector2.UP*r,center+Vector2.RIGHT*r*.78,center+Vector2.DOWN*r,center+Vector2.LEFT*r*.78]),tint)
+    if model.data.phase=="edit":
+        focus_choice(index)
         return
-    if kind in [0,2]:
-        canvas.draw_colored_polygon(PackedVector2Array([center,center+Vector2(-.36,1)*r,center+Vector2(.36,1)*r]),tint)
-    for signum:int in [-1,1]:
-        canvas.draw_circle(center+Vector2.RIGHT*signum*r*.38-axis*r*.14,r*.49,tint,true,-1,true)
-    if kind==2:canvas.draw_circle(center+Vector2.UP*r*.57,r*.5,tint,true,-1,true)
-    else:canvas.draw_colored_polygon(PackedVector2Array([center+axis*r,center+Vector2(-.83,0)*r,center+Vector2(.83,0)*r]),tint)
-
-func card(id:int,box:Rect2,tag:String,cb:Callable,selected:=false)->void:
-    if selected:box.position.y-=12
-    var b:=Button.new()
-    b.name=tag
-    var live:=cb.is_valid()
-    b.focus_mode=FOCUS_ALL if live else FOCUS_NONE
-    b.mouse_filter=MOUSE_FILTER_STOP if live else MOUSE_FILTER_IGNORE
-    b.mouse_default_cursor_shape=CURSOR_POINTING_HAND if live else CURSOR_ARROW
-    var tint:=Color("ffe8b4") if selected else (Color("ffefd0") if id>=0 else Color("553425ac"))
-    for state in ["normal","hover","pressed","focus"]:
-        var style:=StyleBoxFlat.new()
-        style.bg_color=tint.lightened(.11) if state=="hover" else (Color.TRANSPARENT if state=="focus" else tint)
-        style.set_corner_radius_all(13)
-        style.set_border_width_all(3)
-        style.border_color=Color("78b598") if state=="focus" or selected else Color("f0cb91")
-        style.shadow_size=6 if state!="focus" else 0
-        style.shadow_offset=Vector2(0,4)
-        b.add_theme_stylebox_override(state,style)
-    UI.place(b,page,box)
-    if live:b.pressed.connect(cb)
-    if id<0:
-        b.accessibility_name=tr2("空位","Empty square")+" "+tag
+    if choice<0:
+        hint.text=tr2("先从手里挑一张。","Choose a card from your hand first.")
         return
-    var rank:int=Rules.rank_of(id)
-    var suit:int=Rules.suit(id)
-    var title:String={1:"A",11:"J",12:"Q",13:"K"}.get(rank,str(rank))
-    var color:=RED if suit%2 else INK
-    b.accessibility_name=(["Spades","Hearts","Clubs","Diamonds"] if en else ["黑桃","红桃","梅花","方块"])[suit]+" "+title
-    b.draw.connect(func():
-        b.draw_string(UI.ACTION_FONT,Vector2(0,52),title,HORIZONTAL_ALIGNMENT_CENTER,box.size.x,44,color)
-        emblem(b,suit,Vector2(box.size.x*.5,box.size.y*.69),25,color))
+    if model.data.board[index]!=-1:return
+    last_card=model.data.hand[choice]
+    last_position=hand[choice].position
+    var tick:=model.preview(choice,index)
+    if commit(model.place.bind(choice,index),"paper_stop") and tick.delta>0:
+        flash(tick.lines)
+        delta_tag(index,int(tick.delta))
+
+func delta_tag(index:int,amount:int)->void:
+    var chip:=P.paint(page,Rect2(slots[index].get_rect().get_center()+Vector2(31,-50),Vector2(82,52)),Color("b44935"),19,4)
+    P.text(chip,"+"+str(amount),Rect2(0,0,82,51),28,IVORY,true)
+    var t:=chip.create_tween()
+    if not quiet:t.tween_property(chip,"position:y",chip.position.y-25,.23).set_trans(Tween.TRANS_SINE)
+    t.tween_interval(.48)
+    t.tween_property(chip,"modulate:a",0.0,.13)
+    t.tween_callback(chip.queue_free)
+
+func home(i:int)->Vector2:
+    var n:int=model.data.hand.size()
+    var offset:=float(i)-(n-1)*.5
+    return Vector2(800-76+offset*166,641+offset*offset*6-(26 if choice==i or hand[i].is_hovered() else 0))
+
+func stop_motion(b:Button)->void:
+    if b.has_meta("lift"):
+        var t:Tween=b.get_meta("lift")
+        if t.is_valid():t.kill()
+        b.remove_meta("lift")
+
+func return_home(i:int)->void:
+    if i==pressed or i>=hand.size() or playing:return
+    var b:=hand[i]
+    stop_motion(b)
+    var point:=home(i)
+    var angle:=(float(i)-(hand.size()-1)*.5)*.061
+    b.z_index=2 if choice==i or b.is_hovered() else 0
+    if quiet:
+        b.position=point
+        b.rotation=angle
+        b.scale=Vector2.ONE
+        return
+    var t:=b.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+    t.tween_property(b,"position",point,.16)
+    t.tween_property(b,"rotation",angle,.16)
+    t.tween_property(b,"scale",Vector2.ONE,.16)
+    b.set_meta("lift",t)
+
+func lesson()->bool:
+    var d:=model.data
+    if d.round!=0 or d.seed!=Rules.LESSON or d.phase!="play":return false
+    var rank_list:=[]
+    for i in [1,3,4,5,7]:
+        var card:int=d.board[i]
+        if card<0:continue
+        var rank:=Rules.rank_of(card)
+        if i in [3,5]:
+            if rank not in [4,6] or rank in rank_list:return false
+            rank_list.append(rank)
+        elif rank!=5:return false
+    for i in [0,2,6,8]:
+        if d.board[i]>=0:return false
+    return d.swaps==2
+
+func illustrate(ticket:Control)->void:
+    var cells:=[1,3,4,5,7]
+    var example:=[43,29,17,5,30]
+    var fives:=[17,43,30]
+    for slot in [1,4,7]:fives.erase(model.data.board[slot])
+    for n in [2,0,4]:
+        if model.data.board[cells[n]]<0 and not fives.is_empty():example[n]=fives.pop_front()
+    if model.data.board[3]==5 or model.data.board[5]==29:
+        example[1]=5
+        example[3]=29
+    for k in cells.size():
+        var slot:int=cells[k]
+        var id:int=model.data.board[slot]
+        var box:=Rect2(68+(slot%3)*66,155+(slot/3)*79,57,76)
+        var face:=Cards.face(ticket,example[k] if id<0 else id,box,"Example"+str(k),en)
+        if id<0:face.modulate.a=.54
+    P.text(ticket,"+5",Rect2(261,234,61,72),23,P.VERMILION,true)
+    P.text(ticket,"+8",Rect2(133,110,59,48),23,P.TEAL,true)
+
+func dial_text()->String:
+    var d:=model.data
+    match d.phase:
+        "lost":return tr2("还差 %d 分。重试会发到同一副牌。","%d short. Retry to play this deal again.")%(model.goal()-int(on_table.total))
+        "won":return tr2("换你洗牌！","Your shuffle!")
+        "edit":return tr2("点桌面一张牌，选复制或移除。下轮生效。","Pick a card to copy or remove for the rest of this game.")
+        "upgrade":return tr2("选一条规则留到第五轮。","Choose a rule to keep for the rest of this game.")
+        "lock":return tr2("九格都满了。结算之前还能撤销。","Nine down. Ready to score?") if not d.used else tr2("九格都满了。","All nine squares filled.")
+    if d.phase=="play" and d.board.count(-1)==1 and int(on_table.total)<model.goal():
+        if d.swaps>0:
+            return tr2("剩一格，还能换 %d 次。选一张只换它，不选就换整手。","One space left. %d redraws left. Pick one card to swap it, or redraw the whole hand.")%d.swaps if d.swaps>1 else tr2("剩一格，最后一次换牌。可以换一张，也可以换整手。","One space and one redraw left. Swap a card or redraw the whole hand.")
+        return tr2("最后一格。拿起一张牌，试试能得几分。","Last space. Hold a card over it to see the score.")
+    if lesson():
+        if d.board[4]<0:
+            return tr2("拖一张 5 到正中间。也可以先点手牌，再点空格。","Drag a 5 to the centre. Or tap a card, then an empty square.")
+        if d.board[3]<0 or d.board[5]<0:
+            return tr2("在 5 两旁放 4 和 6，凑成顺子。两边的顺序随你。","Put a 4 and a 6 either side of the 5. A straight scores in either order.")
+        if d.board[1]<0 or d.board[7]<0:
+            return tr2("顺子得了 5 分。再让中间的 5 跟上、下两张 5 凑成三条。","Five for the straight. Add a 5 above and below the middle one for three of a kind.")
+        return tr2("中间的 5 用了两次！四个角还空着，找找还有哪一列能得分。","That 5 scored twice! Try scoring again with the corners.")
+    return tr2("横、竖各算一次。拿起牌，在空格上看看能多得几分。","Each row and column scores once. Hold a card over an empty space to preview the gain.")
+
+func line_text(item:Array)->String:
+    var idx:int=item[1]
+    var prefix:=""
+    if idx>=0:
+        prefix=[tr2("行","Row "),tr2("列","Col "),tr2("斜","Diag ")][idx/3]+str(idx%3+1)+"   "
+    return prefix+NAMES[item[0]][int(en)]+"   +"+str(item[2])
+
+func log_text(limit:int)->String:
+    var rows:=PackedStringArray()
+    for item:Array in on_table.log.slice(0,limit):
+        if item[1]<0 and not item[2]:continue
+        rows.append(line_text(item))
+    if rows.is_empty():return tr2("凑齐一行或一列，\n这里记下这一手。","Complete a row or column to start the tally.")
+    return "\n".join(rows)
+
+func next_hand(slot:int,index:int)->String:
+    if lesson():return dial_text()
+    var rows:=model.continuations(slot,index)
+    if rows.is_empty():return tr2("这里暂时没有成牌。","No new hand here yet.")
+    var tips:=PackedStringArray([tr2("能接成牌的张数","Cards that score")])
+    for row:Array in rows:
+        var n:=int(row[0])
+        var axis:String=[tr2("行","Row "),tr2("列","Col "),tr2("斜","Diag ")][n/3]+str(1+n%3)
+        tips.append(axis+tr2("   手上 %d 张 · 牌堆 %d 张","   Hand %d · Pile %d")%[row[1],row[2]])
+    return "\n".join(tips)
+
+func update_preview(index:int,force:=false)->void:
+    if playing or model.data.phase!="play" or not is_instance_valid(hint):return
+    if index==over and not force:return
+    over=index
+    var picked:=pressed if dragging else choice
+    var preview:=model.preview(picked,index)
+    path.clear()
+    if not preview.is_empty():
+        for i in (8 if "diag" in model.data.rules else 6):
+            if index in Rules.LINES[i]:path.append(i)
+        var made:=PackedStringArray()
+        for item:Array in preview.lines:
+            if item[2]>0:made.append(line_text(item))
+        for item:Array in preview.additions:made.append(line_text(item))
+        potential.text=tr2("落在这里  +%d","Here   +%d")%preview.delta
+        if model.data.board.count(-1)==1:
+            var gap:=model.goal()-int(preview.total)
+            potential.text=tr2("+%d  ·  还差 %d","+%d  ·  %d short")%[preview.delta,gap] if gap>0 else tr2("+%d  ·  达标","+%d  ·  Target met")%preview.delta
+            if gap>0 and model.data.swaps>0 and made.size()<=4:
+                made.append(tr2("还能换 %d 次","Redraws left   %d")%model.data.swaps)
+        if made.size()>5:
+            var extra:=0
+            for row in preview.additions:extra+=int(row[2])
+            made.resize(made.size()-preview.additions.size())
+            made.append(tr2("强化合计   +%d","Upgrades   +%d")%extra)
+        hint.text="\n".join(made) if not made.is_empty() else next_hand(picked,index)
+    else:
+        potential.text=tr2("已达标","Target met") if on_table.total>=model.goal() else tr2("还差 %d 分","%d to go")%(model.goal()-int(on_table.total))
+        hint.text=error if error else dial_text()
+    if is_instance_valid(rack):rack.text=(tr2("换单张\n× %d","Swap\n× %d") if choice>=0 else tr2("全换\n× %d","Redraw\n× %d"))%model.data.swaps
+    if is_instance_valid(rack):UI.fit_action(rack,22,15)
+    P.fit(hint,23)
+    for i in 9:
+        if model.data.board[i]==-1:Cards.skins(slots[i],true,not preview.is_empty() and i==index)
+    trace.queue_redraw()
+
+func trace_lines()->void:
+    for i:int in path:
+        var row:Array=Rules.LINES[i]
+        var a:=slots[row[0]].get_rect().get_center()
+        var b:=slots[row[2]].get_rect().get_center()
+        var v:=Vector2(0,97) if i<3 else (Vector2(79,0) if i<6 else Vector2.ZERO)
+        if i in [2,5]:v=-v
+        var ink:=Color("ffd275cd")
+        if i>=6:ink.a=.33
+        trace.draw_line(a-v,b-v,ink,4,true)
+        for point in [a-v,b-v]:trace.draw_circle(point,6,ink,true,-1,true)
+
+func flash(log:Array)->void:
+    path.clear()
+    for item:Array in log:
+        if item[1]<0 or item[2]<=0:continue
+        path.append(item[1])
+        var delay:=0.0
+        for i:int in Rules.LINES[item[1]]:
+            var b:=slots[i]
+            b.self_modulate=Color("ffe2a2")
+            if not quiet:
+                var t:=b.create_tween()
+                t.tween_property(b,"scale",Vector2.ONE*1.055,.09).set_delay(delay)
+                t.tween_property(b,"scale",Vector2.ONE,.12)
+                delay+=.038
+            b.create_tween().tween_property(b,"self_modulate",Color.WHITE,.31)
+    trace.queue_redraw()
 
 func finish_count()->void:
-    if playing:
-        playing=false
-        repaint()
+    if not playing:return
+    playing=false
+    repaint()
 
 func settle_table()->void:
     if playing or model.data.phase!="lock":return
-    # Persist the result before playback. Leaving the table never settles it twice.
-    commit(model.settle)
-    if model.data.phase=="lock":return
+    # Preserve the curve and the settlement before any skippable feedback.
+    var before:=model.data.duplicate(true)
+    var journey=game.campaign.journey
+    var old:Dictionary=journey.state.get("squares",{})
+    if not model.settle():return
+    journey.state.squares=model.data.duplicate(true)
+    if not journey.save():
+        model.data=before
+        journey.state.squares=old
+        error=tr2("没能写下分数。再试一次。","The score didn’t save. Try again.")
+        repaint()
+        return
+    if quiet:
+        repaint()
+        return
     playing=true
-    var screen:=page
-    var lines:Label=page.get_node("Lines")
-    var points:Label=page.get_node("Total")
+    if page.has_node("LockNotice"):page.get_node("LockNotice").hide()
+    var ticket:=phase_id
     var tally:=0
-    var log:Array=Rules.score(model.data.board,model.data.rules).log
-    var note:Label=page.get_node("HintLine")
-    note.text=tr2("按行、列依次计分，再加额外奖励。","Count rows and columns first, then add bonuses.")
-    for button in page.get_children():
-        if button is Button and button.name!="LeaveSquares" and not str(button.name).begins_with("Slot"):
-            button.disabled=true
-    var shade:=ColorRect.new()
-    shade.color=Color("352315fb")
-    UI.place(shade,page,Rect2(468,597,670,277))
-    action("SkipCount",tr2("查看结果","Show result"),Rect2(657,685,290,71),finish_count,true)
+    var log:Array=on_table.log
+    for b in page.get_children():
+        if b is Button and b.name!=&"LeaveSquares":
+            b.disabled=true
+            if str(b.name) in ["Settle","UndoCard"]:b.hide()
+    action("SkipCount",tr2("看结果","Show result"),Rect2(650,716,300,72),finish_count,true)
+    potential.text=tr2("计分中","Counting")
     for n in log.size():
-        if not playing or page!=screen:return
+        if not is_inside_tree() or not playing or ticket!=phase_id:return
         var row:Array=log[n]
         tally+=int(row[2])
-        lines.lines_skipped=0
-        lines.max_lines_visible=n+1
-        points.text="%d / %d"%[tally,Rules.GOALS[model.data.round]]
-        for i in 9:
-            var tile:Button=screen.get_node("Slot"+str(i))
-            tile.modulate=Color.WHITE if row[1]<0 or i in Rules.LINES[row[1]] else Color("aba095")
-        if row[2]>0:game.sound.play("paper",-11)
-        await get_tree().create_timer(.22).timeout
-    if page==screen:finish_count()
+        score.text="%d / %d"%[tally,model.goal()]
+        lines.text=log_text(n+1)
+        P.fit(lines,23)
+        hint.text=line_text(row)
+        flash([row])
+        if row[2]>0:game.sound.play("letter_postage",-13.0+minf(6,n*.8))
+        await get_tree().create_timer(.19 if row[2]>0 else .08).timeout
+    if ticket==phase_id:finish_count()
+
+func _notification(event:int)->void:
+    if event in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and pressed>=0:release_hand()
+
+func release_hand()->void:
+    var old:=pressed
+    pressed=-1
+    dragging=false
+    if old>=0:return_home(old)
+    update_preview(-1,true)
+
+func slot_at(point:Vector2)->int:
+    for i in slots.size():
+        if slots[i].get_rect().grow(5).has_point(point) and model.data.board[i]<0:return i
+    return -1
+
+func _input(event:InputEvent)->void:
+    if not is_visible_in_tree() or not is_instance_valid(game.modal) or game.modal!=get_parent():return
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+        if not detail.is_empty():toggle(detail)
+        elif pressed>=0:release_hand()
+        else:return
+        get_viewport().set_input_as_handled()
+        return
+    if detail=="recap" and event is InputEventKey and event.pressed and event.keycode in [KEY_LEFT,KEY_RIGHT]:
+        seek_to(past_round,past_step+(1 if event.keycode==KEY_RIGHT else -1))
+        get_viewport().set_input_as_handled()
+        return
+    if not detail.is_empty() or playing or model.data.phase!="play":return
+    var cursor:Vector2=get_global_transform_with_canvas().affine_inverse()*event.position if event is InputEventMouse else Vector2.ZERO
+    if event is InputEventMouseMotion:
+        if pressed==-1:
+            if choice>=0:update_preview(slot_at(cursor))
+            return
+        if not (event.button_mask&MOUSE_BUTTON_MASK_LEFT):
+            release_hand()
+            return
+        if dragging or cursor.distance_to(press_at)>6:
+            dragging=true
+            var b:=hand[pressed]
+            b.z_index=5
+            b.position=cursor-grip
+            # Keep the point under the finger, including at the bent outer cards.
+            update_preview(slot_at(cursor))
+        get_viewport().set_input_as_handled()
+    elif event is InputEventMouseButton:
+        if event.button_index==2 and event.pressed and (pressed>=0 or choice>=0):
+            choice=-1
+            release_hand()
+            repaint()
+            get_viewport().set_input_as_handled()
+            return
+        if event.button_index!=1:return
+        if event.pressed and pressed==-1:
+            for i in range(hand.size()-1,-1,-1):
+                var b:=hand[i]
+                if not Rect2(Vector2.ZERO,b.size).has_point(b.get_transform().affine_inverse()*cursor):continue
+                pressed=i
+                press_at=cursor
+                stop_motion(b)
+                grip=cursor-b.position
+                game.sound.play("paper_touch",-10)
+                get_viewport().set_input_as_handled()
+                return
+        elif not event.pressed and pressed!=-1:
+            var slot:=slot_at(cursor)
+            var which:=pressed
+            var moved:=dragging or cursor.distance_to(press_at)>6
+            get_viewport().set_input_as_handled()
+            if event.canceled:release_hand()
+            elif moved and slot>=0:
+                pressed=-1
+                dragging=false
+                choice=which
+                place(slot)
+            elif moved:
+                release_hand()
+                game.sound.play("letter_slide",-7)
+            else:
+                pressed=-1
+                focus_choice(which)
+    elif event is InputEventKey and event.pressed and not event.echo and pressed<0:
+        if event.keycode>=KEY_1 and event.keycode<KEY_1+hand.size():focus_choice(event.keycode-KEY_1)
+        elif event.keycode==KEY_Z and event.ctrl_pressed:commit(model.undo)
+        else:return
+        get_viewport().set_input_as_handled()
+
+func board()->void:
+    var d:=model.data
+    for i in 9:
+        var at:=Vector2(575+(i%3)*160,60+(i/3)*184)
+        var live:bool=not playing and (d.phase=="edit" or (d.phase=="play" and d.board[i]<0))
+        var b:=Cards.face(page,d.board[i],Rect2(at,SLOT),"Slot"+str(i),en,live,d.phase=="edit" and choice==i)
+        slots.append(b)
+        if live:
+            b.pressed.connect(place.bind(i))
+            b.focus_entered.connect(update_preview.bind(i))
+        if last_card>=0 and int(d.board[i])==last_card and not quiet:
+            var t:=b.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+            t.tween_property(b,"position",at,.17).from(last_position)
+            t.tween_property(b,"scale",Vector2.ONE,.17).from(Vector2.ONE*1.13)
+    last_card=-1
+    trace=Control.new()
+    P.quiet(trace,page,Rect2(0,0,1600,900))
+    trace.draw.connect(trace_lines)
+
+func legend()->void:
+    var d:=model.data
+    P.text(page,tr2("方 寸 之 间","Between the Squares"),Rect2(91,61,350,50),31,HONEY,true)
+    P.text(page,tr2("第 %d 轮   /   5","Round %d   /   5")%(1+int(d.round)),Rect2(96,118,342,42),24,IVORY,true)
+    score=P.text(page,"%d / %d"%[on_table.total,model.goal()],Rect2(89,153,354,88),61,IVORY,true)
+    score.name="Total"
+    var progress:=clampf(float(on_table.total)/model.goal(),0,1)
+    P.paint(page,Rect2(135,249,266,10),Color("113b3a"),4)
+    if progress>0:P.paint(page,Rect2(135,249,266*progress,10),HONEY,4)
+    potential=P.text(page,tr2("本轮得分","Round score"),Rect2(120,267,297,51),26,HONEY,true)
+    var slip:=P.paper(page,Rect2(106,330,318,295),-.024,Color("ffeecd"))
+    for i in 5:
+        var kind:String=["pair","flush","straight","triple","run"][i]
+        var bonus:=0
+        if kind in d.rules:bonus={"pair":3,"flush":4,"straight":4,"triple":6}[kind]
+        if kind=="run":bonus=4*int("straight" in d.rules)+4*int("flush" in d.rules)
+        var tint:=P.VERMILION if bonus else P.INK
+        P.text(slip,NAMES[kind][int(en)],Rect2(28,14+i*44,190,42),24,tint)
+        P.text(slip,"+"+str(Rules.POINTS[kind]+bonus),Rect2(214,14+i*44,82,42),24,tint,true)
+    P.paint(slip,Rect2(28,240,259,2),Color("af936b"),0)
+    P.ink_button(slip,"Rules",tr2("牌型与强化","Hands & rules"),Rect2(21,242,275,51),toggle.bind("rules"))
+    var ticket:=P.paper(page,Rect2(1171,74,327,418),.018)
+    if not d.get("recaps",[]).is_empty():
+        P.ink_button(ticket,"Replay",tr2("回看这一局 ›","Replay rounds ›"),Rect2(18,12,291,52),review_game)
+    else:
+        P.text(ticket,tr2("本轮记分","Score slip"),Rect2(18,13,291,53),29,P.VERMILION,true)
+    P.paint(ticket,Rect2(19,69,287,2),Color("a9865a"),0)
+    lines=P.text(ticket,log_text(on_table.log.size()),Rect2(22,86,288,311),23,P.INK)
+    lines.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+    lines.name="Lines"
+    if lesson() and on_table.log.is_empty():
+        lines.text=tr2("同一张牌，两次得分","One card scores twice")
+        lines.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        lines.position=Vector2(18,79)
+        lines.size=Vector2(291,42)
+        P.fit(lines,23)
+        illustrate(ticket)
+    if d.rules.size()>0:
+        var names:=PackedStringArray()
+        for key in d.rules:names.append(NAMES[key][int(en)])
+        var rules:=P.ink_button(page,"Equipped","  •  ".join(names),Rect2(1150,511,367,68),toggle.bind("rules"),true)
+        rules.tooltip_text=tr2("查看强化","See active rules")
+    else:P.text(page,tr2("挑一张带到下一轮","Take one into round two") if d.phase=="upgrade" else tr2("过关后挑一张强化","Win to choose an upgrade"),Rect2(1155,511,349,65),22,IVORY,true)
+    for n in 4:
+        var back:=Cards.backing(page,Rect2(1259+n*3,662-n*4,122,169))
+        back.rotation=.15-n*.025
+    var deck:=Cards.button(page,"Deck",Rect2(1221,631,204,222),true)
+    for style in ["normal","hover","pressed"]:deck.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+    var band:=P.paper(deck,Rect2(4,78,196,63),-.075)
+    deck.accessibility_name=tr2("余牌 %d","Draw pile  %d")%d.draw.size()
+    P.text(band,deck.accessibility_name,Rect2(6,5,184,51),24,P.TEAL,true)
+    deck.pressed.connect(toggle.bind("deck"))
+    P.text(page,tr2("局号 %d","Seed %d")%d.seed,Rect2(1184,847,276,42),20,IVORY,true)
+    var memo:=P.paper(page,Rect2(64,647,352,213),.024)
+    var box:=Rect2(25,16,302,176)
+    if d.phase=="won":
+        box=Rect2(13,138,325,64)
+        win_stamp(memo)
+    hint=P.text(memo,error if error else dial_text(),box,24,P.INK,d.phase=="won")
+    hint.name="HintLine"
+
+func win_stamp(memo:Control)->void:
+    var seal:=P.quiet(Control.new(),memo,Rect2(51,20,250,107))
+    seal.name="FiveRoundsClear"
+    seal.pivot_offset=seal.size*.5
+    seal.rotation=-.078
+    seal.draw.connect(func():
+        var red:=Color("aa4339de")
+        var r:=Rect2(Vector2.ZERO,seal.size)
+        seal.draw_rect(r,red,false,5,true)
+        seal.draw_rect(r.grow(-7),red,false,2,true)
+        var label:=tr2("五 轮 全 胜","FIVE ROUNDS")
+        seal.draw_string(UI.ACTION_FONT,Vector2(0,56),label,HORIZONTAL_ALIGNMENT_CENTER,250,29,red)
+        for k in 5:
+            var x:=51.0+37*k
+            seal.draw_circle(Vector2(x,80),10,red,false,2.0,true)
+            seal.draw_polyline(PackedVector2Array([Vector2(x-5,80),Vector2(x-1,85),Vector2(x+9,72)]),red,3,true))
+    if not quiet:
+        var t:=seal.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+        t.tween_property(seal,"scale",Vector2.ONE,.22).from(Vector2.ONE*1.27)
+        t.parallel().tween_property(seal,"modulate:a",1.0,.13).from(0.0)
+
+func deal()->void:
+    var d:=model.data
+    for i in d.hand.size():
+        var b:=Cards.face(page,d.hand[i],Rect2(0,0,152,211),"Hand"+str(i),en,true,choice==i)
+        hand.append(b)
+        b.position=home(i)
+        b.rotation=(float(i)-(d.hand.size()-1)*.5)*.061
+        b.mouse_entered.connect(return_home.bind(i))
+        b.mouse_exited.connect(return_home.bind(i))
+        b.pressed.connect(focus_choice.bind(i))
+    rack=action("Refresh","",Rect2(467,421,97,126),redraw_hand)
+    rack.disabled=d.swaps<=0
+    var undo:=action("UndoCard",tr2("撤销","Undo"),Rect2(1036,421,95,126),commit.bind(model.undo,"letter_slide"))
+    undo.disabled=d.undo.is_empty() or d.used
+    rack.tooltip_text=tr2("先选牌可只换一张，不选则换整手。","Select one to swap it, or clear the selection to redraw all.")
+    update_preview(-1,true)
+
+func redraw_hand()->void:
+    var old:=choice
+    if commit(model.refresh.bind(choice),"sheet_turn") and not quiet:
+        for i in hand.size():
+            if old<0 or i==hand.size()-1:P.arrive(hand[i],Vector2(124,-53),.16+i*.03)
+
+func offer()->void:
+    var d:=model.data
+    for i in 3:
+        var key:String=d.offers[i]
+        var b:=Cards.button(page,"Offer"+str(i),Rect2(435+245*i,621,238,257),true)
+        Cards.skins(b,false)
+        b.rotation=[-.031,.014,.037][i]
+        b.accessibility_name=NAMES[key][int(en)]+" "+EFFECTS[key][int(en)]
+        b.pressed.connect(commit.bind(model.upgrade.bind(key),"letter_postage"))
+        P.picture(b,P.emblem(Rules.RULES.find(key)%4),Rect2(79,6,80,81))
+        P.text(b,NAMES[key][int(en)],Rect2(7,86,224,44),25,P.VERMILION,true)
+        P.text(b,EFFECTS[key][int(en)],Rect2(14,131,210,82),21,P.INK,true)
+        var gain:=int(Rules.score(d.board,d.rules+[key]).total)-int(on_table.total)
+        var example:=tr2("这盘能多得 %d 分","This board: +%d")%gain
+        if key in ["choice","refresh"]:example=tr2("下次发牌生效","Next deal")
+        P.text(b,example,Rect2(7,212,224,36),18,P.TEAL,true)
+        if not quiet:P.arrive(b,Vector2(0,61),.23+i*.05)
+        b.mouse_entered.connect(raise_offer.bind(b,true))
+        b.mouse_exited.connect(raise_offer.bind(b,false))
+        b.focus_entered.connect(raise_offer.bind(b,true))
+        b.focus_exited.connect(raise_offer.bind(b,false))
+
+func raise_offer(card:Button,lift:bool)->void:
+    if not is_instance_valid(card) or not card.is_inside_tree():return
+    card.z_index=int(lift)+1
+    if quiet:return
+    stop_motion(card)
+    var t:=card.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_parallel()
+    t.tween_property(card,"scale",Vector2.ONE*(1.05 if lift else 1.0),.14)
+    t.tween_property(card,"position:y",602.0 if lift else 621.0,.14)
+    card.set_meta("lift",t)
+
+func results()->void:
+    var d:=model.data
+    var memo:=P.paper(page,Rect2(455,657,696,191),-.009)
+    memo.name="LockNotice"
+    if d.phase=="edit":
+        P.text(memo,tr2("改造牌库","Shape the deck")+"   /   "+(Cards.caption(d.board[choice],en) if choice>=0 else tr2("选桌面一张","Pick a card above")),Rect2(17,13,661,69),32,P.INK,true)
+        for i in 3:
+            var key:String=["clone","remove","skip"][i]
+            var b:=P.ink_button(memo,key,[tr2("复制一张","Copy"),tr2("移除一张","Remove"),tr2("直接发牌","Skip")][i],Rect2(26+i*219,97,202,70),commit.bind(model.edit.bind(key,choice),"sheet_turn"),true)
+            b.disabled=i<2 and choice<0
+    elif d.phase=="lock":
+        P.text(memo,tr2("九张已落定","Nine cards down"),Rect2(17,13,661,67),32,P.TEAL,true)
+        P.ink_button(memo,"UndoCard",tr2("撤销一次","Undo once"),Rect2(50,91,243,70),commit.bind(model.undo,"letter_slide")).disabled=d.undo.is_empty() or d.used
+        P.ink_button(memo,"Settle",tr2("逐行计分","Score round"),Rect2(318,91,332,70),settle_table,true)
+    else:
+        var history:=PackedStringArray()
+        for amount in d.history:history.append(str(amount))
+        P.text(memo,tr2("每轮得分","By round")+"   /   "+"   ·   ".join(history),Rect2(17,13,661,68),29,P.INK,true)
+        P.ink_button(memo,"Retry",tr2("同一局重试","Retry deal"),Rect2(40,94,291,69),restart.bind(true))
+        P.ink_button(memo,"NewDeal",tr2("重新洗牌","New shuffle"),Rect2(350,94,303,69),restart.bind(false),true)
+
+func review_game()->void:
+    if playing or model.data.get("recaps",[]).is_empty():return
+    seek_to(model.data.recaps.size()-1,9)
+
+func seek_to(index:int,step:int)->void:
+    if playing or index<0 or index>=model.data.recaps.size():return
+    past_round=index
+    var log:Dictionary=model.data.recaps[index]
+    past_step=clampi(step,1,9) if log.sequence.size()==9 else 9
+    detail="recap"
+    repaint()
+    game.sound.play("paper_touch",-11)
+
+func draw_recap(sheet:Control)->void:
+    var rec:Dictionary=model.data.recaps[past_round]
+    var view:=Rules.rewind(rec,past_step)
+    P.text(sheet,tr2("第 %d 轮","Round %d")%rec.round,Rect2(77,36,260,72),37,P.TEAL)
+    for i in model.data.recaps.size():
+        var n:int=model.data.recaps[i].round
+        var tab:=P.ink_button(sheet,"Round"+str(n),str(n),Rect2(555+i*78,42,65,58),seek_to.bind(i,9),i==past_round)
+        tab.accessibility_name=tr2("重看第 %d 轮","Review round %d")%n
+    P.text(sheet,"%d / %d"%[view.tally.total,rec.goal],Rect2(957,30,257,79),46,P.VERMILION,true)
+    P.paint(sheet,Rect2(66,112,1144,2),Color("b3986f"),0)
+    var green:=P.paint(sheet,Rect2(63,134,458,484),FELT,21,6)
+    for i in 9:
+        var box:=Rect2(39+(i%3)*132,19+(i/3)*151,111,143)
+        if view.board[i]<0:
+            P.paint(green,box,Color("123f3d"),9)
+        else:
+            if view.last==i:P.paint(green,box.grow(5),HONEY,9)
+            Cards.face(green,view.board[i],box,"Replayed"+str(i),en)
+    var summary:=PackedStringArray()
+    for row:Array in view.tally.log:
+        if row[2]>0:summary.append(line_text(row))
+    if summary.is_empty():summary.append(tr2("还没凑成牌型。","No hand made yet."))
+    var timeline:=P.text(sheet,"\n".join(summary),Rect2(572,156,372,427),25,P.INK)
+    timeline.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+    if rec.sequence.size()==9:
+        P.text(sheet,tr2("第 %d 手","Card %d of 9")%past_step,Rect2(943,163,262,60),31,P.TEAL,true)
+        P.text(sheet,Cards.caption(rec.board[view.last],en),Rect2(931,232,286,70),25,P.INK,true)
+        P.text(sheet,"+%d"%view.gain,Rect2(954,304,234,91),52,P.VERMILION,true)
+        P.ink_button(sheet,"Earlier",tr2("上一手","Previous"),Rect2(976,415,205,62),seek_to.bind(past_round,past_step-1)).disabled=past_step==1
+        P.ink_button(sheet,"Later",tr2("下一手","Next"),Rect2(976,497,205,62),seek_to.bind(past_round,past_step+1)).disabled=past_step==9
+    else:
+        P.text(sheet,tr2("旧牌局，只留了最后的桌面。","This older deal only kept the final table."),Rect2(932,230,265,189),24,P.TEAL,true)
+
+func unfold()->void:
+    # Never show the order of the draw pile. Copies of the same face share a count.
+    var cover:=P.paint(page,Rect2(0,0,1600,900),Color("0a1519bb"),0)
+    cover.mouse_filter=MOUSE_FILTER_STOP
+    var sheet:=P.paper(cover,Rect2(159,83,1282,742),-.008)
+    var d:=model.data
+    P.close_tab(cover,Rect2(1469,51,74,70),toggle.bind(detail)).name="FoldNote"
+    if detail=="recap":
+        draw_recap(sheet)
+    elif detail=="deck":
+        P.text(sheet,tr2("余牌  %d     /     牌库  %d","Draw pile  %d     /     Deck  %d")%[d.draw.size(),d.deck.size()],Rect2(52,35,1178,75),38,P.INK,true)
+        P.text(sheet,tr2("只列余牌，不按抽取次序。浅色已无剩余，数字表示份数。","Remaining cards by suit. Pale cards are out. A number below a card means extra copies."),Rect2(74,108,1139,53),25,P.TEAL,true)
+        var counts:={}
+        for card:int in d.draw:counts[card%52]=int(counts.get(card%52,0))+1
+        for i in 52:
+            var x:=75+(i%13)*88
+            var y:=178+(i/13)*113
+            var card:=Cards.face(sheet,i,Rect2(x,y,71,95),"Draw"+str(i),en)
+            if not counts.has(i):card.modulate.a=.25
+            elif counts[i]>1:
+                var badge:=P.paint(sheet,Rect2(x+23,y+73,54,30),RED,12)
+                P.text(badge,"×"+str(counts[i]),Rect2(0,0,54,30),19,IVORY,true)
+    else:
+        P.text(sheet,tr2("凑三张","Making a hand"),Rect2(64,35,532,95),38,P.VERMILION)
+        P.text(sheet,tr2("每个横排、竖列只算最高的一种。A 是 1，K 是 13，首尾不相连。","Score the best hand once in each row and column. A is 1. K is 13. No wrapping around."),Rect2(65,134,516,119),25)
+        var sample:=[[4,17,36],[1,8,12],[3,17,31],[4,17,30],[6,7,8]]
+        for i in 5:
+            var key:String=["pair","flush","straight","triple","run"][i]
+            var y:=277+i*70
+            for k in 3:
+                var card:int=sample[i][k]
+                var swatch:=P.paint(sheet,Rect2(69+k*70,y,58,55),Color("fff7e0"),6,2)
+                var ink:=RED if Rules.suit(card)%2 else INK
+                swatch.draw.connect(Cards.pip.bind(swatch,Rules.suit(card),Vector2(42,29),10,ink))
+                P.text(swatch,Cards.rank_label(card),Rect2(3,3,25,48),23,ink,true)
+            P.text(sheet,NAMES[key][int(en)]+"  +"+str(Rules.POINTS[key]),Rect2(306,y,270,54),24)
+        P.paint(sheet,Rect2(623,75,2,555),Color("c1a47a"),0)
+        P.text(sheet,tr2("带进本轮的规则","Active upgrades"),Rect2(687,34,525,89),36,P.TEAL)
+        if d.rules.is_empty():
+            P.picture(sheet,P.emblem(3),Rect2(807,161,242,213))
+            P.text(sheet,tr2("第一轮先试试交叉。横排 4、5、6 和竖列三个 5，共用一张 5 可以得 13 分。达标后选一张强化，接着可以改造牌库。","Try crossing a row of 4, 5, 6 with a column of three 5s. The shared 5 helps score 13. Meet the target to choose an upgrade and then edit your deck."),Rect2(681,390,507,218),26)
+        for i in d.rules.size():
+            var key:String=d.rules[i]
+            P.text(sheet,NAMES[key][int(en)],Rect2(682,121+124*i,532,43),25,P.VERMILION)
+            P.text(sheet,EFFECTS[key][int(en)],Rect2(682,166+124*i,532,77),23)
+    P.ink_button(sheet,"BackToBoard",tr2("回到桌面","Back to table"),Rect2(489,642,313,73),toggle.bind(detail),true).grab_focus()
 
 func repaint()->void:
+    phase_id+=1
     if is_instance_valid(page):
         remove_child(page)
         page.queue_free()
     page=Control.new()
     UI.place(page,self,Rect2(0,0,1600,900))
-    var d:=model.data
-    var phase:String=d.phase
-    var result:=Rules.score(d.board,d.rules)
-    var goal:int=Rules.GOALS[d.round]
-    var lang:=int(en)
-    UI.paper_leaf(page,Rect2(44,86,414,694))
-    UI.paper_leaf(page,Rect2(1140,86,423,694))
-    label(tr2("方寸之间","Between the Squares"),Rect2(82,123,345,63),32,RED)
-    label(tr2("第 %d 轮  /  5","Round %d  /  5")%(d.round+1),Rect2(83,198,313,45),26)
-    label("%d / %d"%[result.total,goal],Rect2(81,249,324,68),49,RED).name="Total"
-    var hints:=tr2("选一张牌，再选一个空位。每行每列只取最高牌型。中心牌能同时帮两条线。","Choose a card, then a square. Count the best hand in each row and column. The centre helps both ways.")
-    if phase=="play" and d.seed==Rules.LESSON and d.round==0 and d.swaps==2:
-        hints=tr2("教学牌序。点一张牌，再点空格。横排 4、5、6 是顺子，竖排三个 5 是三条。共用中间的 5 就有 13 分。","Practice deal. Pick a card, then a square. A row of 4, 5, 6 and a column of three 5s can share the centre 5 for 13 points.")
-    if phase=="lost":hints=tr2("还差 %d 分。","Short by %d points.")%(goal-result.total)
-    elif phase=="won":hints=tr2("五轮都过了！","All five rounds cleared!")
-    elif phase=="edit":hints=tr2("点桌上一张牌，再选复制或移除。下轮生效。","Pick a card on the table. Copy or remove it for future rounds.")
-    elif phase=="upgrade":hints=tr2("选一条新规则，后面每轮都生效。","Choose a rule for all remaining rounds.")
-    label(error if error else hints,Rect2(84,327,335,168),23).name="HintLine"
-    label(tr2("对子 2　同花 4　顺子 5\n三条 8　同花顺 12\nA 算 1，K 算 13。","Pair 2   Flush 4   Straight 5\nThree alike 8   Straight flush 12\nA is 1. K is 13."),Rect2(83,504,334,123),22)
-    label(tr2("余牌 %d　局号 %d","Draw %d    Seed %d")%[d.draw.size(),d.seed],Rect2(84,629,329,48),20)
-    action("Deck",tr2("查看牌库","View deck"),Rect2(89,683,303,58),toggle.bind("deck"))
-    label(tr2("本轮计分","This round"),Rect2(1176,122,263,51),31,RED)
-    var rows:=[]
-    for part:Array in result.log:
-        var i:int=part[1]
-        var prefix:=""
-        if i>=0:prefix=([tr2("行","Row "),tr2("列","Col "),tr2("斜","Diag ")][i/3]+str(i%3+1))+"   "
-        rows.append(prefix+NAMES[part[0]][lang]+"   +"+str(part[2]))
-    label("\n".join(rows) if rows else tr2("凑齐一条线就能看到分数。","Complete a line to see its score."),Rect2(1178,177,338,377),23).name="Lines"
-    var active:=[]
-    for rule in d.rules:active.append(NAMES[rule][lang])
-    label("  ·  ".join(active),Rect2(1179,562,345,104),22,RED)
-    if not active.is_empty():action("Rules",tr2("强化说明","Rule details"),Rect2(1180,682,327,59),toggle.bind("rules"))
-    for i in 9:
-        var cb:=Callable()
-        if phase=="edit":cb=pick.bind(i)
-        elif phase=="play" and d.board[i]<0 and choice>=0:cb=place.bind(i)
-        card(d.board[i],Rect2(568+(i%3)*160,60+(i/3)*183,140,165),"Slot"+str(i),cb,phase=="edit" and choice==i)
-    if phase in ["play","lock"]:
-        if phase=="play":
-            for i in d.hand.size():card(d.hand[i],Rect2(800-d.hand.size()*68+i*136,689,121,152),"Hand"+str(i),pick.bind(i),choice==i)
-            action("Refresh",tr2("换牌 × %d","Redraw × %d")%d.swaps,Rect2(557,603,230,57),commit.bind(model.refresh)).disabled=d.swaps<=0
-        else:action("Settle",tr2("结算","Score round"),Rect2(549,603,235,65),settle_table,true)
-        action("UndoCard",tr2("撤销一次","Undo once"),Rect2(811,603,228,57),commit.bind(model.undo)).disabled=d.undo.is_empty()
-    elif phase=="upgrade":
-        for i in 3:
-            var key:String=d.offers[i]
-            action("Offer"+str(i),NAMES[key][lang],Rect2(473+i*221,608,211,56),commit.bind(model.upgrade.bind(key)),true)
-            UI.paper_leaf(page,Rect2(473+i*221,671,211,181))
-            label(EFFECTS[key][lang],Rect2(487+i*221,680,183,158),20)
-    elif phase=="edit":
-        for i in 3:
-            var key:String=["clone","remove","skip"][i]
-            action(key,[tr2("复制","Copy"),tr2("移除","Remove"),tr2("跳过","Skip")][i],Rect2(475+i*220,656,204,76),commit.bind(model.edit.bind(key,choice))).disabled=i<2 and choice<0
-    else:
-        action("Retry",tr2("同一局重试","Retry seed"),Rect2(498,646,277,69),restart.bind(true))
-        action("NewDeal",tr2("重新洗牌","New shuffle"),Rect2(793,646,281,69),restart.bind(false),true)
-    if detail!="":
-        var cover:=ColorRect.new()
-        cover.color=Color("241a158c")
-        UI.place(cover,page,Rect2(0,0,1600,900))
-        UI.paper_leaf(page,Rect2(231,112,1138,676))
-        var lines:=[]
-        if detail=="deck":
-            for s in 4:
-                var ranks:=[]
-                for id:int in d.deck:
-                    if Rules.suit(id)==s:ranks.append(Rules.rank_of(id))
-                ranks.sort()
-                var names:=[]
-                for n in ranks:names.append({1:"A",11:"J",12:"Q",13:"K"}.get(n,str(n)))
-                lines.append((["Spades","Hearts","Clubs","Diamonds"] if en else ["黑桃","红桃","梅花","方块"])[s]+"    "+"  ".join(names))
-        else:
-            for key in d.rules:lines.append(NAMES[key][lang]+"   "+EFFECTS[key][lang])
-        label("\n\n".join(lines),Rect2(306,167,965,456),27)
-        action("BackToBoard",tr2("收好","Back"),Rect2(659,656,280,64),toggle.bind(detail)).grab_focus()
-    var close:=UI.paper_close(page,Rect2(1449,111,69,69),game._dismiss_modal.bind(true))
+    hand.clear()
+    slots.clear()
+    path.clear()
+    pressed=-1
+    dragging=false
+    over=-1
+    rack=null
+    on_table=Rules.score(model.data.board,model.data.rules)
+    if not detail.is_empty():
+        unfold()
+        return
+    board()
+    legend()
+    match model.data.phase:
+        "play":deal()
+        "upgrade":offer()
+        _:results()
+    var close:=P.close_tab(page,Rect2(1511,12,74,70),game._dismiss_modal.bind(true))
     close.name="LeaveSquares"
+    close.accessibility_name=tr2("收起牌局","Save and leave")

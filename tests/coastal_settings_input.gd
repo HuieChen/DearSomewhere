@@ -48,6 +48,9 @@ func _run()->void:
 		_check(int(game.modal.field.snapshot().strokes)>int(pulse.strokes),"held pointer produces a directional wake")
 		await _option("language",1);await create_timer(0.18).timeout
 		_check(game.preferences.values.language=="en" and game.modal.get_node("SettingsHeading").text=="Settings","language rebuild updates visible UI")
+		await _option("reduced_motion",1)
+		_check(game.preferences.values.reduced_motion,"reduce desk motion enabled")
+		await _shot("current_en_motion_"+str(dims.x))
 		await _option("text_speed",0)
 		_check(game.preferences.text_rate()==20.0,"text speed selection updates the dialogue rate")
 		await _option("display_mode",0)
@@ -55,6 +58,7 @@ func _run()->void:
 		await _click_named("CloseSettings");await create_timer(0.20).timeout
 		_check(not is_instance_valid(game.modal),"close returns to the title")
 		await _open_settings()
+		_check(game.modal.controls.reduced_motion.text=="On","re-entry restores reduced motion")
 		_check(game.modal.controls.text_speed.text=="Slow","re-entry restores saved text speed")
 		var disk:=FileAccess.get_file_as_string(game.preferences_path)
 		var decoded:Variant=JSON.parse_string(disk)
@@ -96,7 +100,12 @@ func _key(code:Key)->void:
 func _step(frames:int)->void:
 	for _i:int in frames:await physics_frame;await process_frame
 func _shot(name:String)->void:
-	await process_frame;RenderingServer.force_draw(false);DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT));var path:=OUT+name+".png";var image:=root.get_texture().get_image();_check(image.save_png(path)==OK,"render "+name);images.append(path)
+	await process_frame;RenderingServer.force_draw(false);DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT));var path:=OUT+name+".png";var image:=root.get_texture().get_image()
+	if "--qa-jpeg" in OS.get_cmdline_user_args():
+		path=OUT+name+".jpg"
+		_check(image.save_jpg(path,.93)==OK,"render "+name)
+	else:_check(image.save_png(path)==OK,"render "+name)
+	images.append(path)
 func _check(ok:bool,label:String)->void:
 	checks+=1
 	if not ok:failures.append(label);push_error(label)
