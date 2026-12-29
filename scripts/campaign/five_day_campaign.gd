@@ -1024,7 +1024,9 @@ var _radio_bank:Dictionary={}
 # day. Do not build ink, controls or a player's answer before opening the mail.
 const DESK_PAPERS := {
     1:["cici_closed","zhou_ad","cici_sheet","thanks_sheet","war_sheet"],
-    2:["cici_open","cici_sheet","thanks_sheet"],
+    # Keep the first day's scan through the second shift, so its decode
+    # cannot start again while mounting the third morning's envelopes.
+    2:["cici_open","cici_sheet","thanks_sheet","war_sheet"],
     3:["war_sheet"],
     4:["cici_sheet","ordinary_closed","thanks_open","thanks_closed","thanks_sheet","rae_closed"],
     5:["zhou_sheet","zhou_note","collage_empty","collage_closed"],

@@ -3966,3 +3966,7 @@ Baseline cf775a08, four independent routes. The first PostOfficeExit was 52.554â
 ## 2026-12-29 | Five-day interactions and verified drafts
 
 [Timing evidence, rejected trials and focused checks](docs/testing/FRAME_COSTS_20261229.md). Preserves the two-room mail desk and the user's text. The overlapping overnight preparation experiment was removed. Focused probes are separate from the four uninterrupted bilingual runs on the published commit.
+
+## 2026-12-29 | Claim register, overnight counter and first seal
+
+[Measured timings, failed probes and independent save readback](docs/testing/FRAME_COSTS_20261229.md#follow-up-after-four-uninterrupted-runs-of-67320811). Earlier full runs are kept separately. The receipt and the item share one verified commit.

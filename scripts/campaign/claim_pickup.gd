@@ -386,8 +386,10 @@ func _put_away(item:Transfer.Source)->void:
         paper.answer.seen=[0]
         paper.answer.ties=[Book.TICKETS[id],id]
     else:paper.answer.choice=id
-    paper._submit()
-    if is_instance_valid(paper) and not paper.locked:
+    # The bag and its register share one verified write. On failure the
+    # highlighted item must still belong to the uncommitted register.
+    await paper._submit()
+    if is_inside_tree() and is_instance_valid(paper) and not paper.locked:
         paper.answer=before
         if register!=null:
             caption.text=paper.notice.text

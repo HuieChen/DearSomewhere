@@ -861,11 +861,22 @@ func _cover_button(element:String,id:String,area:Rect2,label:String,action:Calla
 	button.pressed.connect(func():_activate_title_action(button,action))
 	return button
 
+# A quick start can complete the button lift before the office has
+# finished preparing. Use only ready pixels, one layer per lift frame.
+func _lift_first_letter()->void:
+	const SealArt=preload("res://scripts/campaign/campaign_art.gd")
+	for key:String in ["grandmother_closed","grandmother_opened","grandmother_cord"]:
+		await get_tree().process_frame
+		if not is_inside_tree() or view!="title" or not _title_action_pending:return
+		if SealArt.Bitmap.ready_to_upload(SealArt.get_binding(key)):
+			SealArt.texture(key)
+
 func _activate_title_action(button:CoverPaperButton,action:Callable)->void:
 	if _title_action_pending or view!="title" or is_instance_valid(modal):return
 	_title_action_pending=true
 	if action==_start and not campaign.journey.has_save():
 		preload("res://scripts/ui/opening_cinematic.gd").prepare_paper()
+		_lift_first_letter()
 	await button.confirm_pickup()
 	if view=="title" and not is_instance_valid(modal):
 		action.call()

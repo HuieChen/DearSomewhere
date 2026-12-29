@@ -1403,6 +1403,8 @@ func file_pickup(tree:SceneTree,id:String,batch:Array,location:Dictionary)->bool
 const COUNTER_WRITES:={"grandmother:2":"unfold",
     "offer:0":"flyer","returned_mayor:0":"filing",
     "old_quarrel:2":"filing","old_quarrel:5":"filing","old_quarrel:6":"seal",
+    "theo:1":"filing","radio:1":"filing",
+    "theo:2":"filing","radio:2":"filing", # Legacy saves already at the shelf.
     "maya_private:1":"filing","solmere:6":"filing","last_letter:1":"filing",
     "portfolio:1":"filing","portfolio:2":"seal",
     "dog_gift:2":"filing","dog_gift:3":"seal"}

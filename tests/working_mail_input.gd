@@ -154,9 +154,13 @@ func _claims(id:String)->void:
         await click("LedgerMatch1")
         verify(station.active_tag<0,"a cleared register still permits direct parcel pickup")
     var path:String=j.path
+    original=FileAccess.get_file_as_bytes(path)
     j.path=path+"/fail"
     await click(right)
+    var previous:Dictionary=host.modal.answer.duplicate(true)
     await click("PickupBag")
+    verify(host.modal.answer==previous and not station.caption.text.is_empty(),"failed filing restores the tag and explains the retry")
+    verify(FileAccess.get_file_as_bytes(path)==original,"a failed deposit leaves the previous disk state intact")
     verify(j.token()==token and not host.modal.locked and not j.state.events[id].choices.has("1"),"rollback the register too")
     j.path=path
     if english:
