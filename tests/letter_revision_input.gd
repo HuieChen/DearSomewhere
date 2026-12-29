@@ -124,9 +124,23 @@ func run()->void:
         await click("SaveDraft")
         verify(saved.load_journey() and saved.work("somewhere").answer.workbench.pages[0].layers.size()>=2,"both clippings saved")
     await shot("writing")
+    if "--qa-proof-retry" in OS.get_cmdline_user_args():
+        var slot:String=j.path
+        var last_good:=FileAccess.get_sha256(slot)
+        var count:int=desk.leaf().layers.size()
+        desk.insert("aic_25825",Vector2(179,338))
+        verify(desk.leaf().layers.size()==count+1,"an unsaved clipping before the proof")
+        j.path=slot+"/blocked.json"
+        await click("FinishWriting")
+        await wait_ready()
+        verify(not desk.review and not desk.busy_save and not host.modal.locked and desk.leaf().layers.size()==count+1,"failed draft keeps the edit, no proof")
+        verify(FileAccess.get_sha256(slot)==last_good,"failed preview leaves the last verified slot intact")
+        j.path=slot
     await click("FinishWriting")
     await settle(.45)
     await shot("proof")
+    if "--qa-proof-retry" in OS.get_cmdline_user_args():
+        verify(saved.load_journey() and saved.work("somewhere").answer.workbench.pages[0].layers.size()==desk.leaf().layers.size(),"the retry restores the proof from disk with all layers")
     if not verify(desk.review and node("BesideLetter")!=null,"proof and keepsake before folding"):
         quit(1)
         return

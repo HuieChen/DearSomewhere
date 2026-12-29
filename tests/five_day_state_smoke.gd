@@ -302,7 +302,23 @@ func run()->void:
                 check(saved==FileAccess.get_file_as_bytes(resumed.path) and resumed.token()==expected,"a rejected claim leaves the bag and the register untouched")
             if expected in State.DELIVERY_MILESTONES:
                 check(resumed.delivery_record(expected).is_empty(),"no delivery before recipient acknowledgement "+expected)
-            var result:String=resumed.submit(expected,answer,current.place)
+            var result:String
+            if variant<2 and expected in ["maya_private:1","solmere:6","last_letter:1"]:
+                var good_path:String=resumed.path
+                var content_before:=FileAccess.get_sha256(good_path)
+                var state_before:Dictionary=resumed.state.duplicate(true)
+                resumed.path=good_path.path_join("not-a-directory/filing.json")
+                var rejected:String=await resumed.file_step(self,expected,answer,{},current.place)
+                check(not rejected.is_empty() and resumed.state==state_before,"failed filing retains the editable step "+expected)
+                check(content_before==FileAccess.get_sha256(good_path),"failed filing leaves the previous slot intact "+expected)
+                resumed.path=good_path
+                result=await resumed.file_step(self,expected,answer,{},current.place)
+                var check_slot=State.new()
+                check_slot.path=good_path
+                check(check_slot.load_journey() and check_slot.token()==resumed.token() and check_slot.token()!=expected,"retry advances once on disk "+expected)
+                var replay:String=await resumed.file_step(self,expected,answer,{},current.place)
+                check(not replay.is_empty() and resumed.token()==check_slot.token(),"reject a repeated filing "+expected)
+            else:result=resumed.submit(expected,answer,current.place)
             check(result.is_empty(),"complete "+expected+": "+result)
             if not result.is_empty():break
             check(int(resumed.state.minute)>=int(before.minute),"the sky advances with story progress "+expected)

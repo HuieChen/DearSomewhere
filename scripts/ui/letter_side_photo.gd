@@ -66,7 +66,9 @@ func _target(id:String,glyph:String,bounds:Rect2,action:Callable)->Button:
     button.text=glyph
     button.name=id
     button.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-    button.add_theme_font_override("font",Hand.EN_HAND)
+    # The handwriting face lacks both arrows. Use an already loaded face
+    # that contains them so the first proof needs no OS font fallback.
+    button.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
     button.add_theme_font_size_override("font_size",30)
     button.set_meta("owns_interaction_feedback",true)
     UI.place(button,self,bounds)

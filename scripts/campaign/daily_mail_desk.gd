@@ -152,7 +152,8 @@ func refresh_room_pile()->bool:
     if _room_language!=controller.host.preferences.values.language:return false
     var batch:Array=BATCHES[_room_day-1]
     var pending:=_remaining(batch)
-    if "mayor" in pending:
+    var next:=_work_on_counter()
+    if "mayor" in pending or next=="mayor:0":
         const Dust=preload("res://scripts/campaign/mail_dust.gd")
         if _address_dust!=Dust.saved_coverage(controller.journey,"mayor"):return false
         if _address_trail!=Dust.saved_trail(controller.journey):return false
@@ -161,7 +162,6 @@ func refresh_room_pile()->bool:
     # A newly collected, unchanged envelope still lies in its painted slot.
     # Transfer the wood's focus and click route instead of baking the entire
     # pile into new viewports in the frame which opens the full-size sheet.
-    var next:=_work_on_counter()
     if (_working_token=="portfolio:1" and next=="portfolio:2") or (_working_token=="dog_gift:2" and next=="dog_gift:3"):
         # The lid goes onto the same box. Its remote view, label and hit
         # area are unchanged. Keep the other envelopes and their projections.
@@ -180,7 +180,10 @@ func refresh_room_pile()->bool:
         # The card can also be in the bag already. Only remove the box once
         # the dispatch has been committed and there is no new desk action.
         var gift:=_room_day==5 and _working_token=="dog_gift:3"
-        if (id not in batch and not gift) or id in pending:return false
+        # Maya's reply replaces the already collected return in its slot.
+        # The remaining two letters have not moved and still own their ink.
+        var reply:=_room_day==4 and _working_token=="maya_private:1" and pending.size()<batch.size()
+        if (id not in batch and not gift and not reply) or id in pending:return false
         var letter:=get_node_or_null("CounterWork_"+id) as DeskLetter
         if letter==null:return false
         if gift and not pending.is_empty():
@@ -200,8 +203,7 @@ func refresh_room_pile()->bool:
     elif _working_token!=next:
         var id:=next.get_slice(":",0)
         if not _working_token.is_empty() or id not in batch or id in pending:return false
-        # Anne's flap and the dusty address use different visible stock.
-        if id=="mayor":return false
+        # The dusty envelope is reusable only while its coverage and trail match above.
         var letter:=get_node_or_null("DeskLetter_"+id) as DeskLetter
         if letter==null:return false
         var caption:String=controller.counter_work_label()
@@ -220,6 +222,17 @@ func refresh_room_pile()->bool:
             remove_child(old)
             old.queue_free()
     return true
+
+# Reserve only the blank render target. No ledger, clue or interaction
+# exists until the conversation has been committed. It belongs to this room.
+static func reserve_ledger(room:Node,dialogue:Control)->void:
+    var tree:=room.get_tree()
+    for i in 4:await tree.process_frame
+    if not is_instance_valid(room) or not room.is_inside_tree() or room.has_node("ClaimPageTarget"):return
+    if not is_instance_valid(dialogue) or not dialogue.is_inside_tree():return
+    var target:=CounterProjection.paper_target(AuthoredMail.envelope_size(AuthoredMail.COMMON_SHEET))
+    target.name="ClaimPageTarget"
+    room.add_child(target)
 
 func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->void:
     controller=owner_node
@@ -364,6 +377,8 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null,working:=fa
             var label := UI.label(face,ink,Rect2(83,143,237,48),22,Color("49382b"))
             label.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
     if small:
+        if ledger and prepared==null:
+            prepared=controller.host.stage.get_node_or_null("ClaimPageTarget") as SubViewport
         btn.footprint=CounterProjection.mount(btn,face,Vector2(x,y),yaw,prepared)
         face=btn.get_node("LetterFace")
         shadow=btn.get_node("ContactShadow")

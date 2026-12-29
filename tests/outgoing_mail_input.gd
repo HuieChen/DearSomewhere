@@ -79,8 +79,11 @@ func check_saved_actions(english:bool)->void:
                     verify(host.campaign.Paper.sequence_caption(token,page,n,english)==labels[n],"resealing caption "+token)
                 else:
                     var task:String=host.campaign._task_summary()
-                    if token=="returned_mayor:3" and (host.post_office_room_index==0 or n==0):
-                        verify(("Letter Office" if english else "书信事务所") in task,"directions to the writing desk before sitting down")
+                    if token=="returned_mayor:3" and n==0:
+                        verify(task==("Put Star South’s reply in the pink envelope." if english else "把南星的回信装进粉色信封。"),"the right desk names the envelope in reach")
+                        host.post_office_room_index=0
+                        verify(("Letter Office" if english else "书信事务所") in host.campaign._task_summary(),"the left counter points to the writing desk")
+                        host.post_office_room_index=1
                     else:
                         verify(task==labels[n] and host.campaign._short_task(task)==task,"next action %s/%d"%[token,n])
                 verify(before==saved,"reading the slip preserves the save "+token)

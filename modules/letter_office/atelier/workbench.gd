@@ -26,6 +26,7 @@ var reading:=false
 var shelf_index:=-1
 var reading_page:=0
 var busy_save:=false
+var save_before_proof:Callable
 var text_time:=0
 var menu:="main"
 var changed_since_save:=false
@@ -883,7 +884,18 @@ func preview_work()->void:
 		address.grab_focus()
 		return
 	if session.context!="bookshop" and not ready_to_pack():return
-	if not save_game():return
+	if busy_save:return
+	if session.context=="farewell" and save_before_proof.is_valid():
+		delay.stop()
+		busy_save=true
+		var saved:bool=await save_before_proof.call(answer())
+		busy_save=false
+		if not is_inside_tree():return
+		if not saved:
+			message(t("未能保存，请重试。","Save failed. Try again."))
+			return
+		changed_since_save=false
+	elif not save_game():return
 	if draft().has("sea_source"):
 		open_bottle()
 		return

@@ -3680,6 +3680,7 @@ func _open_farewell()->void:
     office.open("farewell",controller.host.preferences.values.language,5,false,controller.round_postmarks(),controller.heard_round_visits())
     var desk=office.desk
     office.show_proof=_proof_visible
+    desk.save_before_proof=_save_before_proof
     editor=desk.editor
     address=desk.address
     surface=Control.new()
@@ -3721,6 +3722,29 @@ func _proof_visible(shown:bool)->void:
         $BesideLetter.visible=shown
         move_child($BesideLetter,-1)
     if shown:finish_button=office.desk.controls.get_node_or_null("CampaignFinish")
+
+# Keep the current editable page on screen until its exact contents have
+# been verified. Preparing the proof on the same click as a disk flush
+# stalls the photograph and can swallow the next interaction.
+func _save_before_proof(message:Dictionary)->bool:
+    if locked:return false
+    if message==answer:return true
+    var host=controller.host
+    var previous:=process_mode
+    locked=true
+    host.busy=true
+    process_mode=Node.PROCESS_MODE_DISABLED
+    var saved:bool=await controller.journey.write_last_letter(get_tree(),"draft",message)
+    if not is_inside_tree():return false
+    process_mode=previous
+    host.busy=false
+    locked=false
+    if not saved:
+        host._window_close_deferred=false
+        return false
+    answer=message
+    if host._window_close_deferred:host._close_window_after_save.call_deferred()
+    return true
 
 func _keep_farewell(message:Dictionary)->bool:
     if locked:return false

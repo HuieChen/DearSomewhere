@@ -1015,6 +1015,7 @@ func _refresh_task_caption()->void:
 var _upcoming_portraits:Array[String]=[]
 var _portrait_day:=0
 var _paper_index:=0
+var _warm_card_ink:=false
 var _paper_count:=0
 const RadioTuner=preload("res://scripts/campaign/arthur_radio_tuner.gd")
 var _radio_bank:Dictionary={}
@@ -1079,6 +1080,7 @@ func _queue_portraits()->void:
     if _portrait_day==day:return
     _portrait_day=day
     _paper_index=0
+    _warm_card_ink=day==1 or (day==5 and not journey.state.events.music_home.done)
     _radio_bank.clear()
     match day:
         1:_paper_count=preload("res://scripts/campaign/campaign_art.gd").LETTER_LAYERS.size()
@@ -1090,9 +1092,9 @@ func _queue_portraits()->void:
     match day:
         1:_upcoming_portraits.assign(["nanxing_smile","nanxing_neutral","nanxing_happy","zhou_portrait",
             "cast/community_portrait.png","cast/chef_portrait.png","cast/record_clerk_portrait.png"])
-        2:_upcoming_portraits.assign([SuppliedCast.NAONAO_PORTRAIT,"xia_portrait","cast/resident_portrait.png","cast/chef_portrait.png"])
+        2:_upcoming_portraits.assign(["cast/guitarist_portrait.png",SuppliedCast.NAONAO_PORTRAIT,"xia_portrait","cast/resident_portrait.png","cast/chef_portrait.png"])
         3:_upcoming_portraits.assign(["chenyuan_portrait","cast/bookseller_portrait.png"])
-        4:_upcoming_portraits.assign([SuppliedCast.NAONAO_PORTRAIT])
+        4:_upcoming_portraits.assign([SuppliedCast.NAONAO_PORTRAIT,"cast/lookout_portrait.png"])
         5:
             _upcoming_portraits.assign(["nanxing_smile","yu_portrait","zhou_portrait"])
             if not journey.state.events.dog_gift.done:
@@ -2909,6 +2911,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     host.modal=dialogue
     UI.place(dialogue,host,Rect2(0,0,1600,900))
     _prepare_print(dialogue,current)
+    if host.view=="post_office_room" and journey.token()=="theo:0" and current.speaker=="Theo" and not current.get("ambient",false):
+        DailyDesk.reserve_ledger(host.stage,dialogue)
     if current.has("revisit") or (not current.get("ambient",false) and journey.token() in ["maya_fracture:1","maya_private:0","rae:2","last_letter:0","somewhere:2"]):
         host.sound.play_emotional(dialogue)
     var portraits:Dictionary=preload("res://scripts/campaign/campaign_art.gd").get_binding("portraits",{})
@@ -4682,6 +4686,8 @@ func _process(delta:float)->void:
         if next_portrait.begins_with("cast/"):
             if preload("res://scripts/rebuild/authored_dialogue_art.gd").prepare_cast(next_portrait):_upcoming_portraits.pop_front()
         elif SuppliedCast.prepare_one(next_portrait):_upcoming_portraits.pop_front()
+    elif _warm_card_ink and not host.busy and active() and host.view=="post_office_room":
+        if preload("res://scripts/campaign/music_card_ink.gd").prepare_next():_warm_card_ink=false
     elif _portrait_day==2 and host.view=="postal_loft" and not host.busy and not SuppliedCast.cache.has("chenyuan_portrait") and _desk_queue.is_empty() and _desk_request.is_empty():
         # The print in the loft is already visible. Use its quiet reading
         # time, keeping a short path through bedtime for a quick return.

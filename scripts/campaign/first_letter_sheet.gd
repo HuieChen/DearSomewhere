@@ -50,22 +50,28 @@ func _show_edge()->void:
     _edge(1.0)
     edge_motion.tween_property(self,"lift",0.0,.36)
 
+static func new_ink_surface()->SubViewport:
+    var target:=SubViewport.new()
+    target.name="WrittenFoldSurface"
+    target.disable_3d=true
+    target.gui_disable_input=true
+    target.transparent_bg=true
+    target.size=Vector2i(OPEN.size*2)
+    target.render_target_update_mode=SubViewport.UPDATE_DISABLED
+    return target
+
 func write_page(text:String,english:bool,writer:String="grandmother")->void:
     if phase!=Phase.FOLDED:return
     if RenderingServer.frame_post_draw.is_connected(_ink_rendered):
         RenderingServer.frame_post_draw.disconnect(_ink_rendered)
-    if is_instance_valid(ink_view):
-        remove_child(ink_view)
-        ink_view.queue_free()
     ink_ready=false
-    ink_view=SubViewport.new()
-    ink_view.name="WrittenFoldSurface"
-    ink_view.size=Vector2i(OPEN.size*2)
-    ink_view.transparent_bg=true
-    ink_view.disable_3d=true
-    ink_view.gui_disable_input=true
+    if not is_instance_valid(ink_view):
+        ink_view=new_ink_surface()
+        add_child(ink_view)
+    for child in ink_view.get_children():
+        ink_view.remove_child(child)
+        child.queue_free()
     ink_view.render_target_update_mode=SubViewport.UPDATE_ONCE
-    add_child(ink_view)
     var plane:=Control.new()
     plane.scale=Vector2.ONE*2
     ink_view.add_child(plane)

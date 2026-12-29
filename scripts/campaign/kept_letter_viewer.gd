@@ -168,8 +168,28 @@ func _prepare_manuscript(well:Rect2)->void:
         offset-=str(pages[page]).split("\n\n").size()
         page+=1
 
+# Reserve one blank fold while the envelope is still on the desk.
+# No ink is rendered until the player draws out the actual page.
+var _fold_target:SubViewport
+
+func _reserve_fold()->void:
+    for i in 4:
+        await get_tree().process_frame
+        if not is_inside_tree() or phase!=Phase.SEALED:return
+    if not is_instance_valid(_fold_target):
+        _fold_target=Sheet.new_ink_surface()
+        add_child(_fold_target)
+
 func _build() -> void:
     for child in area.get_children():
+        if child is Sheet and not manuscripts.is_empty() and is_instance_valid(child.ink_view):
+            _fold_target=child.ink_view
+            _fold_target.render_target_update_mode=SubViewport.UPDATE_DISABLED
+            for layer in _fold_target.get_children():
+                _fold_target.remove_child(layer)
+                layer.queue_free()
+            _fold_target.reparent(self,false)
+            child.ink_view=null
         area.remove_child(child)
         child.queue_free()
     area.scale=Vector2(.9,.9)
@@ -192,6 +212,7 @@ func _build() -> void:
         pocket.unsealed.connect(host.sound.play.bind("letter_fold"))
         # Measure the first manuscript as the flap lifts. The pull still
         # creates the folded paper and renders its ink only after extraction.
+        _reserve_fold()
         pocket.unsealed.connect(_prepare_manuscript.bind(READING_WELL))
         pocket.extracted.connect(_advance.bind(Phase.FOLDED))
         pocket.grab_focus()
@@ -221,6 +242,10 @@ func _build() -> void:
         UI.place(sheet, area, Rect2(Vector2.ZERO, Vector2(1036, 685)))
         if not manuscripts.is_empty():sheet.modulate=Mail.letter_tint(letter_id,_period())
         sheet.configure(Sheet.Phase.INSIDE if phase == Phase.INSIDE else Sheet.Phase.FOLDED,pages.size())
+        if is_instance_valid(_fold_target):
+            _fold_target.reparent(sheet,false)
+            sheet.ink_view=_fold_target
+            _fold_target=null
         if not pages.is_empty():sheet.write_page(str(pages[page]),english,letter_id)
         if letter_id=="future_self":sheet.material=Mail.period_finish(_period())
         sheet.focus_mode = FOCUS_ALL

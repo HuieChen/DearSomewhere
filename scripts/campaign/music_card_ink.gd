@@ -8,6 +8,26 @@ const SOLO_ORIGIN := Vector2i(5, 6)
 static var _group: Texture2D
 static var _solo: Texture2D
 
+const Bitmap := preload("res://scripts/rebuild/authored_bitmap.gd")
+
+# Copy the imported pixels on the render thread. Only the private Image
+# goes to a worker. A direct open can still consume the very same job.
+static func prepare_next() -> bool:
+	if _solo != null and _group != null:
+		return true
+	var solo := _solo == null
+	var source := SOLO if solo else GROUP
+	var path := source.resource_path
+	if not Bitmap.queued(path):
+		var page := source.get_image()
+		if page == null or page.is_empty():
+			return true
+		Bitmap.prepare_image(path, false, Rect2i(), _retouch.bind(SOLO_ORIGIN if solo else Vector2i.ZERO), page)
+	elif Bitmap.ready_to_upload(path):
+		if solo: raccoon()
+		else: performers()
+	return false
+
 static func performers() -> Texture2D:
 	if _group == null:
 		_group = _prepare(GROUP, Vector2i.ZERO)
@@ -19,9 +39,15 @@ static func raccoon() -> Texture2D:
 	return _solo
 
 static func _prepare(source: Texture2D, origin: Vector2i) -> Texture2D:
+	if Bitmap.queued(source.resource_path):
+		return ImageTexture.create_from_image(Bitmap.take_image(source.resource_path, false))
 	var page := source.get_image()
 	if page == null or page.is_empty():
 		return source
+	_retouch(page, origin)
+	return ImageTexture.create_from_image(page)
+
+static func _retouch(page: Image, origin: Vector2i) -> Image:
 	page.clear_mipmaps()
 	# Trim the loose second stroke below the raised paw along the inside
 	# edge of the old blue seam. Preserve the texture of the adjoining fur.
@@ -56,4 +82,4 @@ static func _prepare(source: Texture2D, origin: Vector2i) -> Texture2D:
 					page.set_pixel(x, y, ink)
 	page.fix_alpha_edges()
 	page.generate_mipmaps()
-	return ImageTexture.create_from_image(page)
+	return null

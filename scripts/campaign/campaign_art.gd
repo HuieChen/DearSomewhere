@@ -9,9 +9,12 @@ static func get_binding(key:String,fallback:Variant="")->Variant:
     return bindings.get(key,fallback)
 const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
 static func prepare_first_letter()->void:
-    var path:=str(get_binding("grandmother_closed"))
-    if not path.is_empty() and not textures.has(path):
-        Bitmap.prepare_image(path,false)
+    # The sealed letter already needs the flap and cord to follow a drag.
+    # Decode all three on the title screen. Keep the letter text out of it.
+    for key:String in ["grandmother_closed","grandmother_opened","grandmother_cord"]:
+        var path:=str(get_binding(key))
+        if not path.is_empty() and not textures.has(path):
+            Bitmap.prepare_image(path,false)
 
 const LETTER_LAYERS:=["grandmother_opened","grandmother_cord","grandmother_sheet"]
 
