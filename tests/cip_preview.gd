@@ -75,11 +75,31 @@ func run()->void:
                 intro.modulate.a=1
                 intro._closing_title=true
                 intro._skip_button.show()
+                if check:
+                    var pages:Array=intro.EN_LINES if english else intro.ZH_LINES
+                    for group:Array in pages:
+                        for paragraph:String in group:
+                            intro._set_caption(paragraph)
+                            verify(intro._copy.get_line_count()<=2 and intro._copy.get_line_count()==intro._copy.get_visible_line_count(),"room on scroll for "+paragraph.left(10))
+                    intro._copy.text=""
+                var started:=Time.get_ticks_usec()
                 intro._write_anne()
                 if check:
+                    print("ink setup us ",Time.get_ticks_usec()-started)
+                    var paper:TextureRect=node("SalutationPaper")
+                    var face:=paper.texture as AtlasTexture
+                    verify(face.atlas==preload("res://scripts/campaign/ending_flight.gd").BACK and face.region==Rect2(246,158,572,410),"original salutation stock and crop")
+                    verify(paper.scale==Vector2.ONE*1.105 and paper.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_COVERED,"salutation framing")
                     await settle(2.2)
                     var ink:Label=intro._anne_ink
                     verify(ink.visible_characters>0 and node("AnneQuill").visible,"animated ink")
+                    var groups:=node("AnneLetter").find_children("PenRun*","Control",false,false)
+                    verify(groups.size()>1 and node("PenRun0")!=null and int(str(groups.back().name).trim_prefix("PenRun"))>=ink.text.length()-50,"first and final ink runs")
+                    if english:
+                        for run:Control in groups:
+                            var start:=int(str(run.name).trim_prefix("PenRun"))
+                            verify(start==0 or ink.text[start] in [" ","\n"],"no cut inside a cursive word")
+                    await shot("writing-"+en_locale)
                     await key(KEY_SPACE)
                     var frozen:int=ink.visible_characters
                     await settle(.28)
@@ -112,6 +132,16 @@ func run()->void:
                     await settle(.55)
                     verify(ink.visible_characters==ink.text.length() and not intro._skip_requested,"quick read keeps last lines")
                     verify(ink.get_line_count()*(ink.get_line_height()+6)<=ink.size.y,"letter fits on the sheet")
+                    var last:=ink.get_character_bounds(ink.text.length()-1)
+                    verify(last.has_area() and last.end.y<=ink.size.y+2,"last character visible")
+                    var missed:=""
+                    var family:=ink.get_theme_font("font")
+                    for k in ink.text.length():
+                        var letter:=ink.text[k]
+                        if letter.strip_edges().is_empty():continue
+                        if not family.has_char(ink.text.unicode_at(k)) or not ink.get_character_bounds(k).has_area():missed+=letter
+                    verify(missed=="","full script coverage, missing "+missed)
+                    print("ink face ",family.get_font_name()," pt ",ink.get_theme_font_size("font_size")," lines ",ink.get_line_count()," last ",last)
                     await shot("paper-"+en_locale)
                     intro._request_skip()
                     await settle(.2)
@@ -127,6 +157,9 @@ func run()->void:
                 await click("ParcelJob")
                 verify(node("PackingPuzzle")!=null,mode)
         if not check:return
+        if mode in ["loft","photo","cards"]:
+            await settle(.42)
+            await shot("scene-"+mode+"-"+en_locale)
         await key(KEY_ESCAPE)
         await settle(.35)
     print("PREVIEWS ",checks," ",errors)

@@ -57,6 +57,9 @@ func run()->void:
     var desk:=host.modal as Table
     if not verify(desk!=null,"reachable from room"):quit(1);return
     verify(not desk.prints.has("last_photo") and not desk.prints.has("departure_photo"),"no premature night print")
+    verify(desk.entries.any(func(r):return not r.box) and not s.has("loft_spread"),"first spread shows owned prints without saving a placement")
+    verify(desk.lid.texture==Table.BoxArt and desk.current().box,"room case with next print ready")
+    await settle(.25)
     await shot("loft-first-"+en_locale)
     var id:String=desk.chosen
     var source:Control=desk.prints[id]
@@ -147,6 +150,7 @@ func run()->void:
         if day==2:
             await click("CollectPrints")
             verify(desk.entries.all(func(row):return row.box),"pack every print")
+            verify(Spread.layout(s).all(func(r):return r.box),"a deliberate empty table stays empty on load")
             await click("Unplace")
             verify(not desk.current().box,"restore desk")
         if day==3:verify(not desk.compare.visible,"not yet read transcript")

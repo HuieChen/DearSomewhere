@@ -29,6 +29,13 @@ var pin:Button
 var compare:Button
 var undo_button:Button
 var last_boxed:=""
+var label:Label
+var lid:TextureRect
+var selected_note:Control
+var collect_button:Button
+const PRINT_SIZE=Vector2(438,339)
+const BOX=Rect2(36,130,417,431)
+const FIELD=Rect2(479,54,1072,623)
 var quiet:=false
 var tap_id:=""
 var tap_index:=-1
@@ -48,39 +55,53 @@ func configure(game)->void:
     entries=Spread.layout(journey.state)
     chosen=entries.back().id
     quiet=game.preferences.values.get("reduced_motion",false)
-    P.tabletop(self)
-    # The tray and its lid share the same overhead projection as the prints.
-    var box:=Spread.BOX
-    var lid:=P.paper(self,Rect2(57,49,351,208),-.098,Color("e7c79b"))
-    P.picture(lid,P.emblem(2),Rect2(16,14,120,109))
-    P.text(lid,tr2("旧相片","Photographs"),Rect2(135,43,196,64),30,P.INK,true,hand_font())
-    P.paint(self,box.grow(8),Color("773e31"),10,14)
-    P.paint(self,box.grow(4),Color("bb7250"),8)
-    P.paint(self,box,Color("4b2b22"),6)
-    P.paint(self,box.grow_individual(-7,-18,-7,-6),Color("784d37"),4)
-    P.paint(self,Rect2(43,579,378,29),Color("a95438"),4)
-    P.paint(self,Rect2(45,577,374,5),Color("e6a85e"),2)
-    P.picture(self,P.emblem(1),Rect2(163,326,151,131),Color("ffffff80"))
-    pack=UI.paper_action(self,"",Rect2(69,627,326,63),take_or_pack)
-    pack.name="BoxToggle"
-    prompt=P.text(self,"",Rect2(438,2,1021,61),23,P.IVORY,true)
+    # Lay out a few prints only on the first unrecorded visit. No change to
+    # the room, the evidence or the saved arrangement until the player acts.
+    if not journey.state.has("loft_spread"):first_look()
+    P.picture(self,preload("res://modules/letter_office/writing_table.webp"),Rect2(-2,-2,1604,976))
+    lid=P.picture(self,BoxArt,BOX)
+    lid.name="PhotoCase"
+    var tag:=UI.paper_leaf(self,Rect2(99,159,289,72))
+    tag.rotation=-.018
+    label=P.text(tag,"",Rect2(5,4,279,62),32,P.INK,true,hand_font())
+    label.name="PhotoCount"
+    prompt=P.text(self,"",Rect2(482,4,980,51),23,P.IVORY,true)
     layer=Control.new()
-    P.quiet(layer,self,Rect2(0,0,1600,710))
-    var strip:=P.paper(self,Rect2(32,715,1537,161),-.004)
-    note=P.text(strip,"",Rect2(29,4,1208,74),27,P.INK,false,hand_font())
+    P.quiet(layer,self,Rect2(0,0,1600,687))
+    var catalog:=UI.paper_leaf(self,Rect2(42,602,411,217))
+    catalog.rotation=-.022
+    pack=P.ink_button(catalog,"BoxToggle","",Rect2(12,16,201,57),take_or_pack)
+    collect_button=P.ink_button(catalog,"CollectPrints",tr2("全部收好","Pack all"),Rect2(215,16,184,57),collect)
+    P.ink_button(catalog,"PreviousPrint",tr2("下一张","Next photo"),Rect2(12,78,201,57),cycle)
+    undo_button=P.ink_button(catalog,"Unplace",tr2("撤销","Undo"),Rect2(215,78,184,57),undo)
+    P.paint(catalog,Rect2(25,140,359,2),Color("94764a72"),0)
+    pin=P.ink_button(catalog,"PinPrint","",Rect2(21,150,368,55),clip)
+    Print.paper_clip(catalog,true,.57)
+    selected_note=UI.paper_leaf(self,Rect2(489,692,1060,156))
+    selected_note.rotation=.004
+    note=P.text(selected_note,"",Rect2(30,6,1000,79),33,P.INK,true,hand_font())
     note.name="AnneAtTable"
-    P.paint(strip,Rect2(34,80,1466,2),Color("9a775b70"),0)
-    compare=P.ink_button(strip,"InterviewPages",tr2("重读两份稿子","Read both copies"),Rect2(1250,9,259,62),read_copies,true)
-    P.ink_button(strip,"PreviousPrint",tr2("换一张","Next print"),Rect2(20,93,169,58),cycle)
-    turn=P.ink_button(strip,"TurnPrint","",Rect2(191,93,162,58),flip)
-    P.ink_button(strip,"InspectPrint",tr2("凑近看","Look closer"),Rect2(355,93,169,58),inspect)
-    P.ink_button(strip,"RotatePrint",tr2("转一转","Rotate"),Rect2(528,93,147,58),rotate_print)
-    pin=P.ink_button(strip,"PinPrint","",Rect2(694,93,334,58),clip,true)
-    undo_button=P.ink_button(strip,"Unplace",tr2("撤销","Undo"),Rect2(1054,93,153,58),undo)
-    P.ink_button(strip,"CollectPrints",tr2("全放回盒里","Pack all away"),Rect2(1210,93,303,58),collect)
+    P.paint(selected_note,Rect2(37,88,987,2),Color("9576456e"),0)
+    turn=P.ink_button(selected_note,"TurnPrint","",Rect2(54,93,180,56),flip)
+    P.ink_button(selected_note,"RotatePrint",tr2("转一转","Rotate"),Rect2(254,93,170,56),rotate_print)
+    P.ink_button(selected_note,"InspectPrint",tr2("凑近看","Look closer"),Rect2(442,93,230,56),inspect)
+    compare=P.ink_button(selected_note,"InterviewPages",tr2("重读两份稿子","Read both copies"),Rect2(700,95,330,51),read_copies,true)
     P.close_tab(self,Rect2(1507,8,70,64),request_close).name="LeaveTable"
     build()
     host.sound.play("flip",-6)
+
+func first_look()->void:
+    var count:=entries.size() if entries.size()<=2 else mini(4,entries.size()-1)
+    var points:=[Vector2(753,223),Vector2(1197,217),Vector2(863,520),Vector2(1316,501)]
+    if count==1:points=[Vector2(980,347)]
+    if count==2:points=[Vector2(754,251),Vector2(1220,447)]
+    for i in count:
+        var row:Dictionary=entries[i]
+        row.box=false
+        row.x=points[i].x
+        row.y=points[i].y
+        row.r=[-1,1,1,-1][i]
+    chosen=entries.back().id
 
 func tr2(zh:String,english:String)->String:
     return english if en else zh
@@ -113,8 +134,11 @@ func build()->void:
     for row in entries:
         var node:=Control.new()
         node.name="Loose_"+str(row.id)
-        var art:=print_art(node,row,Rect2(Vector2.ZERO,Spread.PAGE),false)
-        var shadow:=P.paint(node,Rect2(Vector2(1,4),art.size),Color("3219128c"),3,4)
+        var art:=print_art(node,row,Rect2(Vector2.ZERO,PRINT_SIZE),false)
+        var shadow:=P.paint(node,Rect2(Vector2(1,4),art.size),Color("31190f93"),3,6)
+        var outline:=P.paint(node,Rect2(Vector2.ZERO,art.size).grow(4),Color("edc07f"),3)
+        outline.name="SelectedPrint"
+        node.move_child(outline,0)
         shadow.name="Shade"
         node.move_child(shadow,0)
         art.position=Vector2.ZERO
@@ -125,18 +149,19 @@ func build()->void:
 
 func within(node:Control,where:Vector2)->Vector2:
     var half:=(node.size*absf(cos(node.rotation))+Vector2(node.size.y,node.size.x)*absf(sin(node.rotation)))*.5
-    return where.clamp(Spread.DESK.position+half,Spread.DESK.end-half)
+    return where.clamp(FIELD.position+half,FIELD.end-half)
 
 func settle(motion:=true)->void:
     var stack:=0
     last_boxed=""
+    lid.self_modulate=Color.WHITE
     for row in entries:
         var node:Control=prints[row.id]
         var middle:=Vector2(row.x,row.y)
         node.rotation=row.r*.071
         if row.box:
             last_boxed=row.id
-            middle=Spread.BOX.get_center()+Vector2((stack%3-1)*10,32-stack*8)
+            middle=BOX.get_center()+Vector2((stack%3-1)*9,64-stack*5)
             node.rotation=[-.052,.057,-.018,.032][stack%4]
             stack+=1
         else:
@@ -145,13 +170,17 @@ func settle(motion:=true)->void:
             row.y=middle.y
         var goal:=middle-node.size*.5
         stop(node)
+        var size_factor:=.765 if row.box else 1.0
         node.move_to_front()
         node.get_node("Shade").position=Vector2(1,4)
         if motion and not quiet and goal.distance_to(node.position)>2:
             var tween:=node.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-            tween.tween_property(node,"position",goal,.17)
+            tween.tween_property(node,"position",goal,.18)
+            tween.parallel().tween_property(node,"scale",Vector2.ONE*size_factor,.18)
             node.set_meta("t",tween)
-        else:node.position=goal
+        else:
+            node.position=goal
+            node.scale=Vector2.ONE*size_factor
     update_text()
 
 func stop(node:Control)->void:
@@ -164,7 +193,7 @@ func update_text()->void:
     var row:=current()
     var id:=chosen
     var words:=""
-    var nearest:=395.0
+    var nearest:=497.0
     if not row.box:
         for other in entries:
             if other.box or other.id==id:continue
@@ -177,11 +206,21 @@ func update_text()->void:
     if words=="":
         words=Photos.text(id,"note" if row.back else "title",en)
     note.text=words
-    P.fit(note,27)
-    prompt.text=tr2("从盒里拿出来，摆在手边。点一下翻面，双击看细节。","Drag a print out of the box. Click to turn it over or double-click for a closer look.") if last_boxed!="" else tr2("照片可以叠放。把两张挨在一起看看。","Prints can overlap. Try putting two side by side.")
+    P.fit(note,33)
+    var packed:=entries.filter(func(item):return item.box).size()
+    label.text=tr2("盒里还有 %d 张","%d in the box")%packed if packed else tr2("旧相片","Photographs")
+    collect_button.disabled=packed==entries.size()
+    for photo_id in prints:
+        var print_node:Control=prints[photo_id]
+        print_node.get_node("SelectedPrint").visible=photo_id==id and not row.box
+        print_node.get_node("Shade").self_modulate=Color.WHITE if photo_id==id else Color(1,1,1,.55)
+    prompt.text=tr2("拖动摆放　·　轻点翻面　·　双击细看","Drag to arrange   ·   Click to turn over   ·   Double-click to look closer")
     compare.visible=Spread.can_compare(journey.state,id)
+    turn.position.x=54 if compare.visible else 156
+    selected_note.get_node("RotatePrint").position.x=254 if compare.visible else 431
+    selected_note.get_node("InspectPrint").position.x=442 if compare.visible else 677
     turn.text=tr2("看正面","Front") if row.back else tr2("翻过来","Flip")
-    pack.text=tr2("取出这张","Take this one out") if row.box else tr2("放回盒里","Put this one back")
+    pack.text=tr2("取出这张","Take out") if row.box else tr2("放回盒里","Put back")
     pin.text=tr2("从信纸边取下","Unclip from letter") if id==Photos.beside_letter(journey.state) else tr2("留在写信的地方","Keep by my letter")
     undo_button.disabled=undo_stack.is_empty()
     for b in [turn,pack,pin]:UI.fit_action(b,25,17)
@@ -247,7 +286,7 @@ func take_or_pack()->void:
     if row.box:
         var best:=-1.0
         var point:=Vector2.ZERO
-        for pos in [Vector2(664,240),Vector2(1002,240),Vector2(1340,240),Vector2(664,515),Vector2(1002,515),Vector2(1340,515)]:
+        for pos in [Vector2(717,243),Vector2(1312,236),Vector2(722,501),Vector2(1310,490),Vector2(1012,365),Vector2(1030,508)]:
             var gap:=900.0
             for other in entries:
                 if not other.box:gap=minf(gap,pos.distance_to(Vector2(other.x,other.y)))
@@ -270,8 +309,9 @@ func flip()->void:
     bring_forward(row)
     if not commit(before,true) or quiet:return
     var node:Control=prints[chosen]
+    var width:=node.scale.x
     node.scale.x=.035
-    node.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(node,"scale:x",1.0,.22)
+    node.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(node,"scale:x",width,.22)
 
 func rotate_print()->void:
     var row:=current()
@@ -347,8 +387,9 @@ func _input(event:InputEvent)->void:
         elif lifted or point.distance_to(press_at)>6:
             lifted=true
             var paper:Control=prints[dragging]
-            paper.position=(point-hand).clamp(-paper.size*.45,Vector2(1600,724)-paper.size*.55)
+            paper.position=(point-hand).clamp(-paper.size*.45,Vector2(1600,694)-paper.size*.55)
             paper.get_node("Shade").position=Vector2(5,17)
+            lid.self_modulate=Color(1.16,1.12,1.04) if BOX.has_point(point) else Color.WHITE
         get_viewport().set_input_as_handled()
         return
     if event is InputEventMouseButton:
@@ -398,10 +439,10 @@ func _input(event:InputEvent)->void:
             var row:=current()
             var node:Control=prints[chosen]
             var middle:=point-hand+node.size*.5
-            if not Rect2(0,0,1600,731).has_point(point):
+            if not Rect2(0,0,1600,692).has_point(point):
                 cancel_lift()
                 return
-            row.box=Spread.BOX.grow(25).has_point(middle) or Spread.BOX.has_point(point)
+            row.box=BOX.grow(14).has_point(middle) or BOX.has_point(point)
             if not row.box:
                 node.rotation=row.r*.071
                 middle=within(node,middle)

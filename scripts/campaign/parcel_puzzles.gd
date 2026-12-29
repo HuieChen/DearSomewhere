@@ -228,7 +228,7 @@ func _ready()->void:
     title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     inscription=title
     P.close_tab(self,Rect2(1440,31,68,68),game._dismiss_modal.bind(true)).name="LeaveBox"
-    P.paper(self,Rect2(51,767,850,106),-.009)
+    P.paper(self,Rect2(51,767,850,106),-.009).name="ActionPaper"
     notice=UI.label(self,"",Rect2(88,769,781,100),25,P.INK)
     notice.clip_text=true
     notice.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -470,6 +470,11 @@ func pointer(event:InputEvent)->void:
         advance()
         return
     if phase!="play":return
+    if photo and lid_position<1.0:
+        if event is InputEventMouseButton and event.pressed:
+            if motion:motion.kill()
+            move_lid(1.0)
+        return
     if event is InputEventMouseButton:
         if event.pressed and held<0 and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
             for n in range(stack.size()-1,-1,-1):
@@ -647,7 +652,6 @@ func sync()->void:
     UI.fit_action(go,22,17)
     var line:=words("在左边盒里拼，右边暂放。右键或 R 旋转，Tab 换片。","Assemble inside the left case. Rest pieces on the right. R rotates, Tab selects.") if photo else words("七块，正好。装回盒里再寄出。R 转 45°，F 翻面，Tab 换块。","Seven. Pack them back in the box. R turns 45°, F flips, Tab selects.")
     if phase=="check":line=words("先把木片取出来，数一数。","Take out the wooden pieces and count them.")
-    elif phase=="lid":line=words("透过盖子看得见字，却读不出地址。","I can see the writing through the lid, but the words are jumbled.")
     elif phase=="read":line=words("看清收件人后，把透明盖合好。","Read the address, then close the lid.") if photo else words("七块都平放进去了。","All seven lie flat.")
     elif phase=="sealed":line=words("盖紧了。路上想再看地址，就从邮袋里拿出来。","The lid fits. You can check the address in your bag.")
     elif phase=="sent":line=words("寄给学校的七巧板已经放进发信格。","The school’s tangram is in the outgoing tray.")
@@ -661,13 +665,30 @@ func sync()->void:
         inscription.text=words("冥冥　寄出前帮我数数，七块都在吗？","Mingming   Can you check that all seven pieces are there?")
         if phase=="play":inscription.text=words("学校的七巧板","The school’s tangram")
         if phase in ["read","sent"]:inscription.text=words("一块也没少。","All seven. Not a single one missing.")
-    P.fit(inscription,29)
+    var closed:=photo and phase in ["lid","sealed"] and status.is_empty()
+    get_node("ActionPaper").visible=not closed
+    notice.visible=not closed
+    go.position=Vector2(672,789) if closed else Vector2(1374,786)
+    go.size=Vector2(256,73) if closed else Vector2(183,62)
+    inscription.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if closed else HORIZONTAL_ALIGNMENT_LEFT
+    inscription.position=Vector2(282,1) if closed else Vector2(78,15)
+    if closed and phase=="lid":inscription.text=words("透明盖松了。","The lid has come loose.")
+    P.fit(inscription,31 if closed else 29)
     notice.text=status if status else line
     P.fit(notice,25)
+    if photo:frame_case()
     table.queue_redraw()
+
+func frame_case()->void:
+    table.pivot_offset=tray.get_center()
+    var near:=1.0-lid_position
+    table.position=Vector2(343,-8)*near
+    table.scale=Vector2.ONE*(1.0+.18*near)
+    table.mouse_default_cursor_shape=CURSOR_POINTING_HAND if phase=="lid" else CURSOR_ARROW
 
 func move_lid(position_ratio:float)->void:
     lid_position=position_ratio
+    frame_case()
     table.queue_redraw()
 
 func paint()->void:
@@ -693,14 +714,6 @@ func paint()->void:
         return
     var complete:=photo and fits()
     if complete:table.draw_texture_rect(sheet.get_texture(),tray,false)
-    if photo and lid_position<.2 and phase=="lid":
-        table.draw_rect(Rect2(866,176,580,476),Color("4328173c"))
-        table.draw_line(Vector2(877,213),Vector2(1430,213),Color("ffe8bf54"),2)
-        table.draw_texture_rect(P.emblem(1),Rect2(1092,248,139,119),false,Color("ffffffdb"))
-        var hand:=Letter.font_for("Anne",en)
-        table.draw_string(hand,Vector2(883,439),words("地址还在。","The address is still here."),HORIZONTAL_ALIGNMENT_CENTER,537,33,P.IVORY)
-        table.draw_string(hand,Vector2(883,505),words("好像每个字都搬了家。","The letters have all moved house."),HORIZONTAL_ALIGNMENT_CENTER,537,29,P.IVORY)
-        table.draw_line(Vector2(877,605),Vector2(1430,605),Color("ffe8bf54"),2)
     var border:=Color("714832")
     if photo and lid_position>=1:draw_lid(wood)
     for i in stack:

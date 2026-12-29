@@ -96,7 +96,12 @@ func run()->void:
             for i in box.tiles.size():
                 verify(not box.polygon(i).is_empty() and Array(box.polygon(i)).all(func(v):return box.tray.grow(.1).has_point(v)),"piece under lid")
         await shot("start-"+tag)
-        await click("BoxLid")
+        if photo:
+            var middle:Vector2=box.table.get_global_transform()*box.tray.get_center()
+            verify(absf(middle.x-800.0)<1.0 and not box.notice.visible,"closed case alone in the middle")
+            if english:await click_at(middle)
+            else:await click("BoxLid")
+        else:await click("BoxLid")
         await settle(.34)
         await shot("loose-"+tag)
         if not verify(box.phase=="play","lid "+tag):break

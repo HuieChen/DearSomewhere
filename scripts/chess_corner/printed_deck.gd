@@ -2,7 +2,23 @@ extends RefCounted
 const P=preload("res://scripts/ui/town_stationery.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Rules=preload("res://scripts/chess_corner/squares.gd")
-const DARK:=Color("193d49")
+const Post=preload("res://modules/letter_office/atelier/postage.gd")
+const DARK:=Color("292a40")
+const SUITS:=[DARK,Color("bb3536"),Color("214c4b"),Color("c44b26")]
+const ISSUES:={
+    "cross":"aic_202544", "echo":"aic_14624", "diag":"cma_106099",
+    "color":"aic_12248", "wide":"aic_14620", "pair":"cma_139900",
+    "flush":"aic_16568", "straight":"aic_81539", "triple":"aic_59927",
+    "corners":"aic_76706", "scraps":"aic_47661", "choice":"cma_139905",
+    "refresh":"aic_20545", "center":"aic_76033", "edges":"cma_95272"
+}
+
+static func mount_stamp(parent:Control,key:String,box:Rect2)->Control:
+    var stamp:=P.quiet(Control.new(),parent,box)
+    stamp.name="Issue_"+key
+    stamp.draw.connect(Post.paint.bind(stamp,Rect2(Vector2.ZERO,box.size),ISSUES[key]))
+    return stamp
+
 const RED:=Color("be4235")
 const BACK=preload("res://assets/authoring/tarot_table/back.webp")
 const CORNERS:=[Vector2(43,37),Vector2(91,37),Vector2(43,145),Vector2(91,145)]
@@ -42,24 +58,34 @@ static func pip(c:Control,s:int,p:Vector2,r:float,ink:Color,invert:=false)->void
         for i in [-1,1]:c.draw_circle(p+Vector2(i*a*.43,-a*.31),r*.54,ink,true,-1,true)
         c.draw_colored_polygon(PackedVector2Array([p+Vector2(-.93*a,-.12*a),p+Vector2(0,a),p+Vector2(.93*a,-.12*a),p+Vector2(0,-.51*a)]),ink)
 
-static func art(b:Control,id:int,seal:Texture2D)->void:
+static func art(b:Control,id:int)->void:
     var s:=Rules.suit(id)
     var rank:=Rules.rank_of(id)
-    var ink:=RED if s%2 else DARK
+    var ink:Color=SUITS[s]
     var ratio:=b.size/Vector2(134,182)
+    b.draw_set_transform(Vector2.ZERO,0,ratio)
+    if b.size.x>95:
+        var rim:=Color(ink,.28)
+        for i in 2:
+            b.draw_set_transform(Vector2.ZERO if not i else b.size,PI*i,ratio)
+            b.draw_polyline(PackedVector2Array([Vector2(38,9),Vector2(122,9),Vector2(125,12),Vector2(125,120)]),rim,1.45,true)
     for k in 2:
         b.draw_set_transform(Vector2.ZERO if not k else b.size,PI*k,ratio)
         b.draw_string(UI.ACTION_FONT,Vector2(3,33),rank_label(id),HORIZONTAL_ALIGNMENT_CENTER,31,26 if rank==10 else 31,ink)
         pip(b,s,Vector2(18,48),9.4,ink)
     b.draw_set_transform(Vector2.ZERO,0,ratio)
-    if rank==1 or rank>10:
-        var box:=Rect2(22,43,90,94)
-        b.draw_circle(Vector2(67,91),48,Color("e6be7335"),true,-1,true)
-        b.draw_texture_rect(seal,box,false)
-        pip(b,s,Vector2(67,23),10.5,ink)
-        pip(b,s,Vector2(67,159),10.5,ink,true)
+    if rank==1:
+        b.draw_arc(Vector2(67,91),39,0,TAU,72,Color("c29c67"),1.7,true)
+        pip(b,s,Vector2(67,91),27,ink)
+    elif rank>10:
+        # Use the same postage collection and paper edge as the writing desk.
+        var issue:String=["aic_121377","cma_139866","aic_81537"][rank-11]
+        Post.paint(b,Rect2(27,42,80,98),issue)
+        pip(b,s,Vector2(67,25),9,ink)
+        pip(b,s,Vector2(67,157),9,ink,true)
     else:
-        for p:Vector2 in spots(rank):pip(b,s,p,13 if rank>=6 else 15,ink,p.y>94)
+        for p:Vector2 in spots(rank):
+            pip(b,s,p,11.5 if rank>=6 else 13.5,ink,p.y>94)
     b.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 static func button(parent:Control,tag:String,box:Rect2,live:bool)->Button:
@@ -76,13 +102,14 @@ static func skins(b:Button,empty:bool,chosen:=false)->void:
     for state in ["normal","pressed","focus","hover","disabled"]:
         var hot:bool=state in ["hover","pressed"]
         var skin:=StyleBoxFlat.new()
-        skin.bg_color=(Color("326566") if hot else Color("0e3c3c")) if empty else (Color("fffbed") if hot else Color("fff5db"))
-        skin.set_corner_radius_all(11)
+        skin.bg_color=(Color("9e636069") if hot else Color("2412254c")) if empty else (Color("fffdf1") if hot else Color("fff6e4"))
+        skin.set_corner_radius_all(9)
         skin.set_border_width_all(4 if chosen else 2)
-        skin.border_color=Color("ffbf53") if chosen or hot or state=="focus" else (Color("85a58d") if empty else Color("dbba87"))
+        skin.border_color=Color("ffbf53") if chosen or hot or state=="focus" else (Color("d5a47b94") if empty else Color("dcbc93"))
         if state=="focus":skin.bg_color=Color.TRANSPARENT
         elif not empty:
-            skin.shadow_color=Color("15161880")
+            skin.border_width_bottom=6 if chosen else 4
+            skin.shadow_color=Color("180e17aa")
             skin.shadow_offset=Vector2(0,8 if chosen or hot else 5)
             skin.shadow_size=10 if chosen or hot else 5
         b.add_theme_stylebox_override(state,skin)
@@ -94,12 +121,17 @@ static func face(parent:Control,id:int,box:Rect2,tag:String,en:bool,live:=false,
         b.accessibility_name=("Empty square " if en else "空格 ")+tag
         b.draw.connect(func():
             var k:=b.size*.5
-            b.draw_circle(k,20,Color("91b89c75"),false,1.5,true)
-            b.draw_line(k-Vector2(9,0),k+Vector2(9,0),Color("a5bfae90"),2,true)
-            b.draw_line(k-Vector2(0,9),k+Vector2(0,9),Color("a5bfae90"),2,true))
+            if tag=="Slot4":
+                var rose:=PackedVector2Array()
+                for i in 16:
+                    var span:=19 if i%4==0 else (9 if i%2==0 else 4)
+                    rose.append(k+Vector2.from_angle(i*PI/8)*span)
+                b.draw_colored_polygon(rose,Color("d9ae79b3"))
+            else:
+                b.draw_polyline(PackedVector2Array([k+Vector2(0,-8),k+Vector2(5,0),k+Vector2(0,8),k+Vector2(-5,0),k+Vector2(0,-8)]),Color("dac69e80"),1.4,true))
     else:
         b.accessibility_name=caption(id,en)
-        b.draw.connect(art.bind(b,id,P.emblem({1:3,11:1,12:2,13:0}.get(Rules.rank_of(id),0))))
+        b.draw.connect(art.bind(b,id))
     return b
 
 static func backing(parent:Control,box:Rect2)->Control:

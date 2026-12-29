@@ -230,7 +230,7 @@ func _ready() -> void:
 	_copy.clip_text = true
 	_copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_copy.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_copy.add_theme_font_override("font", load("res://assets/fonts/DearRounded.tres"))
+	_copy.add_theme_font_override("font", _anne_hand(locale == "en"))
 	_copy.add_theme_font_size_override("font_size", 34 if locale == "en" else 38)
 	_copy.add_theme_color_override("font_color", Color("583c29"))
 	_copy.add_theme_constant_override("line_spacing", 10)
@@ -577,10 +577,10 @@ func _clear_paper(keep_scroll := false) -> void:
 
 
 func _set_caption(copy:String)->void:
-	# Measure the actual Settings font before the page appears. A long line
+	# Measure Anne’s pen face before the page appears. A long line
 	# should never spill onto a curl or push a lone word onto a third line.
 	var font:=_copy.get_theme_font("font")
-	var points:=34 if locale=="en" else 38
+	var points:=45 if locale=="en" else 46
 	for line:String in copy.split("\n"):
 		while points>28 and font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>INK_WIDTH-4.0:
 			points-=1
@@ -640,15 +640,52 @@ func _read_at_desk(pages: Array) -> void:
 const ANNE_ZH := "这封信，我已经读过很多遍了。外婆去世以后，我有时还是会下意识地想给她写信。最近尤其如此，我对自己的生活有些迷茫，也有很多事情想听听她的看法。以前总觉得日子还长，攒着一些琐碎的小事，想着下次见面再慢慢讲给她听。现在才发现，原来连这些小事，我都那么想念。外婆曾在 Solmere 经营一家小小的邮局。小时候，我很喜欢听她讲送信途中遇到的人和事。有些故事听过好几遍，我还是会缠着她再讲一次。我想去那里住上一段时间，替她照看几天邮局，走一走她每天送信经过的街道，也去认识那些曾经陪伴她生活的人。我知道，无论我去哪里，都不可能再见到她了。可我还是想离她近一点。"
 const ANNE_EN := "I've read this letter so many times. Even after Grandma died, I still catch myself wanting to write to her. Especially lately. I'm not quite sure where my life is going, and there are so many things I'd like to hear her thoughts on. I used to think we had plenty of time. I'd save up all sorts of little things to tell her the next time I saw her. Now I realise how much I miss even those little things.\nGrandma used to run a small post office in Solmere. When I was little, I loved hearing about the people she met and the things that happened on her rounds. I'd ask her to tell some of those stories again, even if I'd already heard them a dozen times. I want to spend a little while there, look after her post office for a few days, walk the streets she used to deliver letters on, and meet the people who were part of her life. I know that wherever I go, I won't get to see her again. But I'd still like to feel a little closer to her."
 
+const SALUTATION=preload("res://scripts/campaign/closing_memories.gd")
+
+func _anne_hand(english:bool)->Font:
+	var face:=FontVariation.new()
+	face.base_font=load("res://assets/fonts/Caveat.ttf" if english else "res://assets/fonts/handwriting/LongCang-Regular.ttf")
+	face.variation_embolden=.16 if english else .32
+	face.fallbacks=[preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf")]
+	return face
+
+# The original label owns wrapping and pen positions. Keep a word on the
+# same canvas item so a ligature (e.g. the ffi in office) is shaped only once.
+# Finished groups stay cached for the remainder of the shot.
+func _ink_run(run:Control,copy:String,first:int,end:int,boxes:Array[Rect2],face:Font,pt:int,en:bool)->void:
+	var baseline:=face.get_ascent(pt)
+	var limit:=mini(end,_anne_ink.visible_characters if _anne_ink else copy.length())
+	var i:=first
+	while i<limit:
+		var start:=i
+		var box:=boxes[start]
+		i+=1
+		if not box.has_area() or copy[start] in [" ","\n"]:continue
+		if en:
+			while i<limit and copy[i] not in [" ","\n"]:i+=1
+		var phrase:=sin(box.position.x*.021+box.position.y*.064)
+		var touch:=sin(start*17.45+.31)
+		var step:=cos(start*7.07)
+		var nib:=Vector2(0,baseline)+box.position+Vector2(.6*step,phrase*1.65+touch*(.48 if en else 1.2))
+		var lean:=(.012*phrase+.008*step) if en else (.026*phrase+.042*step)
+		var width:=1.0 if en else 1.0+.032*touch
+		run.draw_set_transform(nib,lean,Vector2(width,1+.028*step))
+		var ink:=Color(.301,.217,.178,.95+.045*touch)
+		if en:run.draw_string(face,Vector2.ZERO,copy.substr(start,i-start),HORIZONTAL_ALIGNMENT_LEFT,-1,pt,ink)
+		else:run.draw_char(face,Vector2.ZERO,copy[start],pt,ink)
+	run.draw_set_transform_matrix(Transform2D.IDENTITY)
+
 func _write_anne()->void:
 	const P=preload("res://scripts/ui/town_stationery.gd")
 	const Tools=preload("res://modules/letter_office/desk_tools.gd")
 	var table:=Control.new()
 	UI.place(table,self,Rect2(0,0,1600,900))
-	P.tabletop(table)
-	var print_art:=preload("res://scripts/ui/kept_photo_view.gd").place(table,"childhood_photo",Rect2(-68,205,376,271))
-	print_art.rotation=-.20
-	var stock:=P.paper(table,Rect2(172,38,1256,800),-.012)
+	# The same cut of the same sheet, at the salutation's own magnification.
+	var fibre:=SALUTATION.photo(table,P.stock())
+	fibre.name="SalutationPaper"
+	fibre.scale=Vector2.ONE*1.105
+	fibre.position=Vector2(-52,-33)
+	var stock:=P.quiet(Control.new(),table,Rect2(145,25,1310,817))
 	stock.name="AnneLetter"
 	table.modulate.a=0
 	_finish_line=false
@@ -659,19 +696,37 @@ func _write_anne()->void:
 	move_child(_skip_button,-1)
 	var en:=locale=="en"
 	var copy:=ANNE_EN if en else ANNE_ZH
-	_anne_ink=UI.label(stock,"",Rect2(78,51,1100,688),34,Color("50464a"))
+	_anne_ink=UI.label(stock,"",Rect2(90,64,1130,688),34,Color("50464a"))
 	_anne_ink.name="Handwriting"
 	_anne_ink.clip_text=true
-	_anne_ink.size=Vector2(1100,688)
+	_anne_ink.size=Vector2(1130,688)
 	_anne_ink.text=copy
-	var hand:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",en)
+	var hand:=_anne_hand(en)
 	_anne_ink.add_theme_font_override("font",hand)
 	_anne_ink.add_theme_constant_override("line_spacing",6)
 	_anne_ink.visible_characters_behavior=TextServer.VC_CHARS_AFTER_SHAPING
 	_anne_ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	for pt in range(40,21,-1):
+	for pt in range(47,21,-1):
 		_anne_ink.add_theme_font_size_override("font_size",pt)
 		if _anne_ink.get_line_count()*(_anne_ink.get_line_height()+6)<=688:break
+	_anne_ink.self_modulate.a=0
+	var boxes:Array[Rect2]=[]
+	var runs:Array[Control]=[]
+	var point_size:=_anne_ink.get_theme_font_size("font_size")
+	var groups:=PackedInt32Array()
+	var start:=0
+	while start<copy.length():
+		var end:=mini(start+32,copy.length())
+		if en:
+			while end<copy.length() and copy[end] not in [" ","\n"]:end+=1
+		for index in range(start,end):
+			boxes.append(_anne_ink.get_character_bounds(index))
+			groups.append(runs.size())
+		var run:=P.quiet(Control.new(),stock,_anne_ink.get_rect())
+		run.name="PenRun"+str(start)
+		run.draw.connect(_ink_run.bind(run,copy,start,end,boxes,hand,point_size,en))
+		runs.append(run)
+		start=end
 	_anne_ink.visible_characters=0
 	var pen:=Control.new()
 	pen.name="AnneQuill"
@@ -679,13 +734,13 @@ func _write_anne()->void:
 	pen.scale=Vector2.ONE*.74
 	pen.rotation=.46
 	pen.draw.connect(Tools.pen.bind(pen,-Tools.NIB))
-	var guide:=P.text(table,"",Rect2(174,841,1252,54),21,P.IVORY,true)
+	var guide:=P.text(table,"",Rect2(174,818,1252,54),27,Color("725844"),true,hand)
 	guide.name="WritingPace"
 	pen.hide()
 	_scene_cut=create_tween().set_parallel(true)
 	_scene_cut.tween_property(_end_title,"modulate:a",0.0,.45)
 	_scene_cut.tween_property(table,"modulate:a",1.0,.6).set_delay(.12)
-	if not reduce_desk_motion:_scene_cut.tween_property(stock,"position:y",38.0,.62).from(103.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if not reduce_desk_motion:_scene_cut.tween_property(stock,"position:y",25.0,.62).from(44.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if is_instance_valid(feedback):feedback.play("paper",-8.0)
 	await _wait_for_motion(_scene_cut)
 	if _skip_requested:return
@@ -705,25 +760,31 @@ func _write_anne()->void:
 		# Movement brings the next strokes forward. Letting go never erases a word.
 		var distance:=minf(64,_pen_travel-reached)
 		reached=_pen_travel if _pen_down else 0.0
-		count+=dt*rate*(1.48 if _pen_down else 1.0)
+		var before:=int(count)
+		var cadence:=1.03+.112*sin(count*.47)
+		if copy[before] in ["，","。","？","！",".",",","?","!","\n"]:cadence=.48 if en else .67
+		count+=dt*rate*cadence*(1.48 if _pen_down else 1.0)
 		if _pen_down:count+=clampf(distance,0,64)/19.0
 		_anne_ink.visible_characters=mini(copy.length(),int(count))
 		var at:=maxi(_anne_ink.visible_characters-1,0)
-		var glyph:=_anne_ink.get_character_bounds(at)
+		if int(count)!=before:
+			for i in range(groups[before],groups[at]+1):runs[i].queue_redraw()
+		var glyph:=boxes[at]
 		if reduce_desk_motion or not glyph.has_area():continue
 		pen.show()
-		var target:=_anne_ink.position+glyph.position+Vector2(glyph.size.x*(.27+.73*fmod(count,1.0)),glyph.size.y*.8+sin(count*3.5)*2.3)
-		if last==Vector2.ZERO or absf(last.y-target.y)>20:pen.position=target
-		else:pen.position=pen.position.lerp(target,1.0-exp(-dt*32))
+		var target:=_anne_ink.position+glyph.position+Vector2(glyph.size.x*(.82+.51*fmod(count,1.0)),glyph.size.y*.76+sin(count*3.5)*2.7)
+		if last==Vector2.ZERO or absf(last.y-target.y)>20 or last.distance_to(target)>64:pen.position=target
+		else:pen.position=pen.position.lerp(target,1.0-exp(-dt*81))
 		last=target
 		pen.rotation=.46+.028*cos(count*2.3)
 	if _skip_requested:return
 	_pen_down=false
 	_pen_ready=false
 	_anne_ink.visible_characters=copy.length()
+	for run in runs:run.queue_redraw()
 	guide.text=""
 	var rest:=pen.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-	rest.tween_property(pen,"position",Vector2(1296,703),.4)
+	rest.tween_property(pen,"position",Vector2(1345,705),.4)
 	rest.tween_property(pen,"rotation",-.08,.4)
 	var left:=7.0 if text_speed=="slow" else 4.5
 	while not _skip_requested and left>0:

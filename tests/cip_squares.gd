@@ -142,6 +142,11 @@ func run()->void:
             return
     await shot("tutorial-"+en_locale)
     verify(node("Example4")!=null,"show the shared centre before placing a card")
+    verify(node("TownCloth").texture==preload("res://assets/authoring/tarot_table/cloth.webp"),"same table cloth as the reading table")
+    var post=preload("res://modules/letter_office/atelier/postage.gd")
+    for rule in Game.RULES:
+        var issue:String=Desk.Cards.ISSUES[rule]
+        verify(post.stock.has(issue) and post.PAGES.any(func(p):return issue in p) and post.texture(issue)!=null,"available in the office "+issue)
     await click("Rules")
     await shot("scoring-"+en_locale)
     await click("FoldNote")
@@ -152,6 +157,27 @@ func run()->void:
     desk.model.restore(example)
     desk.repaint()
     var first:Dictionary=desk.model.data.duplicate(true)
+    await click("Hand0")
+    verify(desk.choice==0 and desk.over==-1 and not is_instance_valid(desk.ghost),"mouse selects without guessing a destination")
+    await key(KEY_1)
+    await key(KEY_1)
+    verify(desk.choice==0 and desk.over==4,"keyboard starts from the centre of the lesson")
+    await key(KEY_1)
+    for count in [4,5]:
+        desk.model.restore(first)
+        if count==5:desk.model.data.hand.append(desk.model.data.draw.pop_front())
+        desk.repaint()
+        await click("Hand2")
+        await settle(.22)
+        var last_slot:Button=desk.slots[7]
+        var lower:=last_slot.get_rect().end-Vector2(14,3)
+        var chosen:int=desk.model.data.hand[2]
+        verify(desk.hand[2].position.y>last_slot.get_rect().end.y+5,"lifted fan leaves the bottom edge free "+str(count))
+        await click_at(lower)
+        verify(desk.model.data.board[7]==chosen,"click bottom edge "+str(count))
+    desk.model.restore(first)
+    desk.repaint()
+    await settle(.3)
     await slide_on_desk(node("Hand0").get_global_rect().get_center(),Vector2(340,325))
     verify(desk.model.data==first,"invalid drag returns unchanged")
     await slide_on_desk(node("Hand0").get_global_rect().get_center()+Vector2(-34,41),node("Slot4").get_global_rect().get_center())
@@ -179,6 +205,7 @@ func run()->void:
             var guide:=node("HintLine") as Label
             verify(guide.text.contains("Pile " if english else "牌堆") and guide.get_line_count()==guide.get_visible_line_count(),"plan on the paper without committing")
             verify(desk.model.data.board[1]==-1,"hover never places")
+            verify(desk.ghost!=null and desk.ghost.visible and desk.ghost.mouse_filter==Control.MOUSE_FILTER_IGNORE and desk.ghost.get_rect()==desk.slots[1].get_rect(),"ghost leaves the square clickable")
             await shot("chances-"+en_locale)
         await click("Slot"+str(i))
         if i==5:await shot("cards-"+en_locale)
@@ -234,8 +261,17 @@ func run()->void:
     await shot("count-"+en_locale)
     await settle(2.0)
     verify(not desk.playing and desk.model.data.phase=="upgrade","count resolves once")
+    for index in 3:
+        var offer:Button=node("Offer"+str(index))
+        verify(offer.has_node("Issue_"+desk.model.data.offers[index]),"stamp corresponds to the offered rule")
+        for text in offer.get_children():
+            if text is Label:verify(text.get_line_count()==text.get_visible_line_count(),"room for "+text.text)
     await shot("upgrade-"+en_locale)
+    var winning:int=desk.model.data.history.back()
     await click("Offer0")
+    verify(desk.on_table.total==winning,"a new stamp cannot change a previous score")
+    verify(node("Equipped")!=null and node("Issue_"+desk.model.data.rules[0])!=null,"selected issue travels to the next hand")
+    await shot("selected-"+en_locale)
     await click("Slot4")
     await click("clone")
     verify(desk.model.data.round>=1 and desk.model.data.deck.size()==53,"copy starts next round")
@@ -293,11 +329,13 @@ func play_run(table:Desk,number:int)->void:
         if n==4:
             verify(table.model.data.phase=="won" and table.model.data.recaps.size()==5,"five rounds without injecting hands or score")
             verify(node("FiveRoundsClear")!=null,"victory stamp belongs to a complete game")
+            verify(table.lines.get_line_count()==1,"win total fits on one line")
             await click("Replay")
             verify(table.past_round==4,"return to last round")
             await shot("allrounds-"+en_locale)
             return
         if not verify(table.model.data.phase=="upgrade","legal play reached upgrade"):return
         await click("Offer0")
+        verify(table.on_table.total==score,"keep the settled score while editing")
         await click("Slot4")
         await click(["remove","clone","skip"][number%3])
