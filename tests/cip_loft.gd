@@ -124,6 +124,19 @@ func run()->void:
         journey.save()
         host.campaign._render_loft()
         await settle(.38)
+        # Before the room takes over, the passage should already cover
+        # each print. A second look must not replace the contents of the box.
+        var artwork:=preload("res://scripts/campaign/postal_loft.gd").passage_images(journey)
+        var listed:Dictionary={}
+        for resource in artwork:listed[resource]=true
+        verify(listed.size()==artwork.size(),"no duplicate photo requests")
+        for print_id in Photos.owned(s):
+            verify(listed.has(Photos.info(print_id).path),"warm owned print "+print_id)
+        if day<5:verify(not listed.has(Photos.info("last_photo").path),"no day five print yet")
+        var box:=node("SortPrints")
+        var contents:=box.get_children()
+        node("PostalSecondFloor")._refresh_placed()
+        verify(not contents.is_empty() and box.get_children()==contents,"keep photo nodes on repeat view")
         if not await click("SortPrints"):quit(1);return
         desk=host.modal
         verify(desk.entries.size()==Photos.owned(s).size(),"one per earned photo day "+str(day))

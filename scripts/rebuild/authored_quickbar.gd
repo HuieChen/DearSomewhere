@@ -325,12 +325,18 @@ func _update_word_ledger()->void:
 	if overhang>0 and tasks!=null:
 		left=maxf(left,tasks.position.x+tasks.size.x+14-word_ledger.position.x)
 	word_rows.position=Vector2(left,-overhang)
+	# At the counter the visible speech bubble is drawn above the paper,
+	# but WordRows would receive its click. Open below and left of the tab
+	# for both automatic arrivals and deliberate reading.
+	var office:=get_parent().get_node_or_null("PostOfficeInterior") if is_inside_tree() else null
+	if office!=null and office.room_index==0:
+		word_rows.position=Vector2(-192,112)
 	word_close.position=word_rows.position+Vector2(word_rows.size.x+8,0)
 	word_rows.visible=_words_expanded
 	word_close.visible=_words_expanded
 	word_close.focus_mode=Control.FOCUS_ALL if _words_expanded else Control.FOCUS_NONE
 	word_close.accessibility_name="Close found words" if locale=="en" else "收起拾词"
-	word_ledger.size=Vector2(word_close.get_rect().end.x,maxf(52,word_rows.get_rect().end.y)) if _words_expanded else Vector2(196,52)
+	word_ledger.size=Vector2(maxf(word_toggle.size.x,word_close.get_rect().end.x),maxf(52,word_rows.get_rect().end.y)) if _words_expanded else Vector2(196,52)
 	var title:String=("Words %d/9" if locale=="en" else "拾词 %d/9")%shown_words.size()
 	WordNavigation.caption(word_toggle,title+(" ▲" if _words_expanded else " ▼"))
 	word_toggle.accessibility_name=title+(" · Close" if _words_expanded else " · Open") if locale=="en" else title+(" · 收起" if _words_expanded else " · 展开")

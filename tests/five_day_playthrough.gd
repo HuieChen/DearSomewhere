@@ -816,6 +816,10 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
         if day==4:
             verify("Rest" in ledger.words and ledger.origins.Rest.source==("pillow" if take_pillow else "fourth_night"),"rest is kept with or without an outing")
         if not verify(node("OpeningMossnerBubble")!=null and node("ReadDialogue")==null,"day %d waits for Mossner at the counter"%(day+1)):return false
+        var incoming:=node("WordRows")
+        if is_instance_valid(incoming) and incoming.is_visible_in_tree():
+            var speech_area:=node("OpeningMossnerBubble").get_global_rect()
+            verify(not incoming.get_global_rect().intersects(speech_area) and not node("CloseWords").get_global_rect().intersects(speech_area),"arriving slips leave the counter bubble clear")
         if not await click("OpeningMossnerBubble"):return false
         if not verify(node("CampaignConversation")!=null,"the morning starts with one press"):return false
         for speech in 24:

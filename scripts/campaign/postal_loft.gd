@@ -183,8 +183,11 @@ static func passage_images(journey)->Array[String]:
             if object.has("manuscript") or not object.has("photo"):continue
             var path:=str(Photos.info(object.photo).get("path",""))
             if not path.is_empty() and not path in result:result.append(path)
-    var album_path:=str(Photos.info(_album_print(journey.state)).get("path",""))
-    if not album_path.is_empty() and not album_path in result:result.append(album_path)
+    # The sorting box draws every acquired print, including the one in
+    # the album. Let the existing passage keep them until the room takes over.
+    for id:String in Photos.owned(journey.state):
+        var path:=str(Photos.info(id).get("path",""))
+        if not path.is_empty() and path not in result:result.append(path)
     return result
 
 func configure(value: Node) -> void:
@@ -332,19 +335,37 @@ func configure(value: Node) -> void:
     evening_complete = controller.journey.day_complete()
     set_process((evening_complete and day < 5) or _pending_manuscript())
 
+var _placed_rows:Array=[]
+
 func _refresh_placed()->void:
     if not is_inside_tree():return
+    var rows:=Spread.layout(controller.journey.state)
+    if rows==_placed_rows:return
+    _placed_rows=rows
     Spread.arrange_on_wall(self,controller.journey.state)
     var box:=get_node("SortPrints") as TextureButton
-    for sheet in box.get_children():sheet.free()
-    var x:=0
-    for row in Spread.layout(controller.journey.state):
-        if not row.box:continue
-        var left:=21.0+(x%3)*34.0
-        var y:=59-(x%3)*4
-        var card:=PhotoView.place_on_surface(box,row.id,PackedVector2Array([Vector2(left,y),Vector2(left+64,y-2),Vector2(left+69,80),Vector2(left+4,80)]))
+    var prints:=rows.filter(func(row:Dictionary)->bool:return row.box)
+    # Key by the print, not its slot. A newly earned print may go below
+    # one already in the box. Leave the button's own accent alone.
+    var previous:Dictionary={}
+    for child in box.get_children():
+        if child is Polygon2D and child.has_meta("photo_id"):
+            previous[child.get_meta("photo_id")]=child
+    for i in prints.size():
+        var row:Dictionary=prints[i]
+        var left:=21.0+(i%3)*34.0
+        var y:=59-(i%3)*4
+        var corners:=PackedVector2Array([Vector2(left,y),Vector2(left+64,y-2),Vector2(left+69,80),Vector2(left+4,80)])
+        var card:=previous.get(row.id) as Polygon2D
+        if card==null:
+            card=PhotoView.place_on_surface(box,row.id,corners)
+            card.set_meta("photo_id",row.id)
+        else:
+            previous.erase(row.id)
+            PhotoView.align_on_surface(card,corners)
+        box.move_child(card,i)
         (card.material as ShaderMaterial).set_shader_parameter("reverse",row.back)
-        x+=1
+    for sheet:Polygon2D in previous.values():sheet.free()
 
 func _on_viewer_leaving(child:Node)->void:
     # Covers a pin changed from the satchel too. The pending attic print is

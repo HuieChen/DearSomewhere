@@ -43,14 +43,17 @@ static func place_on_surface(parent: Control, id: String, corners: PackedVector2
     photo.texture = load(str(Photos.info(id).get("path", ""))) as Texture2D
     var dims := photo.texture.get_size()
     photo.uv = PackedVector2Array([Vector2.ZERO, Vector2(dims.x,0), dims, Vector2(0,dims.y)])
-    photo.position = (corners[0]+corners[1]+corners[2]+corners[3])*.25
-    for i in corners.size():corners[i] -= photo.position
-    photo.polygon = corners
+    align_on_surface(photo,corners)
     photo.antialiased = true
     photo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     photo.material = _surface_material(id)
     parent.add_child(photo)
     return photo
+
+static func align_on_surface(photo: Polygon2D, corners: PackedVector2Array) -> void:
+    photo.position = (corners[0]+corners[1]+corners[2]+corners[3])*.25
+    for i in corners.size():corners[i] -= photo.position
+    photo.polygon = corners
 
 static func _surface_material(id: String) -> ShaderMaterial:
     var material := ShaderMaterial.new()
