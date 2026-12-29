@@ -3934,3 +3934,7 @@ Parent e8d5f954. Its first two uninterrupted routes completed with 2,613 and 2,6
 - Local evidence in DS-CIP-1228/Refine, including sun_before_zh3.out, sun_zh_each, sun_en_each, sun_*_keys, sun_*_manual, loft_before_zh_3, loft_after_zh3, loft_stable_zh, loft_stable_en, loft_windows.csv and loft_200ms.csv. A new four-route run after integration is required. Do not use the interrupted series as release evidence.
 
 The preflight on e2912a94 stopped before starting a new save. Anne already owns the childhood photograph on an otherwise empty morning. The expanded passage list therefore included a photo on each of the five days without an attic key. Return only the background until she has the key. Reran the original full_flow_responsiveness._check_street_queries without changing its assertions, 257 passed, 0 failed, Refine/street_gate_1.out. No route counted from the rejected start.
+
+## 2026-12-29 | Cold FileSystem dock and consecutive F5
+
+Against cf775a08, a fresh preview directory and one Godot 4.7.2 editor launched final_slice twice. Both covers rendered, both stereo signals were present before system mute, and all three processes exited cleanly. Opening the FileSystem dock by folder before its first scan avoided the background thumbnail queue. No import flags or game code changed. See [F5 memory evidence](docs/testing/F5_MEMORY_20261229.md) for the control, resource limits and scope.
