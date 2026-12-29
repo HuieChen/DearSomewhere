@@ -55,9 +55,24 @@ func _spread()->void:
             verify(sheet.get_global_rect().encloses(ink.get_global_rect()),"address stays on paper %d"%i)
             verify(number!=null and number.text=="%02d"%i and not number.get_global_rect().intersects(ink.get_global_rect()),"file number stays separate %d"%i)
         await shot("sorting-register")
+    var slot:String=j.path
+    var prior:=FileAccess.get_file_as_bytes(slot)
+    var tray=node("WorkingMail")
+    j.path=slot+"/unavailable"
+    await click("MapEnvelope2")
+    await wait_ready()
+    j.path=slot
+    verify(not host.busy and tray==node("WorkingMail") and not tray.switching,"failed choice leaves all three pieces available")
+    verify(node("SaveFailureNotice")!=null and j.token()=="anonymous:0" and not j.state.events.anonymous.choices.has("0"),"failure reports the uncommitted choice")
+    verify(FileAccess.get_file_as_bytes(slot)==prior,"failed first choice does not alter the register")
     await click("TurnMapTestimony")
     var clue:String=node("MapLetterLead").text
     if not await _drop_mail(1,"food_truck"):return
+    verify(node("SaveFailureNotice")==null,"retry dismisses the old warning")
+    var reopened=load("res://scripts/campaign/five_day_state.gd").new()
+    reopened.path=slot
+    verify(reopened.load_journey() and reopened.token()=="anonymous:1" and reopened.state.events.anonymous.choices["0"].first==1,"the verified retry restores the chosen envelope")
+    verify(reopened.state.task_marks[str(int(j.state.day))].count("step:anonymous:0")==1,"the first selection is acknowledged just once")
     verify(node("MapLetterLead").text==clue,"first mark keeps the shared evidence page")
     if not await _drop_mail(2,"lookout"):return
     verify(node("MapLetterLead").text==clue,"switch letters without losing the shared clue")

@@ -430,6 +430,11 @@ func theo_in_shop()->bool:
     return active() and journey.token() in ["theo:4","theo:5"]
 
 func keeper_location(place:String)->String:
+    # Returning the damaged deck can advance the clock past closing time.
+    # Xia is still here to offer a reading; the street keeps normal hours.
+    if place=="tarot_shop" and host.view==place and active() and int(journey.state.day)==2 \
+            and journey.state.events.tarot_damage.done:
+        return "inside"
     if not shop_open(place):return "away"
     if free_visit() or host._shop_invited(place):return "inside"
     if active() and journey.state.get("keeper_entered",{}).get(place,[])==[int(journey.state.day),int(host.core.state.minute)]:return "inside"
@@ -3430,7 +3435,7 @@ func _after_step_photo(expected:String,next:Dictionary)->void:
             PhotoView.show_photo(host,key,func():_show_next_step(next))
             return
     if expected=="tarot_damage:2" and host.view=="tarot_shop" and host.stage.has_node("TarotDeck"):
-        host._close()
+        # The invitation takes the current portrait and retires its paper.
         mount()
         Invitation.offer(host,"cards",_take_up_cards)
         return

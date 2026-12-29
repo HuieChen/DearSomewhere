@@ -256,15 +256,9 @@ func _revise(item:Button,destination:String)->void:
     host.sound.play("letter_return" if destination.is_empty() else "note_write")
 
 func _choose(index:int,place:String)->void:
-    if not _live():return
-    var journey=host.campaign.journey
-    if not journey.sort_unsigned(index,place):
-        host._show_save_problem(host.campaign.localized_error(journey.last_error))
-        return
+    if not _live() or host.busy:return
     switching=true
-    host.sound.play("paper")
-    # Never destroy drag data while a drop is still being dispatched.
-    _refresh.call_deferred(index)
+    host.file_map_choice(self,token,index,place)
 
 func _refresh(index:int)->void:
     if host.modal!=page:return

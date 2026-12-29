@@ -75,9 +75,7 @@ static func queue_street_cast(family: String, visitor_id := "") -> Dictionary:
 		if RESIDENTS[id].family != family and id != visitor_id:continue
 		var file := "cast/" + id + "_chibi.png"
 		if Art.cache.has(file+str(true)):continue
-		var path := Art.CAST_BASE + str(Art.REPLACEMENTS.get(file,file.trim_prefix("cast/")))
-		Bitmap.prepare_image(path)
-		jobs[id] = path
+		jobs[id] = Art.queue_cast(file)
 	return jobs
 
 static func finish_street_cast(tree: SceneTree, jobs: Dictionary) -> void:

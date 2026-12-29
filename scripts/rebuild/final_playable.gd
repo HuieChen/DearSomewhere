@@ -495,6 +495,12 @@ func _input(event:InputEvent)->void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
+		if busy and is_instance_valid(modal) and modal.get_meta("filing_mail",false):
+			var key:int=event.keycode if event.keycode!=KEY_NONE else event.physical_keycode
+			if key in [KEY_ESCAPE,KEY_M] or (key==KEY_B and modal.get_meta("returns_to_bag",false)) or (key==KEY_T and modal.has_meta("return_to_notes")):
+				_dismiss_modal(true)
+				get_viewport().set_input_as_handled()
+				return
 		if view=="observatory" and is_instance_valid(_observation) and _observation.ui_hidden:
 			if event.keycode in [KEY_E,KEY_ESCAPE] or event.physical_keycode in [KEY_E,KEY_ESCAPE]:
 				_observation.restore_interface();get_viewport().set_input_as_handled();return
@@ -1635,10 +1641,60 @@ const TAROT_COUNTER_ART:Array[String]=[
 	"res://assets/authoring/tarot_table/answer_book_cover.png",
 	"res://assets/authoring/tarot_table/back.webp"
 ]
+# At 1600x900 and below the record store never samples the top level of
+# the 3200x1800 painting. Use its existing first mip, not a second resample.
+static func _record_mip(pixels:Image)->Image:
+	if pixels.get_size()!=Vector2i(3200,1800):return null
+	preload("res://scripts/rebuild/authored_bitmap.gd").prepare_mipmaps(pixels)
+	var half:=pixels.duplicate() as Image
+	half.shrink_x2()
+	return half
+
+func _fits_record_mip()->bool:
+	var extent:=get_window().size
+	return extent.x>0 and extent.y>0 and extent.x<=1600 and extent.y<=900
+
+func _restore_record_room()->void:
+	if _interior_id!="record_store" or _fits_record_mip():return
+	var print_art:=_interior_texture as ImageTexture
+	if print_art==null or print_art.get_width()!=1600:return
+	if view!="record_store":
+		# Outside the room, let the next entrance prepare it at full size.
+		_interior_id=""
+		_interior_texture=null
+		return
+	# A resize never blocks a click on disk. Use a separate worker key so
+	# the preview cannot consume a photograph the closing reel has queued.
+	const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
+	const PATH=SHOP_ART+"record_store.webp"
+	const FULL=Rect2i(0,0,3200,1800)
+	if Bitmap.queued("%s|%s"%[PATH,FULL]):return
+	Bitmap.prepare_image(PATH,true,FULL)
+	while Bitmap.preparing(PATH,FULL):
+		await get_tree().process_frame
+		if not is_inside_tree():return
+	if not Bitmap.queued("%s|%s"%[PATH,FULL]):return
+	var source:=Bitmap.take_image(PATH,true,FULL)
+	if source==null or print_art!=_interior_texture or _fits_record_mip():return
+	if view!="record_store":
+		_interior_id=""
+		_interior_texture=null
+		return
+	# Foreground UVs use texels. Keep the same occlusion around Xanni.
+	var front:=stage.get_node_or_null("CounterForeground") as Polygon2D
+	if front and front.texture==print_art:
+		var uv:=front.uv
+		for i in uv.size():uv[i]*=2.0
+		front.uv=uv
+	print_art.set_image(source)
+
 func _queue_interior(place:String)->void:
 	const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
 	if place!=_interior_id:
-		Bitmap.prepare_image(SHOP_ART+place+".webp",true,Rect2i(),Bookshop.Cat.clear_floor if place=="bookstore" else Callable())
+		var prepare:=Callable()
+		if place=="bookstore":prepare=Bookshop.Cat.clear_floor
+		elif place=="record_store" and _fits_record_mip():prepare=_record_mip
+		Bitmap.prepare_image(SHOP_ART+place+".webp",true,Rect2i(),prepare)
 	if place=="tarot_shop":
 		# Decode the two prints alongside the interior, before the shop mounts.
 		for art in TAROT_COUNTER_ART:
@@ -1653,7 +1709,10 @@ func _interior_for(place:String)->Texture2D:
 		return null
 	if place=="bookstore":
 		Bookshop.Cat.shade=ImageTexture.create_from_image(job.detail) if job.detail!=null else null
-	_interior_texture=ImageTexture.create_from_image(job.pixels)
+	var small:=place=="record_store" and job.detail!=null and _fits_record_mip()
+	_interior_texture=ImageTexture.create_from_image(job.detail if small else job.pixels)
+	if small and not get_window().size_changed.is_connected(_restore_record_room):
+		get_window().size_changed.connect(_restore_record_room)
 	_interior_id=place
 	return _interior_texture
 
@@ -1884,6 +1943,7 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> Text
 	if not cover.is_empty():
 		var front:=Foreground.foreground(stage,art.texture,painted_rect,cover)
 		front.name="CounterForeground"
+		if place=="record_store":front.texture_filter=art.texture_filter
 		front.material=art.material
 	return portrait
 
@@ -1898,7 +1958,9 @@ func _leave_post_office()->void:
 	await _world("post_office",_first_office_exit)
 	_first_office_exit=false
 
-func _world(arrival:String="",first_office_exit:=false) -> void:
+var _seen_roads:Dictionary={}
+
+func _world(arrival:String="",split_arrival:=false) -> void:
 	_shop_fronts.clear()
 	campaign.sync_time()
 	_new_stage("world")
@@ -1916,7 +1978,8 @@ func _world(arrival:String="",first_office_exit:=false) -> void:
 	road.district="coastal" if road.postal else family
 	road.can_walk=func():return view=="world" and not busy and (not is_instance_valid(modal) or (modal.has_method("allows_world_walk") and modal.allows_world_walk()))
 	road.can_interact=func():return view=="world" and not busy and not is_instance_valid(modal)
-	road.split_sound=first_office_exit and DisplayServer.get_name()!="headless"
+	road.split_sound=split_arrival and DisplayServer.get_name()!="headless"
+	_seen_roads[family]=true
 	UI.place(road,stage,Rect2(0,0,1600,900))
 	road.enable_sky(sound)
 	walker=road.courier
@@ -2413,6 +2476,27 @@ func _objective() -> String:
 		return "首封已有去向。Desk B 现在有两封新邮件，回柜台取出，再安排这趟邮路。"
 	return "读清信封，再到现场核对。地图可预览耗时；阅读与交谈不会推动时钟。"
 
+func _prepare_first_exit(door:Control)->void:
+	# Keep the shader setup and the first pair of walking poses off the
+	# doorway press. A player already leaving joins the same walk job.
+	var tree:=get_tree()
+	while is_instance_valid(door) and door.is_inside_tree() and busy:
+		await tree.process_frame
+	if not is_instance_valid(door) or not door.is_inside_tree():return
+	await tree.create_timer(.45).timeout
+	while is_instance_valid(door) and door.is_inside_tree() and busy:
+		await tree.process_frame
+	if not is_instance_valid(door) or not door.is_inside_tree() or _street_scene_script!=null:return
+	_prepare_atmosphere()
+	await tree.process_frame
+	if is_instance_valid(door) and door.is_inside_tree() and not busy:
+		Walker.prepare_street(tree,3)
+
+func _prepare_atmosphere()->void:
+	if _street_scene_script==null and _first_atmosphere==null:
+		_first_atmosphere=ShaderMaterial.new()
+		_first_atmosphere.shader=_STREET_MATERIALS[0]
+
 func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:bool=false) -> void:
 	core.state.location="post_office"
 	_new_stage("post_office_room")
@@ -2439,6 +2523,8 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 	var door_size:=door_rect.size*source_scale
 	exit.set_meta("feedback_light",Rect2(door_size*Vector2(.10,.18),door_size*Vector2(.80,.66)))
 	UI.place(exit,stage,Rect2(door_rect.position*source_scale,door_rect.size*source_scale))
+	if _street_scene_script==null and _first_atmosphere==null and campaign.active() and int(campaign.journey.state.day)==1:
+		_prepare_first_exit(exit)
 	exit.activated.connect(func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		sound.play("postal_door")
@@ -2758,6 +2844,10 @@ func _close(user_feedback:bool=false) -> void:
 
 func _dismiss_modal(user_feedback:bool=false)->void:
 	if not is_instance_valid(modal) or _modal_dismissing_id!=0:return
+	if modal.get_meta("filing_mail",false):
+		# The bag and notes must reopen with the committed selection.
+		modal.set_meta("fold_after_filing",true)
+		return
 	if not modal.get_meta("paper_overlay",false):
 		_close(user_feedback)
 		return
@@ -3655,6 +3745,38 @@ func _nearest_landmark()->String:
 		if d<distance:distance=d;nearest=id
 	return nearest
 
+# The map itself may be folded while the slot is being checked. Keep the
+# acknowledgement on the host, never reopen a map the player has left.
+func file_map_choice(mail:Control,expected:String,index:int,place:String)->void:
+	var sheet:Control=mail.page
+	sheet.set_meta("filing_mail",true)
+	busy=true
+	var saved:bool=await campaign.journey.file_unsigned(get_tree(),expected,index,place)
+	busy=false
+	var fold:=false
+	if is_instance_valid(sheet):
+		fold=sheet.get_meta("fold_after_filing",false)
+		sheet.remove_meta("filing_mail")
+		sheet.remove_meta("fold_after_filing")
+	if not saved:
+		_window_close_deferred=false
+		if is_instance_valid(mail):mail.switching=false
+		_show_save_problem(campaign.localized_error(campaign.journey.last_error))
+		return
+	_clear_save_problem()
+	if _window_close_deferred:
+		# A second save on quit can fail. Keep the new selection usable.
+		await _close_window_after_save()
+		if _window_close_pending:return
+	if fold and is_instance_valid(sheet) and modal==sheet:
+		campaign.mount()
+		_dismiss_modal(true)
+	elif is_instance_valid(mail) and mail.is_inside_tree() and modal==mail.page and _modal_dismissing_id==0:
+		sound.play("paper")
+		mail._refresh.call_deferred(index)
+	else:
+		campaign.mount()
+
 func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:String="",replacing:=false,spread:int=-1) -> void:
 	if busy:return
 	# A map opened from the journal also has a return callback. Only
@@ -3852,7 +3974,13 @@ func _visit_map_destination(destination:String)->void:
 		_change_scene(_move_along_street.bind(location,destination),false,"","",true)
 		return
 	# Preserve the current leisurely map semantics: no hidden time charge.
-	_change_scene(func():core.state.location=location;_world(destination),false,_street_family(location),"",true)
+	_change_scene(_enter_district.bind(location,destination),false,_street_family(location),"",true)
+
+func _enter_district(location:String,destination:String)->void:
+	core.state.location=location
+	# On first arrival the street and its positional mixer are both cold.
+	# Present them in separate frames under the existing travelling sheet.
+	await _world(destination,not _seen_roads.has(_street_family(location)))
 
 func _move_along_street(location:String,destination:String)->void:
 	if destination!="food_truck":_return_apron()
@@ -3935,11 +4063,7 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 		if arrival_family=="postal":
 			preload("res://scripts/rebuild/authored_quickbar.gd").queue_entry_sign()
 			preload("res://scripts/ui/field_soundscape.gd").prepare_postal(get_tree())
-		# The first shader assignment builds the atmosphere uniform table.
-		# Do it while the old scene is live, before mounting the street.
-		if _street_scene_script==null and _first_atmosphere==null:
-			_first_atmosphere=ShaderMaterial.new()
-			_first_atmosphere.shader=_STREET_MATERIALS[0]
+		_prepare_atmosphere()
 		var visiting: String = campaign.street_guest(arrival_family)
 		var cast_jobs := AuthoredCast.queue_street_cast(arrival_family,visiting)
 		await preload("res://scripts/rebuild/street_texture_cache.gd").prepare_arrival(get_tree(),arrival_family)

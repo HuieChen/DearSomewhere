@@ -1265,6 +1265,8 @@ class LetterWrite:
         match operation:
             "draft":
                 saved=copy.remember("somewhere","answer",message)
+            "unsigned":
+                saved=copy.sort_unsigned(message.index,message.destination)
             "pickup":
                 saved=copy.collect_mail(event_id,message.batch,location)
             "unfold","handoff","seal","flyer","conversation","filing":
@@ -1309,7 +1311,7 @@ func _finish_letter(job:LetterWrite)->void:
         "draft":
             if token()=="somewhere:0":
                 state.events.somewhere.work=job.snapshot.events.somewhere.work
-        "unfold","handoff","seal","flyer","conversation","filing","pickup":
+        "unfold","handoff","seal","flyer","conversation","filing","pickup","unsigned":
             var key:="step:"+job.step_key
             if job.operation=="pickup":
                 key="pickup:"+job.event_id
@@ -1373,6 +1375,18 @@ func remember_stash(tree:SceneTree,fields:Dictionary)->bool:
         await tree.process_frame
     if token()!="food_application:2" or work("food_application").get("stash_recovered",false):return false
     return await finish_arrival(tree,_begin_snapshot("stash","food_application",fields))
+
+# Choosing an envelope can write a full five-day slot and its backup.
+# Reuse the single writer, including its close-window join and mark delivery.
+func file_unsigned(tree:SceneTree,expected:String,index:int,destination:String)->bool:
+    while _letter_write!=null:
+        await tree.process_frame
+    if token()!=expected or index not in unsigned_remaining():return false
+    var job:=LetterWrite.new()
+    job.operation="unsigned"
+    job.step_key=expected
+    job.message={"index":index,"destination":destination}
+    return await _file_step(tree,job,{})
 
 func file_pickup(tree:SceneTree,id:String,batch:Array,location:Dictionary)->bool:
     while _letter_write!=null:

@@ -92,16 +92,25 @@ static func _source_path(file:String)->String:
 	if file=="paper_dialogue.png":path=DIALOGUE_PAPER_FILE
 	return path
 
+# Xanni occupies this fixed area of a much larger sheet. Exclude the
+# isolated paint fleck, just as the original atlas window did. The full
+# sheet remains available to uncropped callers.
+static func _cast_region(file:String)->Rect2i:
+	return Rect2i(1018,199,532,1305) if file=="cast/record_clerk_chibi.png" else Rect2i()
+
+static func queue_cast(file:String)->String:
+	var path:=_source_path(file)
+	var area:=_cast_region(file)
+	preload("res://scripts/rebuild/authored_bitmap.gd").prepare_image(path,true,area)
+	return "%s|%s" % [path,area] if area.has_area() else path
+
 # Use the very same upload and crop as a spontaneous conversation. If the
 # player gets there early, texture() consumes the pending job exactly once.
 static func prepare_cast(file:String)->bool:
 	if cache.has(file+str(true)):return true
 	const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
-	var path:=_source_path(file)
-	if not Bitmap.queued(path):
-		Bitmap.prepare_image(path)
-		return false
-	if not Bitmap.ready_to_upload(path):return false
+	var key:=queue_cast(file)
+	if not Bitmap.ready_to_upload(key):return false
 	texture(file)
 	return true
 
@@ -113,17 +122,15 @@ static func texture(file:String, crop:bool=true)->Texture2D:
 	var key:=file+str(crop)
 	if cache.has(key):return cache[key]
 	var path:=_source_path(file)
-	var pixels:=preload("res://scripts/rebuild/authored_bitmap.gd").take_image(path)
+	var area:=_cast_region(file) if crop else Rect2i()
+	var pixels:=preload("res://scripts/rebuild/authored_bitmap.gd").take_image(path,true,area)
 	if pixels==null:return null
 	var tex:=ImageTexture.create_from_image(pixels)
-	var bounds:=DIALOGUE_PAPER_AREA if file=="paper_dialogue.png" else pixels.get_used_rect()
+	var bounds:=Rect2i(Vector2i.ZERO,area.size)
+	if not area.has_area():bounds=DIALOGUE_PAPER_AREA if file=="paper_dialogue.png" else pixels.get_used_rect()
 	if file=="cat_bubble.png" and crop and bubble_mask==null:
 		bubble_mask=BitMap.new()
 		bubble_mask.create_from_image_alpha(pixels.get_region(bounds),0.1)
-	if file=="cast/record_clerk_chibi.png":
-		# Main subject only; omit the original file's isolated far-right paint fleck.
-		# This is an atlas sample. The supplied PNG bytes remain unchanged.
-		bounds=Rect2i(1018,199,532,1305)
 	if file.ends_with(".jpg") and not REPLACEMENTS.has(file):
 		# Fixed source-space crops with original transparent matte bounds.
 		bounds={"chef_source.jpg":Rect2i(115,48,615,1260),"courier_source.jpg":Rect2i(688,40,380,1039),"chef_chibi_source.jpg":Rect2i(1410,550,880,1700)}.get(file,Rect2i(Vector2i.ZERO,pixels.get_size()))
