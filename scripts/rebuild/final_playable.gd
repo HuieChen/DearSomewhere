@@ -4083,7 +4083,11 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 			await get_tree().process_frame
 			if not is_inside_tree():return
 		_interior_for(interior)
-		# Submit the large texture before capturing the outgoing scene.
+		# E can arrive before process_frame with all three images decoded by
+		# the map. Finish this draw before the counter prints join the wall.
+		if interior=="tarot_shop" and DisplayServer.get_name()!="headless" and Bitmap.queued(TAROT_COUNTER_ART[0]):
+			await RenderingServer.frame_post_draw
+			if not is_inside_tree():return
 		await get_tree().process_frame
 		if not is_inside_tree():return
 	if interior=="tarot_shop":
