@@ -209,7 +209,13 @@ func counter_work_label()->String:
         "portfolio:1","portfolio:2":return host._tr("取材料","Papers")
         "music_found:1","music_home:1":return host._tr("取贺卡","Card")
         "theo:1","radio:1":return host._tr("查取件簿","Claim ledger")
-        "rae:0":return host._tr("取节目单","Programme")
+        "rae:0":
+            var saved:Dictionary=journey.work("rae").get("answer",{})
+            if saved.get("seen",[]).is_empty():
+                if not saved.get("exterior_restored",false):return host._tr("拼信封","Mend envelope")
+                if not saved.get("signature_reflected",false):return host._tr("看署名","Read signature")
+                if not saved.get("enclosure_returned",false):return host._tr("放回信纸","Put letter back")
+            return host._tr("核对登记","Check register")
         "theo:2","radio:2":return host._tr("核对取件","Check claim")
         "old_quarrel:2","old_quarrel:4","old_quarrel:5","old_quarrel:6":return host._tr("取旧信","Old letter")
         "maya_private:1":return host._tr("取信封","Envelope")

@@ -6,7 +6,9 @@ const Print=preload("res://scripts/ui/kept_photo_view.gd")
 const BOX=Rect2(45,195,374,387)
 const DESK=Rect2(432,61,1127,617)
 const PAGE=Vector2(316,261)
-const WALL=[Rect2(520,78,119,163),Rect2(461,90,38,50)]
+# The tall mount next to the window and the landscape frame directly below
+# the childhood print. The tiny square above it sits behind the recorder.
+const WALL=[Rect2(520,78,119,163),Rect2(413,276,96,72)]
 
 static func layout(state:Dictionary)->Array:
     var queue:=Photos.owned(state)
@@ -57,43 +59,42 @@ static func remember(state:Dictionary,a:Dictionary,b:Dictionary,en:bool)->String
     var pair:=[a.id,b.id]
     var text:=[]
     if a.get("back",false) or b.get("back",false):return ""
-    if "young_photo" in pair and "childhood_photo" in pair:
-        text=["明明知道你那会儿还不认识我。我还是先在照片里找了找自己。","I know you hadn’t met me yet. I still looked for myself in the photo."]
+    if "young_photo" in pair and "xanni_photo" in pair:
+        text=["跟 Xanni 这张，我一眼就认出你了。梳辫子的时候，你看着跟我差不多大。","I knew you right away next to Xanni. With braids, Grandma, you look about my age."]
+    elif "young_photo" in pair and "childhood_photo" in pair:
+        text=["我还以为一照相就眨眼是我一个人的毛病。","I thought I was the only one who blinked in photos."]
     elif "young_photo" in pair and "last_photo" in pair:
-        text=["是这边的嘴角。每次你要笑，总是这一边先动。","That corner of your mouth. It always went up first, just before you smiled."]
+        text=["外婆，这张你抿着嘴，我也看得出你在笑。","You’ve got your lips pressed together in this one, Grandma. I can still tell you’re smiling."]
     elif "young_photo" in pair and "departure_photo" in pair:
-        text=["两扇窗。这张她看着镜头，那张她看着窗外。","Two windows. In one she’s looking at the camera. In the other she’s looking out."]
-    elif "xanni_photo" in pair and "departure_photo" in pair:
-        text=["Xanni 说她听唱片的时候就站在窗边。坐下倒是很少。","Xanni said she used to stand by the window for a whole record."]
-    elif "food_truck_photo" in pair and "rae_photo" in pair and Chat.asked(state,"recipe:3"):
-        text=["我知道那只手下一秒要干什么了。闭眼。","I know what that hand’s about to do. Eyes shut."]
-    elif "food_truck_photo" in pair and "childhood_photo" in pair:
-        text=["原来是柠檬。她揉我头发的时候，我还以为是洗手的肥皂。","Lemon. All those times she ruffled my hair, I thought it was her soap."]
-    elif "departure_photo" in pair and "childhood_photo" in pair:
-        text=["外婆，那扇窗外面有什么？我小时候光顾着问后来呢，后来呢。","What was outside that window, Grandma? All I ever asked was, ‘And then? And then?’"]
+        text=["我还以为窗外那一点橘色也是花盆。原来是屋顶。","I thought that bit of orange was another flowerpot. It’s a rooftop."]
+    elif "xanni_photo" in pair and "departure_photo" in pair and int(state.events.get("xanni",{}).get("step",0))>0:
+        text=["Xanni 说你能站在窗边听完一整张唱片。那得站多久啊？","Xanni said you’d stand by the window for a whole record. How long was that?"]
+    elif "food_truck_photo" in pair and "childhood_photo" in pair and Chat.asked(state,"recipe:3"):
+        text=["光看你挤柠檬的照片，我都跟着眯了下眼。","I just squinted at a photograph of you squeezing a lemon."]
     elif "xanni_photo" in pair and "theo_photo" in pair and Chat.asked(state,"theo:4"):
         text=["Theo 说，吵完了她请客。等两个人坐下来，她接着吵。","Theo said she’d buy him a drink after an argument. Then she’d sit down and pick up where she left off."]
     elif "xanni_photo" in pair and "theo_photo" in pair and Chat.asked(state,"xanni:0"):
         text=["她坐在最后一排，好看清谁来了。那轮到她上台的时候呢？","She sat in the back row to see who came. I wonder who she looked for when she was on stage."]
-    elif "theo_photo" in pair and "childhood_photo" in pair:
-        text=["敲碗的时候你倒嫌我吵。","And you used to tell me off for drumming on my bowl."]
     elif "xanni_photo" in pair and "maya_photo" in pair and 1 in state.attic.get("3",[]):
-        text=["照片背面的章，节目单上 Maya 的名字。都是周四晚场。","The stamp on the print. Maya’s name on the programme. Both for the late show on Thursday."]
+        text=["对上了。Maya 的名字就在周四晚场那一栏。","Thursday, late show. There’s Maya’s name in that very slot."]
     elif "maya_photo" in pair and "departure_photo" in pair and can_compare(state,"maya_photo"):
         text=["我还记得她打听过车票多少钱。印出来的那一份里，连车票也没了。","I remember she’d asked about the fare. Even the train ticket disappeared in print."]
     elif "rae_photo" in pair and "theo_photo" in pair:
-        text=["这两张得挨着放。你看，鼓槌拿掉了，胳膊还举得老高。","I like these two together. Even without the drumstick her arm’s still up in the air."]
-    elif "rae_photo" in pair and "maya_photo" in pair:
-        text=["那晚演了两场。还好 Maya 在晚场那一页夹了借听单。","Two shows that night. Good thing Maya kept Rae’s request tucked inside the late programme."]
+        if Chat.asked(state,"rae:2"):
+            text=["Rae 说数到三就站好。外婆，你这只手还在打拍子呢。","Rae said you were meant to stand still on three. You’re still keeping time, Grandma."]
+        else:
+            text=["鼓槌都放下了，这只手怎么还在打拍子呀？","No drumstick, and you’re still keeping time with that hand."]
+    elif "rae_photo" in pair and "maya_photo" in pair and int(state.events.get("maya_fracture",{}).get("step",0))>=2:
+        text=["那晚有两场。难怪 Maya 把 Rae 的借听单夹在晚场那一页。","Two shows that night. No wonder Maya tucked Rae’s request into the late programme."]
     elif "last_photo" in pair and "rae_photo" in pair:
         if Chat.asked(state,"performance:0"):
-            text=["刚才 Rae 把手递给我的时候，我差点就喊了声外婆。","When Rae held out her hand just now, I nearly said ‘Grandma’."]
-        else:
-            text=["Rae 那里也有一份。想听的时候，她不用来找我借。","Rae has her own copy. She won’t have to borrow mine when she wants to listen."]
+            text=["录音里听不到你们跳舞。还好 Rae 教了我那一步。","The dance isn’t on the recording. I’m glad Rae taught me that step."]
+        elif int(state.events.get("performance",{}).get("step",0))>0:
+            text=["Rae 那份录音留在家里。我们能一人听一份了。","Rae kept her copy at home. Now we can both listen."]
     elif "last_photo" in pair and "childhood_photo" in pair:
         text=["外婆，我有件小事想跟你讲。","Grandma, there’s a little thing I wanted to tell you."]
         if Chat.asked(state,"blank:2"):
-            text=["我想好写什么了。先写修路的事。","I know where to start. The roadworks."]
+            text=["连哪条街在修路，我都想写给你。","I even want to tell you which street they’re digging up."]
     elif "xanni_photo" in pair and "childhood_photo" in pair and 1 in state.attic.get("1",[]):
         text=["我又差点转过去问你，周四到底有什么事。","I nearly turned round again to ask you what was happening on Thursday."]
     return "" if text.is_empty() else text[int(en)]

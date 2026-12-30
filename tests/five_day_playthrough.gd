@@ -479,6 +479,17 @@ func unfold_return(work:Control)->void:
     if not verify(stock.open_paper() and not work.finished,"the creases remain until smoothed"):return
     await slide_on_desk(frame*stock.sweep_start(),frame*stock.sweep_end())
 
+func connect_waves(work:Control)->void:
+    if not verify(work.docked and not work.finished,"the marks hold the slip, but its cancellation is broken"):return
+    # Follow the line from its fixed left edge. No answer or flags are
+    # written by this route. Each band is moved by ordinary pointer input.
+    for i in 4:
+        if absf(work.joint(i))<1.0:continue
+        var mid:Vector2=work.get_global_transform()*work.strip_centre(i)
+        await slide_on_desk(mid,mid+Vector2(0,-55 if work.joint(i)>0 else 55))
+        if work.finished:break
+    verify(work.finished and work.continuous(),"both ends of the cancellation meet")
+
 func solve_address() -> void:
     var work=node("SealedAddressWork")
     if not is_instance_valid(work):
@@ -501,7 +512,8 @@ func solve_address() -> void:
             for i in 4:await click_at(frame*Vector2(204+i*75,181))
         "mask":
             var grip:=Vector2(35,31)
-            await slide_on_desk(frame*(work.mask_at+grip),frame*(work.ORIGIN+grip))
+            if not work.docked:await slide_on_desk(frame*(work.mask_at+grip),frame*(work.ORIGIN+grip))
+            await connect_waves(work)
         "flap":await unfold_return(work)
         "pieces":
             for i in work.pieces.size():await slide_on_desk(frame*work.pieces[i],frame*work.piece_target(i))

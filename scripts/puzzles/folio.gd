@@ -79,9 +79,13 @@ func open_leaf(parent_paper,info:Array)->void:
         back.name="WorkPaper"
     heading=UI.paper_heading(self,"",Rect2(126,48,310,60) if on_counter else Rect2(108,54,1090,60),28 if on_counter else 30)
     if on_counter:heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    exit_tab=UI.tool_close(self,Vector2(1430,50),put_back)
+    # Putting the register down exposes the return label. Make that existing
+    # action discoverable without putting two exits on the same desk.
+    var register:bool=item[0]=="H1"
+    if register:exit_tab=UI.paper_action(self,"",Rect2(1196,54,302,56),put_back)
+    else:exit_tab=UI.tool_close(self,Vector2(1430,50),put_back)
     exit_tab.name="CloseFolio"
-    zoom=UI.paper_action(self,"",Rect2(1220,54,183,56),func():
+    zoom=UI.paper_action(self,"",Rect2(987 if register else 1220,54,183,56),func():
         _magnify(viewing.size*.5,1.6 if leaf.scale.x==1.0 else 1.0)
         leaf.grab_focus())
     zoom.name="ExaminePrint"
@@ -130,6 +134,9 @@ func open_leaf(parent_paper,info:Array)->void:
 func localize()->void:
     leaf.english=paper.controller.host.preferences.values.language=="en"
     heading.text=paper._tr(item[2],item[3])
+    if item[0]=="H1":
+        exit_tab.text=paper._tr("看信封上的旧签","Check the old label")+"    ×"
+        UI.fit_action(exit_tab,23,16)
     undo.text=paper._tr("撤销","Undo")
     _zoom_title()
     reset.text=paper._tr("重置","Reset")
@@ -236,7 +243,7 @@ func filed()->void:
 
 func _done_label()->String:
     match item[0]:
-        "H1":return paper._tr("核对迁出日期","Check move date")
+        "H1":return paper._tr("核对收件人","Check recipient")
     return paper._tr("放回原件","Put back")
 
 func _return_record()->void:

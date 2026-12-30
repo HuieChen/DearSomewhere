@@ -12,6 +12,58 @@ func logic()->void:
     verify(Game.line([12,25,1],[])=="pair","pair")
     verify(Game.line([1,29,5],["color"])=="flush","colour")
     verify(Game.line([0,15,29],["wide"])=="straight","wider straight")
+    var batch:=Game.new()
+    batch.start(Game.LESSON)
+    var snapshot:=batch.data.duplicate(true)
+    var forecast:=batch.plan([1,0,2],3,false)
+    verify(forecast.cells==[3,4,5] and forecast.delta==5 and snapshot==batch.data,"preview a whole straight without drawing")
+    verify(not batch.play_hand([0,0],3,false) and not batch.play_hand([0,1,2,3],3,false) and not batch.play_hand([-1],3,false),"reject duplicate or invalid picks")
+    verify(not batch.discard([2,2]) and not batch.discard([4]) and snapshot==batch.data,"invalid actions are atomic")
+    verify(batch.play_hand([1,0,2],3,false) and batch.data.board.slice(3,6)==[29,17,5],"play in picked order")
+    var follow:=batch.plan([0,1],1,true)
+    verify(follow.cells==[1,7] and follow.delta==8 and follow.total==13,"skip a card in the middle")
+    verify(batch.play_hand([0,1],1,true) and batch.data.sequence==[3,4,5,1,7],"replay keeps the order of both hands")
+    var resumed:=Game.new()
+    resumed.restore(JSON.parse_string(JSON.stringify(batch.data)))
+    verify(resumed.undo() and resumed.data.sequence==[3,4,5] and resumed.data.board.slice(3,6)==[29,17,5],"undo after reload restores exactly one hand")
+    var keep:Array=resumed.data.hand.duplicate()
+    verify(resumed.discard([1,3]) and resumed.data.hand.slice(0,2)==[keep[0],keep[2]] and resumed.data.swaps==1,"two-card discard costs one redraw")
+    verify(not resumed.undo(),"no second undo")
+    var test_deals:=0
+    var deals:=1000 if "--logic" in OS.get_cmdline_user_args() else 80
+    for number in range(1,deals+1):
+        batch.start(number)
+        if number%2:batch.data.rules=batch.shuffled(Game.RULES,291).slice(0,4)
+        if "choice" in batch.data.rules:batch._fill()
+        var ok:=true
+        var rng:=RandomNumberGenerator.new()
+        rng.seed=number
+        while batch.data.phase=="play":
+            var how_many:=rng.randi_range(1,mini(3,batch.data.board.count(-1)))
+            var free:=range(9).filter(func(i):return batch.data.board[i]<0)
+            var first:int=free[rng.randi_range(0,free.size()-1)]
+            var move:=batch.shuffled(range(batch.data.hand.size()),int(batch.data.sequence.size())+403).slice(0,how_many)
+            var down:=bool(rng.randi_range(0,1))
+            var before:=batch.data.duplicate(true)
+            var grip_order:=rng.randi_range(0,how_many-1)
+            var predicted:=batch.plan(move,first,down,grip_order)
+            ok=ok and predicted.cells.size()==how_many and predicted.cells[grip_order]==first and batch.data==before
+            ok=ok and batch.play_hand(move,first,down,grip_order)
+            if not ok:break
+            var pool:Array=batch.data.board.filter(func(id):return id>=0)+batch.data.draw+batch.data.hand+batch.data.discard
+            pool.sort()
+            var reported_delta:int=0
+            for row:Array in predicted.lines+predicted.additions:reported_delta+=int(row[2])
+            ok=ok and pool==range(52) and reported_delta==predicted.delta
+            ok=ok and Game.score(batch.data.board,batch.data.rules).total==predicted.total
+            if not ok:
+                print("PLAN DIVERGENCE ",number," ",move," ",predicted)
+                break
+        if ok and batch.data.sequence.size()==9 and batch.settle():
+            var record:Dictionary=batch.data.recaps.back()
+            if Game.rewind(record,9).tally.total==batch.data.history[0]:test_deals+=1
+    verify(test_deals==deals,"batch placement, preview, settlement and replay agree on %d deals"%deals)
+    print("BATCH HANDS ",test_deals," / ",deals)
     var planning:=Game.new()
     planning.start(1)
     planning.data.board[3]=3
@@ -141,8 +193,11 @@ func run()->void:
             quit(int(not errors.is_empty()))
             return
     await shot("tutorial-"+en_locale)
+    verify(desk.slots[0].get_theme_stylebox("focus") is StyleBoxEmpty,"no phantom target before playing")
     verify(node("Example4")!=null,"show the shared centre before placing a card")
-    verify(node("TownCloth").texture==preload("res://assets/authoring/tarot_table/cloth.webp"),"same table cloth as the reading table")
+    verify(node("CardTable")!=null and node("StallWood").texture==Desk.P.WOOD,"chess stall table, separate from the shop")
+    for tex:TextureRect in host.modal.find_children("*","TextureRect",true,false):
+        if tex.texture:verify("tarot_table" not in tex.texture.resource_path,"no other shop props "+str(tex.name))
     var post=preload("res://modules/letter_office/atelier/postage.gd")
     for rule in Game.RULES:
         var issue:String=Desk.Cards.ISSUES[rule]
@@ -157,10 +212,61 @@ func run()->void:
     desk.model.restore(example)
     desk.repaint()
     var first:Dictionary=desk.model.data.duplicate(true)
+    await click("Hand1")
+    await click("Hand0")
+    await click("Hand2")
+    await settle(.26)
+    verify(desk.selected==[1,0,2] and desk.batch_ghosts.size()==3 and desk.model.data==first,"three raised cards only preview")
+    verify(desk.play_button.text.contains("+5") and desk.aim==3,"the first row across the centre scores five")
+    verify(desk.path==[1] and node("Mark_straight").visible and not node("Mark_triple").visible,"only the scoring straight is highlighted")
+    await shot("hand-preview-"+en_locale)
+    await slide_on_desk(desk.hand[0].get_global_rect().get_center(),Vector2(327,340))
+    verify(desk.selected==[1,0,2] and desk.batch_ghosts.size()==3 and desk.aim==3 and desk.model.data==first,"dropped outside keeps the whole forecast")
+    await settle(.25)
+    await slide_on_desk(desk.hand[0].get_global_rect().get_center(),desk.slots[4].get_global_rect().get_center())
+    verify(desk.model.data.board.slice(3,6)==[29,17,5] and desk.model.data.sequence==[3,4,5],"held middle card lands under the cursor")
+    desk.model.restore(first)
+    desk.repaint()
+    await key(KEY_2)
+    await key(KEY_1)
+    await key(KEY_3)
+    await key(KEY_R)
+    verify(desk.aim==1 and desk.slots[1].has_focus(),"R moves keyboard focus with the preview")
+    await key(KEY_ENTER)
+    verify(desk.model.data.sequence==[1,4,7],"Enter commits the same vertical hand")
+    desk.model.restore(first)
+    desk.repaint()
+    await key(KEY_R)
+    await click("Hand1")
+    await click("Hand0")
+    await click("Hand2")
+    await click("PlayHand")
+    await settle(.32)
+    verify(desk.model.data.sequence==[3,4,5] and desk.on_table.total==5,"play a single hand from the fan")
+    await click("Direction")
+    await click("Hand0")
+    await click("Hand1")
+    await settle(.24)
+    verify(desk.batch_ghosts.size()==2 and desk.play_button.text.contains("+8"),"preview through the first hand")
+    verify(desk.path==[4] and node("Mark_straight").visible and node("Mark_triple").visible,"keep the straight and preview the triple")
+    await shot("hand-across-"+en_locale)
+    await click("PlayHand")
+    verify(desk.model.data.sequence==[3,4,5,1,7] and desk.on_table.total==13,"two hands make a cross")
+    await click("UndoCard")
+    verify(desk.model.data.sequence==[3,4,5] and desk.on_table.total==5,"undo the whole second play")
+    await key(KEY_R)
+    await click("Hand1")
+    await click("Hand3")
+    await click("Refresh")
+    verify(desk.model.data.discard.size()==2 and desk.model.data.swaps==1,"discard any two selected cards for one swap")
+    desk.model.restore(first)
+    desk.repaint()
+    await settle(.25)
     await click("Hand0")
     verify(desk.choice==0 and desk.over==-1 and not is_instance_valid(desk.ghost),"mouse selects without guessing a destination")
     await key(KEY_1)
     await key(KEY_1)
+    verify(desk.slots[4].get_theme_stylebox("focus") is StyleBoxFlat,"keyboard gets its focus ring back")
     verify(desk.choice==0 and desk.over==4,"keyboard starts from the centre of the lesson")
     await key(KEY_1)
     for count in [4,5]:
@@ -211,6 +317,24 @@ func run()->void:
         if i==5:await shot("cards-"+en_locale)
     verify(desk.model.data.phase=="lock","nine legal moves")
     var locked:=desk.model.data.duplicate(true)
+    desk.model.start(73)
+    for i in 8:verify(desk.model.place(0,i),"legal lead before keyboard undo "+str(i))
+    var before_ninth:=desk.model.data.duplicate(true)
+    desk.repaint()
+    await click("Hand0")
+    await click("Slot8")
+    verify(desk.model.data.phase=="lock" and not desk.model.data.used,"undo is available on the ninth card")
+    for down in [true,false]:
+        var undo_event:=InputEventKey.new()
+        undo_event.keycode=KEY_Z
+        undo_event.ctrl_pressed=true
+        undo_event.pressed=down
+        Input.parse_input_event(undo_event)
+        await process_frame
+    await settle(.21)
+    verify(desk.model.data.phase=="play" and desk.model.data.used and desk.model.data.board==before_ninth.board and desk.model.data.hand==before_ninth.hand,"Ctrl+Z is live before the final count")
+    desk.model.restore(locked)
+    desk.repaint()
     # A legal last position that cannot yet cover the target. No suggestion of
     # a best card and no forced redraw when the player tries the hover.
     desk.model.data.board=[0,18,35,23,12,41,33,27,-1]
@@ -285,7 +409,11 @@ func answer_option(id:String)->bool:
         await process_frame
     await settle(.47)
     for pass_index in 20:
-        if is_instance_valid(node("Choice_"+id)):return await click("Choice_"+id)
+        if is_instance_valid(node("Choice_"+id)):
+            if id=="squares":
+                verify(node("Hand0")==null and node("Choice_yes")!=null,"cards and board games are separate choices")
+                await shot("invitation-"+en_locale)
+            return await click("Choice_"+id)
         if is_instance_valid(node("ChoicePageNext")):
             await click("ChoicePageNext")
             continue

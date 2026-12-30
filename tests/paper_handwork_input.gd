@@ -22,7 +22,7 @@ func run()->void:
         var id:=token.get_slice(":",0)
         var story:Dictionary=j.event(id)
         j.state.day=int(story.day)
-        j.state.briefings[str(story.day)]=true
+        j.state.briefings[str(int(story.day))]=true
         for dep in story.get("after",[]):
             j.state.events[dep].step=j.event(dep).steps.size()
             j.state.events[dep].done=true
@@ -125,6 +125,8 @@ func run()->void:
                     verify(work.progress.done==[0,2],"partially matched lettering survives reopening")
         elif work.mode=="mask":
             await slide_on_desk(trans*(work.mask_at+Vector2(35,31)),trans*(work.ORIGIN+Vector2(35,31)))
+            await shot("broken-waves")
+            await connect_waves(work)
         else:await unfold_return(work)
         await shot("after-"+mode)
         await settle(.9)

@@ -193,9 +193,13 @@ func _dialogue(choosing:bool,page:=0) -> void:
 	var ids:Array=["chess","go","gomoku"] if choosing else ["yes","no"]
 	var likes_gomoku:=guest in ["Naonao","chef"]
 	if choosing and likes_gomoku:ids=["gomoku","chess","go"]
+	# The mail handoff takes priority. No table activity follows it until
+	# the player initiates a separate conversation at the stall.
+	var offer_cards:bool=not choosing and guest=="resident" and host.campaign.at("chess_stall") and can_play_squares(host)
+	var saved:Dictionary=host.campaign.journey.state.get("squares",{}) if offer_cards else {}
 	if not choosing and guest=="resident":
 		ids.insert(1,"cups")
-		if can_play_squares(host):ids.insert(1,"squares")
+		if offer_cards:ids.insert(1,"squares")
 	var dog_story:=guest=="南星" and not choosing
 	var d:=new_dialogue(host,"ChessInvitation")
 	if dog_story:
@@ -203,8 +207,13 @@ func _dialogue(choosing:bool,page:=0) -> void:
 		d.set_meta("dog_page",page)
 	if not dog_story or page==2:
 		for id:String in ids:
+			if id=="yes" and offer_cards:
+				options.append({"id":id,"text":host._tr("下盘棋吧。","Let’s play a board game.")})
+				continue
 			if id=="squares":
-				options.append({"id":id,"text":host._tr("玩方寸之间","Between the Squares")})
+				var resume:bool=not saved.is_empty() and saved.get("phase","") not in ["won","lost"]
+				var label:String=host._tr("接着玩《方寸之间》","Resume Between the Squares") if resume else host._tr("玩《方寸之间》","Between the Squares")
+				options.append({"id":id,"text":label})
 				continue
 			var words:=_words("favorite" if likes_gomoku and id=="gomoku" else id)
 			if choosing:
@@ -220,13 +229,15 @@ func _dialogue(choosing:bool,page:=0) -> void:
 	var line:=_words("choose") if choosing else _words(guest)
 	if not choosing and not appointment() and guest=="resident" and not host.campaign.journey.delivery_record("radio:3").is_empty():
 		line=host._tr("收音机一报时就得落子。刚才那声？那是试播。来一盘？","You have to move when the radio chimes. That last one? Sound check. Fancy a game?")
-	if not choosing and guest=="resident" and can_play_squares(host):
-		var saved:Dictionary=host.campaign.journey.state.get("squares",{})
+	if offer_cards:
 		match saved.get("phase",""):
-			"lost":line=host._tr("还差一点。再试试那副牌，还是先去忙？","Close one. Try that deal again, or back to work?")
+			"lost":line=host._tr("上回那副牌，要不要再试试？","Fancy another go at that last deal?")
 			"won":line=host._tr("五轮打完，茶都凉了。换你洗牌？","Five rounds and the tea’s gone cold. Your shuffle?")
-			"":line=host._tr("看见收音机边上那副牌了吗？九个格子就够了。来一局？","See the cards beside the radio? Nine squares are all we need. Fancy a game?")
-			_:line=host._tr("风大，我替你拿杯子压住牌了。接着来？","I weighed the cards down with my cup. Shall we carry on?")
+			"":line=host._tr("今天下棋，还是试试我的牌？我这桌子小，横竖摆三张，正好。","Board game or cards today? Three cards across, three down. Just right for my little table.")
+			"upgrade":line=host._tr("上回那三枚邮票，你挑好哪一枚了？","Have you decided which of those three stamps you want?")
+			"edit":line=host._tr("趁我还没洗牌，要换一张吗？","Want to change your deck before I shuffle?")
+			"lock":line=host._tr("九张都齐了。数数咱们得了几分？","All nine are down. Shall we count them up?")
+			_:line=host._tr("牌还照你走的时候摆着。接着来？","I left the cards just as they were. Shall we carry on?")
 	if not choosing and guest=="community" and not host.campaign.journey.delivery_record("music_home:2").is_empty():
 		line=host._tr("刚才那两声，第一声是贺卡，第二声是我！小浣熊笑得棋子都掉了。换你来一盘？","First roar was the card. Second one was me! Raccoon laughed so hard he dropped a stone. Your turn?")
 	if guest=="Naonao" and get_parent()==figure:

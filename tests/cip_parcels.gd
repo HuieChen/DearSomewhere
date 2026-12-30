@@ -80,6 +80,7 @@ func run()->void:
     host.preferences.values.language=en_locale
     journey=host.campaign.journey
     journey.path="user://qa/cip/parcels.json"
+    var recipient:="Star South" if english else "南星"
     for photo in [false,true]:
         var tag:=("photo-" if photo else "wood-")+en_locale
         await start_route("dog_gift" if photo else "solmere",0 if photo else 2,5 if photo else 4)
@@ -91,25 +92,39 @@ func run()->void:
         await settle(.6)
         var box:Job=node("PackingPuzzle")
         if not verify(box!=null,"reach "+tag):break
+        var counter:=box.get_node_or_null("PostalCounter") as TextureRect
+        if not verify(counter!=null and counter.texture==Job.Desk.COUNTER,"regular sorting counter "+tag):break
+        verify(counter.get_global_rect()==Rect2(0,0,1600,900) and counter.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_COVERED,"same camera as incoming letters")
+        verify(counter.is_in_group("town_room_light") and counter.get_meta("light_target")==int(host.core.state.minute),"counter follows office daylight")
         verify(journey.state.get(box.key(),{}).get("seed")==box.number,"seed saved before first move")
         if photo:
+            verify(not box.inscription.text.contains(recipient) and node("PresentPuzzle")==null,"no recipient or handoff before assembling the address")
             for i in box.tiles.size():
                 verify(not box.polygon(i).is_empty() and Array(box.polygon(i)).all(func(v):return box.tray.grow(.1).has_point(v)),"piece under lid")
         await shot("start-"+tag)
         if photo:
             var middle:Vector2=box.table.get_global_transform()*box.tray.get_center()
-            verify(absf(middle.x-800.0)<1.0 and not box.notice.visible,"closed case alone in the middle")
+            verify(middle.distance_to(Vector2(800,476))<1.0 and not box.notice.visible,"closed case at the first letter position")
             if english:await click_at(middle)
             else:await click("BoxLid")
         else:await click("BoxLid")
         await settle(.34)
         await shot("loose-"+tag)
         if not verify(box.phase=="play","lid "+tag):break
+        var desk:=box.table.get_global_transform()
+        var rim:=desk*box.tray.grow(19)
+        verify(rim.position.x>=145 and rim.position.y>=201 and rim.end.y<box.notice.position.y,"tray clears the parcel, window and actions")
+        verify(not rim.intersects(box.inscription.get_global_rect()) and not rim.intersects(box.clue.get_global_rect()),"unobstructed box "+tag)
+        verify(box.inscription.position.x>=270 and box.inscription.get_rect().end.x<=1020 and box.inscription.get_visible_line_count()==box.inscription.get_line_count(),"heading stays on dark wood and clears the hint")
+        if photo:
+            var lid:=desk*Rect2(Vector2(836,159),Job.SIZE).grow(10)
+            verify(lid.position.y>=201 and lid.end.x<=Job.Desk.MAIL_SURFACE.end.x and not lid.intersects(rim),"lid clears the telephone and the box")
         await click("BoxLid")
         verify(box.phase=="play","reject incomplete")
+        if photo:verify(not (box.inscription.text+box.notice.text).contains(recipient),"an incomplete address stays unread")
         var last:int=box.stack.back()
         var spot:Vector2=box.tiles[last].p
-        await slide_on_desk(spot,Vector2(1070,341))
+        await slide_on_desk(desk*spot,desk*Vector2(1070,341))
         verify(box.picked==last and box.tiles[last].p.distance_to(spot)>5,"drag")
         var unassisted:=box.snapshot()
         for level in range(1,5):
@@ -127,6 +142,7 @@ func run()->void:
         await settle(.4)
         box=node("PackingPuzzle")
         if not verify(box!=null,"resume"):break
+        verify(box.table.get_global_transform().is_equal_approx(desk),"same camera on return "+tag)
         for n in box.tiles.size():
             var resumed:Array=box.snapshot().tiles[n]
             if resumed!=snap.tiles[n]:print("MISMATCH ",n,resumed," ",snap.tiles[n])
@@ -141,7 +157,7 @@ func run()->void:
                 if box.tiles[i].angle==0:break
                 await key(KEY_R)
             var target:Vector2=box.tray.position+box.pivot[i]
-            await slide_on_desk(box.tiles[i].p,target)
+            await slide_on_desk(desk*box.tiles[i].p,desk*target)
             verify(box.picked==i,"drag selected "+str(i))
             if i==3:await shot("building-"+tag)
         if photo:
@@ -151,9 +167,11 @@ func run()->void:
             box.undo()
         verify(box.fits(),"accept "+tag)
         await click("BoxLid")
+        if photo:verify(box.phase=="read" and box.inscription.text.contains(recipient),"only the aligned pieces identify the addressee")
         await shot("restored-"+tag)
         await click("BoxLid")
         verify(box.phase==("sealed" if photo else "sent"),"close and store")
+        await shot("sealed-"+tag)
         await click("BoxLid")
         await settle(.4)
         if photo:
@@ -167,11 +185,20 @@ func run()->void:
             await settle(.4)
             await visit("community_center")
             await settle(.7)
+            for actor:Control in [node("NanxingWorld"),host.resident_portrait("cici","community")]:
+                if not verify(is_instance_valid(actor) and actor.is_visible_in_tree(),"a real recipient is present"):break
+                # The person could have left between the last timer tick
+                # and a queued press. No invisible delivery may consume it.
+                actor.hide()
+                Job.deliver(host)
+                verify(journey.state.south_box.phase=="sealed" and node("SouthThanks")==null,"hold the case until both are present")
+                actor.show()
             if await click("PresentPuzzle"):
                 await shot("delivery-"+tag)
                 verify(journey.load_journey() and journey.state.south_box.phase=="sent","delivery saved")
                 verify(journey.token()==token,"preserve gift")
                 verify(node("DisplayedPuzzle")!=null,"the print stays at the centre")
+                verify(not node("PresentPuzzle").visible,"one saved delivery removes the offer")
     print("CIP PARCELS ",checks," ",errors)
     await retire_fixture()
     quit(int(not errors.is_empty()))

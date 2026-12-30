@@ -640,12 +640,17 @@ const ANNE_ZH := "这封信，我已经读过很多遍了。外婆去世以后�
 const ANNE_EN := "I've read this letter so many times. Even after Grandma died, I still catch myself wanting to write to her. Especially lately. I'm not quite sure where my life is going, and there are so many things I'd like to hear her thoughts on. I used to think we had plenty of time. I'd save up all sorts of little things to tell her the next time I saw her. Now I realise how much I miss even those little things.\nGrandma used to run a small post office in Solmere. When I was little, I loved hearing about the people she met and the things that happened on her rounds. I'd ask her to tell some of those stories again, even if I'd already heard them a dozen times. I want to spend a little while there, look after her post office for a few days, walk the streets she used to deliver letters on, and meet the people who were part of her life. I know that wherever I go, I won't get to see her again. But I'd still like to feel a little closer to her."
 
 const SALUTATION=preload("res://scripts/campaign/closing_memories.gd")
+const ANNE_HAND=preload("res://scripts/rebuild/character_handwriting.gd")
 
 func _anne_hand(english:bool)->Font:
+	if english:return ANNE_HAND.dialogue_font_for("Anne",true)
+	# Keep Anne's slant, but use the finer WenKai letter pen on the
+	# manuscript and scroll. Do not change her shared dialogue face.
 	var face:=FontVariation.new()
-	face.base_font=load("res://assets/fonts/Caveat.ttf" if english else "res://assets/fonts/handwriting/LongCang-Regular.ttf")
-	face.variation_embolden=.16 if english else .32
-	face.fallbacks=[preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf")]
+	face.base_font=ANNE_HAND.PEN
+	face.variation_transform=ANNE_HAND.font_for("Anne").variation_transform
+	face.variation_embolden=.24
+	face.fallbacks=[ANNE_HAND.MARKER]
 	return face
 
 # The original label owns wrapping and pen positions. Keep a word on the
@@ -653,6 +658,7 @@ func _anne_hand(english:bool)->Font:
 # Finished groups stay cached for the remainder of the shot.
 func _ink_run(run:Control,copy:String,first:int,end:int,boxes:Array[Rect2],face:Font,pt:int,en:bool)->void:
 	var baseline:=face.get_ascent(pt)
+	var ink:=Color(str(ANNE_HAND.profile("Anne")[2]))
 	var limit:=mini(end,_anne_ink.visible_characters if _anne_ink else copy.length())
 	var i:=first
 	while i<limit:
@@ -662,17 +668,12 @@ func _ink_run(run:Control,copy:String,first:int,end:int,boxes:Array[Rect2],face:
 		if not box.has_area() or copy[start] in [" ","\n"]:continue
 		if en:
 			while i<limit and copy[i] not in [" ","\n"]:i+=1
-		var phrase:=sin(box.position.x*.021+box.position.y*.064)
-		var touch:=sin(start*17.45+.31)
-		var step:=cos(start*7.07)
-		var nib:=Vector2(0,baseline)+box.position+Vector2(.6*step,phrase*1.65+touch*(.48 if en else 1.2))
-		var lean:=(.012*phrase+.008*step) if en else (.026*phrase+.042*step)
-		var width:=1.0 if en else 1.0+.032*touch
-		run.draw_set_transform(nib,lean,Vector2(width,1+.028*step))
-		var ink:=Color(.301,.217,.178,.95+.045*touch)
-		if en:run.draw_string(face,Vector2.ZERO,copy.substr(start,i-start),HORIZONTAL_ALIGNMENT_LEFT,-1,pt,ink)
-		else:run.draw_char(face,Vector2.ZERO,copy[start],pt,ink)
-	run.draw_set_transform_matrix(Transform2D.IDENTITY)
+		# Pressure changes the ink gently along the line. Keep the letter
+		# forms and baseline intact while the moving nib supplies the gesture.
+		var nib:=box.position+Vector2(0,baseline)
+		ink.a=.982+.018*sin(box.position.x*.009+box.position.y*.032)
+		if en:run.draw_string(face,nib,copy.substr(start,i-start),HORIZONTAL_ALIGNMENT_LEFT,-1,pt,ink)
+		else:run.draw_char(face,nib,copy[start],pt,ink)
 
 func _write_anne(remaining_hold:float=0.0)->void:
 	const P=preload("res://scripts/ui/town_stationery.gd")
@@ -695,10 +696,17 @@ func _write_anne(remaining_hold:float=0.0)->void:
 	_pen_paused=false
 	move_child(_skip_button,-1)
 	var en:=locale=="en"
-	var copy:=ANNE_EN if en else ANNE_ZH
-	var ink_label:=UI.label(stock,"",Rect2(90,64,1130,688),34,Color("50464a"))
+	# Both languages turn from missing Grandma to her post office here.
+	# The extra Chinese line break is layout only. Keep the original text
+	# as the clock for the quill, including its punctuation pauses.
+	var letter:=ANNE_EN if en else ANNE_ZH
+	var copy:=letter if en else letter.replace("想念。外婆","想念。\n外婆")
+	var layout_break:=-1 if en else copy.find("\n")
+	var column:=1190 if en else 1130
+	var page:=Rect2((stock.size.x-column)*.5,56,column,704)
+	var ink_label:=UI.label(stock,"",page,34,Color("50464a"))
 	ink_label.clip_text=true
-	ink_label.size=Vector2(1130,688)
+	ink_label.size=page.size
 	ink_label.text=copy
 	var hand:=_anne_hand(en)
 	ink_label.add_theme_font_override("font",hand)
@@ -707,7 +715,7 @@ func _write_anne(remaining_hold:float=0.0)->void:
 	ink_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	for pt in range(47,21,-1):
 		ink_label.add_theme_font_size_override("font_size",pt)
-		if ink_label.get_line_count()*(ink_label.get_line_height()+6)<=688:break
+		if ink_label.get_line_count()*(ink_label.get_line_height()+6)<=page.size.y:break
 		if pt%3==0 and remaining_hold>0:
 			await get_tree().process_frame
 			if _skip_requested:return
@@ -767,7 +775,7 @@ func _write_anne(remaining_hold:float=0.0)->void:
 	var pen_hint:="Hold to write   ·   Click to reveal   ·   Space to pause" if en else "按住落笔　·　轻点读完　·　空格停笔"
 	var last:=Vector2.ZERO
 	var reached:=0.0
-	while not _skip_requested and not _finish_line and count<copy.length():
+	while not _skip_requested and not _finish_line and count<letter.length():
 		await get_tree().process_frame
 		var dt:=minf(.08,get_process_delta_time())
 		guide.text=("Hold to write   ·   Space for auto" if en else "按住接着写　·　空格自动落笔") if _pen_paused else (pen_hint if count<rate*5 else "")
@@ -776,14 +784,16 @@ func _write_anne(remaining_hold:float=0.0)->void:
 		# Movement brings the next strokes forward. Letting go never erases a word.
 		var distance:=minf(64,_pen_travel-reached)
 		reached=_pen_travel if _pen_down else 0.0
-		var before:=int(count)
+		var before:=_anne_ink.visible_characters
 		var cadence:=1.03+.112*sin(count*.47)
-		if copy[before] in ["，","。","？","！",".",",","?","!","\n"]:cadence=.48 if en else .67
+		if letter[int(count)] in ["，","。","？","！",".",",","?","!","\n"]:cadence=.48 if en else .67
 		count+=dt*rate*cadence*(1.48 if _pen_down else 1.0)
 		if _pen_down:count+=clampf(distance,0,64)/19.0
-		_anne_ink.visible_characters=mini(copy.length(),int(count))
+		var shown:=int(count)
+		if layout_break>=0 and shown>layout_break:shown+=1
+		_anne_ink.visible_characters=mini(copy.length(),shown)
 		var at:=maxi(_anne_ink.visible_characters-1,0)
-		if int(count)!=before:
+		if _anne_ink.visible_characters!=before:
 			for i in range(groups[before],groups[at]+1):runs[i].queue_redraw()
 		var glyph:=boxes[at]
 		if reduce_desk_motion or not glyph.has_area():continue

@@ -60,7 +60,8 @@ func run()->void:
             var i:int=box.stack.back()
             var old:=box.snapshot()
             route_id="parcel"
-            await drag_test(box.tiles[i].p,Vector2(830,393),Vector2(365,90),func():return box.tiles[i].p)
+            var grab:=func()->Vector2:return box.table.get_global_transform()*box.tiles[i].p
+            await drag_test(grab.call(),Vector2(830,393),Vector2(365,90),grab)
             verify(box.held==-1 and box.snapshot()==old,"cancel without snapping")
             await key(KEY_ESCAPE)
             await settle(.3)

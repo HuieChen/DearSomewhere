@@ -108,38 +108,91 @@ func goal()->int:
     return GOALS[int(data.round)] if int(data.get("curve",1))>=2 else ORIGINAL_GOALS[int(data.round)]
 
 func refresh(index:=-1)->bool:
-    if data.phase!="play" or data.swaps<=0 or data.draw.is_empty():return false
-    if index < -1 or index>=data.hand.size():return false
-    if index==-1:
-        data.discard.append_array(data.hand)
-        data.hand=[]
-    else:
-        data.discard.append(data.hand.pop_at(index))
+    return discard([] if index==-1 else [index])
+
+func _legal_picks(picks:Array)->bool:
+    if data.phase!="play" or picks.size()>3:return false
+    var seen:={}
+    for i:int in picks:
+        if i<0 or i>=data.hand.size() or seen.has(i):return false
+        seen[i]=true
+    return true
+
+func discard(picks:Array)->bool:
+    if not _legal_picks(picks) or data.swaps<=0 or data.draw.is_empty():return false
+    var kept:=[]
+    for i in data.hand.size():
+        if picks.is_empty() or i in picks:data.discard.append(data.hand[i])
+        else:kept.append(data.hand[i])
+    data.hand=kept
     data.swaps-=1
     _fill()
     return true
 
+# A row (or column) is read from the chosen starting square, wrapping
+# within the same line first. Gaps from earlier hands are legal.
+func destinations(count:int,start:int,vertical:bool,grip:int=0)->Array:
+    if start<0 or start>8 or count<1 or count>3 or data.board[start]!=-1:return []
+    if grip<0 or grip>=count:return []
+    if grip>0:
+        # The player can drag any raised card. Walk backwards along the
+        # chosen line first, skipping occupied cells, to find card one.
+        var at:=start
+        var previous:=0
+        for distance in range(1,3):
+            at=posmod(at-3,9) if vertical else (start/3)*3+posmod(at-1,3)
+            if data.board[at]>=0:continue
+            previous+=1
+            if previous==grip:return destinations(count,at,vertical)
+        # The line itself has too few gaps. Wrap the group, preserving
+        # which card is actually under the pointer and the other cards' order.
+        var wrap:=destinations(count,start,vertical)
+        if wrap.size()!=count:return []
+        return wrap.slice(count-grip)+wrap.slice(0,count-grip)
+    var result:=[]
+    var along:=start/3 if vertical else start%3
+    var across:=start%3 if vertical else start/3
+    for turn in 3:
+        var axis:=(across+turn)%3
+        for offset in 3:
+            var at:=((along if turn==0 else 0)+offset)%3
+            var cell:=axis+3*at if vertical else axis*3+at
+            if data.board[cell]<0:result.append(cell)
+            if result.size()==count:return result
+    return []
+
 func preview(slot:int,i:int)->Dictionary:
-    if data.phase!="play" or i<0 or i>8 or slot<0 or slot>=data.hand.size() or data.board[i]!=-1:return {}
+    return plan([slot],i,false)
+
+func plan(picks:Array,start:int,vertical:bool,grip:int=0)->Dictionary:
+    if picks.is_empty() or not _legal_picks(picks):return {}
+    var cells:=destinations(picks.size(),start,vertical,grip)
+    if cells.is_empty():return {}
     var board:Array=data.board.duplicate()
-    board[i]=data.hand[slot]
+    for n in cells.size():board[cells[n]]=data.hand[picks[n]]
     var result:=score(board,data.rules)
     var before:=score(data.board,data.rules)
     result.delta=int(result.total)-int(before.total)
+    result.cells=cells
     result.lines=[]
     result.additions=[]
     var prior:={}
     for row:Array in before.log:
         if row[1]<0:prior[row[0]]=int(row[2])
     for row:Array in result.log:
-        if row[1]>=0 and i in LINES[row[1]]:result.lines.append(row)
-        elif row[1]<0:
+        if row[1]>=0:
+            for cell in cells:
+                if cell in LINES[row[1]]:
+                    result.lines.append(row)
+                    break
+        else:
             var delta:=int(row[2])-int(prior.get(row[0],0))
             if delta>0:result.additions.append([row[0],-1,delta])
     return result
 
 # Count possible third cards on this square only. The pile is a multiset.
 # Never draw, rank positions or expose which card will replace the placed one.
+
 func continuations(slot:int,i:int)->Array:
     if data.phase!="play" or slot<0 or slot>=data.hand.size() or i<0 or i>=9 or data.board[i]>=0:return []
     var result:=[]
@@ -160,14 +213,24 @@ func continuations(slot:int,i:int)->Array:
     return result
 
 func place(slot:int,i:int)->bool:
-    if data.phase!="play" or i<0 or i>8 or slot<0 or slot>=data.hand.size() or data.board[i]!=-1:return false
+    return play_hand([slot],i,false)
+
+func play_hand(picks:Array,start:int,vertical:bool,grip:int=0)->bool:
+    if picks.is_empty() or not _legal_picks(picks):return false
+    var cells:=destinations(picks.size(),start,vertical,grip)
+    if cells.is_empty():return false
     if not data.used:
         data.undo={}
         for k in ["board","hand","draw","discard","sequence"]:
             if data.has(k):data.undo[k]=data[k].duplicate()
         data.undo.swaps=data.swaps
-    if data.has("sequence"):data.sequence.append(i)
-    data.board[i]=data.hand.pop_at(slot)
+    for n in cells.size():
+        if data.has("sequence"):data.sequence.append(cells[n])
+        data.board[cells[n]]=data.hand[picks[n]]
+    var order:=picks.duplicate()
+    order.sort()
+    order.reverse()
+    for i in order:data.hand.remove_at(i)
     _fill()
     if -1 not in data.board:data.phase="lock"
     return true

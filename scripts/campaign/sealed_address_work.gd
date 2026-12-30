@@ -10,9 +10,9 @@ const KINDS={"mayor:0":"dust","cici_forward:0":"mask","returned_mayor:0":"flap",
 const CUES={
     "dust":["用刷子轻轻扫掉地址上的灰。","Brush the dust off the address."],
     "letters":["顺着路线找写得特别醒目的字母，背面也有。","Follow the route and jot down the big letters. Check the back too."],
-    "mask":["把两个纸角的印记对上。","Line up the corner marks."],
+    "mask":["把转递签叠上去，再上下移动纸条，让邮戳的波纹连起来。","Lay the slip on the address. Slide the strips to join the postmark."],
     "flap":["展开纸角，抚平信封。","Unfold the corners and smooth the envelope."],
-    "pieces":["比一比撕口和花纹，把三块碎片拼回去。","Fit the three scraps together by the torn edges and the flowers."]
+    "pieces":["撕口对得上的两片，可以先在桌上拼起来。","Match torn edges on the desk, then lift the joined scraps together."]
 }
 const INK:=Color("4a423b")
 const PAPER:=Color("f4e3bd")
@@ -46,6 +46,17 @@ var brush_lift:=0.0:
 var brush_motion:Tween
 var sweep_credit:=0.0
 var mask_aligned:=false
+var docked:=false
+var rails:Array[int]=[1,1,0,0]
+var active_strip:=-1
+var strip_grip:=0.0
+var shift:=0.0
+var strip_over:=-1
+var focus_strip:=0
+var rail_help:Label
+const STRIP_INK:=Color("9e4834")
+const OUTSIDE:=Color("634d3a")
+const STRIDE:=63.0
 
 func _lift_brush(amount:float)->void:
     if brush_motion:brush_motion.kill()
@@ -85,6 +96,11 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
             mask_at=Vector2(progress.mask[0],progress.mask[1])
         if not mask_at.is_finite() or not mask_area().has_point(mask_at):mask_at=MASK_HOME
         mask_at=confine_mask(mask_at)
+        docked=progress.get("registered",false) and mask_at.is_equal_approx(ORIGIN)
+        var positions=progress.get("strips",[])
+        if docked and positions is Array and positions.size()==4:
+            for i in 4:
+                if positions[i] is int or positions[i] is float:rails[i]=clampi(int(positions[i]),0,1)
         mouse_exited.connect(func():hover_at(Vector2(-500,-500)))
     mouse_filter=MOUSE_FILTER_STOP
     focus_mode=FOCUS_ALL
@@ -107,9 +123,11 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
         torn_mail=TornMail.new()
         add_child(torn_mail)
         torn_mail.configure(original)
-        pieces.assign(TornMail.RESTING)
-        for i in 3:
-            if i in progress.done:pieces[i]=piece_target(i)
+        torn_mail.arrange(pieces,progress,size)
+        for i in pieces.size():
+            if i not in progress.done:
+                selected=i
+                break
         place_fragments()
     stamp=Control.new()
     UI.place(stamp,self,Rect2(0,0,777,383))
@@ -123,14 +141,23 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     if mode=="letters":
         var flip:=UI.paper_action(self,("Turn ticket" if en else "翻车票"),Rect2(549,285,200,50),turn)
         flip.name="TurnAddressTicket"
-    if mode=="mask":make_mask()
+    if mode=="mask":
+        make_mask()
+        rail_help=UI.label(self,"",Rect2(25,376,627,66),23,Color("fff2d6"))
+        rail_help.add_theme_constant_override("outline_size",5)
+        rail_help.add_theme_color_override("font_outline_color",INK)
+        rail_help.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        rail_help.mouse_filter=MOUSE_FILTER_IGNORE
+        if docked:
+            explain_strips()
+            if continuous():complete.call_deferred()
     if mode=="flap":
         folds=Folds.new()
         add_child(folds)
         folds.setup(original,progress,en)
         folds.save_into(progress)
         if folds.flat():complete.call_deferred()
-    pointer=home()
+    pointer=strip_centre(0) if docked else home()
     accessibility_name=cue.text
     grab_focus()
     if mode=="dust":
@@ -164,7 +191,12 @@ func confine_mask(pos:Vector2)->Vector2:
 func hover_at(pos:Vector2)->void:
     var hot:=false
     match mode:
-        "mask":hot=Rect2(mask_at,PLATE).has_point(pos)
+        "mask":
+            var col:=strip_at(pos) if docked else -1
+            if col!=strip_over:
+                strip_over=col
+                stamp.queue_redraw()
+            hot=col>=0 if docked else Rect2(mask_at,PLATE).has_point(pos)
         "flap":
             var point:=folds.hit(pos)
             hot=point>=0
@@ -204,7 +236,9 @@ static func prepare_mask(rows:int=8)->bool:
     if end<_grain.get_height():return false
     for i in 4:
         var p:=Vector2i(hole(i))
-        _grain.fill_rect(Rect2i(p-Vector2i(17,19),Vector2i(34,40)),Color.TRANSPARENT)
+        # Both rows of ink are on the envelope. A moving shutter covers
+        # one of them. No new letters are painted on solving the postmark.
+        _grain.fill_rect(Rect2i(p.x-18,17,36,104),Color.TRANSPARENT)
     _pierced=ImageTexture.create_from_image(_grain)
     _grain=null
     return true
@@ -229,14 +263,160 @@ func cancel_fold()->void:
 
 func ink(value:String,point:Vector2,height:int,color:=INK)->void:
     stamp.draw_string(get_theme_default_font(),point,value,HORIZONTAL_ALIGNMENT_LEFT,-1,height,color)
-func marks(pos:Vector2,color:Color)->void:
-    for p:Vector2 in [pos+Vector2(10,11),pos+PLATE-Vector2(11,10)]:
-        # Two fine printer's marks stay visible through the overlay.
-        var graphite:=Color(color,.78 if finished else (.56 if grabbed or over_handle else .36))
-        stamp.draw_line(p-Vector2(3.3,0),p+Vector2(3.3,0),graphite,1.25,true)
-        stamp.draw_line(p-Vector2(0,3.3),p+Vector2(0,3.3),graphite,1.25,true)
+func strip_at(pos:Vector2)->int:
+    var local:=pos-mask_at
+    if local.y<0 or local.y>PLATE.y:return -1
+    return clampi(floori((local.x-4)/77.0),0,3) if local.x>=3 and local.x<=315 else -1
+
+func strip_centre(i:int)->Vector2:
+    return mask_at+Vector2(hole(i).x,71)
+
+func explain_strips()->void:
+    rail_help.text="Slide the strips to join the wavy lines." if en else "上下拨动纸条，把邮戳的波纹接起来。"
+    accessibility_description=rail_help.text
+    pointer=strip_centre(focus_strip)
+
+# A single cancellation, printed across all four bands before they slipped.
+# The same curve is used both on the fixed ink and on each cut paper band.
+func wave(x:float)->float:
+    return 69.0+5.4*sin(x*TAU/89.0+.34)
+
+func draw_waves(left:float,right:float,dy:float)->void:
+    for row in [-3.0,3.0]:
+        var pts:=PackedVector2Array()
+        for k in 23:
+            var x:=lerpf(left,right,k/22.0)
+            pts.append(mask_at+Vector2(x,wave(x)+dy+row))
+        stamp.draw_polyline(pts,STRIP_INK,1.85,true)
+
+func slid(i:int)->float:
+    return rails[i]*STRIDE+(shift if active_strip==i else 0.0)
+
+func joint(i:int)->float:
+    # Ink on the top side of a low window, or below a high one.
+    return (slid(i)-float(i%2)*STRIDE)*.67
+
+func continuous()->bool:
+    if not docked:return false
+    var previous:=0.0
+    for i in 4:
+        var height:=joint(i)
+        if absf(height-previous)>1.0:return false
+        previous=height
+    return absf(previous)<1.0
+
+func show_label()->void:
+    var base:=Rect2(ORIGIN-Vector2(30,11),PLATE+Vector2(60,22))
+    stamp.draw_rect(base,Color("ead5ae"))
+    stamp.draw_rect(base.grow(-5),Color("ac8865"),false,1.5,true)
+    for i in 4:
+        for row in 2:
+            var pos:=ORIGIN+Vector2(hole(i).x,37+STRIDE*row)
+            var letter:="CICI"[i] if row==i%2 else "VOID"[i]
+            stamp.draw_string(UI.ACTION_FONT,pos+Vector2(-19,11),letter,HORIZONTAL_ALIGNMENT_CENTER,38,30,INK)
+    for side in [-1,1]:
+        var x:float=-16 if side<0 else PLATE.x+15
+        var stop:=ORIGIN+Vector2(x,68)
+        for ring in [22,27]:stamp.draw_arc(stop,ring,0,TAU,56,STRIP_INK,1.7,true)
+        for offset_y in [-3,3]:
+            stamp.draw_line(stop+Vector2(0,offset_y),stop-Vector2(20*side,0)+Vector2(0,offset_y),STRIP_INK,2,true)
+    var colour:=Color("976943")
+    var shade:=Vector2(5,8) if grabbed and not mask_aligned else Vector2(2,3)
+    stamp.draw_texture(mask_image,mask_at+shade,Color(.17,.12,.09,.24))
+    stamp.draw_texture(mask_image,mask_at)
+    stamp.draw_rect(Rect2(mask_at,PLATE),colour,false,1.5,true)
+    for i in 4:
+        var x:=hole(i).x
+        var y:=37+slid(i)
+        var hot:=i==active_strip or (docked and (i==strip_over or (using_keyboard and i==focus_strip)))
+        var tint:=Color("f9edd4") if hot else Color("ecdfc3")
+        var slab:=Rect2(mask_at+Vector2(x-36,3),Vector2(72,136))
+        stamp.draw_rect(slab,Color("94724c") if hot else Color("c1a67f"),false,1.3,true)
+        var lip:=mask_at+Vector2(x-18,17)
+        stamp.draw_rect(Rect2(lip,Vector2(36,maxf(0,y-37))),tint)
+        stamp.draw_rect(Rect2(mask_at+Vector2(x-18,y+20),Vector2(36,maxf(0,101-y))),tint)
+        var window:=Rect2(mask_at+Vector2(x-18,y-20),Vector2(36,40))
+        stamp.draw_rect(window,colour,false,1.8,true)
+        draw_waves(x-36,x+36,joint(i))
+        if docked and not finished:
+            var knob:=mask_at+Vector2(x+26,y)
+            for step in [-3,0,3]:
+                stamp.draw_line(knob+Vector2(-4,step),knob+Vector2(4,step),OUTSIDE,1.4,true)
+            var v:=1.0 if rails[i]==0 else -1.0
+            var head:=mask_at+Vector2(x,126 if v>0 else 14)
+            stamp.draw_polyline(PackedVector2Array([head+Vector2(-6,-3*v),head+Vector2(0,2*v),head+Vector2(6,-3*v)]),colour,2,true)
+    draw_waves(0,7,0)
+    draw_waves(310,346,0)
+    if not docked:
+        for corner in [Vector2(4,6),PLATE-Vector2(6,6)]:
+            for at in [ORIGIN,mask_at]:
+                stamp.draw_circle(at+corner,4.6,colour,false,1.6,true)
+    if grabbed or over_handle and not docked:
+        stamp.draw_rect(Rect2(mask_at,PLATE),Color("ffedaf"),false,2.3)
+
+func finish_slide(row:int)->void:
+    var index:=active_strip
+    if index<0:return
+    active_strip=-1
+    shift=0.0
+    rails[index]=row
+    progress.strips=rails.duplicate()
+    save_progress()
+    fragment_contact.emit("letter_slide")
+    if continuous():
+        rail_help.text="CICI"
+        complete()
+    queue_ink()
+
+func abort_strip()->void:
+    active_strip=-1
+    shift=0
+    queue_ink()
+
+func strip_input(event:InputEvent)->void:
+    if event is InputEventMouseMotion:
+        using_keyboard=false
+        if active_strip<0:hover_at(event.position)
+        else:
+            shift=clampf(event.position.y-strip_grip,-STRIDE*rails[active_strip],STRIDE*(1-rails[active_strip]))
+            stamp.queue_redraw()
+    elif event is InputEventMouseButton:
+        using_keyboard=false
+        if event.button_index==MOUSE_BUTTON_RIGHT:
+            abort_strip()
+        elif event.button_index==MOUSE_BUTTON_LEFT:
+            if event.pressed:
+                grab_focus()
+                active_strip=strip_at(event.position)
+                if active_strip<0:return
+                focus_strip=active_strip
+                strip_grip=event.position.y
+                shift=0
+                fragment_contact.emit("paper_touch")
+            elif active_strip>=0:
+                if event.canceled:abort_strip()
+                else:
+                    var dy:float=event.position.y-strip_grip
+                    finish_slide(1-rails[active_strip] if absf(dy)<6 else int(dy>0))
+            stamp.queue_redraw()
+        else:return
+    elif event is InputEventKey and event.pressed and active_strip<0:
+        using_keyboard=true
+        match event.keycode:
+            KEY_LEFT,KEY_RIGHT:
+                focus_strip=posmod(focus_strip+(1 if event.keycode==KEY_RIGHT else -1),4)
+            KEY_SPACE,KEY_ENTER,KEY_UP,KEY_DOWN:
+                if event.echo:return
+                active_strip=focus_strip
+                finish_slide(int(event.keycode==KEY_DOWN) if event.keycode in [KEY_UP,KEY_DOWN] else 1-rails[active_strip])
+            _:return
+        pointer=strip_centre(focus_strip)
+        stamp.queue_redraw()
+    else:return
+    accept_event()
+
 func paint()->void:
-    if mode not in ["flap","pieces","dust"]:
+    if mode=="letters":
         stamp.draw_rect(Rect2(ORIGIN,PLATE),PAPER)
     match mode:
         "dust":
@@ -250,28 +430,14 @@ func paint()->void:
                 ink(text[i],p+Vector2(-6,14),35,Color("875144"))
                 ink("·",p+Vector2(34,8),17)
             ink("BUSSTOP".substr(0,progress.letters),ORIGIN+Vector2(38,124),22)
-        "mask":
-            for i in 4:
-                var p:=ORIGIN+hole(i)
-                ink("CICI"[i],p+Vector2(-10,12),31)
-                ink("LUMA"[i],ORIGIN+Vector2(hole(i).x-10,112 if i%2==0 else 49),31)
-            var matched:=mask_at.is_equal_approx(ORIGIN)
-            var colour:=Color("26634d") if matched else Color("964324") if grabbed or over_handle else INK
-            marks(ORIGIN,colour)
-            if mask_image!=null:
-                var shade:=Vector2(5,8) if grabbed and not matched else Vector2(3,5) if over_handle and not matched else Vector2(1.5,2.5)
-                stamp.draw_texture(mask_image,mask_at+shade,Color(.17,.12,.09,.22))
-                stamp.draw_texture(mask_image,mask_at)
-            if over_handle or grabbed or finished:
-                stamp.draw_rect(Rect2(mask_at,PLATE),Color("fff0c2") if not matched else colour,false,2.5)
-            marks(mask_at,colour)
+        "mask":show_label()
+
     if using_keyboard and has_focus() and not grabbed:
         stamp.draw_arc(pointer,9,0,TAU,18,Color("8a6551"),2,true)
 
 
 func place_fragments()->void:
-    for i in pieces.size():
-        torn_mail.move_scrap(i,pieces[i],i in progress.done,grabbed and selected==i)
+    torn_mail.display(selected if grabbed else -1)
 
 func paint_brush()->void:
     var lift:=0.0 if grabbed else brush_lift
@@ -301,6 +467,9 @@ func queue_ink()->void:
 
 func _gui_input(event:InputEvent)->void:
     if finished:return
+    if mode=="mask" and docked:
+        strip_input(event)
+        return
     if mode=="flap" and event is InputEventMouseMotion and grabbed:
         if event.position.distance_to(start_grip)>7.0:pulled_corner=true
         move_to(event.position)
@@ -359,6 +528,15 @@ func _gui_input(event:InputEvent)->void:
     queue_ink()
 
 func _input(event:InputEvent)->void:
+    if mode=="mask" and event.is_action_pressed("ui_cancel") and (grabbed or active_strip>=0):
+        if grabbed:cancel_mask()
+        else:abort_strip()
+        get_viewport().set_input_as_handled()
+        return
+    if mode=="pieces" and grabbed and (event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and event.pressed)):
+        return_fragment()
+        get_viewport().set_input_as_handled()
+        return
     if mode=="flap" and grabbed and event.is_action_pressed("ui_cancel"):
         cancel_fold()
         get_viewport().set_input_as_handled()
@@ -376,6 +554,7 @@ func _input(event:InputEvent)->void:
     get_viewport().set_input_as_handled()
 
 func _notification(what:int)->void:
+    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and active_strip>=0:abort_strip()
     if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and grabbed:
         if mode=="dust":drop()
         elif mode=="mask":cancel_mask()
@@ -429,14 +608,16 @@ func take(pos:Vector2)->void:
         "pieces":
             for i in range(pieces.size()-1,-1,-1):
                 if i not in progress.done and torn_mail.holds_point(i,pos):
-                    if returning_fragment==i:
-                        fragment_return.kill()
-                        returning_fragment=-1
+                    if returning_fragment>=0:
+                        if torn_mail.together(returning_fragment,i):
+                            fragment_return.kill()
+                            returning_fragment=-1
+                        else:fragment_return.custom_step(1.0)
                     selected=i
                     var grip:=torn_mail.scraps[i].to_local(get_global_transform()*pos)
                     offset=-grip*torn_mail.scale
                     grabbed=true
-                    pieces[i]=pos+offset
+                    torn_mail.shift_group(i,pos+offset)
                     fragment_contact.emit("letter_lift")
                     break
             if not grabbed:fragment_contact.emit("paper_stop")
@@ -458,10 +639,8 @@ func move_to(pos:Vector2)->void:
             "flap":
                 folds.follow(pos)
             "pieces":
-                var desired:=pos+offset
-                var target:=piece_target(selected)
-                var pull:=1.0-smoothstep(6.0,FRAGMENT_FIT,desired.distance_to(target))
-                pieces[selected]=desired.lerp(target,pull)
+                if torn_mail.follow(selected,pos+offset,FRAGMENT_FIT):
+                    fragment_contact.emit("paper_touch")
     queue_ink()
 
 func _sweep(from:Vector2,to:Vector2)->void:
@@ -505,7 +684,12 @@ func drop()->void:
                 complete()
         "mask":
             progress.mask=[mask_at.x,mask_at.y]
-            if mask_at.is_equal_approx(ORIGIN):complete()
+            if mask_at.is_equal_approx(ORIGIN):
+                docked=true
+                progress.registered=true
+                explain_strips()
+                fragment_contact.emit("letter_slide")
+                if continuous():complete()
             elif using_keyboard:pointer=home()
             else:hover_at(get_local_mouse_position())
         "flap":
@@ -520,14 +704,18 @@ func drop()->void:
                 if folds.open_paper():
                     accessibility_name="Smooth the creases." if en else "抚平折痕。"
         "pieces":
-            if pieces[selected].distance_to(piece_target(selected))<FRAGMENT_FIT:
-                pieces[selected]=piece_target(selected)
-                progress.done.append(selected)
-                if progress.done.size()==3:complete()
-                else:fragment_contact.emit("letter_slide")
-            else:
+            if not torn_mail.set_down(selected,FRAGMENT_FIT):
                 return_fragment()
                 return
+            if progress.done.size()==3:complete()
+            else:
+                fragment_contact.emit("letter_slide")
+                if using_keyboard:
+                    for i in pieces.size():
+                        if i not in progress.done and not torn_mail.together(i,selected):
+                            selected=i
+                            break
+                    pointer=home()
     if not finished:save_progress()
     queue_ink()
 
@@ -539,11 +727,14 @@ func return_fragment()->void:
     if returning_fragment>=0:
         fragment_return.custom_step(1.0)
     var index:=selected
+    torn_mail.clear_pull()
+    var back:=torn_mail.last_place(index)
+    if using_keyboard:pointer=back
     returning_fragment=index
     fragment_return=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
     fragment_return.tween_method(func(at:Vector2):
-        pieces[index]=at
-        place_fragments(),pieces[index],TornMail.RESTING[index],.20)
+        torn_mail.shift_group(index,at)
+        place_fragments(),pieces[index],back,.20)
     fragment_return.tween_callback(func():
         returning_fragment=-1
         fragment_contact.emit("letter_return"))
@@ -556,7 +747,7 @@ func complete()->void:
     cue.text=["Star South" if en else "南星","BUS STOP","CICI","DUTY DESK","THURSDAY"][["dust","letters","mask","flap","pieces"].find(mode)]
     cue.add_theme_font_size_override("font_size",30)
     queue_ink()
-    if mode=="pieces":save_progress()
+    if mode in ["pieces","mask"]:save_progress()
     # Leave the aligned holes and joined lettering visible before recording the clue.
     get_tree().create_timer(.75).timeout.connect(func():
         if is_inside_tree():restored.emit(),CONNECT_ONE_SHOT)

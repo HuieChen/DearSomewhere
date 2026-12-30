@@ -20,7 +20,7 @@ static func mount_stamp(parent:Control,key:String,box:Rect2)->Control:
     return stamp
 
 const RED:=Color("be4235")
-const BACK=preload("res://assets/authoring/tarot_table/back.webp")
+
 const CORNERS:=[Vector2(43,37),Vector2(91,37),Vector2(43,145),Vector2(91,145)]
 const MIDDLE:=[Vector2(43,91),Vector2(91,91)]
 const INNER:=[Vector2(43,73),Vector2(91,73),Vector2(43,109),Vector2(91,109)]
@@ -68,7 +68,7 @@ static func art(b:Control,id:int)->void:
         var rim:=Color(ink,.28)
         for i in 2:
             b.draw_set_transform(Vector2.ZERO if not i else b.size,PI*i,ratio)
-            b.draw_polyline(PackedVector2Array([Vector2(38,9),Vector2(122,9),Vector2(125,12),Vector2(125,120)]),rim,1.45,true)
+            b.draw_polyline(PackedVector2Array([Vector2(38,9),Vector2(122,9),Vector2(125,12),Vector2(125,120)]),rim,1.7,true)
     for k in 2:
         b.draw_set_transform(Vector2.ZERO if not k else b.size,PI*k,ratio)
         b.draw_string(UI.ACTION_FONT,Vector2(3,33),rank_label(id),HORIZONTAL_ALIGNMENT_CENTER,31,26 if rank==10 else 31,ink)
@@ -102,10 +102,10 @@ static func skins(b:Button,empty:bool,chosen:=false)->void:
     for state in ["normal","pressed","focus","hover","disabled"]:
         var hot:bool=state in ["hover","pressed"]
         var skin:=StyleBoxFlat.new()
-        skin.bg_color=(Color("9e636069") if hot else Color("2412254c")) if empty else (Color("fffdf1") if hot else Color("fff6e4"))
+        skin.bg_color=(Color("79b5a464") if hot else Color("03252748")) if empty else (Color("fffdf1") if hot else Color("fff6e4"))
         skin.set_corner_radius_all(9)
         skin.set_border_width_all(4 if chosen else 2)
-        skin.border_color=Color("ffbf53") if chosen or hot or state=="focus" else (Color("d5a47b94") if empty else Color("dcbc93"))
+        skin.border_color=Color("ffd16a") if chosen or hot or state=="focus" else (Color("c0e5c547") if empty else Color("dcbc93"))
         if state=="focus":skin.bg_color=Color.TRANSPARENT
         elif not empty:
             skin.border_width_bottom=6 if chosen else 4
@@ -120,22 +120,34 @@ static func face(parent:Control,id:int,box:Rect2,tag:String,en:bool,live:=false,
     if id<0:
         b.accessibility_name=("Empty square " if en else "空格 ")+tag
         b.draw.connect(func():
+            if b.get_meta("guide",false):return
             var k:=b.size*.5
             if tag=="Slot4":
                 var rose:=PackedVector2Array()
                 for i in 16:
                     var span:=19 if i%4==0 else (9 if i%2==0 else 4)
                     rose.append(k+Vector2.from_angle(i*PI/8)*span)
-                b.draw_colored_polygon(rose,Color("d9ae79b3"))
+                b.draw_colored_polygon(rose,Color("dce3b3ab"))
             else:
-                b.draw_polyline(PackedVector2Array([k+Vector2(0,-8),k+Vector2(5,0),k+Vector2(0,8),k+Vector2(-5,0),k+Vector2(0,-8)]),Color("dac69e80"),1.4,true))
+                b.draw_polyline(PackedVector2Array([k+Vector2(0,-8),k+Vector2(5,0),k+Vector2(0,8),k+Vector2(-5,0),k+Vector2(0,-8)]),Color("c8e4cb70"),1.4,true))
     else:
         b.accessibility_name=caption(id,en)
         b.draw.connect(art.bind(b,id))
     return b
 
 static func backing(parent:Control,box:Rect2)->Control:
-    var backing_card:=P.paint(parent,box,Color("ffeac2"),10,6)
-    var paper:=P.picture(backing_card,BACK,Rect2(Vector2.ZERO,box.size).grow(-6))
-    paper.stretch_mode=TextureRect.STRETCH_SCALE
-    return backing_card
+    var card:=P.paint(parent,box,Color("f1e7c9"),10,4)
+    var inner:=P.paint(card,Rect2(Vector2.ZERO,box.size).grow(-5),Color("a4382a"),7)
+    # A small air-mail envelope, printed with the same two inks as the pips.
+    inner.draw.connect(func():
+        var cream:=Color("fff0c8")
+        var mid:=inner.size*.5
+        inner.draw_rect(Rect2(Vector2.ZERO,inner.size).grow(-5),cream,false,1.4,true)
+        for y in range(5):
+            for x in range(3):
+                var at:=mid+Vector2(x-1,y-2)*Vector2(23,22)
+                if absf(at.y-mid.y)>16:pip(inner,3,at,3.4,Color(cream,.64))
+        var r:=Rect2(mid-Vector2(24,16),Vector2(48,32))
+        inner.draw_rect(r,cream,false,2.8,true)
+        inner.draw_polyline(PackedVector2Array([r.position,mid+Vector2(0,4),Vector2(r.end.x,r.position.y)]),cream,2.5,true))
+    return card

@@ -59,7 +59,9 @@ func choose_other_letter()->void:
     if not verify(work!=null and rest.is_equal_approx(work.mask_at),"mask remains within reach after reload"):return
     frame=work.get_global_transform()
     await slide_on_desk(frame*(work.mask_at+Vector2(85,64)),frame*(work.ORIGIN+Vector2(85,64)+Vector2(19,2)))
-    if not verify(work.finished,"near the dots the paper settles"):return
+    if not verify(work.docked and not work.finished,"near the dots only the label settles"):return
+    await connect_waves(work)
+    if not verify(work.finished,"the aligned cancellation reveals the name"):return
     await shot("dots-matched")
     await click("CampaignClose")
     await wait_ready()
