@@ -130,8 +130,8 @@ func clear_content()->void:
 func list_bottles()->void:
 	reading=-1
 	clear_content()
-	var ids:=Coast.list_mail(log,opened)
-	unread_count=Coast.list_mail(log,false).size()
+	var ids:=Coast.list_mail(log,opened,day)
+	unread_count=Coast.list_mail(log,false,day).size()
 	var kept:=Coast.list_mail(log,true).size()
 	var pages:=maxi(1,ceili(ids.size()/3.0))
 	page=clampi(page,0,pages-1)
@@ -367,7 +367,6 @@ func return_tab()->Button:
 	return back
 
 func offer_scraps()->void:
-	letter_read.emit()
 	if compose_requested.has_connections():
 		var caption:="Write back" if en else "回信"
 		if reading in replies:caption="Resume reply" if en else "续写回信"
@@ -397,8 +396,10 @@ func finish_reading()->void:
 	if not Coast.mark(reading,log):
 		Coast.paper(content,"Could not save. This bottle will stay unread." if en else "未能保存，瓶子仍在未读里。",Rect2(425,7,590,45),19)
 		return
-	unread_count=Coast.list_mail(log,false).size()
+	unread_count=Coast.list_mail(log,false,day).size()
 	Coast.refresh_badges(get_tree(),"",log)
+	# Reading an album page may offer a reply, but only a saved uncorking is new.
+	letter_read.emit()
 	offer_scraps()
 
 func request_close()->void:

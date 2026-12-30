@@ -13,6 +13,14 @@ var progress:=0.0
 var image:Texture2D
 var dragging:=false
 var down:=Vector2.ZERO
+# A pull that returns to its start is still a pull. Only a stationary tap assists.
+const TAP_SLOP:=6.0
+const CORK_TRAVEL:=108.0
+const CORK_CLEAR:=54.0
+const CORK_RELEASE:=3.0-.5*CORK_CLEAR/CORK_TRAVEL
+const SCROLL_INSIDE:=693.0-225.0
+const SCROLL_OUTSIDE:=478.0+392.0
+var tap_candidate:=false
 var tray:Control
 const Coast=preload("tide.gd")
 var water:TextureRect
@@ -97,7 +105,7 @@ func shore_tray()->void:
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	hint.add_theme_stylebox_override("normal",StockUI.Fittings.stock("paper",StockUI.STOCK_TINT,Vector2(9,3)))
-	var n:=Coast.list_mail(Coast.arrived(office.day),false).size()
+	var n:=Coast.list_mail(Coast.arrived(office.day),false,office.day).size()
 	var incoming_tab:Button=office.button(tray,office.t("海上来信  %d","Sea mail (%d)")%n,Rect2(49,47,264,66),office.open_coast)
 	incoming_tab.name="ShoreLetters"
 	incoming_tab.add_theme_font_size_override("font_size",24)
@@ -196,7 +204,8 @@ func animate(to:int)->void:
 func set_progress(value:float)->void:
 	if value>=2.87 and not cork_seated:
 		office.audio.play("CORK_CLOSE",1.0);cork_seated=true
-	elif value<=2.72 and cork_seated:
+	# Preview pulls can still reverse. Sound the pop only as the cork comes free.
+	elif cork_seated and not (incoming and dragging) and value<=(CORK_RELEASE if incoming else 2.72):
 		office.audio.play("CORK_OPEN",1.0);cork_seated=false
 	progress=value
 	if incoming and phase==1:
@@ -215,19 +224,33 @@ func _gui_input(e:InputEvent)->void:
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 		if e.canceled:
 			dragging=false;set_progress(phase)
+			if incoming:mouse_default_cursor_shape=CURSOR_ARROW
 			return
 		if e.pressed:
 			down=e.position
 			dragging=grip(step).has_point(down)
+			tap_candidate=incoming and dragging
+			if incoming and dragging:mouse_default_cursor_shape=CURSOR_DRAG
 		elif dragging:
 			track(e.position,step)
 			dragging=false
-			if absf(progress-phase)>=.5 or (incoming and e.position.distance_to(down)<6):advance()
-			else:animate(phase)
+			var complete:=absf(progress-phase)>=.5
+			if incoming and step==2:complete=progress<=CORK_RELEASE
+			if complete or tap_candidate:
+				if incoming:mouse_default_cursor_shape=CURSOR_ARROW
+				advance()
+			else:
+				if incoming:mouse_default_cursor_shape=cursor_for(e.position)
+				animate(phase)
 	if e is InputEventMouseMotion and dragging:
 		track(e.position,step)
 
 func grip(step:int)->Rect2:
+	if incoming:
+		# A small margin around the visible roll or stopper accommodates small windows.
+		if step==2:return Rect2(908,295,105,86).grow(18)
+		if step==1:return Rect2(SCROLL_INSIDE,286,341,104).grow(20)
+		return Rect2(SCROLL_OUTSIDE,300,341,76).grow(20)
 	if opening:return [Rect2(822,242,434,198),Rect2(412,216,530,252),Rect2(902,245,194,170)][step]
 	return [Rect2(852,96,391,509),Rect2(832,260,418,179),Rect2(990,456,205,129)][step]
 
@@ -242,19 +265,45 @@ func cursor_for(at:Vector2)->CursorShape:
 
 func track(at:Vector2,step:int)->void:
 	var motion:Vector2=at-down
-	var amt:float=-motion.y/214 if step==0 else (-motion.x/430 if step==1 else -motion.y/163)
-	if opening:amt=-amt if step!=2 else motion.x/107
-	if incoming and step==0:amt=motion.y/340.0
+	var amt:float
+	if incoming:
+		if motion.length_squared()>=TAP_SLOP*TAP_SLOP:tap_candidate=false
+		match step:
+			# Reserve the second half of uncorking for the fall after release.
+			2:amt=clampf(motion.x/CORK_TRAVEL,0.0,1.0)*.5
+			1:amt=motion.x/(SCROLL_OUTSIDE-SCROLL_INSIDE)
+			0:amt=motion.y/340.0
+	else:
+		amt=-motion.y/214 if step==0 else (-motion.x/430 if step==1 else -motion.y/163)
+		if opening:amt=-amt if step!=2 else motion.x/107
 	set_progress(phase+clampf(amt,0,1)*(-1 if opening else 1))
 
 func _notification(what:int)->void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and dragging:
 		dragging=false;set_progress(phase)
+		if incoming:mouse_default_cursor_shape=CURSOR_ARROW
 		if at_sea and not released:distance=0
+
+func bottle_center(slide:float)->Vector2:
+	return Vector2(478+215*smoothstep(.55,1.0,slide),338)
+
+func scroll_left(slide:float)->float:
+	# The glass moves aside. The roll must still advance one unit per hand unit.
+	if incoming:return lerpf(SCROLL_OUTSIDE,SCROLL_INSIDE,slide)-bottle_center(slide).x
+	return lerpf(392,-225,slide)
+
+func stopper_at(cork:float,center:Vector2)->Vector2:
+	var rest:=Vector2(741+342*smoothstep(.2,.92,progress),522)-center
+	if incoming:
+		var pull:=clampf((1.0-cork)*2.0,0.0,1.0)
+		var fall:=clampf(1.0-2.0*cork,0.0,1.0)
+		var free:=Vector2(215.0+CORK_TRAVEL*pull,0)
+		return Vector2(lerpf(free.x,rest.x,fall),rest.y*fall*fall)
+	return rest.lerp(Vector2(278,0),smoothstep(0,.68,cork)).lerp(Vector2(215,0),smoothstep(.68,1,cork))
 
 func writing(roll:float,slide:float)->void:
 	# Keep a 400:562 sheet at constant scale, rolling from the foot up.
-	var x:=lerpf(392,-225,slide)
+	var x:=scroll_left(slide)
 	var page_h:=456.6
 	var visible_h:=page_h*(1-roll)
 	var start:=-visible_h*.5
@@ -297,14 +346,13 @@ func _draw()->void:
 	var h:float=Art.HEIGHT[kind]
 	var slide:=clampf(progress-1,0,1)
 	var cork:=clampf(progress-2,0,1)
-	var center:=Vector2(478+215*smoothstep(.55,1.0,slide),338)
+	var center:=bottle_center(slide)
 	var pose:=Transform2D(0,center)
 	draw_set_transform_matrix(pose)
 	Art.oval(self,Vector2(-50,h),Vector2(210,12),Color("45271855"))
 	Art.back(self,kind)
 	if not incoming or progress>=1.0:writing(minf(progress,1),slide)
-	var plug:=Vector2(741+342*smoothstep(.2,.92,progress),522)-center
-	plug=plug.lerp(Vector2(278,0),smoothstep(0,.68,cork)).lerp(Vector2(215,0),smoothstep(.68,1,cork))
+	var plug:=stopper_at(cork,center)
 	if incoming and progress<2.32:
 		Art.oval(self,plug+Vector2(47,48),Vector2(49,6),Color("1839444d"))
 	Art.front(self,kind,plug,tag,false,pose)

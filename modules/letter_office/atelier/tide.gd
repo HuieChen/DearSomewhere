@@ -89,9 +89,12 @@ static func arrived(day:int)->Dictionary:
 		write_log(log)
 	return log
 
-static func list_mail(log:Dictionary,opened:bool)->Array[int]:
+static func list_mail(log:Dictionary,opened:bool,today:int=5)->Array[int]:
+	# Personal letters survive chapter changes. A new tide follows the current
+	# day, even when the owner's album already contains mail from a later day.
 	var ids:Array[int]=[]
-	var count:=mini(ARRIVALS[int(log.day)-1],Letters.sea_letters.size())
+	var day:=int(log.day) if opened else mini(int(log.day),clampi(today,1,5))
+	var count:=mini(ARRIVALS[day-1],Letters.sea_letters.size())
 	for i in range(count-1,-1,-1):
 		if log.opened.has(Letters.sea_letters[i].letter_id)==opened:ids.append(i)
 	return ids
@@ -226,7 +229,7 @@ static func badge(parent:Control,area:Rect2,day:int,english:bool,action:Callable
 
 static func update_badge(b:Button,log:Dictionary={})->void:
 	if log.is_empty():log=arrived(int(b.get_meta("mail_day")))
-	var n:=list_mail(log,false).size()
+	var n:=list_mail(log,false,int(b.get_meta("mail_day"))).size()
 	b.set_meta("unread",n)
 	if b is PaperButton:
 		b.caption="Bottles" if b.get_meta("mail_en") else "漂流瓶"

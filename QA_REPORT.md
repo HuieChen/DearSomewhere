@@ -3978,3 +3978,7 @@ Baseline cf775a08, four independent routes. The first PostOfficeExit was 52.554�
 ## 2026-12-30 · 周四晚场的索引章
 
 [过程与来源](docs/testing/CONCERT_20261230.md)。唱片店合照、旧节目单、周四借听登记与观景台当面认信。修复拖动中取消后松手仍会误选的问题。图形专项两语各 204 + 203 项，814 项全过，原档与系统静音未改动。专项不计入合版后连续四轮。
+
+## 2026-12-30 | Pulling a sea letter back and reading across days
+
+[Player study](design/ux/PLAYER_STUDY_20261230.md) and [focused results and failed controls](docs/testing/SEA_HAND_20261230.md). In each language the final small window covered 100 grip, read and recovery checks and 158 shore, reply and workbench checks. Earlier-day mail stays on schedule while personal letters and real drafts remain available. This uses routed viewport input, a separate profile and dummy audio. The full merged run remains a separate check.
