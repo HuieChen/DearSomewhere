@@ -575,7 +575,10 @@ func _waiting_turn(id:String,current:Dictionary,carried:String)->Dictionary:
                 reminder={"speaker":"cici","zh":"寄好了，记得告诉我寄件号。","en":"When you’ve sent it, could you bring me the tracking number?"}
     return reminder
 
+const Doubao=preload("res://scripts/campaign/doubao_trail.gd")
+
 func resident_cue(id:String)->String:
+    if id=="Naonao" and Doubao.available(journey):return "news"
     if not active():return ""
     if id=="bookseller" and not _pending_maya_visit().is_empty():return "news"
     var current:Dictionary=journey.current_step()
@@ -727,7 +730,7 @@ func resident_present(id:String)->bool:
         "chef":return shop_open("food_truck")
         "FoodTruckGuest":return minute>=690 and minute<870
         "Siri":return day in [2,3,5] and minute<900
-        "Naonao":return day>=2 and minute<1095
+        "Naonao":return (day>=2 and minute<1095) or Doubao.available(journey)
     return true
 
 func _wednesday_stall()->bool:
@@ -1010,6 +1013,9 @@ func _refresh_task_caption()->void:
         elif token=="old_quarrel:2" or (token=="music_home:2" and _card_plan_heard()):
             _slip_stop="chess_stall"
             _slip_near=at(_slip_stop)
+        elif Doubao.reminder(self) and host._street_road.family=="residential":
+            _slip_stop="residential"
+            _slip_near=at(_slip_stop)
         elif int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():
             _slip_stop="post_office_door"
             _slip_near=at(_slip_stop)
@@ -1107,6 +1113,9 @@ func _queue_portraits()->void:
         4:_upcoming_portraits.assign([SuppliedCast.NAONAO_PORTRAIT,"cast/lookout_portrait.png","cast/grocer_portrait.png"])
         5:
             _upcoming_portraits.assign(["nanxing_smile","yu_portrait","zhou_portrait"])
+            # Keep only the immutable take. Each visit still owns a fresh,
+            # silent player and its own playback position.
+            _prepare_recording(get_tree(),_radio_bank)
             if not journey.state.events.dog_gift.done:
                 _upcoming_portraits.append_array(["nanxing_neutral","nanxing_happy","cast/community_portrait.png"])
         _:_upcoming_portraits.clear()
@@ -1114,6 +1123,24 @@ func _queue_portraits()->void:
     # Reuse the finale's worker. This never starts playback.
     if day>=3:
         preload("res://scripts/campaign/ending_reel.gd").warm_letter_score(host.sound)
+
+static func _prepare_recording(tree:SceneTree,bank:Dictionary)->void:
+    var path:=str(preload("res://scripts/campaign/campaign_art.gd").get_binding("performance_audio"))
+    if path.is_empty() or ResourceLoader.load_threaded_request(path,"AudioStream")!=OK:return
+    while ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+        await tree.process_frame
+    var take:=ResourceLoader.load_threaded_get(path) as AudioStream
+    if take:bank["rae_performance"]=take
+
+# The writing desk and its first prints used to compete with the recording
+# and the reel for disk access on the frame that mounted the text editor.
+# Use the same locked, read-only roll as the folio. No hidden editor,
+# envelopes or audio players are created during the return to the office.
+static func _prepare_print_roll(tree:SceneTree)->void:
+    var read:=func():preload("res://modules/letter_office/atelier/postage.gd").print_roll()
+    var job:=WorkerThreadPool.add_task(read,false,"Folio print roll")
+    while not WorkerThreadPool.is_task_completed(job):await tree.process_frame
+    WorkerThreadPool.wait_for_task_completion(job)
 
 func mount(spread_arrival:bool=false)->void:
     if not active():return
@@ -1129,10 +1156,16 @@ func mount(spread_arrival:bool=false)->void:
     if host.view=="world":
         refresh_street_residents()
         _mount_supplied_actor()
+        if host._street_road.family=="residential" and Doubao.available(journey):
+            _queue_papers([Doubao.Beam.CAT,Doubao.Beam.ICON,Doubao.PACKET,Doubao.TROT])
     if host.view=="world" and host._street_road.family=="postal" and int(journey.state.day)>=2:
         if journey.state.events.radio.done:
             host._street_road.field_sound.enable_arthur_radio()
     if host.view=="post_office_room":
+        if journey.token()=="somewhere:0" and not host.stage.has_meta("preparing_last_desk"):
+            host.stage.set_meta("preparing_last_desk",true)
+            _queue_papers([preload("res://scripts/campaign/ending_reel.gd").LOFT])
+            _prepare_print_roll(get_tree())
         # Hold only the artwork for this room. The folder still opens on
         # the player's click and the private letter stays sealed until pulled.
         if journey.token()=="portfolio:1" and not host.stage.has_meta("portfolio_stock"):
@@ -1641,6 +1674,9 @@ func interact_here(approach_card:bool=false)->bool:
 
 func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
     if active() and not resident_present(id):return true
+    if id=="Naonao" and host.view=="world" and at("residential") and Doubao.available(journey):
+        Doubao.visit(self,from_dialogue_cue)
+        return true
     if active() and from_dialogue_cue and id=="bookseller" and at("bookstore"):
         var visit:=_pending_maya_visit()
         if not visit.is_empty():
@@ -2974,6 +3010,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     var turns:Array=current.turns
+    if journey.token()=="cat_letter:5" and int(journey.state.day)==2 and not current.get("ambient",false):
+        turns=turns.duplicate()
+        turns.append(Doubao.INVITATION)
     if journey.token()=="offer:1" and current.speaker=="周晓六" and not current.get("ambient",false):
         _prepare_saturday_strip()
     var variant:Dictionary=current.get("variants",{})
@@ -4099,6 +4138,7 @@ func _upstairs_note(brief:bool)->String:
     return host._tr("上二楼看看%s。","Upstairs · %s")%words
 
 func _short_task(full:String)->String:
+    if Doubao.reminder(self):return Doubao.caption(self,true)
     var night:int=int(journey.state.day)
     if night>=1 and night<=EVENING_DIRECTIONS.size() and journey.current_id().is_empty() and journey.day_complete():
         if host.view=="postal_loft":
@@ -4283,6 +4323,7 @@ func _short_task(full:String)->String:
     return full
 
 func _task_summary()->String:
+    if Doubao.reminder(self):return Doubao.caption(self,false)
     if journey.state.get("finished",false) and journey.current_id().is_empty():
         return host._tr("最后一封信写好了。","Your letter is finished.")
     if int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():

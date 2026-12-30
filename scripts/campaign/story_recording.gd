@@ -16,7 +16,11 @@ var paused_at := 0.0
 var motion: Tween
 
 func configure_copy(feedback:Node, language:String, title:String, detail:String)->void:
-    var icon:=UI.texture(self,"res://assets/authoring/quickbar_20261106/recorder.png",Rect2(4,12,144,126))
+    # The toolbar already prepared the recorder. Keep the full image,
+    # including the transparent margins used to position it on the sleeve.
+    var recorder:=preload("res://scripts/rebuild/authored_quickbar.gd").artwork("recorder") as AtlasTexture
+    var icon:=UI.texture(self,"",Rect2(4,12,144,126))
+    if recorder!=null:icon.texture=recorder.atlas
     icon.name="RecordingArtwork"
     var column_width:=size.x-178
     UI.label(self,title,Rect2(166,5,column_width,38),25,Color("59483a"))

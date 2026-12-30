@@ -39,6 +39,11 @@ func run()->void:
         if not verify(sleeve!=null and node("TouchRecording")!=null,"the tape is on the rail"):quit(1);return
         verify(sleeve.get_global_rect().end.y<475,"leave the residents in view")
         verify(sleeve.get_global_rect().encloses(node("CampaignFinish").get_global_rect()),"keep button stays on the sleeve")
+        var image:=node("RecordingArtwork") as TextureRect
+        var source:=preload("res://scripts/rebuild/authored_quickbar.gd").artwork("recorder") as AtlasTexture
+        verify(is_instance_valid(source) and is_instance_valid(image) and image.texture==source.atlas,"reuse the toolbar's full recorder image")
+        verify(image.get_rect()==Rect2(4,12,144,126) and node("TouchRecording").get_global_rect()==image.get_global_rect(),"the unchanged sleeve fits the play target")
+        verify(host.modal.recording.player.stream!=null and not host.modal.recording.wants_playback and not host.modal.recording.player.playing,"the tape waits for a deliberate press")
         await click("TouchRecording")
         verify(host.modal.recording.wants_playback,"play through the artwork")
         await shot("lookout")
@@ -47,6 +52,13 @@ func run()->void:
         await key(KEY_ESCAPE)
         await settle(.55)
         if not verify(not is_instance_valid(host.modal),"return to Rae"):quit(1);return
+        if "--qa-tape" in OS.get_cmdline_user_args():
+            verify(j.token()=="performance:1","return without having kept the recording")
+            await retire_fixture()
+            await process_frame
+            print("TAPE ",checks," checks ",errors)
+            quit(0 if errors.is_empty() else 1)
+            return
     j.state.selected="somewhere"
     for prior in j.event("somewhere").after:
         j.state.events[prior].done=true

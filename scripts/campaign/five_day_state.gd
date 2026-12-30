@@ -170,7 +170,10 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
                 "decline":line=["替南星谢过了好意，又问了问邻镇还有什么活动。","I sent Star South’s thanks and asked what else was on in the next town."]
         "cat_letter":
             match flags.get("cat_open",""):
-                "naonao":line=[item.memory,item.memory_en]
+                "naonao":
+                    line=[item.memory,item.memory_en]
+                    if flags.get("doubao","")=="fed":
+                        line=["年糕的投诉信。晚上我和闹闹追回了鱼干。豆包一路跟着纸袋走，连叫都不用叫。","Niangao’s complaint. Naonao and I got the dried fish back that night. Doubao followed the bag all the way home. We didn’t even have to call him."]
                 "outside":line=["孩子认出了年糕的爪印。信送到豆包家时，封蜡还是好好的。","The child recognised Niangao’s paw print. The seal was intact when I handed it to Doubao’s family."]
                 "open":line=["我拆了年糕的信，又把它封了回去。邻居看见封口翘起来了。","I opened Niangao’s letter and sealed it again. The neighbour noticed the loose seal."]
         "maya_truth":
@@ -766,6 +769,10 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
     if expected_token in ["cat_letter:1","cat_letter:3"]:
         state.flags.cat_open="naonao"
         progress.step=3 if expected_token=="cat_letter:1" else 5
+    # A previous save that has already spent Tuesday evening upstairs
+    # never receives a retroactive invitation.
+    if expected_token=="cat_letter:5" and int(state.day)==2:
+        state.flags.doubao="asked"
     # v1 encodes the old envelope and farewell as two extra steps. Retain
     # that slot count so old completed chapters and their backups still load.
     if expected_token=="somewhere:0":

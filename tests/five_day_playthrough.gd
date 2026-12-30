@@ -770,6 +770,144 @@ func check_early_flyer()->bool:
     reread.path=j.path
     return verify(reread.load_journey() and reread.token()=="mayor:1" and reread.work("offer").get("pocketed",false),"early flyer survives a real save and reload")
 
+# This is independent QA work, not part of gameplay. Keep the disk reload
+# after every step, and wait for its result before sending the next input.
+# The worker owns a fresh state and only reads the isolated journey slot.
+func checked_continuation(slot:String,previous:String):
+    var result:Dictionary={}
+    var began:=Time.get_ticks_usec()
+    var check:=func():
+        var other=preload("res://scripts/campaign/five_day_state.gd").new()
+        var now:=Time.get_ticks_usec()
+        other.path=slot
+        if other.load_journey():result.loaded=other
+        result.catalogue=now-began
+        result.reload=Time.get_ticks_usec()-now
+    var task:=WorkerThreadPool.add_task(check,false,"QA: reload saved journey")
+    while not WorkerThreadPool.is_task_completed(task):await process_frame
+    WorkerThreadPool.wait_for_task_completion(task)
+    _route_log(str("SAVED_CONTINUATION ",previous," catalogue_us=",result.catalogue," reload_us=",result.reload))
+    return result.get("loaded")
+
+func approach_naonao()->bool:
+    if not await click("Talk_Supplied_Naonao"):return false
+    var until:=Time.get_ticks_msec()+4500
+    while not is_instance_valid(host.modal) and Time.get_ticks_msec()<until:await process_frame
+    if is_instance_valid(host.modal) and host.modal.name=="ResidentDialogueCue":
+        var button:=host.modal.get_node_or_null("TalkPrompt") as BaseButton
+        if not verify(is_instance_valid(button) and button.visible,"a live doorstep conversation"):return false
+        await click_at(button.get_global_rect().get_center())
+    return verify(is_instance_valid(host.modal),"Naonao answers at her own door")
+
+func walk_with_lantern(extra:bool=false)->bool:
+    var j=host.campaign.journey
+    var en:bool=host.preferences.values.language=="en"
+    var words_before:int=preload("res://scripts/campaign/heirloom_words.gd").read(j).words.size()
+    var journal_before:int=j.state.journal.size()
+    if not verify(j.state.flags.get("doubao","")=="asked" and int(j.state.minute)>=1140,"the evening invitation follows the complaint"):return false
+    if not await travel("residential"):return false
+    var original:Rect2=host.walker.walk_bounds
+    await shot("lantern-at-door")
+    if not await approach_naonao():return false
+    var spoken:=0
+    for i:int in 16:
+        if node("CampaignConversation")==null:break
+        spoken+=1
+        if not await click("AdvanceDialogue"):return false
+    if not verify(spoken>0 and is_instance_valid(node("VioletEnvelope")) and j.state.flags.doubao=="ink","Naonao lends her lamp after speaking"):return false
+    await shot("lantern-wax")
+    var seal:=node("VioletEnvelope")
+    if not verify(not seal.script_lines[0].visible and not seal.script_lines[1].visible and not node("LiftVioletLamp").visible,"the unlit envelope gives away neither name nor direction"):return false
+    if extra:
+        var edge:Vector2=seal.LEFT
+        await click_at(edge)
+        verify(not node("LiftVioletLamp").visible and seal.found==[true,false],"half of the writing cannot reveal a route")
+        await shot("lantern-part")
+        await key(KEY_ESCAPE)
+        verify(not is_instance_valid(host.modal) and host.walker.walk_bounds==original and host.walker.manual_enabled,"return the lantern without disabling the street")
+        if not await approach_naonao():return false
+        seal=node("VioletEnvelope")
+        if not verify(is_instance_valid(seal),"resume at the envelope"):return false
+    if en:
+        await key(KEY_RIGHT)
+        await key(KEY_LEFT)
+    else:
+        await click_at(seal.LEFT)
+        await click_at(seal.RIGHT)
+    if not verify(seal.readable() and node("LiftVioletLamp").visible,"both halves of the powder are legible"):return false
+    await shot("lantern-ink")
+    if extra:
+        var valid_path:String=j.path
+        j.path=valid_path+"/no-room"
+        await click("LiftVioletLamp")
+        verify(j.state.flags.doubao=="ink" and is_instance_valid(node("VioletEnvelope")),"failed save leaves the clue ready to retry")
+        j.path=valid_path
+    if en and not extra:await key(KEY_ENTER)
+    elif not await click("LiftVioletLamp"):return false
+    if not verify(j.state.flags.doubao=="lit" and is_instance_valid(node("VioletPrints")),"the lantern is carried into this street"):return false
+    var gate:float=host.modal.gate
+    var distance:float=host.modal.DISTANCE
+    if extra:
+        await key(KEY_M)
+        verify(node("DoubaoTrail")!=null and node("Map_lookout")==null,"the map cannot finish a trail")
+        await click_at(Vector2(264,808))
+        await wait_street_steps()
+        verify(host.walker.foot.x<gate-120 and not host.modal.near,"walking backwards finds no bag")
+        await shot("lantern-wrong-way")
+        await click("SetDownLamp")
+        verify(node("VioletPrints")==null and node("DriedFish")==null and host.walker.walk_bounds==original,"setting it down removes world props")
+        if not await approach_naonao():return false
+        if not verify(is_instance_valid(node("VioletPrints")) and node("VioletEnvelope")==null,"resume without repeating the ink"):return false
+    await shot("lantern-track")
+    var start:float=host.walker.foot.x
+    for i:int in 5:
+        if host.modal.near:break
+        var step_x:=minf(gate+distance-65,host.walker.foot.x+660)
+        var point:Vector2=host._street_road.world.get_global_transform()*Vector2(step_x,845)
+        await click_at(point)
+        if i==0:
+            await settle(1.25)
+            await shot("lantern-walk")
+        await wait_street_steps()
+    if not verify(host.walker.foot.x-start>1200 and host.modal.near and host.modal.walked>1200,"the player walked from the door to the glowing bag"):return false
+    await shot("lantern-doubao")
+    if en:await key(KEY_E)
+    else:await click_at(node("DriedFish").get_global_rect().get_center())
+    if not verify(j.state.flags.doubao=="carrying","pick up the packet before the dog follows"):return false
+    for i:int in 6:
+        if j.state.flags.doubao!="carrying":break
+        var point:Vector2=host._street_road.world.get_global_transform()*Vector2(maxf(gate,host.walker.foot.x-488),848)
+        await click_at(point)
+        if i==0:
+            var poses:Dictionary={}
+            var until:=Time.get_ticks_msec()+1050
+            var runner:=node("Doubao") as TextureRect
+            while Time.get_ticks_msec()<until:
+                await process_frame
+                if not is_instance_valid(runner):break
+                var pose:=runner.texture as AtlasTexture
+                if pose!=null and pose in host.modal.stride:poses[pose.region.position]=true
+            if not verify(poses.size()==4,"four different paw positions on the walk home"):return false
+            await shot("lantern-homeward")
+        await wait_street_steps()
+    if not verify(j.state.flags.doubao=="door" and node("CampaignConversation")!=null,"the dog followed the paper bag home"):return false
+    await shot("lantern-home")
+    for i:int in 18:
+        if node("CampaignConversation")==null:break
+        if not await click("AdvanceDialogue"):return false
+    verify(j.state.flags.doubao=="fed" and not is_instance_valid(host.modal),"the family got the bag")
+    verify(host.walker.manual_enabled and host.walker.walk_bounds==original and node("VioletPrints")==null,"restore the whole road")
+    verify(j.state.journal.size()==journal_before and preload("res://scripts/campaign/heirloom_words.gd").read(j).words.size()==words_before,"no extra delivery or suitcase word")
+    verify(not host.campaign.resident_present("Naonao"),"Tuesday's extra visit ends at home")
+    _route_log("DOUBAO_TRAIL night=2 walked=both bag=returned")
+    return errors.is_empty()
+
+func wait_street_steps()->void:
+    var until:=Time.get_ticks_msec()+7800
+    while is_instance_valid(host.walker) and host.walker.walking and Time.get_ticks_msec()<until:await process_frame
+    await settle(.28)
+
+
 func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:Array[int])->bool:
     var journey=host.campaign.journey
     var day_now:int=journey.state.day
@@ -781,6 +919,10 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
         if not await walk_round(day_now):return false
         toured.append(day_now)
     if journey.day_complete():
+        if day_now==2:
+            if not await walk_with_lantern():return false
+            var evening=await checked_continuation(journey.path,"night-2")
+            if not verify(evening!=null and not evening.recovered_backup and evening.state.flags.get("doubao","")=="fed","the dog is home in the saved chapter"):return false
         if journey.current_id().is_empty():
             verify(host.campaign.map_letter_note()==host.campaign._task_summary() and not host.campaign.map_letter_note().is_empty(),"the return route follows tonight’s actual room on day "+str(journey.state.day))
         if not await travel("post_office"):return false
@@ -940,8 +1082,8 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
     if token=="recipe:0":
         verify(journey.token()=="recipe:3" and node("AdvanceDialogue")!=null and node("TrialBoard")==null,"Xianyu continues to the photograph without a second prompt")
     # Inspect the stored step after every interaction, without changing live state.
-    var resumed=load("res://scripts/campaign/five_day_state.gd").new();resumed.path=journey.path
-    verify(resumed.load_journey() and resumed.token()==journey.token(),"stored continuation "+token)
+    var resumed=await checked_continuation(journey.path,token)
+    if not verify(resumed!=null and resumed.token()==journey.token(),"stored continuation "+token):return false
     if "--qa-clue-led" in OS.get_cmdline_user_args():
         var lead:Dictionary=host.campaign.PASSING_WORDS.get(token,{})
         if not lead.is_empty():
