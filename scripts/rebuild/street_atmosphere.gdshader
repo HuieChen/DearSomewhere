@@ -311,7 +311,6 @@ void fragment(){
  vec2 p=UV/TEXTURE_PIXEL_SIZE;
  vec2 shift=vec2(0.0);
  float t=weather_time;
- float sea_mask=0.0;
  float tree_field=0.0;
  // Continuous displacement of the original painting: no cutout layer or fringe.
  // Root weight vanishes at the base; crown and fine tips have different periods.
@@ -426,24 +425,33 @@ void fragment(){
   foliage_shift*=1.0-stem;
  }
  if(planted_foreground(p)>.0)foliage_shift=clamp(foliage_shift,vec2(-1.7),vec2(1.7));
- float own_plant=plant(p,TEXTURE_PIXEL_SIZE);
- float sample_plant=plant(p+foliage_shift,TEXTURE_PIXEL_SIZE);
- float own_flag=flag(p,TEXTURE_PIXEL_SIZE);
- float sample_flag=flag(p+foliage_shift,TEXTURE_PIXEL_SIZE);
- vec3 fixed_geometry=texture(day_geometry,UV).rgb;
- vec3 moving_geometry=texture(day_geometry,(p+foliage_shift)*TEXTURE_PIXEL_SIZE).rgb;
- // Sky is light or blue; brown supports and dark ink stay stationary.
- float backdrop=step(.59,min(fixed_geometry.r,min(fixed_geometry.g,fixed_geometry.b)));
- backdrop=max(backdrop,step(.015,fixed_geometry.b-fixed_geometry.r));
- float sample_backdrop=step(.59,min(moving_geometry.r,min(moving_geometry.g,moving_geometry.b)));
- sample_backdrop=max(sample_backdrop,step(.015,moving_geometry.b-moving_geometry.r));
- // Move the complete antialiased outline and its surrounding sky together.
- // Pigment-weighted displacement leaves a second stationary outline behind.
- float carries=step(.005,max(own_plant,backdrop))*step(.005,max(sample_plant,sample_backdrop));
- carries=max(carries,planted_foreground(p)*planted_foreground(p+foliage_shift));
- float forbidden=step(.005,max(own_flag,sample_flag));
- shift=foliage_shift*carries*(1.0-forbidden);
- if(smooth_foliage)shift=foliage_shift*texture(foliage_clearance,UV).r;
+ // The clearance image already resolves the plant and flag tests.
+ // Sample it once for both the foliage and the water along its edge.
+ float own_plant=0.0;
+ float own_flag=0.0;
+ float clearance=0.0;
+ if(smooth_foliage){
+  clearance=texture(foliage_clearance,UV).r;
+  shift=foliage_shift*clearance;
+ }else{
+  own_plant=plant(p,TEXTURE_PIXEL_SIZE);
+  float sample_plant=plant(p+foliage_shift,TEXTURE_PIXEL_SIZE);
+  own_flag=flag(p,TEXTURE_PIXEL_SIZE);
+  float sample_flag=flag(p+foliage_shift,TEXTURE_PIXEL_SIZE);
+  vec3 fixed_geometry=texture(day_geometry,UV).rgb;
+  vec3 moving_geometry=texture(day_geometry,(p+foliage_shift)*TEXTURE_PIXEL_SIZE).rgb;
+  // Sky is light or blue; brown supports and dark ink stay stationary.
+  float backdrop=step(.59,min(fixed_geometry.r,min(fixed_geometry.g,fixed_geometry.b)));
+  backdrop=max(backdrop,step(.015,fixed_geometry.b-fixed_geometry.r));
+  float sample_backdrop=step(.59,min(moving_geometry.r,min(moving_geometry.g,moving_geometry.b)));
+  sample_backdrop=max(sample_backdrop,step(.015,moving_geometry.b-moving_geometry.r));
+  // Move the complete antialiased outline and its surrounding sky together.
+  // Pigment-weighted displacement leaves a second stationary outline behind.
+  float carries=step(.005,max(own_plant,backdrop))*step(.005,max(sample_plant,sample_backdrop));
+  carries=max(carries,planted_foreground(p)*planted_foreground(p+foliage_shift));
+  float forbidden=step(.005,max(own_flag,sample_flag));
+  shift=foliage_shift*carries*(1.0-forbidden);
+ }
  // The cloth/plant contact is a painted overlap, not a shared elastic edge.
  // A small stationary contact margin prevents sampling antialiased pink ink.
  if(community){
@@ -452,12 +460,12 @@ void fragment(){
  }
  for(int i=0;i<12;i++){
   if(i>=sea_count)break;
-  float m=region(p,sea_regions[i],6.0)*(1.0-own_plant)*(1.0-own_flag);
-  if(smooth_foliage)m=region(p,sea_regions[i],6.0)*texture(foliage_clearance,UV).r;
+  float m=region(p,sea_regions[i],6.0);
+  if(smooth_foliage)m*=clearance;
+  else m=m*(1.0-own_plant)*(1.0-own_flag);
   // Postal sea rectangles overlap the lamp-side turf. Newly released grass
   // has its own rooted wind field and must not inherit vertical water flow.
   if(family_id==2)m*=1.0-grass_area;
-  sea_mask=max(sea_mask,m);
   shift.y+=m*(sin(t*.81+p.x*.018)*.65+sin(t*1.17-p.x*.011)*.25);
   shift.x+=m*sin(t*.42+p.y*.17)*.35;
  }
@@ -471,24 +479,23 @@ void fragment(){
  // a bounded source-pigment exception instead of unlocking a building box.
  float destination_guard=smooth_foliage?1.0:1.0-rigid(p);
  shift*=destination_guard;
- sea_mask*=destination_guard;
  // Guard displaced source as well as destination, including antialiased ink.
  if(max(planted_foreground(p),planted_foreground(p+shift))>.0)shift=clamp(shift,vec2(-1.7),vec2(1.7));
  float source_guard=smooth_foliage?1.0:1.0-rigid(p+shift);
  shift*=source_guard;
- sea_mask*=source_guard;
  // Validate the actual lookup after every feather/guard has been applied.
  // Neither material can transport the other material's colored edge pixels.
- float final_plant=plant(p+shift,TEXTURE_PIXEL_SIZE);
- float final_flag=flag(p+shift,TEXTURE_PIXEL_SIZE);
- if(!smooth_foliage&&((own_plant>.005 && final_flag>.005) || (own_flag>.005 && final_plant>.005)))shift=vec2(0.0);
- float support_guard=max(palm_support(p,TEXTURE_PIXEL_SIZE),palm_support(p+shift,TEXTURE_PIXEL_SIZE));
- if(community){
-  support_guard=max(support_guard,region(p,vec4(6772.0,418.0,6795.0,515.0),2.0));
-  support_guard=max(support_guard,region(p,vec4(8029.0,510.0,8080.0,536.0),2.0));
+ if(!smooth_foliage){
+  float final_plant=plant(p+shift,TEXTURE_PIXEL_SIZE);
+  float final_flag=flag(p+shift,TEXTURE_PIXEL_SIZE);
+  if(((own_plant>.005 && final_flag>.005) || (own_flag>.005 && final_plant>.005)))shift=vec2(0.0);
+  float support_guard=max(palm_support(p,TEXTURE_PIXEL_SIZE),palm_support(p+shift,TEXTURE_PIXEL_SIZE));
+  if(community){
+   support_guard=max(support_guard,region(p,vec4(6772.0,418.0,6795.0,515.0),2.0));
+   support_guard=max(support_guard,region(p,vec4(8029.0,510.0,8080.0,536.0),2.0));
+  }
+  shift*=1.0-support_guard;
  }
- if(!smooth_foliage)shift*=1.0-support_guard;
- sea_mask*=1.0-support_guard;
  int fabric_kind=cloth_kind(p);
  // Always override the underlying foliage field, including at zero motion.
  // Otherwise a yellow stripe can accidentally inherit the neighboring grass.
