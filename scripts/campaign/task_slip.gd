@@ -437,7 +437,7 @@ static func texture(kind:String)->Texture2D:
 const UNSIGNED_INK := [
     ["01　傍晚，栏杆旁。\n收件人带着望远镜。","01   Evening, by the rail.\nLook for binoculars."],
     ["02　收摊前到取餐口。\n柜台下层有预留餐。","02   Pickup by closing.\nMeal under the counter."],
-    ["03　周三下午不在店。\n找铺蓝布的摊位。","03   Out Wed afternoon.\nStall with a blue cloth."]
+    ["03　周三下午不在店。\n摊子上铺着蓝布。","03   Out Wed afternoon.\nStall with a blue cloth."]
 ]
 
 # Use the font’s shaped line boundaries, including CJK and wrapped long words.

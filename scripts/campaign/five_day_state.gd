@@ -315,6 +315,18 @@ func current_step(id:String="")->Dictionary:
     if (id=="cici_forward" and index==2) or (id=="solmere" and index==1):
         _waiting_for_mail(current,id)
     if id=="dog_gift" and index in [0,4]:_personalise_gift(current,index)
+    # The Wednesday exchange says “here” because the two of them are at
+    # the stall. Later deliveries find Xia back at her shop. Anne knows
+    # the day from her sorting notes, but may not know the stall location.
+    if id=="anonymous" and index==3 and current.place=="tarot_shop":
+        var question:Dictionary=current.turns[1]
+        var reply:Dictionary=current.turns[2]
+        question.zh="周三下午，铺蓝布的那个摊子是你的吗？"
+        question.en="Is the Wednesday stall with the blue tablecloth yours?"
+        reply.zh="嗯，就在社区中心。收摊前我得把牌一张张擦干净。得按顺序擦，要不下次它们该闹脾气了。"
+        reply.en="Yes, at the community center. I wipe the cards before I pack up. One by one, in order, or they get cranky next time."
+        current.lines[1]=question.zh
+        current.lines[2]=reply.zh
     if id=="anonymous" and index==2 and state.events.anonymous.choices.has("3"):
         # No need for the cook to identify a letter Anne already delivered.
         current.turns.pop_back()

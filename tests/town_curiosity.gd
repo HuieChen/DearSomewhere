@@ -28,6 +28,7 @@ func run()->void:
     Detours.on_the_way(words,{"events":{"recipe":{"choices":{"3":{"stayed_to_talk":true}}}}},"solmere:4")
     verify(words.is_empty(),"no unprompted change of subject while telling Arthur's story")
     await compare_notes()
+    await back_at_the_shop()
     for token:String in Detours.SIDE_NOTES:
         await get_to_know(token)
     print("TOWN CURIOSITY ",en_locale," ",checks," ",errors)
@@ -146,6 +147,48 @@ func try_stop(dest:String,tag:String)->void:
     verify(host.campaign.pencilled_stop()=="","stop offering a trip when already there")
     verify(journey.token()==earlier and not is_instance_valid(host.modal),"no automatic handoff "+tag)
     await shot(tag+"-arrived")
+
+func back_at_the_shop()->void:
+    var script_copy:Dictionary=journey.event("anonymous").steps[3].duplicate(true)
+    for day in [3,4,5]:
+        await start_route("anonymous",3,day)
+        host.core.state.day=day
+        var j=journey.state.events.anonymous
+        j.choices["0"]={"first":3,"seen":[0]}
+        if day==5:j.work["3"]={"read_shop_note":true,"hypothesis":"community_center"}
+        verify(journey.save() and journey.load_journey(),"unsigned letter in bag, day "+str(day))
+        var step:Dictionary=journey.current_step()
+        if day==3:
+            verify(step.place=="community_center" and step.turns[1].zh==script_copy.turns[1].zh and step.turns[1].en==script_copy.turns[1].en,"Wednesday at the stall uses the original question")
+            continue
+        verify(step.place=="tarot_shop" and "铺蓝布" in step.lines[1] and "社区中心" in step.lines[2],"shop conversation on day "+str(day))
+        verify(step.lines[1]==step.turns[1].zh and step.lines[2]==step.turns[2].zh and step.turns[3].en==script_copy.turns[3].en,"question, answer and tea detail")
+        verify(journey.event("anonymous").steps[3]==script_copy,"a late stop never edits the original scene")
+    await visit("tarot_shop")
+    await launch(false,-1)
+    var panel=node("CampaignConversation")
+    if not verify(panel!=null,"late letter opens at the shop"):return
+    var question:=false
+    var reply:=false
+    for page in 12:
+        var ink:=node("SpokenLine") as RichTextLabel
+        await RenderingServer.frame_post_draw
+        verify(ink.get_content_height()<=ink.size.y+1,"shop dialogue fits page "+str(page))
+        var line:String=ink.get_parsed_text().replace("\n"," ")
+        if host._tr("铺蓝布","blue tablecloth") in line:
+            question=true
+            await shot("shop-question")
+        if host._tr("社区中心","community center") in line:
+            reply=true
+            await shot("shop-answer")
+            break
+        if page+1>=panel.get_node("DialogueSkim").pages[en_locale].size():break
+        await key(KEY_PAGEDOWN)
+        await settle(.23)
+    verify(question and reply,"Xia explains the Wednesday stop from her shop")
+    await key(KEY_ESCAPE)
+    await settle(.35)
+    verify(journey.token()=="anonymous:3" and not journey.state.events.anonymous.choices.has("3"),"asking about Wednesdays is not delivery")
 
 func get_to_know(token:String)->void:
     var id:=token.get_slice(":",0)

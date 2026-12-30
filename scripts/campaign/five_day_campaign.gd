@@ -3920,7 +3920,7 @@ const ROUND_CUES := {
     "cici_forward:2":["谁陪南星按过爪印？","Who was by Star South?"],
     "anonymous:1":["找带望远镜的人","Look for binoculars"],
     "anonymous:2":["谁留了份饭？","Who saved a meal?"],
-    "anonymous:3":["找铺蓝布的摊位","Find the blue cloth"],
+    "anonymous:3":["谁摆摊时铺蓝布？","Whose blue cloth?"],
     "old_quarrel:1":["谁认得戳旁的缩写？","Whose initials?"],
     "visible:1":["去哪儿报音乐交流？","Music sign-up"],
     "solmere:1":["全镇的信先交给谁？","Who reads it first?"],
