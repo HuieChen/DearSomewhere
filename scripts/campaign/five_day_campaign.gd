@@ -2056,7 +2056,9 @@ func _show_manuscript(id:String)->void:
     var step:Dictionary=journey.event(id).steps[0] if id=="future_self" else journey.event(id).desk_reading
     var finish:=func(read_sheets:Array)->void:
         if not progress.done and expected in ["future_self:0","maya_truth:letter"]:
-            var error:=complete(expected,{"read_sheets":read_sheets},str(step.place))
+            if host.busy or not is_instance_valid(host.modal):return
+            var error:=await complete_filed_step(host.modal,expected,{"read_sheets":read_sheets},str(step.place))
+            if not is_inside_tree():return
             if not error.is_empty():host._show_save_problem(localized_error(error))
         else:
             if id=="future_self" and journey.attic_unlocked_day()>=3 and not journey.inspect_attic(0,3):

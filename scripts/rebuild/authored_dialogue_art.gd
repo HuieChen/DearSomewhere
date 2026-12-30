@@ -19,7 +19,7 @@ static func prepare_first_conversation() -> void:
 	var images=preload("res://scripts/rebuild/authored_bitmap.gd")
 	for file:String in OPENING_IMAGES:
 		if not cache.has(file+str(file!="paper_dialogue.png")):
-			images.prepare_image(OPENING_IMAGES[file])
+			images.prepare_image(OPENING_IMAGES[file],true,_cast_region(file))
 	preload("res://scripts/rebuild/supplied_character_art.gd").prepare_portrait("mossner_portrait")
 
 static func upload_first_conversation(host:Node)->void:
@@ -30,7 +30,7 @@ static func upload_first_conversation(host:Node)->void:
 		var path:String=OPENING_IMAGES[file]
 		await tree.process_frame
 		if not is_instance_valid(host) or not host.is_inside_tree():return
-		while Images.preparing(path):
+		while Images.preparing(path,_cast_region(file)):
 			await tree.process_frame
 			if not is_instance_valid(host) or not host.is_inside_tree():return
 		texture(file,file!="paper_dialogue.png")
@@ -96,6 +96,9 @@ static func _source_path(file:String)->String:
 # isolated paint fleck, just as the original atlas window did. The full
 # sheet remains available to uncropped callers.
 static func _cast_region(file:String)->Rect2i:
+	# Keep the painted bubble and a transparent border on the source
+	# mip grid. The clickable atlas still uses only its painted bounds.
+	if file=="cat_bubble.png":return Rect2i(1088,128,1024,704)
 	return Rect2i(1018,199,532,1305) if file=="cast/record_clerk_chibi.png" else Rect2i()
 
 static func queue_cast(file:String)->String:
@@ -127,7 +130,7 @@ static func texture(file:String, crop:bool=true)->Texture2D:
 	if pixels==null:return null
 	var tex:=ImageTexture.create_from_image(pixels)
 	var bounds:=Rect2i(Vector2i.ZERO,area.size)
-	if not area.has_area():bounds=DIALOGUE_PAPER_AREA if file=="paper_dialogue.png" else pixels.get_used_rect()
+	if file=="cat_bubble.png" or not area.has_area():bounds=DIALOGUE_PAPER_AREA if file=="paper_dialogue.png" else pixels.get_used_rect()
 	if file=="cat_bubble.png" and crop and bubble_mask==null:
 		bubble_mask=BitMap.new()
 		bubble_mask.create_from_image_alpha(pixels.get_region(bounds),0.1)

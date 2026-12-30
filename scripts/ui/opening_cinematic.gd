@@ -716,7 +716,9 @@ func _write_anne(remaining_hold:float=0.0)->void:
 	for pt in range(47,21,-1):
 		ink_label.add_theme_font_size_override("font_size",pt)
 		if ink_label.get_line_count()*(ink_label.get_line_height()+6)<=page.size.y:break
-		if pt%3==0 and remaining_hold>0:
+		# Measure one candidate per draw during the existing title hold.
+		# On a slow machine finish immediately when the hold is spent.
+		if remaining_hold>0:
 			await get_tree().process_frame
 			if _skip_requested:return
 			remaining_hold-=get_process_delta_time()
@@ -739,7 +741,7 @@ func _write_anne(remaining_hold:float=0.0)->void:
 		run.draw.connect(_ink_run.bind(run,copy,start,end,boxes,hand,point_size,en))
 		runs.append(run)
 		start=end
-		if runs.size()%8==0 and remaining_hold>0:
+		if runs.size()%2==0 and remaining_hold>0:
 			await get_tree().process_frame
 			if _skip_requested:return
 			remaining_hold-=get_process_delta_time()

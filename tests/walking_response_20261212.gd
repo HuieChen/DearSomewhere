@@ -109,6 +109,16 @@ func run()->void:
         var resting:Vector2=walker.foot
         walker._process(.2)
         check(walker.foot.is_equal_approx(resting) and not walker._manual_active,"a short tap stops without latching "+OS.get_keycode_string(code))
+        var normal:Vector2=resting-tap_origin
+        for stall:float in [0.10,0.65431]:
+            reset()
+            var origin:Vector2=walker.foot
+            key(code,true);key(code,false)
+            walker._process(stall)
+            for frame in 30:walker._process(1.0/60.0)
+            var recovered:Vector2=walker.foot-origin
+            if code==KEY_D:print("TAP_RECOVERY ",stall," normal ",normal," recovered ",recovered)
+            check(normal.distance_to(recovered)<.01 and not walker._manual_active,"released tap after "+str(stall)+" s "+OS.get_keycode_string(code))
     reset()
     key(KEY_D,true)
     key(KEY_D,false)

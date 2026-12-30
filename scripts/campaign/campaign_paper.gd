@@ -1028,7 +1028,9 @@ func _process(_delta:float)->void:
     answer.card_listened=true
     answer.card_recording=CARD_RECORDING_ID
     if step.kind=="sound":answer.found=true
-    if not _persist():
+    var saved:bool=(await _persist_table()) if _table_inspection() else _persist()
+    if not is_inside_tree() or locked:return
+    if not saved:
         answer.erase("card_listened")
         answer.erase("card_recording")
         if step.kind=="sound":answer.erase("found")
@@ -1058,6 +1060,7 @@ func _card_match_actions()->void:
     # The glass over the wave covers the next three notes. Put it back
     # after recording the clue, so the next press actually plays a note.
     desk.examined.connect(func():
+        if table_saving and not await wait_for_pending_save():return
         if 0 in answer.get("seen",[]) and is_instance_valid(desk) and desk.get_parent()==area:
             desk._return_lens()
             _refresh_card_evidence())
@@ -1069,10 +1072,14 @@ func _play_card_again()->void:
     _refresh_card_evidence()
 
 func _save_card_echo()->void:
-    if locked or not unfolded_music_card or not answer.get("card_listened",false):return
+    if table_saving and not await wait_for_pending_save():return
+    if not is_inside_tree() or locked or not unfolded_music_card or not answer.get("card_listened",false):return
+    if answer.get("card_match")==step.card_match:return
     var before:Variant=answer.get("card_match")
     answer.card_match=step.card_match
-    if not _persist():
+    var saved:bool=(await _persist_table()) if _table_inspection() else _persist()
+    if not is_inside_tree() or locked:return
+    if not saved:
         if before==null:answer.erase("card_match")
         else:answer.card_match=before
         return
@@ -1133,7 +1140,9 @@ func _inspection() -> void:
         work.restored.connect(func():
             if work.mode=="flap":answer.exterior=work.progress.duplicate(true)
             answer.exterior_restored=true
-            if not _persist():answer.erase("exterior_restored")
+            var saved:bool=(await _persist_table()) if expected_token=="returned_mayor:0" and _table_inspection() else _persist()
+            if not is_inside_tree() or locked:return
+            if not saved:answer.erase("exterior_restored")
             else:sound.play("paper")
             _build.call_deferred())
         return
@@ -1271,6 +1280,11 @@ func _inspection() -> void:
             return
     desk.tool_lifted.connect(func(): sound.play("tool"))
     desk.examined.connect(func():
+        # A sweep across the returning card can finish just as its sound
+        # reaches the checkpoint. Let the sound finish saving first.
+        if expected_token=="music_home:1" and table_saving:
+            if not await wait_for_pending_save() or not is_inside_tree() or locked:return
+            if not is_instance_valid(desk) or desk.get_parent()!=area:return
         if table_saving or page in seen:return
         if expected_token=="music_home:1" and not unfolded_music_card:
             notice.text=_tr("先把贺卡打开听一听。","Open the card and listen first.")
@@ -1504,9 +1518,18 @@ func _check_return_disposition() -> bool:
     return issue.is_empty()
 
 func _flip_returning_card()->void:
+    if table_saving:
+        # Keep the fold requested during the last note or the glass sweep.
+        # A second click on the same face must not undo a pending turn.
+        var face:=unfolded_music_card
+        if answer.get("unfolded",false)!=face or not await wait_for_pending_save():return
+        if not is_inside_tree() or unfolded_music_card!=face:return
+    if locked:return
     var opened := not unfolded_music_card
     answer.unfolded=opened
-    if not _persist():
+    var saved:bool=(await _persist_table()) if _table_inspection() else _persist()
+    if not is_inside_tree() or locked:return
+    if not saved:
         answer.unfolded=unfolded_music_card
         return
     unfolded_music_card=opened
@@ -1550,14 +1573,15 @@ func _ease_in_leaf(offset:Vector2,turn:bool)->void:
     landing.chain().tween_callback(func():turning_page=false)
 
 func _table_inspection()->bool:
-    return not waiting_mail and not kept_letter and expected_token in ["mayor:0","food_application:0","solmere:0","music_found:1","war_letter:0"]
+    return not waiting_mail and not kept_letter and expected_token in ["mayor:0","food_application:0","solmere:0","music_found:1","war_letter:0",
+        "returned_mayor:0","maya_fracture:0","music_home:1"]
 
 func _page(direction:int,animate:=true,keep_loupe:=false)->void:
     if table_saving:
         # The lens may still be saving when the player turns the parcel,
         # register or card. Keep one adjacent face and let close take priority.
         # A page transition already in progress has a different answer.page.
-        if expected_token in ["music_found:1","tarot_damage:0","rae:0"] and not close_after_table and answer.get("page",-1)==page and page+direction in [0,1]:
+        if expected_token in ["music_found:1","tarot_damage:0","rae:0","returned_mayor:0","maya_fracture:0"] and not close_after_table and answer.get("page",-1)==page and page+direction in [0,1]:
             queued_inspection_face=page+direction
             queued_loupe=keep_loupe
         return
@@ -1580,7 +1604,8 @@ func _page(direction:int,animate:=true,keep_loupe:=false)->void:
         answer.seen=previous_seen+[next]
     answer.page=next
     var folds_card := expected_token=="music_found:1"
-    if folds_card and _table_inspection():
+    var changing_face:=_table_inspection() and (folds_card or expected_token in ["returned_mayor:0","maya_fracture:0"])
+    if changing_face:
         # The old face can no longer accept a new observation while its
         # replacement is being saved. Rebuild either way to restore the lens.
         var desk:=area.get_node_or_null("EvidenceDesk")
@@ -1592,7 +1617,7 @@ func _page(direction:int,animate:=true,keep_loupe:=false)->void:
         if expected_token=="grandmother:3":
             answer.seen=previous_seen
             _build()
-        elif folds_card:
+        elif changing_face or folds_card:
             _build()
         return
     sound.play("letter_fold" if folds_card else "flip")

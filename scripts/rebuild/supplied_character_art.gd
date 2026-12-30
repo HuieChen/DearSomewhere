@@ -30,6 +30,12 @@ static func chibi_texture(speaker:String)->Texture2D:
 # Retain a border for sampling and keep the original 32-pixel mip grid.
 # The stored PNG, local framing and resolution stay unchanged.
 static func _upload_region(key:String,entry:Dictionary)->Rect2i:
+	# The portrait takes only 361 px of the 1920 px sheet. Preserve its
+	# sampling border and 64-pixel mip grid at full resolution.
+	if key=="zhou_portrait" and not entry.has("display_path"):
+		var box:Array=entry.region
+		if Rect2i(box[0],box[1],box[2],box[3])==Rect2i(738,0,361,1054):
+			return Rect2i(640,0,640,1080)
 	if entry.has("display_path") or key not in ["nanxing_smile","nanxing_neutral","nanxing_happy"]:return Rect2i()
 	var r:Array=entry.region
 	if Rect2i(r[0],r[1],r[2],r[3])==Rect2i(200,450,1860,2220):
@@ -40,7 +46,7 @@ static func _upload_region(key:String,entry:Dictionary)->Rect2i:
 # Keep the full source level if any attached display needs more than 2×.
 static func _portrait_filter(area:Rect2i,key:String,prepare:=false)->Callable:
 	if key=="chenyuan_portrait":return _measure_cutout.bind(prepare and _fits_portrait_mip())
-	if not area.has_area():return Callable()
+	if not area.has_area() or key=="zhou_portrait":return Callable()
 	for screen in DisplayServer.get_screen_count():
 		var size:=DisplayServer.screen_get_size(screen)
 		if size.x>3200 and size.y>1800:return Callable()

@@ -1466,6 +1466,8 @@ func file_pickup(tree:SceneTree,id:String,batch:Array,location:Dictionary)->bool
 const COUNTER_WRITES:={"grandmother:2":"unfold",
     "offer:0":"flyer","returned_mayor:0":"filing",
     "blank:1":"filing",
+    "future_self:0":"filing","maya_truth:letter":"filing",
+    "visible:0":"filing","visible:1":"filing","music_found:0":"filing",
     "rae:0":"filing","rae:1":"filing","solmere:0":"filing",
     "cover_letter:3":"filing","performance:1":"filing",
     "mayor:4":"filing","cat_letter:3":"filing",
