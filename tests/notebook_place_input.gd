@@ -72,6 +72,11 @@ func open_again()->bool:
     await settle(.68)
     return verify(node("JournalNext").is_visible_in_tree(),"real cover opened")
 
+func without_seen(state:Dictionary)->String:
+    var snapshot:Dictionary=state.duplicate(true)
+    snapshot.flags.erase("notebook_seen")
+    return JSON.stringify(snapshot)
+
 func check_day(day:int)->bool:
     var j=host.campaign.journey
     j.state.day=day
@@ -83,7 +88,7 @@ func check_day(day:int)->bool:
     await click("JournalDay%d"%day)
     await settle(.15)
     verify(current()==first,label+"select first unlocked page for today")
-    var snapshot:=JSON.stringify(j.state)
+    var snapshot:=without_seen(j.state)
     var start:=node("JournalNext").get_global_rect().get_center()
     var before:=turns
     await pointer(start,MOUSE_BUTTON_LEFT,true)
@@ -152,7 +157,7 @@ func check_day(day:int)->bool:
     if not await open_again():return false
     verify(current()==limit,label+"last reading place after reopening")
     journal_rows.append({"day":day,"first":first,"dragged":dragged,"wheel":wheeled,"closed":closed,"resumed":current()})
-    verify(snapshot==JSON.stringify(j.state),label+"no new entries or save mutations")
+    verify(snapshot==without_seen(j.state),label+"only the read marks may change")
     await wheel(true)
     await settle(.38)
     verify(current()==limit-1,label+"wheel up")

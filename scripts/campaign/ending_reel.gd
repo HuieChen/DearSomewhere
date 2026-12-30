@@ -407,11 +407,6 @@ func _change(i:int)->void:
     photo.size=tex.get_size()*maxf(1600.0/tex.get_width(),900.0/tex.get_height())
     photo.stretch_mode=TextureRect.STRETCH_SCALE
     photo.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-    if row[1]==LOFT:
-        var wall_prints:=Closing.Loft.Spread.arrange_on_wall(photo,game.campaign.journey.state)
-        if wall_prints:
-            wall_prints.scale=photo.size/Vector2(1600,900)
-            if i==0:wall_prints.modulate.a=0
     if breezes.has(row[1]):
         var sky:=Closing.photo(photo,tex,Rect2(Vector2.ZERO,photo.size))
         sky.name="Tide"
@@ -753,8 +748,6 @@ func _launch()->void:
             var elapsed:=clock-memory_entry
             var arrival:=clampf(elapsed/ARRIVAL_SPAN,0.0,1.0)
             _loft_wall().set_shader_parameter("arrival",arrival)
-            var beside=current.get_child(0).get_node_or_null("PrintsAboveBed")
-            if beside:beside.modulate.a=smoothstep(.57,1.0,arrival)
             # Continue the same tracking move through the handover. The
             # subtitle mask follows the light, without dimming the bed twice.
             _pan(current,0,minf(elapsed-room_lead,0.0))
@@ -784,6 +777,68 @@ func reveal_walk(seconds:float)->void:
         cards.hide()
         cover.hide()
 
+# A reverse view of the observatory's Veil Nebula, under Anne's own
+# question about the next stop. Same image and credit as the telescope
+# (ESA/Hubble & NASA, Z. Levay, CC BY 4.0, assets/observatory_20261207/SOURCES.md).
+# Keep the theatre's one camera, plane, sound clock and subtitle track.
+const VEIL:="res://assets/observatory_20261207/veil_4k.jpg"
+class Passage extends Control:
+    var survey:Texture2D
+    var field:=PackedVector3Array()
+    var time:=0.0
+    var still:=false
+    func _ready()->void:
+        name="BeyondTheLookout"
+        mouse_filter=MOUSE_FILTER_IGNORE
+        texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+        var rng:=RandomNumberGenerator.new()
+        rng.seed=12775
+        for i in 680:
+            field.append(Vector3(rng.randf_range(-1.3,1.3),rng.randf_range(-.78,.78),rng.randf()))
+    func _draw()->void:
+        var u:=smoothstep(0.0,1.0,time)
+        var distance:=u*(.065 if still else 1.34)
+        var eye:=Vector2(746+108*u,339+53*u)
+        draw_rect(Rect2(0,0,1600,900),Color("101930"))
+        if survey:
+            var scale_by:float=maxf(1650.0/survey.get_width(),943.0/survey.get_height())*(1.0+distance*.63)
+            var extent:=survey.get_size()*scale_by
+            draw_texture_rect(survey,Rect2((eye-extent*Vector2(.45+u*.06,.34+u*.05)).clamp(Vector2(1600,900)-extent,Vector2.ZERO),extent),false,Color(.60,.71,.83,.82))
+        for i in field.size():
+            var star:=field[i]
+            var z:=fposmod(star.z-distance,1.0)
+            var ray:=Vector2(star.x,star.y)*649.0
+            var p:=eye+ray/(z+.08)
+            if p.x<0 or p.x>1600 or p.y<0 or p.y>900:continue
+            var alpha:float=(1.0-smoothstep(.67,1.0,z))*(.18+.5*(1.0-z))*(1.0-smoothstep(523,750,p.y))
+            var ink:=Color(1,.92,.74,alpha) if i%5==0 else Color(.79,.9,1.0,alpha)
+            var tail:=eye+ray/(z+.08+(.0 if still else .0038*sin(time*PI)))
+            draw_line(tail,p+Vector2(.19,.1),ink,.68+(1.0-z)*.95,true)
+            if i%13==0:draw_circle(p,2.85,Color(ink,alpha*.2))
+
+var stars:Passage
+var star_window:=Vector2.ZERO
+func _passage(t:float)->void:
+    if t<star_window.x-7 or not is_instance_valid(stars):return
+    if t>star_window.y:
+        stars.hide()
+        stars.queue_free()
+        stars=null
+        return
+    if not stars.survey and FileAccess.file_exists(VEIL):
+        if not pending_stills.has(VEIL):
+            Bitmap.prepare_image(VEIL,true,Rect2i(),_still_pixels.bind(1536))
+            pending_stills[VEIL]=true
+        elif Bitmap.ready_to_upload(VEIL):
+            var pixels:=Bitmap.take_image(VEIL)
+            pending_stills.erase(VEIL)
+            if pixels and not pixels.is_empty():stars.survey=ImageTexture.create_from_image(pixels)
+    if t<star_window.x:return
+    stars.show()
+    stars.time=clampf(inverse_lerp(star_window.x,star_window.y,t),0.0,1.0)
+    stars.modulate.a=smoothstep(.0,.25,stars.time)*(1.0-smoothstep(.67,1.0,stars.time))
+    stars.queue_redraw()
+
 func play(owner_node,letter:Control)->void:
     game=owner_node
     desk=letter
@@ -795,6 +850,11 @@ func play(owner_node,letter:Control)->void:
     _prepare(1)
     scenery=Closing.layer(self,"MemoryViews")
     scenery.hide()
+    star_window=Vector2(starts[18]-1.28,starts[19]+.45)
+    stars=Passage.new()
+    stars.still=bool(game.preferences.values.get("reduced_motion",false))
+    add_child(stars)
+    stars.hide()
     flight=Flight.new()
     flight.name="FoldedPage"
     add_child(flight)
@@ -813,6 +873,7 @@ func play(owner_node,letter:Control)->void:
             await get_tree().process_frame
     if not skipped:
         flight.depart(replay,duration,starts[18]-.65)
+        flight.passage=star_window+Vector2.ONE*flight.air_seconds
         flight.frame_memories(plan)
         if index<0:_image(0)
         fade.modulate.a=1
@@ -833,6 +894,7 @@ func play(owner_node,letter:Control)->void:
                 Closing.prepare(get_tree())
                 primed_credits=true
             _image(clock)
+            _passage(clock)
             _subtitle(clock)
             _mix(clock)
             if replay:cover.modulate.a=1-smoothstep(0,.92,clock)

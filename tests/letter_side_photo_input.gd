@@ -7,6 +7,7 @@ func desk(id:String,index:int,day:int)->void:
     var j=host.campaign.journey
     j.state.day=day
     j.state.selected=id
+    if id=="somewhere":preload("res://tests/after_case_fixture.gd").ready_for_draft(j)
     for prior in j.event(id).get("after",[]):j.state.events[prior].done=true
     j.state.events[id].step=index
     j.state.events[id].collected=true

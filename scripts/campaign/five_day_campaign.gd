@@ -177,6 +177,7 @@ func _morning_seen()->bool:
     return journey.state.get("briefings",{}).get(str(int(journey.state.day)),false)
 
 func open_desk()->void:
+    if in_town_visit():return
     if not at("post_office"):return
     if not _morning_seen():
         if host.post_office_room_index==1:
@@ -206,6 +207,7 @@ func reads_at_counter()->bool:
 func counter_work_label()->String:
     if not at("post_office") or not _morning_seen() or _awaiting_pickup():return ""
     match journey.token():
+        "returned_mayor:3":return host._tr("南星的回信","Star South’s reply")
         "portfolio:1","portfolio:2":return host._tr("取材料","Papers")
         "music_found:1","music_home:1":return host._tr("取贺卡","Card")
         "theo:1","radio:1":return host._tr("查取件簿","Claim ledger")
@@ -340,6 +342,10 @@ func _counter_exchange(day:int)->Array:
     # An old journal can only quote the morning that was actually played.
     if not journey.state.get("briefings",{}).get(str(day),false) or journey.state.flags.get(key,false):
         _add_round_line(turns,key)
+    if day==1 and (journey.state.flags.get("notebook_handover",false) or not journey.state.evidence.has("notebook")):
+        turns.append({"speaker":"Mossner","zh":"差点忘了。喏，你外婆的本子。她出门送信，总带着它。","en":"Oh, before I forget. This is your grandma’s notebook. She always took it on her rounds."})
+        turns.append({"speaker":"Anne","zh":"这搭扣还在啊。小时候我两只手都掰不开。","en":"It’s still got that clasp. When I was little I couldn’t open it with both hands."})
+        turns.append({"speaker":"Mossner","zh":"收好。路上歇脚的时候，翻翻她写了些什么。","en":"Here, take it. When you stop for a rest, have a look at what she wrote."})
     return turns
 
 func _counter_mail(day:int)->Array:
@@ -414,7 +420,44 @@ func _morning_transcript(english:bool,marks:Dictionary={})->String:
             lines.append(str(turn.speaker)+"\n"+str(turn.en if english else turn.zh))
     return "\n\n".join(lines)
 
-func _finish_briefing(asked:bool=false,heard_tip:bool=false)->bool:
+func _offer_notebook(asked:bool,heard_tip:bool)->void:
+    var sheet:Control=host._overlay(false,.11,true)
+    sheet.name="NotebookHandover"
+    var book:=DailyDesk.DeskLetter.new()
+    book.name="TakeNotebook"
+    book.accessibility_name=host._tr("收下外婆的本子","Take Grandma’s notebook")
+    book.set_meta("owns_interaction_feedback",true)
+    book.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    DailyDesk.bare(book)
+    book.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+    sheet.add_child(book)
+    var cover:=TextureRect.new()
+    cover.texture=FieldBook.CLOSED
+    cover.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    cover.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    cover.size=cover.texture.get_size()*(316.0/cover.texture.get_height())
+    book.add_child(cover)
+    book.footprint=DailyDesk.CounterProjection.mount(book,cover,Vector2(730,728),-.095)
+    book.track_contact(book.get_node("LetterFace"),book.get_node("ContactShadow"))
+    book.pressed.connect(func():
+        if host.modal!=sheet or book.disabled:return
+        book.disabled=true
+        if not _finish_briefing(asked,heard_tip,true):
+            book.disabled=false
+            host._show_save_problem(localized_error(journey.last_error))
+            return
+        host.sound.play("book_close"))
+    UI.tool_close(sheet,Vector2(1450,760),host._dismiss_modal.bind(true)).name="LeaveNotebook"
+    var label:=UI.paper_action(sheet,book.accessibility_name,Rect2(565,819,330,56),func():book.pressed.emit())
+    label.name="AcceptNotebook"
+    label.set_meta("owns_interaction_feedback",true)
+    book.grab_focus()
+    host.sound.play("letter_wood",3.0)
+
+func _finish_briefing(asked:bool=false,heard_tip:bool=false,taking_book:bool=false)->bool:
+    if int(journey.state.day)==1 and not journey.state.evidence.has("notebook") and not taking_book:
+        _offer_notebook(asked,heard_tip)
+        return true
     var had_briefings:bool=journey.state.has("briefings")
     var previous:Dictionary=journey.state.get("briefings",{}).duplicate()
     var marks:=previous.duplicate()
@@ -422,10 +465,14 @@ func _finish_briefing(asked:bool=false,heard_tip:bool=false)->bool:
     journey.state.briefings=marks
     var question_key:="counter_question_%d"%int(journey.state.day)
     var flags:Dictionary=journey.state.flags.duplicate()
+    if taking_book:
+        journey.state.flags.notebook_handover=true
+        journey.state.evidence.notebook=journey.event("grandmother").steps[3].gives.notebook
     if asked:journey.state.flags[question_key]=true
     var morning:="morning:%d"%int(journey.state.day)
     if heard_tip and morning in PASSING_WORDS:journey.state.flags[morning]=true
     if not journey.save_with_mark("briefing"):
+        if taking_book:journey.state.evidence.erase("notebook")
         journey.state.flags=flags
         if had_briefings:journey.state.briefings=previous
         else:journey.state.erase("briefings")
@@ -629,6 +676,7 @@ func refresh_conversation_cues()->void:
             if mark!=null:mark.text="!" if kind=="delivery" else "…"
 
 func refresh_street_residents()->void:
+    if in_town_visit():return
     if host.view!="world" or not is_instance_valid(host._street_road):return
     var known:=preload("res://scripts/rebuild/food_truck_resident.gd").familiar_faces(journey,ACTORS,host._street_road)
     var appointment:Dictionary=journey.current_step() if not known.is_empty() else {}
@@ -684,6 +732,7 @@ func street_guest(family:String)->String:
     return ""
 
 func chess_guest()->String:
+    if in_town_visit():return "resident"
     var day:=int(journey.state.get("day",1))
     var minute:=int(host.core.state.minute)
     var current:Dictionary=journey.current_step() if active() else {}
@@ -748,6 +797,64 @@ func _wednesday_stall()->bool:
     var minute:=int(host.core.state.minute)
     if journey.token()=="anonymous:3" and place=="community_center":return true
     return int(journey.state.day)==3 and minute>=720 and minute<990 and place!="tarot_shop"
+
+# The post-credit cover can still be unlocked while the player is
+# replaying Day 1. Never change chapters or file a letter in that slot.
+var _return_shift:Dictionary={}
+
+func in_town_visit()->bool:
+    return not _return_shift.is_empty()
+
+func enter_town()->void:
+    if host.busy or host.view!="title" or is_instance_valid(host.modal) or in_town_visit():return
+    if not preload("res://scripts/bookshop/profile.gd").unlocked(journey):return
+    var visit=State.new()
+    visit.path=journey.path+".town.json"
+    if visit.has_save():
+        if not visit.load_journey():
+            host._show_save_problem(localized_error(visit.last_error))
+            return
+    else:
+        visit.state=visit._first_morning()
+        visit.state.merge({"town_visit":true,"finished":true,"day":5,"minute":902,
+                "intro_seen":true,"briefings":{"5":true},"location":"post_office","private_opening":false},true)
+        visit.state.evidence.notebook="外婆的手记"
+        visit.state.flags.journal_clasp_released=true
+        visit.state.flags.notebook_seen=4095
+        # Carry only personal collections from a completed shift, never
+        # its active task or the private draft of an unfinished chapter.
+        var previous=State.new()
+        previous.path=journey.path
+        var prior:Dictionary=journey.state
+        if not prior.get("finished",false) and previous.has_save() and previous.load_journey():prior=previous.state
+        if prior.get("finished",false) and not prior.get("flight_pending",false):
+            for key in ["exploration","stamp_run","squares","photos","album"]:
+                if prior.get(key) is Dictionary or prior.get(key) is Array:
+                    visit.state[key]=prior[key].duplicate(true)
+    _return_shift={"state":journey.state,"path":journey.path,"core":host.core.state,
+        "recovered":journey.recovered_backup,"error":journey.last_error,"room":host.post_office_room_index}
+    journey.path=visit.path
+    journey.state=visit.state
+    journey.recovered_backup=visit.recovered_backup
+    host.core.new_game()
+    if journey.state.get("exploration") is Dictionary:
+        host.core.state=journey.state.exploration.duplicate(true)
+    # Always arrive outdoors. No lost time, no active shop conversation.
+    var arrival:=str(journey.state.get("location","post_office"))
+    if arrival not in ["post_office","food_truck"] and arrival not in Arrival.SOURCE_X:arrival="post_office"
+    host.core.state.location=_district(arrival)
+    sync_time()
+    host._change_scene(host._enter_district.bind(host.core.state.location,arrival),false,host._street_family(host.core.state.location),"",true)
+
+func leave_town()->void:
+    if not in_town_visit():return
+    journey.state=_return_shift.state
+    journey.path=_return_shift.path
+    journey.recovered_backup=_return_shift.recovered
+    journey.last_error=_return_shift.error
+    host.core.state=_return_shift.core
+    host.post_office_room_index=_return_shift.room
+    _return_shift={}
 
 func free_visit()->bool:
     # Sending the letter starts the film. Only its saved landing opens the town.
@@ -1033,6 +1140,11 @@ var _invitation_near:=false
 
 func _refresh_task_caption()->void:
     if not is_instance_valid(host.stage):return
+    if journey.token()=="somewhere:0":
+        var tab:=host.stage.get_node_or_null("OpenPostalDesk/OutgoingLetterTab") as Label
+        if tab:
+            tab.text=last_tab()
+            tab.get_parent().accessibility_name=tab.text
     var button:=host.stage.find_child("OpenTasks",true,false) as TaskSlip.TaskPreview
     if button!=null:TaskSlip.refresh(button,self)
     _slip_stop=""
@@ -1181,6 +1293,11 @@ static func _prepare_print_roll(tree:SceneTree)->void:
 
 func mount(spread_arrival:bool=false)->void:
     if not active():return
+    if in_town_visit():
+        if host.view=="world" and is_instance_valid(host._street_road):
+            var visitor=host._street_road.world.get_node_or_null("ChessVisitor")
+            if visitor:visitor.refresh()
+        return
     prepare_desk(int(journey.state.day))
     _queue_portraits()
     _refresh_task_caption()
@@ -1319,6 +1436,11 @@ func mount(spread_arrival:bool=false)->void:
         target.text=""
         if current.get("speaker","")=="周晓六":
             _add_xiaoliu_bubble(target)
+        elif current.get("speaker","")=="宇星晴" and place=="lookout":
+            var cue:=_street_bubble(host._tr("和宇星晴说话","Talk to Yu Xingqing"))
+            cue.name="YuConversation"
+            UI.place(cue,target,Rect2(target.size.x*.62,-81,104,69))
+            cue.pressed.connect(target.pressed.emit)
     else:
         _mount_resident_cue(person,label,place=="community_center")
 
@@ -1457,6 +1579,7 @@ func _mount_maya_letter()->void:
 # Two later visits also begin with Mossner. The room can have been
 # rebuilt since the morning, so the speaker is derived from the live step.
 func counter_conversation_pending()->bool:
+    if in_town_visit():return false
     if not _morning_seen():return true
     var current:Dictionary=journey.current_step()
     return current.get("place")=="post_office" and current.get("kind")=="talk" and current.get("speaker") in ["Mossner","Theo"]
@@ -1675,6 +1798,7 @@ func _add_xiaoliu_bubble(hit:Button)->void:
     cue.pressed.connect(hit.pressed.emit)
 
 func interact_here(approach_card:bool=false)->bool:
+    if in_town_visit():return false
     if not active() or opening or host.busy or is_instance_valid(host.modal):return false
     if at("post_office"):
         var room:Node=host.stage.get_node_or_null("PostOfficeInterior")
@@ -1947,10 +2071,43 @@ const Invitation=preload("res://scripts/campaign/resident_invitation.gd")
 func writing_reply()->bool:
     return active() and journey.token()=="returned_mayor:3" and _morning_seen()
 
+func last_tab()->String:
+    if journey.needs_case():
+        return host._tr("遗物箱","Suitcase") if JourneyWords.collected(journey) else host._tr("上阁楼","Attic")
+    if journey.needs_last_page():return host._tr("外婆的手记","Journal")
+    return host._tr("写信","Write")
+
+const JourneyWords=preload("res://scripts/campaign/heirloom_words.gd")
+
+func _before_writing(short:bool)->String:
+    if journey.needs_case():
+        if JourneyWords.collected(journey):
+            return host._tr("打开外婆的遗物箱","Open Grandma’s suitcase") if short else host._tr("九张纸条都在了。试试外婆箱子上的锁。","All nine strips are here. Try the lock on Grandma’s suitcase.")
+        if host.view=="postal_loft":return host._tr("看看外婆留下的箱子","Look inside Grandma’s suitcase")
+        return host._tr("邮局阁楼 · 外婆的箱子","Post office attic · Grandma’s suitcase") if short else host._tr("回邮局，从右间上阁楼。外婆的箱子还在那儿。","Head upstairs from the post office workroom. Grandma’s suitcase is in the attic.")
+    if journey.needs_last_page():
+        return host._tr("窗边书桌 · 外婆的手记","Window desk · Grandma’s journal") if short else host._tr("把外婆的手记带到邮局右间，坐在窗边翻一翻。","Take Grandma’s journal to the window desk in the post office workroom.")
+    return ""
+
+func _after_last_page()->void:
+    if not is_inside_tree() or journey.token()!="somewhere:0" or journey.needs_case() or journey.needs_last_page():return
+    if at("post_office") and not is_instance_valid(host.modal) and not host.busy:
+        open_current.call_deferred()
+
 func open_current(during_passage:bool=false, from_dialogue_cue := false, open_insert:=true)->void:
     if (host.busy and not during_passage) or opening:return
     var current:Dictionary=journey.current_step()
     if current.is_empty():satchel();return
+    if journey.needs_case():
+        host._close()
+        if JourneyWords.collected(journey):
+            preload("res://scripts/campaign/heirloom_box.gd").show_box(host)
+        elif host.view=="post_office_room" and host.post_office_room_index==1:open_attic()
+        elif host.view=="postal_loft":
+            var suitcase:=host.stage.find_child("LoftKeepsakeCase",true,false) as BaseButton
+            if suitcase:suitcase.grab_focus()
+        else:satchel()
+        return
     if not at(str(current.place)) and not field_mail():satchel();return
     if current.kind=="sound" and absf(host.walker.foot.x-_anchor(current.place))>=CARD_PICKUP_DISTANCE:
         host._close()
@@ -1975,15 +2132,16 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false, open_in
     if at("post_office") and host.post_office_room_index==1 and current.kind=="talk" and current.get("speaker") in ["Mossner","Theo"]:
         _return_to_mossner()
         return
-    # A keyboard or satchel shortcut takes the same seat as a click.
-    if writing_reply() and host.post_office_room_index==0:
+    # Star South already chose the wording. Only enclosing and posting
+    # the reply are left; use the public counter from every entry point.
+    if writing_reply() and host.post_office_room_index==1:
         var room=host.stage.get_node_or_null("PostOfficeInterior")
         if room==null or room.transitioning:return
-        room.show_room(1)
+        room.show_room(0)
         if not room.transitioning:return
         await room.room_changed
         if not is_instance_valid(room) or not room.is_inside_tree() or host.busy or is_instance_valid(host.modal):return
-        if host.post_office_room_index!=1 or not writing_reply():return
+        if host.post_office_room_index!=0 or not writing_reply():return
     if _needs_food_stash():
         var overlay:Control=host._overlay(false,.45)
         overlay.name="FoodStash"
@@ -2080,6 +2238,10 @@ func _open_paper(current:Dictionary)->void:
     var last:bool=journey.token()=="somewhere:0"
     var previous:bool=host.busy
     if last:
+        if journey.needs_case():return
+        if journey.needs_last_page():
+            FieldBook.show_book(host,_after_last_page,false,true)
+            return
         if has_meta("opening_last_sheet"):return
         set_meta("opening_last_sheet",true)
         host.busy=true
@@ -2782,9 +2944,9 @@ const PASSING_WORDS := {
         "note":["晓六还在\n海阶楼下写信","Saturday’s writing\nat Sea Steps"]},
     "performance:0":{
         "next":"somewhere:0","speaker":"Anne",
-        "zh":"我想带回邮局。右间的书桌刚好靠窗，可以一边听，一边写封信。",
-        "en":"I’ll take it back to the post office. There’s a desk by the window in the room on the right. I could write a letter while I listen.",
-        "note":["听完，想写封信","A letter of\nmy own"]}
+        "zh":"我想带回去再听一遍。……对了，外婆还给我留了些东西。",
+        "en":"I’d like to hear it again back at the post office. Oh… Grandma left me something there, too.",
+        "note":["带回去再听一遍","One more listen"]}
 }
 
 func _add_round_line(turns:Array,source:String)->String:
@@ -2820,6 +2982,7 @@ func _relay_line(turns:Array)->Dictionary:
     return turns.back()
 
 func map_letter_notes()->Array[String]:
+    if in_town_visit():return []
     var notes:Array[String]=[]
     var index:int=int(journey.state.events.solmere.step)
     if journey.current_id()=="solmere" and index>=2 and index<=6:
@@ -2928,6 +3091,11 @@ func _return_visit(step:Dictionary,brief:bool)->String:
     return names[en]+("\n" if brief else " · ")+action[en]
 
 func map_letter_note()->String:
+    if in_town_visit():return ""
+    if journey.needs_case() and not at("post_office") and not at("postal_loft"):
+        var thought:=_heard_round_line(journey.token())
+        if not thought.is_empty():return _map_quote(thought.speaker,host._tr(thought.zh,thought.en))+"\n"+_before_writing(true)
+    if journey.needs_case() or journey.needs_last_page():return _before_writing(false)
     if has_mail_to_present():
         var notes:=_heard_letter_notes()
         return round_question() if notes.is_empty() else notes[0]
@@ -2975,11 +3143,11 @@ func map_letter_note()->String:
             if not at("post_office"):return host._tr("回邮局帮南星装礼盒。","Pack Star South’s gift at the post office.")
         "dog_gift:4":return host._tr("回社区中心，把寄件号报给 cici。","Give Cici the tracking number at the community centre.")
         "returned_mayor:3":
-            if at("post_office") and host.post_office_room_index==1:
+            if at("post_office") and host.post_office_room_index==0:
                 var actions:Array=journey.work("returned_mayor").get("answer",{}).get("actions",[])
                 if not actions.is_empty():return Paper.sequence_caption(journey.token(),journey.current_step(),actions.size(),host.preferences.values.language=="en")
                 return host._tr("把南星的回信装进粉色信封。","Put Star South’s reply in the pink envelope.")
-            return host._tr("去邮局右间的书信事务所，帮南星寄回信。","Post Star South’s reply at the Letter Office, on the right inside the post office.")
+            return host._tr("回邮局左边的柜台，帮南星寄回信。","Post Star South’s reply at the left counter in the post office.")
         "cover_letter:3":return host._tr("晓六读过这份了。带回邮局，把她点头的那一稿寄走。","Saturday has read this draft. Take the copy she chose to the post office and send it.")
         "performance:0":return host._tr("Rae 昨天答应带录音来。去观景台找她。","Rae said yesterday she’d bring the recording. Meet her at the lookout.")
         "offer:0":return host._tr("在邮局柜台看看红色广告单。","Examine the red flyer at the post office counter.")
@@ -3074,36 +3242,24 @@ func _talk(current:Dictionary, after_conversation:Callable=Callable(), from_dial
         if not current.get("ambient",false):begin.call()
         elif is_instance_valid(host.walker) and not is_instance_valid(host.modal):host.walker.manual_enabled=true
 
-func _test_arthur_radio(current: Dictionary, after_conversation: Callable) -> void:
-    host._close()
+func listen_at_table()->void:
+    if host.busy or is_instance_valid(host.modal) or journey.delivery_record("radio:3").is_empty():return
     if is_instance_valid(host.walker):
         host.walker.cancel()
         host.walker.manual_enabled=false
-    var board := RadioTuner.new()
+    var board:=RadioTuner.new()
     board.name="ArthurRadioTuner"
     host.modal=board
     UI.place(board,host,Rect2(0,0,1600,900))
-    var work:Dictionary=journey.work("radio")
-    board.configure(float(work.get("radio_dial",.08)),host.preferences.values.language=="en",func():
-        if journey.token()=="radio:3" and not journey.remember("radio","radio_dial",board.frequency):
-            board.recover_save()
-            return
-        host._close(true),_radio_bank)
-    board.cue.connect(host.sound.play)
-    board.tuned.connect(func():
-        if journey.token()!="radio:3":return
-        if not journey.remember("radio","radio_tuned",true):
-            board.recover_save()
-            return
-        board.finish()
-        _start_conversation(current,after_conversation))
+    # Day five's recording cache belongs to Rae. Never use it as a station.
+    var bank:Dictionary=_radio_bank if _portrait_day==4 else {}
+    board.configure(RadioTuner.STATIONS[RadioTuner.SONG],host.preferences.values.language=="en",func():
+        host._close(true),bank)
+    host.sound.play("paper",-6.0)
 
 const RoundChats=preload("res://scripts/campaign/round_conversations.gd")
 
 func _start_conversation(current:Dictionary, after_conversation:Callable=Callable())->void:
-    if active() and journey.token()=="radio:3" and current.get("speaker")=="Arthur" and not current.get("ambient",false) and not journey.work("radio").get("radio_tuned",false):
-        _test_arthur_radio(current,after_conversation)
-        return
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     var turns:Array=current.turns
@@ -3430,6 +3586,16 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                     dialogue.finish()
                     return
                 error=journey.last_error
+            elif current.get("flyer_at_truck",false):
+                if not cursor.asked or not journey.can_ask_about_flyer():
+                    dialogue.finish()
+                    return
+                if journey.heard_at_truck():
+                    host._clear_save_problem()
+                    dialogue.finish()
+                    _refresh_task_caption()
+                    return
+                error=journey.last_error
             elif current.has("referral_token"):
                 if journey.token() != current.referral_token:
                     dialogue.finish()
@@ -3752,6 +3918,7 @@ func offer_last_photo(done:Callable=Callable())->void:
 func _show_next_step(next:Dictionary,in_passage:bool=false)->void:
     if not in_passage:host._close()
     mount()
+    if journey.needs_case() or journey.needs_last_page():return
     if next.get("kind")=="talk" and ((journey.token()=="theo:3" and at("post_office")) or (journey.token()=="theo:5" and host.view=="record_store")):
         _start_conversation(next)
         return
@@ -3776,6 +3943,8 @@ func _show_next_step(next:Dictionary,in_passage:bool=false)->void:
     else:continue_on_table.call_deferred()
 
 func _satchel_action(current:Dictionary)->String:
+    if journey.needs_case() and JourneyWords.collected(journey):return last_tab()
+    if journey.token()=="somewhere:0" and at("post_office"):return last_tab()
     if field_mail():return host._tr("取出旧信","Take out the letter") if journey.token()=="old_quarrel:2" else host._tr("取出看看","Take a look")
     if not at(current.place):return host._tr("看地图","Open map")
     if journey.current_id()=="cat_letter" and current.place=="residential":return _interaction_label(current)
@@ -3909,8 +4078,8 @@ func _postal_conclusion(id:String,choices:Dictionary) -> String:
             if row in range(Rules.REGISTER.size()) and boundary in range(Rules.REGISTER.size()):
                 return host._tr("6 月 12 日重投。47 号用的是 %d 日的地址，%d 日才换。","Ref. 47 used this address from June %d until June %d. Redelivery was on June 12.") % [Rules.REGISTER[row][0],Rules.REGISTER[boundary][0]]
         "radio":
-            if choices.get("3",{}).get("radio_tuned",false):
-                return host._tr("Arthur 的收音机调好了，是棋摊常放的那首。","Arthur’s radio is set to the tune he plays at the chess table.")
+            if not journey.delivery_record("radio:3").is_empty():
+                return host._tr("修好的收音机就搁在棋桌上。","The repaired radio is on the chess table.")
         "dog_gift":
             var packing:Dictionary=choices.get("2",{})
             if not packing.get("positions",{}).is_empty():
@@ -4163,7 +4332,7 @@ func task_room()->int:
     if host.view!="post_office_room":return -1
     if not _counter_direction().is_empty():return 0
     if host.post_office_room_index!=0:return -1
-    if journey.token() in ["maya_truth:letter","somewhere:0"] or writing_reply():return 1
+    if journey.token() in ["maya_truth:letter","somewhere:0"]:return 1
     if journey.current_step().get("place","")=="postal_loft":return 1
     if journey.current_id().is_empty() and int(journey.state.day)<5 and journey.day_complete():return 1
     return -1
@@ -4172,6 +4341,7 @@ func task_room()->int:
 # the same physical stairs are available and the task changes floors.
 func task_stairs()->String:
     var place:String=journey.current_step().get("place","")
+    if journey.needs_case():place="postal_loft"
     if host.view=="postal_loft":
         if not place.is_empty() and place!="postal_loft" and host.stage.has_node("PostalSecondFloor/LoftDownstairs"):
             return "down"
@@ -4264,6 +4434,8 @@ func _upstairs_note(brief:bool)->String:
     return host._tr("上二楼看看%s。","Upstairs · %s")%words
 
 func _short_task(full:String)->String:
+    if in_town_visit():return ""
+    if journey.needs_case() or journey.needs_last_page():return _before_writing(true)
     if Doubao.reminder(self):return Doubao.caption(self,true)
     var night:int=int(journey.state.day)
     if night>=1 and night<=EVENING_DIRECTIONS.size() and journey.current_id().is_empty() and journey.day_complete():
@@ -4352,8 +4524,8 @@ func _short_task(full:String)->String:
         return host._tr("邮局柜台\n还有张红纸","A red flyer at\nthe post office")
     if _awaiting_pickup() and not at("post_office"):return host._tr("回邮局取信","Collect mail at the post office")
     if token=="returned_mayor:3" and not host.modal is Paper:
-        if not at("post_office") or host.post_office_room_index==0:
-            return host._tr("邮局右间\n书信事务所","Post office\nRight room\nLetter Office")
+        if not at("post_office") or host.post_office_room_index==1:
+            return host._tr("邮局左边柜台\n寄南星的回信","Left counter\nStar South’s\nreply")
         if journey.work("returned_mayor").get("answer",{}).get("actions",[]).is_empty():
             return host._tr("南星的回信\n装进粉色信封","Pink envelope\nStar South’s\nreply")
     if token=="somewhere:0":
@@ -4449,6 +4621,8 @@ func _short_task(full:String)->String:
     return full
 
 func _task_summary()->String:
+    if in_town_visit():return ""
+    if journey.needs_case() or journey.needs_last_page():return _before_writing(false)
     if Doubao.reminder(self):return Doubao.caption(self,false)
     if journey.state.get("finished",false) and journey.current_id().is_empty():
         return host._tr("最后一封信写好了。","Your letter is finished.")
@@ -4507,7 +4681,7 @@ func _task_summary()->String:
     if journey.token()=="old_quarrel:4" and at("post_office"):
         return host._tr("取回暂存的旧信","Pick up the held letter")
     if journey.token()=="returned_mayor:3" and not host.modal is Paper:
-        if not at(place) or host.post_office_room_index==0 or journey.work(id).get("answer",{}).get("actions",[]).is_empty():
+        if not at(place) or host.post_office_room_index==1 or journey.work(id).get("answer",{}).get("actions",[]).is_empty():
             return map_letter_note()
     if at("post_office") and not host.modal is Paper:
         match journey.token():
@@ -4615,6 +4789,7 @@ func _task_summary()->String:
     return host._bag_mail_label(id,item)
 
 func show_tasks()->void:
+    if in_town_visit():return
     preload("res://scripts/campaign/task_slip.gd").open(self)
 
 # Rebuild the notebook from committed play, grouping each observation,

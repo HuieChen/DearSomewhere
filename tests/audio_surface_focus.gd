@@ -92,7 +92,11 @@ func run() -> void:
 	host.modal.show()
 	check_guitar(-18, "visible paper")
 	host._close()
-	host.campaign._test_arthur_radio({},Callable())
+	var receiver:=preload("res://scripts/campaign/arthur_radio_tuner.gd").new()
+	receiver.name="ArthurRadioTuner"
+	host.modal=receiver
+	host.add_child(receiver)
+	receiver.configure(.73,language=="en",host._close)
 	check_guitar(-18 + linear_to_db(.06), "listen for a station")
 	check(is_equal_approx(bus_gain(sound.AMBIENT_BUS),.27), "station keeps its own gain")
 	host.preferences.set_value("ambience",0.0)

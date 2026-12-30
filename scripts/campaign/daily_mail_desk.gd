@@ -34,6 +34,85 @@ var _keyboard_pickup_available_at:=0
 var _room_day:=0
 var _room_language:=""
 var _working_token:=""
+var _work_stamp:=""
+const MATERIALS:=["portfolio:1","portfolio:2","dog_gift:2","dog_gift:3","cover_letter:3","old_quarrel:6","solmere:6","maya_private:1","returned_mayor:3"]
+const PREVIEW_SIZE:=Vector2(598,304)
+const BOOK=preload("res://scripts/campaign/claim_book.gd")
+
+func _work_version(token:String)->String:
+    if token.is_empty():return ""
+    var id:=token.get_slice(":",0)
+    var draft:Dictionary=controller.journey.work(id).get("answer",{})
+    if token in MATERIALS:return token+str(draft.get("positions",{}))+str(draft.get("actions",[]))
+    if id in ["theo","radio"]:return token+str(draft.get("pencil_rows",{}))
+    if token in ["old_quarrel:0","returned_mayor:0","war_letter:0"]:return ""
+    if id in ["old_quarrel","music_found","music_home","war_letter","rae","returned_mayor","food_application","solmere","visible","last_letter"]:
+        return token+str([draft.get("page",0),draft.get("extracted",false),draft.get("strikes",[]),draft.get("signature_reflected",false),draft.get("enclosure_returned",false)])
+    return ""
+
+func _print_open_page(paper:Control,id:String,saved:Dictionary,english:bool)->void:
+    var step:Dictionary=controller.journey.current_step()
+    if _working_token=="last_letter:2":step=controller.journey.event(id).steps[1]
+    var index:=int(saved.get("page",0))
+    var field:="letter_pages" if step.has("letter_pages") else "pages"
+    var pages:Array=step.get(field+"_en" if english else field,step.get(field,[]))
+    paper.modulate=AuthoredMail.letter_tint(id,index)
+    if pages.is_empty():return
+    var bounds:=AuthoredMail.stock_bounds(paper)
+    var local:=Control.new()
+    local.mouse_filter=MOUSE_FILTER_IGNORE
+    UI.place(local,paper,Rect2(bounds.position,Vector2(750,720)))
+    local.scale=bounds.size/local.size
+    var words:=UI.body(local,str(pages[clampi(index,0,pages.size()-1)]),Rect2(48,45,648,616),26)
+    words.name="CounterLetterInk"
+    words.mouse_filter=MOUSE_FILTER_IGNORE
+    words.scroll_active=false
+    words.add_theme_color_override("default_color",Color("493c34"))
+    words.add_theme_font_override("normal_font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
+
+func _paint_materials(face:Control,token:String)->void:
+    # Only place the artwork. Do not configure a second working desk.
+    var draft:Control=load("res://scripts/campaign/campaign_paper.gd").new()
+    draft.name="CounterMaterials"
+    face.add_child(draft)
+    draft.show_counter_work(controller,token,face.size)
+    # The artwork is baked once. Keep only its print in the far view,
+    # so hidden pieces never take focus or compete with the live controls.
+    RenderingServer.frame_post_draw.connect(draft.queue_free,CONNECT_ONE_SHOT)
+
+func _refresh_materials(letter:DeskLetter,token:String)->bool:
+    var target:=letter.get_node_or_null("MaterialsSurface") as SubViewport
+    if target==null:return false
+    var face:=target.get_child(0) as Control
+    if not face:return false
+    var old:=face.get_node_or_null("CounterMaterials")
+    if old:
+        face.remove_child(old)
+        old.queue_free()
+    _paint_materials(face,token)
+    target.render_target_update_mode=SubViewport.UPDATE_ONCE
+    return true
+
+func _claim_rows(face:Control,id:String,english:bool)->void:
+    var sheet:=AuthoredMail.place(face,AuthoredMail.COMMON_SHEET,Rect2(Vector2.ZERO,face.size))
+    var page:=Control.new()
+    page.name="Register"
+    var inset:=AuthoredMail.stock_bounds(sheet)
+    UI.place(page,face,Rect2(inset.position,Vector2(760,383)))
+    page.scale=inset.size/page.size
+    var title:=UI.label(page,BOOK.TITLE[id][int(english)],Rect2(46,12,654,56),29,UI.INK)
+    title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    var saved:Dictionary=controller.journey.work(id).get("answer",{}).get("pencil_rows",{})
+    var crossed:Array=saved.get("0",[])
+    for i in BOOK.LINES[id].size():
+        var line:=UI.label(page,BOOK.LINES[id][i][int(english)],Rect2(58,84+i*62,651,57),20 if english else 23,UI.INK)
+        line.name="CounterInk%d"%i
+        line.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+        if i in crossed:
+            var pen:=Control.new()
+            UI.place(pen,page,line.get_rect())
+            pen.draw.connect(load("res://scripts/campaign/inspection_desk.gd").draw_row_strike.bind(pen,line))
+
 var _address_dust:Array[float]=[]
 var _address_trail:=""
 
@@ -159,23 +238,17 @@ func refresh_room_pile()->bool:
         if _address_trail!=Dust.saved_trail(controller.journey):return false
     for id:String in pending:
         if not has_node("DeskLetter_"+id):return false
-    # A newly collected, unchanged envelope still lies in its painted slot.
-    # Transfer the wood's focus and click route instead of baking the entire
-    # pile into new viewports in the frame which opens the full-size sheet.
-    if (_working_token=="portfolio:1" and next=="portfolio:2") or (_working_token=="dog_gift:2" and next=="dog_gift:3"):
-        # The lid goes onto the same box. Its remote view, label and hit
-        # area are unchanged. Keep the other envelopes and their projections.
-        if not has_node("CounterWork_"+next.get_slice(":",0)):return false
-        _working_token=next
-    elif _working_token!=next and _working_token.begins_with("old_quarrel:") and next.begins_with("old_quarrel:"):
-        # Pulling out the letter and striking words change the open desk only.
-        var letter:=get_node_or_null("CounterWork_old_quarrel") as DeskLetter
-        if letter==null:return false
-        var caption:String=controller.counter_work_label()
-        letter.accessibility_name=caption if not caption.is_empty() else LABELS.old_quarrel[int(_room_language=="en")]
-        _working_token=next
-    elif next.is_empty() and not _working_token.is_empty():
+    var stamp:=_work_version(next)
+    if not next.is_empty() and stamp!=_work_stamp:
+        if next in MATERIALS and _working_token in MATERIALS and next.get_slice(":",0)==_working_token.get_slice(":",0):
+            var letter:=get_node_or_null("CounterWork_"+next.get_slice(":",0)) as DeskLetter
+            if letter==null or not _refresh_materials(letter,next):return false
+            _working_token=next
+            _work_stamp=stamp
+        elif not stamp.is_empty() or not _work_stamp.is_empty():return false
+    if next.is_empty() and not _working_token.is_empty():
         var id:=_working_token.get_slice(":",0)
+        if _working_token in MATERIALS and _working_token!="dog_gift:3" and not pending.is_empty():return false
         # The outgoing gift takes a temporary slot beside the music card.
         # The card can also be in the bag already. Only remove the box once
         # the dispatch has been committed and there is no new desk action.
@@ -197,6 +270,7 @@ func refresh_room_pile()->bool:
         remove_child(letter)
         letter.queue_free()
         _working_token=""
+        _work_stamp=""
         var glass:DeskLetter=$CounterMagnifier
         glass.follow_counter($ApproachSortingTable)
         glass.rest_pose()
@@ -265,6 +339,7 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
     var batch:Array=BATCHES[day-1]
     var pending:=_remaining(batch)
     _working_token=_work_on_counter()
+    _work_stamp=_work_version(_working_token)
     var working_id:=_working_token.get_slice(":",0)
     var slots:=batch.duplicate()
     if not working_id.is_empty():
@@ -282,6 +357,9 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
             _address_trail=Dust.saved_trail(controller.journey)
     if small:
         pending.sort_custom(func(a:String,b:String)->bool:return SLOT_DEPTH[slots.find(a)]<SLOT_DEPTH[slots.find(b)])
+    if _working_token in MATERIALS and working_id in pending:
+        pending.erase(working_id)
+        pending.append(working_id)
     # Allocate only the first target in the otherwise empty mount frame.
     # The desk owns it even if the transition is cancelled before drawing.
     var first:SubViewport
@@ -336,6 +414,11 @@ func _input(event:InputEvent)->void:
         if event.is_echo() or Time.get_ticks_msec()<_keyboard_pickup_available_at:
             get_viewport().set_input_as_handled()
 
+func pending_neighbour(id:String)->bool:
+    var letters:=_remaining(BATCHES[_room_day-1])
+    letters.erase(id)
+    return not letters.is_empty()
+
 func _letter(id:String,index:int,total:int,prepared:SubViewport=null,working:=false)->Button:
     var btn:=DeskLetter.new()
     btn.name=("CounterWork_" if working else "DeskLetter_")+id
@@ -351,20 +434,32 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null,working:=fa
     var role := AuthoredMail.sealed_for(id)
     if role == "cloth_closed":
         btn.accessibility_name=controller.host._tr("布面信封","Cloth envelope")
-    var parcel:=working and id in ["dog_gift","portfolio","cover_letter"]
+    var materials:=working and _working_token in MATERIALS
     var ledger:=working and id in ["theo","radio"]
     if working:
         var caption:String=controller.counter_work_label()
         if not caption.is_empty():btn.accessibility_name=caption
         if ledger:role=AuthoredMail.COMMON_SHEET
         elif id=="maya_private":role="thanks_closed"
-    var physical_size := Vector2(362,268) if parcel else AuthoredMail.envelope_size(role)
+    var saved:Dictionary=controller.journey.work(id).get("answer",{}) if working else {}
+    var open_music:=working and id in ["music_found","music_home"] and int(saved.get("page",0))==0
+    var unfolded:bool=working and (_working_token=="last_letter:2" or (controller.journey.current_step().has("pull_sheet") and (saved.get("extracted",false) or not saved.get("seen",[]).is_empty() or not saved.get("strikes",[]).is_empty())))
+    if open_music:role="music_open"
+    if unfolded:role=controller.journey.current_step().get("pull_sheet","jo_sheet")
+    var physical_size := PREVIEW_SIZE if materials else AuthoredMail.envelope_size(role)
+    if materials:
+        # Reserve the same wood for the work, with any waiting envelopes
+        # fanned just to its left. No insert should cover the magnifier.
+        x=(795 if pending_neighbour(id) else 726) if small else 890
+    elif _working_token in MATERIALS:
+        x=(482+index*24 if small else 310+index*55)
     var w:=physical_size.x
     var h:=physical_size.y
     var y:float=SLOT_DEPTH[index%4] if small else 476.0+[0,36,93,32][index%4]
     UI.place(btn,self,Rect2(x-w*.5,y-h*.5,w,h))
     btn.pivot_offset=Vector2(w,h)*.5
     var yaw:float=SLOT_YAW[index%4]
+    if materials:yaw=-.022
     if not small:btn.rotation=yaw
     var face:=Control.new()
     face.name="LetterFace"
@@ -372,32 +467,37 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null,working:=fa
     UI.place(face,btn,Rect2(0,0,w,h))
     btn.set_meta("owns_interaction_feedback",true)
     var shadow:Control
-    if parcel:
-        var carton:=preload("res://scripts/campaign/gift_parcel.gd").place(face,Rect2(0,0,w,h),1)
-        if not small:shadow=carton.duplicate() as Control
+    if materials:
+        _paint_materials(face,_working_token)
+    elif ledger:
+        _claim_rows(face,id,english)
     else:
         var paper:=AuthoredMail.place(face,role,Rect2(0,0,w,h),false,english)
-        if not small:
-            # Reuse the exact cut and material. Do not load and fit a second
-            # envelope or copy dust, inspection marks and handwritten labels.
-            shadow=paper.duplicate(0) as Control
-            UI.place(shadow,btn,Rect2(2,4,w,h))
-        if ledger:
-            var title:Array=preload("res://scripts/campaign/claim_book.gd").TITLE[id]
-            var heading:=UI.label(face,controller.host._tr(title[0],title[1]),Rect2(0,78,w,66),17,Color("49382b"))
-            heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-            heading.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        if unfolded:
+            _print_open_page(paper,id,saved,english)
         if id=="mayor":
             const Dust = preload("res://scripts/campaign/mail_dust.gd")
             Dust.on_carried(paper,controller.journey,id,english)
         if role == "ordinary_closed" and not ink.is_empty():
             var label := UI.label(face,ink,Rect2(83,143,237,48),22,Color("49382b"))
             label.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
+    if not small:
+        if materials or ledger:
+            # These are live multi-piece surfaces. Do not duplicate their
+            # controls or input handlers just to paint a contact shadow.
+            shadow=Control.new()
+        else:shadow=face.get_child(0).duplicate(0) as Control
+        UI.place(shadow,btn,Rect2(2,4,w,h))
+        shadow.mouse_filter=Control.MOUSE_FILTER_IGNORE
     if small:
         if prepared==null and not working:
             prepared=CounterProjection.room_target(controller,index,physical_size)
         if ledger and prepared==null:
             prepared=controller.host.stage.get_node_or_null("ClaimPageTarget") as SubViewport
+        if materials:
+            prepared=CounterProjection.paper_target(physical_size)
+            prepared.name="MaterialsSurface"
+            add_child(prepared)
         btn.footprint=CounterProjection.mount(btn,face,Vector2(x,y),yaw,prepared)
         face=btn.get_node("LetterFace")
         shadow=btn.get_node("ContactShadow")

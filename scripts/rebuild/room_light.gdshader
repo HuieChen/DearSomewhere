@@ -82,14 +82,18 @@ void fragment() {
     // Distant light lifts toward the horizon, including on the blank loft sky.
     float height = loft_windows ? smoothstep(.03,.22,UV.y) : smoothstep(.15,.58,UV.y);
     if (harbor_window) {
-        // Follow the inside curves of the curtains in the shop painting.
-        // Stop the cast at the brim of the hat in front of the left jamb.
-        float y = clamp((UV.y-.092)/.45,0.0,1.0);
-        float west = max(.326,.363-.047*pow(y,1.45));
-        float east = min(.596,.563+.043*pow(y,1.33));
-        west += .052*smoothstep(.455,.514,UV.y);
-        float edge = min(min(UV.x-west,east-UV.x),min(UV.y-.092,.542-UV.y));
-        glass = smoothstep(-.004,.009,edge);
+        // Paint coordinates from the 2528 x 1685 shop, including the
+        // straight jamb below each drape and the witch hat on the sill.
+        vec2 p = UV * vec2(2528.,1685.);
+        float y = clamp(p.y-157.,0.,360.);
+        float west = max(824.0,909.8-.144*y-.000286*y*y);
+        float east = min(1509.0,1428.5+.109*y+.000449*y*y);
+        west = max(824.,west-4.2*smoothstep(80.,220.,y));
+        west = max(west,844.0 + clamp(p.y-781.,0.,83.)*.81 - max(0.,p.y-864.)*.31 - 80.*(1.-smoothstep(778.,787.,p.y)));
+        // Use a one-texel transition inside the timber. A broad feather
+        // here leaves two strips of blue daylight along the window.
+        float edge = min(min(p.x-west,east-p.x),min(p.y-156.,915.-p.y));
+        glass = smoothstep(-2.5,.3,edge);
     }
     if (sorting_window) {
         // The counter is a separate painting. Its sea view is framed by

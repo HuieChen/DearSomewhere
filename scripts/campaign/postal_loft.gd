@@ -3,8 +3,6 @@ const Dialogue = preload("res://scripts/rebuild/scene_dialogue.gd")
 ## Interaction areas over the authored 1600 x 900 room composition.
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Photos = preload("res://scripts/campaign/grandma_photos.gd")
-const Spread=preload("res://scripts/campaign/photo_spread.gd")
-const Table=preload("res://scripts/campaign/loft_table.gd")
 const PhotoView = preload("res://scripts/ui/kept_photo_view.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
 const KeepsakeWords = preload("res://scripts/campaign/heirloom_words.gd")
@@ -185,9 +183,10 @@ static func passage_images(journey)->Array[String]:
             if object.has("manuscript") or not object.has("photo"):continue
             var path:=str(Photos.info(object.photo).get("path",""))
             if not path.is_empty() and not path in result:result.append(path)
-    # The sorting box draws every acquired print, including the one in
-    # the album. Let the existing passage keep them until the room takes over.
-    for id:String in Photos.owned(journey.state):
+    # Only the childhood print and the current album cover are extra
+    # room surfaces. Keep the viewer's other photographs off the stairway.
+    for id:String in ["childhood_photo",_album_print(journey.state)]:
+        if id.is_empty():continue
         var path:=str(Photos.info(id).get("path",""))
         if not path.is_empty() and path not in result:result.append(path)
     return result
@@ -216,11 +215,12 @@ func configure(value: Node) -> void:
         if not KeepsakeWords.collected(controller.journey):
             var saved:=KeepsakeWords.read(controller.journey)
             saved.collected=true
+            saved.inspected=true
             if not KeepsakeWords.write(controller.journey,saved):
                 controller.host._show_save_problem(controller.localized_error(controller.journey.last_error))
                 return
             controller.host._clear_save_problem()
-        controller.host.sound.play("paper")
+        controller.host.sound.play("journal_clasp")
         preload("res://scripts/campaign/heirloom_box.gd").show_box(controller.host))
 
     var down := UI.paper_action(self, controller.host._tr("▼ 一楼", "▼ Downstairs"),
@@ -228,7 +228,7 @@ func configure(value: Node) -> void:
     down.name = "LoftDownstairs"
 
     # Leave the painted striped envelope, anonymous bundle and photographs accessible.
-    if not controller.journey.state.events.somewhere.done:
+    if not controller.journey.state.events.somewhere.done and not controller.journey.needs_case() and not controller.journey.needs_last_page():
         var corners:=desk_plane(WRITING_PAPER)
         var stationery:=Polygon2D.new()
         var stock:=preload("res://scripts/campaign/task_slip.gd").texture("plain")
@@ -286,18 +286,6 @@ func configure(value: Node) -> void:
         func():preload("res://scripts/ui/kept_photo_collection.gd").show_collection(controller.host))
     for point:Vector2 in ALBUM_EDGE:album.outline.append(point-album.position)
     _refresh_album()
-    var stack:=TextureButton.new()
-    stack.name="SortPrints"
-    stack.texture_normal=Table.BoxArt
-    stack.ignore_texture_size=true
-    stack.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-    stack.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-    stack.tooltip_text=controller.host._tr("取出照片，在桌上摆一摆","Take out the photographs and arrange them")
-    stack.accessibility_name=stack.tooltip_text
-    UI.place(stack,self,Rect2(1007,708,181,119))
-    stack.pressed.connect(func():
-        if not controller.host.busy and not is_instance_valid(controller.host.modal):Table.open(controller.host))
-    _refresh_placed()
     controller.host.child_exiting_tree.connect(_on_viewer_leaving)
     if day>=3 and controller.journey.available("anonymous") and not controller.journey.state.events.anonymous.done:
         var corners := desk_plane(UNSIGNED_LETTERS)
@@ -337,44 +325,11 @@ func configure(value: Node) -> void:
     evening_complete = controller.journey.day_complete()
     set_process((evening_complete and day < 5) or _pending_manuscript())
 
-var _placed_rows:Array=[]
-
-func _refresh_placed()->void:
-    if not is_inside_tree():return
-    var rows:=Spread.layout(controller.journey.state)
-    if rows==_placed_rows:return
-    _placed_rows=rows
-    Spread.arrange_on_wall(self,controller.journey.state)
-    var box:=get_node("SortPrints") as TextureButton
-    var prints:=rows.filter(func(row:Dictionary)->bool:return row.box)
-    # Key by the print, not its slot. A newly earned print may go below
-    # one already in the box. Leave the button's own accent alone.
-    var previous:Dictionary={}
-    for child in box.get_children():
-        if child is Polygon2D and child.has_meta("photo_id"):
-            previous[child.get_meta("photo_id")]=child
-    for i in prints.size():
-        var row:Dictionary=prints[i]
-        var left:=21.0+(i%3)*34.0
-        var y:=59-(i%3)*4
-        var corners:=PackedVector2Array([Vector2(left,y),Vector2(left+64,y-2),Vector2(left+69,80),Vector2(left+4,80)])
-        var card:=previous.get(row.id) as Polygon2D
-        if card==null:
-            card=PhotoView.place_on_surface(box,row.id,corners)
-            card.set_meta("photo_id",row.id)
-        else:
-            previous.erase(row.id)
-            PhotoView.align_on_surface(card,corners)
-        box.move_child(card,i)
-        (card.material as ShaderMaterial).set_shader_parameter("reverse",row.back)
-    for sheet:Polygon2D in previous.values():sheet.free()
-
 func _on_viewer_leaving(child:Node)->void:
     # Covers a pin changed from the satchel too. The pending attic print is
     # not owned until its save succeeds. Never copy the viewer's draft state.
-    if child.name in [&"KeptPhotoViewer",&"LoftSorting"]:
+    if child.name==&"KeptPhotoViewer":
         _refresh_album.call_deferred()
-        _refresh_placed.call_deferred()
 
 func _refresh_album()->void:
     if not is_inside_tree():return

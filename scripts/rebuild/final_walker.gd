@@ -519,7 +519,13 @@ func _actor_rect() -> Rect2:
 	return Rect2(foot - Vector2(dimensions.x * 0.5, dimensions.y), dimensions)
 
 
+# The frontal idle in the supplied film holds mail in both hands.
+# Keep the planted side frame only while actually carrying the lantern.
+var lantern_in_hand:=false
 func _draw() -> void:
+	if lantern_in_hand:
+		_draw_walk_cycle(carry_time(),1.0)
+		return
 	if not _turn_keys.is_empty():
 		if _turn_position > 0.001:
 			var index := clampi(roundi(_turn_position * (_turn_keys.size()-1)), 0, _turn_keys.size()-1)
@@ -535,7 +541,15 @@ func _draw() -> void:
 	if blend>0.0 and not _walk_keys.is_empty():
 		_draw_walk_cycle(_walk_time,blend)
 
+func carry_time()->float:
+	if _was_in_motion:return _walk_time
+	if _settle_time<.10:return _settle_phase
+	return (_frame_ends[2]+_frame_ends[3])*.5
+
 func _draw_walk_cycle(seconds:float,opacity:float)->void:
+	_draw_pose(_walk_keys[_frame_for_time(seconds)],opacity,walk_shift(seconds))
+
+func walk_shift(seconds:float)->Vector2:
 	# One painted silhouette. Cadence follows the painted stride's world size,
 	# rather than an arbitrary multiplier or the configured maximum speed.
 	var index:=_frame_for_time(seconds)
@@ -554,7 +568,7 @@ func _draw_walk_cycle(seconds:float,opacity:float)->void:
 		# Cancel each pose's height offset; only horizontal registration moves.
 		continuous.y=_head_offsets[_frame_for_time(_idle_time)].y
 		shift=continuous-current
-	_draw_pose(_walk_keys[index],opacity,shift)
+	return shift
 
 func _draw_pose(key:String,opacity:float,upper_shift:Vector2=Vector2.ZERO)->void:
 	var art:Texture2D=_poses.get(key)

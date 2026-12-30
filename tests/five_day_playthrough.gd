@@ -319,6 +319,30 @@ func inspect_insert(token:String)->bool:
 func check_inserts()->void:
     pass
 
+func visit_last_case()->bool:
+    var j=host.campaign.journey
+    var words=preload("res://scripts/campaign/heirloom_words.gd")
+    if not verify(words.read(j).order.size()==9 and j.needs_case() and j.needs_last_page(),"all nine slips, no automatic unlocking"):return false
+    if not await travel("postal_loft"):return false
+    if not await click("LoftKeepsakeCase"):return false
+    if not await click("ReadCaseTag"):return false
+    if not await click("LookAtKeepsakeLock"):return false
+    var solution:=["Sign","Observe","Make","Eat","Wander","Hear","Exchange","Rest","Exhale"]
+    for i in 9:
+        var source:int=words.read(j).order.find(solution[i])
+        if not verify(source>=0,"earned "+solution[i]):return false
+        if source!=i:
+            await slide_on_desk(node("WordStrip"+str(source+1)).get_global_rect().get_center(),node("WordStrip"+str(i+1)).get_global_rect().get_center())
+            if not verify(words.read(j).order[i]==solution[i],"strip and wheel "+str(i)):return false
+    if not await click("KeepsakeLatch"):return false
+    await settle(.53)
+    if not verify(words.read(j).open and node("OpenCase")!=null and node("LetterText")==null and j.needs_last_page(),"case opens before the journal or private writing"):return false
+    _route_log("CASE_BEFORE_WRITING 9 SOMEWHERE")
+    await shot("the-open-suitcase")
+    if not await click("CloseHeirloom"):return false
+    await wait_ready()
+    return await travel("post_office")
+
 func open_current()->bool:
     if node("DeliveryContinue")!=null:
         await click("DeliveryContinue")
@@ -330,11 +354,11 @@ func open_current()->bool:
         if host.view=="postal_loft":
             if not await click("AtticSelfLetters"):return false
         elif host.view=="post_office_room" and host.campaign.journey.token()=="returned_mayor:3":
-            if host.post_office_room_index==0:
-                if not await click("ToWorkroom"):return false
-                await settle(.4)
-            if not await click("WindowWritingChair"):return false
-            if not verify(node("LetterOfficeTable")!=null,"the chosen reply goes on the Letter Office desk"):return false
+            if host.post_office_room_index==1:
+                host.campaign.open_current()
+                await wait_ready()
+            elif not await click("CounterWork_returned_mayor"):return false
+            if not verify(node("PostalCounter")!=null and node("LetterOfficeTable")==null and host.post_office_room_index==0,"Star South’s reply stays on the left counter"):return false
         elif host.view=="post_office_room" and host.campaign.journey.token()=="maya_truth:letter":
             if host.post_office_room_index==0:
                 if not await click("ToWorkroom"):return false
@@ -374,6 +398,17 @@ func open_current()->bool:
         elif not await click("CampaignInteract"):
             return false
     await settle(.4)
+    if host.campaign.journey.token()=="somewhere:0" and node("GrandmaNotebookReader")!=null:
+        var reader=node("GrandmaNotebookReader")
+        var deadline:=Time.get_ticks_msec()+5000
+        while host.campaign.journey.needs_last_page() and Time.get_ticks_msec()<deadline:await process_frame
+        if not verify(reader._reading and reader._page==11 and reader._window.is_visible_in_tree() and not host.campaign.journey.needs_last_page() and node("LetterText")==null,"tomorrow is fully open before the private page"):return false
+        _route_log("FAREWELL_NOTEBOOK p12")
+        await shot("tomorrow-by-the-window")
+        if not await click("CloseGrandmaNotebook"):return false
+        await wait_ready()
+        while node("LetterText")==null and Time.get_ticks_msec()<deadline+5000:await process_frame
+        await wait_ready()
     if is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk":
         var letter:=host.modal.get_node_or_null("DeskLetter_"+host.campaign.journey.current_id()) as Control
         if not verify(letter!=null,"current letter on the counter"):return false
@@ -754,6 +789,13 @@ func run()->void:
                 await click("AskResident")
             else:await key(KEY_SPACE)
         await settle(.5)
+        if not verify(node("TakeNotebook")!=null and not opening_state.state.evidence.has("notebook"),"Mossner offers the notebook before it enters the bag"):
+            quit(1)
+            return
+        await shot("notebook-on-wood")
+        if not await click("TakeNotebook"):return
+        await settle(.35)
+        verify(opening_state.state.evidence.has("notebook") and opening_state.state.flags.get("notebook_handover",false),"notebook collected at the counter")
         verify(opening_state.token()=="mayor:0" and node("DeskLetter_grandmother")==null and host.campaign._morning_seen(),"only public mail after the welcome")
         await shot("public-counter")
     await wait_ready()
@@ -1085,6 +1127,8 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
     if token=="music_home:0":
         var coast:String=host.campaign.map_letter_note()
         verify(("lookout" if language=="en" else "观景台") in coast and coast==host.campaign._task_summary(),"the unclaimed card starts with the visit to the lookout")
+    if token=="somewhere:0" and journey.needs_case():
+        if not await visit_last_case():return false
     if not await open_current():return false
     if follow_print:
         if token=="grandmother:3":check_print(token,"childhood_photo")
@@ -1192,7 +1236,7 @@ func check_finish()->void:
     if host.campaign.journey.state.finished:
         var final_slips:=preload("res://scripts/campaign/heirloom_words.gd").read(host.campaign.journey)
         verify(final_slips.words.size()==9 and final_slips.order.size()==9 and final_slips.origins.size()==9,"full journey grants nine distinct slips")
-        verify(not final_slips.open and final_slips.origins.Exhale.day==5,"fifth day strip, latch still for Anne to solve")
+        verify(final_slips.open and final_slips.origins.Exhale.day==5 and host.campaign.journey.state.flags.get("farewell_page",false),"fifth day strip, solved lock and journal before flight")
         _route_log(str("SUITCASE final=",final_slips.origins))
         var filed:Dictionary=host.campaign.journey.state.events.somewhere.choices["0"]
         var changed:bool="--qa-revise-letter" in OS.get_cmdline_user_args()
@@ -1225,18 +1269,9 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
         "talk":
             if token=="war_letter:2":
                 verify(journey.state.flags.get("war_opened",false) and not journey.state.flags.get("war_sealed",false),"Irene's letter has been read before the conversation")
-            if token=="radio:3" and node("ArthurRadioTuner")!=null:
-                var radio := node("ArthurRadioTuner")
-                var dial:Rect2=radio.get_global_transform()*radio.SCALE
-                await click_at(dial.position+dial.size*Vector2(.48,.5))
-                await settle(.75)
-                await click("ConfirmRadioStation")
-                verify(is_instance_valid(node("ArthurRadioTuner")),"the nearby bell is a real station and leaves Arthur’s radio on the table")
-                await click_at(dial.position+dial.size*Vector2(.73,.5))
-                await settle(.75)
+            if token=="radio:3":
+                verify(node("ArthurRadioTuner")==null and node("CampaignConversation")!=null,"Arthur takes his radio directly")
                 await shot("arthur-radio")
-                await click("ConfirmRadioStation")
-                verify(journey.work("radio").get("radio_tuned",false),"tuning the tune is saved before Arthur speaks")
             var attempts:=0
             var offered_topic:=false
             var window_before:Vector2i=root.size
@@ -1362,7 +1397,16 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
             if token not in ["theo:1","radio:1"]:await click("CampaignFinish")
         "purchase":
             await click("BoneIncrease")
+            var red_flyer:bool=journey.knows_flyer()
             await click("BuyBones")
+            if red_flyer and is_instance_valid(node("AskResident")):
+                await read_spoken_line()
+                verify(journey.can_ask_about_flyer(),"the purchase says nothing about the pencil")
+                if not await click("AskResident"):return
+                for page:int in 12:
+                    if not is_instance_valid(node("CampaignConversation")):break
+                    if not await click("AdvanceDialogue"):return
+                verify(not journey.can_ask_about_flyer() and journey.token()=="mayor:4","finish the pencil exchange without a second purchase")
         "choice","sort":
             if current.get("handoff_item","")=="bone" and not journey.bone_given():
                 await click("GiveBone")
@@ -1581,6 +1625,9 @@ func observe_end()->void:
     var record:=PackedStringArray()
     var seen:={}
     var captions:={}
+    var saw_passage:=false
+    var siri_credit:Label
+    var saw_siri:=false
     var images:={}
     var complete:=false
     var timing:={}
@@ -1620,9 +1667,14 @@ func observe_end()->void:
                     verify(film.line==captions.size(),"caption order "+str(film.line))
                     verify(film.caption.get_line_count()*film.caption.get_line_height()<=film.caption.size.y,"caption height "+str(film.line))
                     captions[film.line]=true
+                if not saw_passage and film.line>=0 and film.words[film.line][0]==18 and film.caption.modulate.a>.95 and is_instance_valid(film.stars) and film.stars.modulate.a>.98 and film.stars.is_visible_in_tree():
+                    saw_passage=true
+                    verify(film.stars.survey!=null and film.flight.is_visible_in_tree(),"the observatory photograph and plane share Anne’s last thought")
+                    record.append(str("STAR_PASSAGE ",film.clock," ",film.line))
                 if film.clock>film.duration-1.1 and not complete:
                     verify(captions.size()==film.words.size() and captions.size()>=20,"complete monologue")
                     verify(images.size()==film.plan.size(),"complete memory sequence")
+                    verify(saw_passage and not is_instance_valid(film.stars),"the passage ends before credits")
                     verify(film.caption.modulate.a==0 and host.stage.get_meta("score_gain",1)==0,"quiet sky after the last line")
                     record.append(str("END_OBSERVED captions=",captions.size()," shots=",images.size()," duration=",film.duration))
                     complete=true
@@ -1631,6 +1683,12 @@ func observe_end()->void:
             "title":
                 if film.clock>3:mark="title"
             "credits":
+                if siri_credit==null and node("ClosingCredits")!=null and not saw_siri:
+                    for label in node("ClosingCredits").get_children():
+                        if label is Label and label.text==host._tr("小浣熊Siri","Siri the raccoon"):siri_credit=label
+                if is_instance_valid(siri_credit) and not saw_siri and siri_credit.modulate.a>.99 and siri_credit.get_parent().modulate.a>.99:
+                    saw_siri=true
+                    record.append(str("CREDIT_RACCOON ",siri_credit.text))
                 if node("StudioCredit")!=null and node("StudioCredit").modulate.a>.99:mark="studio"
                 # The credits node is mounted behind the title before the beach is visible.
                 elif is_instance_valid(film.flight) and film.flight.promenade>=9.5 and node("ClosingCredits")!=null and node("ClosingCredits").modulate.a>.99:
@@ -1639,9 +1697,17 @@ func observe_end()->void:
             seen[mark]=true
             if mark=="walk":
                 verify(node("ClosingBlack").modulate.a<.01 and film.flight.promenade<19.1,"uncovered promenade with the credits rolling")
+                var nameplate:String=host._tr("小浣熊Siri","Siri the raccoon")
+                var signed:=0
+                for item in node("ClosingCredits").get_children():
+                    if item is Label and str(item.name).begins_with("Signer") and item.text==nameplate and item.is_visible_in_tree():
+                        signed+=1
+                        siri_credit=item
+                verify(signed==1,"one credit for Siri by name")
                 record.append(str("WALK_OBSERVED ",film.flight.promenade))
             if mark=="studio":
                 verify(seen.has("walk"),"the promenade is shown before the studio credit")
+                verify(saw_siri,"Siri’s name cleared the matte and reached full opacity")
                 var note:=node("TownOrigins") as Label
                 if verify(note!=null and note.is_visible_in_tree(),"production note appears at the end of the full journey"):
                     verify(note.modulate.a>.99 and note.get_line_count()==2,"both lines are readable")

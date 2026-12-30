@@ -184,6 +184,10 @@ func run()->void:
     if not verify(is_instance_valid(node("Hand0")),"table reached from stall"):
         quit(1)
         return
+    verify(node("PostmarkTable")!=null and node("Slot4")==null,"new games start at the open table")
+    host._close()
+    Desk.open(host)
+    await settle(.55)
     var desk:Desk=host.modal.get_child(-1)
     for arg:String in OS.get_cmdline_user_args():
         if arg.begins_with("--whole="):

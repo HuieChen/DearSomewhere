@@ -54,18 +54,8 @@ func _visit_table()->void:
     if not verify(j.token()=="radio:3" and node("ArthurKeepsake")==null and _voices().is_empty(),"no set or broadcast before delivery"):return
     await shot("01-before")
     if not await open_current():return
-    if not verify(node("ArthurRadioTuner")!=null,"the first click belongs to the handoff"):return
-    await key(KEY_ESCAPE)
-    await wait_ready()
-    verify(node("ArthurKeepsake")==null and _voices().is_empty(),"putting down the dial earns nothing")
-    if not await open_current():return
-    var tuner:=node("ArthurRadioTuner")
-    if not verify(tuner!=null,"reopen the same tuner"):return
-    var dial:Rect2=tuner.get_global_transform()*tuner.SCALE
-    await click_at(dial.position+dial.size*Vector2(.73,.5))
-    await settle(.9)
-    if not await click("ConfirmRadioStation"):return
-    verify(j.work("radio").get("radio_tuned",false) and node("ArthurKeepsake")==null,"tuned is still unsigned")
+    if not verify(node("ArthurRadioTuner")==null and node("CampaignConversation")!=null,"first press goes straight to Arthur"):return
+    await shot("01-handoff")
     for i in 45:
         if j.token()!="radio:3":break
         await key(KEY_SPACE)
@@ -89,11 +79,38 @@ func _visit_table()->void:
     host.campaign.mount()
     await settle()
     verify(node("ArthurKeepsake")==radio and _voices().size()==1 and _voices()[0].player==voice,"refresh keeps one set and one playback")
+    var original_progress:=JSON.stringify(j.state)
+    if not await click("ListenToArthurRadio"):return
+    var set_view:=node("ArthurRadioTuner")
+    if not verify(set_view!=null and node("ConfirmRadioStation")==null and node("ReplayArthurTune")==null,"only a free listening dial"):return
+    await settle(.65)
+    await shot("02-radio")
+    for i in set_view.STATIONS.size():
+        var dial:Rect2=set_view.get_global_transform()*set_view.SCALE
+        await click_at(dial.position+dial.size*Vector2(set_view.STATIONS[i],.5))
+        var ringing:=false
+        var stop:=Time.get_ticks_msec()+850
+        while Time.get_ticks_msec()<stop:
+            await process_frame
+            if set_view._station==i and set_view._receiving and set_view._audio[i].playing and set_view._audio[i].volume_db> -35:
+                ringing=true
+                break
+        verify(ringing and set_view._station==i and set_view._receiving and set_view._audio[i].playing and set_view._audio[i].volume_db> -35,"station is audible "+str(i))
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    verify(not is_instance_valid(host.modal) and JSON.stringify(j.state)==original_progress and _voices().size()==1,"listening changes no progress or receipt")
     if not await click("ChessConversation"):return
     await settle(.55)
-    if not verify(node("ChessInvitation")!=null and ("radio" if english else "报时") in host.modal._authored_text,"Arthur still offers his radio game"):return
+    if not verify(node("ChessInvitation")!=null and ("cards" if english else "牌") in host.modal._authored_text,"Arthur still offers a game after listening"):return
     await shot("03-invitation")
-    await click("AdvanceDialogue")
+    for turn in 12:
+        if node("Choice_no")!=null:break
+        if node("ChoicePageNext")!=null:
+            if not await click("ChoicePageNext"):return
+        elif node("AdvanceDialogue")!=null:
+            if not await click("AdvanceDialogue"):return
+        else:await key(KEY_SPACE)
+        await settle(.16)
     if not await click("Choice_no"):return
     await wait_ready()
     if not verify(j.day_complete() and not is_instance_valid(host.modal),"declining leaves the route alone"):return
@@ -114,7 +131,11 @@ func _visit_table()->void:
     await settle(.65)
     radio=node("ArthurKeepsake") as TextureRect
     if not verify(radio!=null and radio.texture!=null and radio.is_visible_in_tree() and _voices().size()==1,"the new morning keeps the repaired set"):return
-    verify(node("ChessVisitor").guest!="resident" and j.token()==before,"the object stays when the visitor changes")
+    # Once the set is returned Arthur keeps the stall for cards and cups.
+    # The old five-day rotation applies before that handoff.
+    verify(node("ChessVisitor").guest=="resident" and node("ChessVisitor").guest_name()=="Arthur","Arthur keeps his seat after the repair")
+    verify(j.token()==before and not j.delivery_record("radio:3").is_empty(),"morning radio does not advance or reopen any task")
+    verify(node("ArthurRadioTuner")==null and not is_instance_valid(host.modal),"no invitation or tuning on arrival")
     verify(radio.modulate==host.walker.modulate,"cabinet takes the street's morning light")
     await shot("05-next-morning")
     if not verify(j.new_journey(),"switch to a fresh journey"):return

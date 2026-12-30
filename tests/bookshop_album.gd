@@ -622,22 +622,17 @@ func post()->void:
     await snap("stay","再待一会儿","演示存档标记为已通关后，主菜单会多一个独立入口。")
     await tap("StayALittleLonger")
     await settle(.5)
-    # A quiet visit is valid. Re-enter through the menu to photograph a visitor.
-    for attempt in 10:
-        if node("Guest0"):break
-        await tap("ReturnFromBookshop")
-        await settle(1.0)
-        await tap("StayALittleLonger")
-        await settle(.5)
-    await snap("free","通关后再进书店","这里没有送信任务。书架、柜台、猫和自己的笔记都还在。")
-    if node("Guest0"):
-        await tap("Guest0")
-        var greeting:Label=node("GuestGreeting")
-        verify(greeting!=null and greeting.get_parent().get_global_rect().encloses(greeting.get_global_rect()) and greeting.get_line_count()==greeting.get_visible_line_count(),"greeting fits paper")
-        await snap("guest","碰到来书店的人","不一定每次都有来客。点人物听一句招呼。")
+    await wait_ready()
+    await snap("free","再待一会儿","通关后还可以在小镇里散步、下棋、听唱片。")
+    if not await travel("bookstore") or not await enter_story_shop("bookstore"):return
+    await snap("shop-again","回到街角书店","书架、柜台、猫和自己的笔记都还在。")
     await tap("BookshopCounter")
     await tap("Resume")
     await snap("returning","再翻开上次读的那本","自由访问和主线共用私人书架，阅读记录会保留。")
     await leave_desk()
-    await tap("ReturnFromBookshop")
+    await tap("LeaveShop")
+    await wait_ready()
+    await key(KEY_ESCAPE)
+    await tap("SheetAction_2")
+    await wait_ready()
     verify(host.view=="title","return from independent shop")

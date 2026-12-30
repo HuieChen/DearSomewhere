@@ -60,6 +60,7 @@ func _get_drag_data(_at: Vector2) -> Variant:
 		preview.add_child(visual)
 		visual.scale = Vector2.ONE*0.8
 	set_drag_preview(preview)
+	if is_instance_valid(canvas) and canvas.has_signal("contact"):canvas.contact.emit(false)
 	var data := payload.duplicate(true)
 	data["source"] = "kitchen-collage"
 	return data

@@ -52,6 +52,17 @@ func geometry()->void:
         wood.tiles[i].p=wood.tray.get_center()+(wood.tiles[i].p-wood.tray.get_center()).rotated(PI*.5)
         wood.tiles[i].angle=2
     verify(wood.fits(),"second legal arrangement")
+    for i in 7:
+        var point:Vector2=wood.tiles[i].p
+        for d in [Vector2(11,-4),Vector2(-8,12),Vector2(6,5)]:
+            wood.tiles[i].p=point+d
+            wood.snap(i)
+            verify(wood.tiles[i].p.distance_to(point)<.2,"seat rotated wood on the edge "+str(i))
+            wood.tiles[i].p=point
+    var other:Vector2=wood.tiles[1].p
+    wood.tiles[1].p=wood.tiles[0].p
+    verify(wood.wood_rest(1)==Vector2.INF,"never magnetise over an occupied space")
+    wood.tiles[1].p=other
     wood.tiles[0].p+=Vector2.ONE*30
     verify(not wood.fits(),"outside")
     wood.tiles[1].p=wood.tiles[2].p

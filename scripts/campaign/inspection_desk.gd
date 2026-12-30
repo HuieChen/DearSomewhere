@@ -245,7 +245,7 @@ func _add_tool() -> void:
     dock.focus_mode = FOCUS_ALL
     dock.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     dock.accessibility_name = "Magnifier" if english else "放大镜"
-    dock.accessibility_description = "L to take or return the lens. Arrow keys to move, Enter to examine." if english else "L 拿起或放回。方向键移动，回车观察。"
+    dock.accessibility_description = "L to take or return the lens. Arrow keys to move, Enter to examine." if english else "按 L 拿起或放回放大镜。方向键移动，回车观察。"
     tool_directions=dock.accessibility_description
     UI.place(dock, self, tray_rect)
     dock.gui_input.connect(_dock_input)
@@ -333,7 +333,7 @@ func _mount_search()->void:
         _pencil_state()
     _position_tool_tag()
     _update_tool_tag()
-    tool_tag.accessibility_description="Tap a detail or hold the lens over it." if english else "点一下痕迹，或把镜片停在上面。"
+    tool_tag.accessibility_description="Tap a detail or hold the lens over it." if english else "点一下痕迹，或把放大镜停在上面。"
     dock.mouse_entered.connect(func():dock.self_modulate=Color(1.12,1.10,1.02))
     dock.mouse_exited.connect(func():dock.self_modulate=Color.WHITE)
 
@@ -353,8 +353,8 @@ func _position_tool_tag()->void:
 
 func _update_tool_tag()->void:
     if not is_instance_valid(tool_tag):return
-    if lens.visible:tool_tag.text="Put back  ·  L" if english else "放回镜子  ·  L"
-    else:tool_tag.text="Use lens  ·  L" if english else "拿放大镜  ·  L"
+    if lens.visible:tool_tag.text="Put back  ·  L" if english else "放回放大镜  ·  L"
+    else:tool_tag.text="Use lens  ·  L" if english else "拿起放大镜  ·  L"
 
 func _toggle_pencil()->void:
     _return_lens()
@@ -470,6 +470,9 @@ func _paper(record: Dictionary) -> void:
         var object_box: Rect2 = specimen[1]
         var detail_box: Rect2 = specimen[2]
         var object := _image(sheet, specimen[0], object_box)
+        if record.detail=="bent_case":
+            object.material=ShaderMaterial.new()
+            object.material.shader=preload("res://scripts/campaign/crescent_case.gdshader")
         object.name = "EvidenceObject"
         object.accessibility_description = record.ink[1 if english else 0]
         mark = Rect2(OBJECT.position + object_box.position + detail_box.position, detail_box.size)
@@ -841,11 +844,10 @@ func _ledger(sheet: Control, record: Dictionary) -> void:
         MailDesk.bare(pencil_hit)
         UI.place(pencil_hit,sheet,box)
         ledger_hits.append(pencil_hit)
-        # Keep the characters legible. Pencil crosses only the printed row number.
+        # Cross the ink on each wrapped line, leaving adjacent rows and
+        # margins alone. The whole row remains one undoable action.
         pencil_hit.draw.connect(func():
-            if index in crossed_rows:
-                var y:=minf(15,pencil_hit.size.y*.35)
-                pencil_hit.draw_line(Vector2(0,y+4),Vector2(21,y-2),Color("684f45"),2.5,true))
+            if index in crossed_rows:draw_row_strike(pencil_hit,line))
         pencil_hit.pressed.connect(func():
             if not pencilling:return
             if index in crossed_rows:crossed_rows.erase(index)
@@ -858,6 +860,29 @@ func _ledger(sheet: Control, record: Dictionary) -> void:
             mark = hit
         else:
             other_rows.append({"rect":hit,"note":row[int(english)] if at_shelf else row[3 if english else 2]})
+
+static func draw_row_strike(surface:Control,line:Label)->void:
+    var ink:=Color("604534d9")
+    if not line.visible:
+        # The shelf substitutes a column layout for the flowing label.
+        # Draw through the centre of its full register row instead.
+        var y:=surface.size.y*.5
+        var width:=surface.size.x
+        surface.draw_polyline(PackedVector2Array([Vector2(1,y+1.4),Vector2(width*.36,y),Vector2(width*.73,y+.65),Vector2(width-2,y-1.25)]),ink,2.25,true)
+        return
+    var font:=line.get_theme_font("font")
+    var points:=line.get_theme_font_size("font_size")
+    var rows:=TextParagraph.new()
+    rows.width=line.size.x
+    rows.break_flags=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE if line.autowrap_mode==TextServer.AUTOWRAP_WORD_SMART else TextServer.BREAK_MANDATORY
+    rows.add_string(line.text,font,points)
+    var height:=float(font.get_height(points))
+    var count:=rows.get_line_count()
+    for i in count:
+        var y:=height*(i+.53)+i*line.get_theme_constant("line_spacing")
+        if y>=surface.size.y:break
+        var width:=minf(surface.size.x,maxf(24.0,rows.get_line_size(i).x+6.0))
+        surface.draw_polyline(PackedVector2Array([Vector2(-2,y+1.4),Vector2(width*.36,y),Vector2(width*.73,y+.65),Vector2(width,y-1.25)]),ink,2.25,true)
 
 func _printed_area(line: Label) -> Rect2:
     var font := line.get_theme_font("font")

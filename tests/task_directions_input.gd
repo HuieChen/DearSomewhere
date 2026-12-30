@@ -134,6 +134,7 @@ func check_resume_cues(fresh:Dictionary)->void:
     j.state=fresh.duplicate(true)
     j.state.day=5
     j.state.selected="somewhere"
+    preload("res://tests/after_case_fixture.gd").ready_for_draft(j)
     j.state.briefings={"5":true}
     for dependency:String in j.event("somewhere").get("after",[]):
         j.state.events[dependency].done=true

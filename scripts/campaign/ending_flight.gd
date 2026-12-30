@@ -89,10 +89,26 @@ func advance(dt:float)->void:
     air_seconds+=dt
     queue_redraw()
 
+var banks:=PackedVector3Array()
+var passage:=Vector2.ZERO
+var sky_glow:=0.0
+
 func frame_memories(plan:Array)->void:
     # Cue clearance from the actual cut list: the English narration lasts
     # longer. Begin turning before the incoming portrait is visible.
     var start:=air_seconds
+    banks.clear()
+    # x, y and the film clock. Time follows the spoken text, not the
+    # absolute length of either translation. The camera overtakes the
+    # glider on the broad views, keeping its forward motion in world space.
+    for cue:Vector3 in [Vector3(1057,228,0),Vector3(383,283,6),Vector3(1130,202,9),
+            Vector3(370,278,13),Vector3(878,223,16),Vector3(1265,324,18),
+            Vector3(390,306,21),Vector3(935,195,23),Vector3(384,254,25),
+            Vector3(1010,379,26),Vector3(395,266,28)]:
+        banks.append(Vector3(cue.x,cue.y,start+float(plan[int(cue.z)][0])))
+    banks.append(Vector3(1080,211,passage.y if passage.y>sea_at else sea_at+8.0))
+    banks.append(Vector3(410,236,title_at-7.5))
+    banks.append(Vector3(1020,225,title_at))
     journal_pass=Vector2(start+plan[17][0],start+plan[19][0]+1.4)
     portrait_passes.clear()
     profile_passes.clear()
@@ -113,6 +129,17 @@ static func breeze(t:float)->Vector2:
     return Vector2((107.0+18.0*sin(.247*t))*sin(p)+31.0*sin(.159*t),
         -(69.0+10.0*sin(.223*t))*cos(p)+19.0*sin(.283*t))
 
+func _track(t:float)->Vector2:
+    if banks.is_empty():return Vector2(1057,228)
+    var a:=banks[0]
+    for i in range(1,banks.size()):
+        var b:=banks[i]
+        if t<=b.z:
+            var u:=smoothstep(a.z,b.z,t)
+            return Vector2(a.x,a.y).lerp(Vector2(b.x,b.y),u)
+        a=b
+    return Vector2(a.x,a.y)
+
 func _coast(t:float)->Transform2D:
     var u:=smoothstep(.0,2.55,t)
     var arc:=breeze(t)
@@ -120,11 +147,17 @@ func _coast(t:float)->Transform2D:
     var letters:=smoothstep(title_at-5.6,title_at+1.0,t)
     var landing:=smoothstep(16.0,27.6,promenade)
     var w:=sin(.342*t+.42*sin(.654*t))
-    var drift:=Vector2(1057.0+arc.x,228.0+arc.y)
+    var travel:=_track(t)
+    var drift:=travel+arc
+    var crossing:=(_track(t+.24).x-_track(t-.24).x)/.48
+    var through:=0.0
+    if passage.y>passage.x:
+        through=smoothstep(passage.x,passage.x+2.65,t)*(1.0-smoothstep(passage.y-2.6,passage.y,t))
+    sky_glow=through
     # The journal and the two close-up profiles fill most of the frame.
     # Let the page pass the right edge of the print, lifting early and
     # taking the following street to come gently back alongside.
-    var inset:=smoothstep(journal_pass.x-8.0,journal_pass.x,t)*(1.0-smoothstep(journal_pass.y,journal_pass.y+20.0,t))
+    var inset:=smoothstep(journal_pass.x-8.0,journal_pass.x,t)*(1.0-smoothstep(journal_pass.y,journal_pass.y+8.1,t))
     drift.x=lerpf(drift.x,1413.0+.57*arc.x,inset)
     drift.y=lerpf(drift.y,407.0+.94*arc.y,inset)
     for band:Vector2 in portrait_passes:
@@ -134,12 +167,17 @@ func _coast(t:float)->Transform2D:
         var pass_by:=smoothstep(band.x-4.0,band.x,t)*(1.0-smoothstep(band.y,band.y+7.5,t))
         drift.x=lerpf(drift.x,1334.0+.82*arc.x,pass_by)
     # Both faces reach the top edge in Maya's close-up. Glide below them.
-    if t>shoulder_pass.x-5.8:
-        var dip:=smoothstep(shoulder_pass.x-5.8,shoulder_pass.x,t)*(1.0-smoothstep(shoulder_pass.y,shoulder_pass.y+6.8,t))
+    if t>shoulder_pass.x-7.3:
+        var dip:=smoothstep(shoulder_pass.x-7.3,shoulder_pass.x,t)*(1.0-smoothstep(shoulder_pass.y,shoulder_pass.y+6.8,t))
         drift=drift.lerp(Vector2(1288.0+.89*arc.x,503.0+.85*arc.y),dip)
-    drift+=Vector2(96.0,125.0)*long_toss
+    drift+=Vector2(38.0,62.0)*long_toss
+    drift=drift.lerp(Vector2(825.0+.46*arc.x,347.0+.51*arc.y),through*.47)
     drift=drift.lerp(Vector2(1070.0+arc.x,224.0+arc.y*.62),letters)
-    drift.x+=385.0*smoothstep(14.1,31.2,promenade)-.94*arc.x*landing
+    # Credits occupy the left column until 20.65. Pass above their top
+    # matte twice, then glide out along the receding rooftops.
+    var lap:=smoothstep(.0,7.0,promenade)-smoothstep(7.0,15.5,promenade)
+    var last_arc:=smoothstep(15.5,20.0,promenade)-smoothstep(20.0,27.9,promenade)
+    drift.x+=281.0*lap-180.0*last_arc+370.0*smoothstep(20.0,29.0,promenade)-.94*arc.x*landing
     drift.y-=26.0*landing
     # The nose carries through the turn. The framing catches up gradually.
     var headstart:=1.0-exp(-2.0*t)
@@ -148,6 +186,8 @@ func _coast(t:float)->Transform2D:
     heading=lerpf(.297,.013+.217*sin(turn+.18)+.045*cos(.283*t)-.1*landing,u)
     bank=lerpf(.28,.12+.46*cos(turn-.36)+.196*sin(.347*t),u)
     yaw=lerpf(.15,.36+.13*w+.10*sin(.611*t)+.17*landing,u)
+    bank+=clampf(crossing*.0013,-.24,.24)*u+.18*through
+    yaw+=.22*through
     spine=PI*.5
     unfold=1.422
     cast=0.0
@@ -155,7 +195,8 @@ func _coast(t:float)->Transform2D:
     # towards the viewer. Only the last light lets the plane dwindle away.
     var recede:=smoothstep(.0,3.7,t)
     var length:=lerpf(width*.235,122.0+18.0*sin(.414*t)+12.0*w,recede)
-    length+=76.0*long_toss-16.0*inset
+    length+=62.0*long_toss-16.0*inset
+    length*=1.0-.41*through
     length=lerpf(length,99.0+11.0*w,letters)
     length=lerpf(length,51.0,landing)
     length*=1.0+.07*recede
@@ -209,7 +250,12 @@ func _paper(points:PackedVector2Array,pattern:PackedVector2Array,side:float,reve
 func _painted(points:PackedVector2Array,pixels:PackedVector2Array,light:float,alpha:=1.0)->void:
     var uv:=PackedVector2Array()
     for p in pixels:uv.append(p/ART.get_size())
-    _face(points,uv,ART,Color(light,light,light,alpha))
+    var tint:=Color(light,light,light,alpha)
+    if last_pass and sky_glow>0:
+        # Cool reflected light on the underside, a warm leading wing.
+        var shadow:=sky_glow*(1.0-smoothstep(.72,1.02,light))
+        tint*=Color.WHITE.lerp(Color(.83,.91,1.16),shadow)
+    _face(points,uv,ART,tint)
 
 func _partition(side:float)->void:
     # The first corner folds onto the centre line. The second hinge bisects
@@ -301,6 +347,8 @@ func _panel(side:float)->void:
     # would otherwise alias to dark isolated texels on the receding page.
     light-=.034*(1.0-crease_ink) if side>0 else 0.0
     if last_pass:
+        if side>0:light-=.075+.063*sky_glow
+        else:light+=.014+.028*sky_glow
         var over_paper:=smoothstep(title_at-1.0,title_at+1.18,air_seconds)*(1.0-smoothstep(.0,1.25,promenade))
         light-=over_paper*(.105 if side>0.0 else .042)
     var back:=face_turn(side,a,b,c,depth-width*KEEL)

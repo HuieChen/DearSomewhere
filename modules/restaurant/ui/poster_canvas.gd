@@ -2,6 +2,7 @@ extends Control
 var locale := "zh"
 
 signal changed
+signal contact(placed:bool)
 const Ink = preload("res://modules/restaurant/ui/paper_ink.gd")
 const RecipeSheet = preload("res://modules/restaurant/ui/recipe_sheet.gd")
 var recipe_sheet: Dictionary = {}
@@ -1144,6 +1145,7 @@ func place_material(data: Dictionary, point: Vector2) -> void:
 	if stickers.size() > before:
 		stickers.back().position = _normalized(point)
 		_layout_layers()
+		contact.emit(true)
 		changed.emit()
 
 func _can_drop_data(_point: Vector2, data: Variant) -> bool:

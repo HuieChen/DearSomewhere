@@ -484,6 +484,7 @@ func run()->void:
     var personal:=FileAccess.get_sha256("user://postal_writing_desk.json")
     j.state.day=5
     j.state.selected="somewhere"
+    preload("res://tests/after_case_fixture.gd").ready_for_draft(j)
     j.state.evidence.performance="recording"
     j.state.briefings={"5":true}
     for dependency:String in j.event("somewhere").get("after",[]):

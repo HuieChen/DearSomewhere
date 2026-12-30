@@ -90,7 +90,7 @@ func _ready() -> void:
     mouse_filter = MOUSE_FILTER_IGNORE
     set_process_input(false)
 
-func configure(event_id: String, index: int, words: String, tr_text: Callable, sound: Node, outbox_item := "") -> void:
+func configure(event_id: String, index: int, words: String, tr_text: Callable, sound: Node, outbox_item := "", display_only:=false) -> void:
     writer=event_id
     localized = tr_text
     host_sound = sound
@@ -217,11 +217,11 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             target_rect=target_rect.grow(9)
     to_piece = _handle("SequenceTarget", target_rect, caption)
     from_piece = _handle("SequenceAction", source_rect, caption)
-    if postage:
+    if postage and not display_only:
         _prepare_stamp_guide(target_rect.get_center())
         from_piece.mouse_entered.connect(_guide_postage)
         from_piece.mouse_exited.connect(_guide_postage)
-    if unfolding:
+    if unfolding and not display_only:
         from_piece.draw.connect(_draw_free_edge)
         # Let the loose edge settle once. Grabbing it cancels this movement.
         motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -263,6 +263,10 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         moving_art.scale*=_box_sheet_fit(envelope_bounds.size)
         moving_art.pivot_offset=moving_art.size*.5
         GiftCarton.packing_front(receiver.get_node("ApplicationBoxFloor"))
+    if display_only:
+        # Stop after the same folds, fitted inserts and postage as the
+        # playable desk. The parent viewport never accepts GUI input.
+        return
     if crease:
         _focus_art(from_piece,fold_art)
         _focus_art(to_piece,fold_art)

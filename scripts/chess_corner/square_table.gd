@@ -80,7 +80,7 @@ var on_table:Dictionary={}
 var rack:Button
 
 static func open(host)->void:
-    if not host.campaign.active() or not host.campaign.at("chess_stall") or not host.campaign.journey.state.events.radio.done:return
+    if not host.campaign.active() or not host.campaign.at("chess_stall") or not (host.campaign.in_town_visit() or host.campaign.journey.state.events.radio.done):return
     var overlay:Control=host._overlay(true,.42,false)
     overlay.name="BetweenTheSquares"
     var desk:=new()

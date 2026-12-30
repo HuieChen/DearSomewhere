@@ -92,36 +92,29 @@ func reply()->void:
     select_case("returned_mayor",3,false)
     var choice:Dictionary=journey.event("returned_mayor").steps[2].options[int(en)]
     journey.state.flags.mayor_reply=choice.id
-    host._post_office_room(0)
+    host._post_office_room(1)
     await wait_ready()
-    verify(host.campaign.task_room()==1,"task points to right room")
+    verify(host.campaign.task_room()==0,"reply directs Anne back to the left counter")
+    if not await click("WindowWritingChair"):return
+    await settle(.6)
+    if not verify(node("WritingWorkbench")!=null and node("SequenceAction")==null,"the right desk is free for other correspondence"):return
+    await click("LeaveWorkshop")
+    await settle(.4)
+    if not await click("OpenTasks") or not await click("TasksToRoom"):return
+    await settle(.6)
+    if not verify(host.modal==null and host.post_office_room_index==0 and journey.token()=="returned_mayor:3","moving left does not write the reply"):return
     await shot("reply-at-counter")
-    if not await click("OpenTasks"):return
-    if not await click("TasksToRoom"):return
-    await settle(.4)
-    if not verify(host.modal==null and host.post_office_room_index==1 and journey.token()=="returned_mayor:3","the task opens the right room without writing"):return
-    await shot("reply-at-chair")
-    if not await click("OpenTasks"):return
-    if not await click("TasksToSeat"):return
-    if not verify(node("LetterOfficeTable")!=null,"the task's seat opens the actual sheet"):return
-    await settle(.95)
-    if not await click("CampaignClose"):return
-    if not await click("ToCounter"):return
-    await settle(.4)
+    if not await click("OpenTasks") or not await click("TasksToSeat"):return
+    if not verify(node("PostalCounter")!=null and node("OtherLetters")==null,"only the reply at the counter"):return
+    await key(KEY_ESCAPE)
+    await settle(.45)
     await key(KEY_E)
-    await settle(.4)
-    if not verify(host.post_office_room_index==1 and node("LetterOfficeTable")!=null,"E takes Anne to the chair"):return
+    await settle(.45)
+    if not verify(host.post_office_room_index==0 and node("PostalCounter")!=null,"E uses the same left counter"):return
     verify(node("PublicLetterSignoff").text==choice.get("label_en" if en else "label"),"retain Star South's actual choice")
     await shot("reply-ink")
     await settle(.9)
     await shot("reply-ready")
-    if not await click("OtherLetters"):return
-    await settle(.4)
-    if not verify(root.find_child("WritingWorkbench",true,false)!=null and journey.token()=="returned_mayor:3","pending reply leaves personal and resident writing available"):return
-    await click("LeaveWorkshop")
-    await settle(.35)
-    if not await click("LetterOfficeSign"):return
-    await settle(.4)
     if not verify(node("SequenceAction")!=null,"return to the approved sheet"):return
     await click("SequenceAction")
     await click("SequenceTarget")
@@ -129,7 +122,7 @@ func reply()->void:
     await click("CampaignClose")
     await settle(.45)
     if not verify(journey.load_journey() and journey.token()=="returned_mayor:3","reload before sealing"):return
-    if not await click("WindowWritingDesk"):return
+    if not await click("CounterWork_returned_mayor"):return
     await settle(.4)
     verify(host.modal.answer.get("actions",[]).size()==1 and node("ReplyQuill")==null,"inserted reply does not start over")
     await key(KEY_ESCAPE)

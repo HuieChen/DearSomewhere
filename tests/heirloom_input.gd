@@ -24,10 +24,18 @@ func run()->void:
     await settle(.5)
     var entry:=node("OpenHeirloom")
     verify(entry!=null and not entry.visible,"no suitcase icon before it is picked up")
+    verify(Words.earn(host.campaign,"Wander","walk"),"keep the first slip before seeing the case")
+    await settle(.25)
+    verify(not node("EarnedWords").is_visible_in_tree() and not host.campaign.has_meta("arriving_word_slips"),"no ledger or slip animation before discovery")
     j.state.evidence.attic_key="key"
+    j.state.loft_spread=[{"id":"childhood_photo","box":false}]
+    Words.reconcile(j)
+    verify(j.save() and j.load_journey() and not Words.collected(j),"key and reloading alone cannot discover a case")
     host.campaign.open_attic()
     await settle(1)
     if not verify(node("LoftKeepsakeCase")!=null,"the actual suitcase waits in the loft"):quit(1);return
+    verify(not node("OpenHeirloom").visible and not node("EarnedWords").visible,"entering the room doesn't reveal shortcuts")
+    verify(node("SortPrints")==null and node("JournalPhotographs")!=null and j.state.loft_spread.size()==1,"old arrangements stay inert and the real album remains")
     await shot("loft-before-pickup")
     var saved_path:String=j.path
     j.path=saved_path.path_join("blocked.json")
@@ -45,6 +53,7 @@ func run()->void:
     var resumed=preload("res://scripts/campaign/five_day_state.gd").new()
     resumed.path=j.path
     verify(resumed.load_journey() and Words.collected(resumed),"the acquired suitcase survives a reload")
+    verify(node("EarnedWords").is_visible_in_tree() and node("EarnedWordWander")!=null,"earlier slips visible after discovery")
     await shot("loft-keepsake-toolbar")
     host._post_office_room(1)
     await settle(.5)
@@ -106,7 +115,12 @@ func run()->void:
     await click("LookAtKeepsakeLock")
     var observation:int=Words.read(j).order.find("Observe")
     var slip=node("WordStrip"+str(observation+1))
-    var no_date=node("WordStrip1")
+    # Wander was collected on a real walk before the first suitcase visit.
+    # Eat above deliberately has no source, like a slip from an older save.
+    var notes:=Words.read(j)
+    verify(notes.order[0]=="Wander" and notes.origins.Wander.source=="walk" and notes.origins.Wander.day==1,"the first walk retains its own date")
+    var no_date=node("WordStrip"+str(notes.order.find("Eat")+1))
+    if not verify(no_date!=null and no_date.text=="Eat" and not notes.origins.has("Eat"),"old slip supplied without a date"):quit(1);return
     var before:Array=Words.read(j).order.duplicate()
     await click_at(slip.get_global_rect().get_center())
     var ink:PackedStringArray=Words.back_of(Words.read(j),"Observe",en)

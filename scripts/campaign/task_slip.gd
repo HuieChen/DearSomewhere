@@ -677,7 +677,9 @@ static func _nearby(campaign:Node)->BaseButton:
     elif host.view=="postal_loft":
         var room:=host.stage.get_node_or_null("PostalSecondFloor") as Control
         if room==null:return null
-        if j.token() in ["future_self:0","future_self:1"]:
+        if j.needs_case():
+            target=room.get_node_or_null("LoftKeepsakeCase") as BaseButton
+        elif j.token() in ["future_self:0","future_self:1"]:
             target=room.get_node_or_null("AtticSelfLetters") as BaseButton
         elif int(j.state.day)<5 and j.current_id().is_empty() and j.day_complete():
             var index:int=j.next_evening_object()
@@ -687,7 +689,7 @@ static func _nearby(campaign:Node)->BaseButton:
         if interior==null or interior.transitioning:return null
         if host.post_office_room_index==1:
             if j.token()=="maya_truth:letter":target=host.stage.get_node_or_null("DeskMayaLetter") as BaseButton
-            elif j.token()=="somewhere:0":target=host.stage.get_node_or_null("OpenPostalDesk") as BaseButton
+            elif j.token()=="somewhere:0" and not j.needs_case():target=host.stage.get_node_or_null("OpenPostalDesk") as BaseButton
         elif campaign.counter_conversation_pending():
             # The conversation bubble is temporarily hidden by this sheet.
             # Its own callback rechecks the visible speaker after dismissal.
@@ -1027,10 +1029,9 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var resume_reading:=false
     if room>=0:
         caption_text=host._tr("去柜台","Counter") if room==0 else host._tr("去工作间","Workroom")
-        if room==1 and campaign.writing_reply():caption_text=host._tr("书信事务所","Letter Office")
         next_action=campaign.go_to_task_room
         action_name="TasksToRoom"
-    elif host.view=="post_office_room" and host.post_office_room_index==1 and campaign.writing_reply():
+    elif host.view=="post_office_room" and host.post_office_room_index==0 and campaign.writing_reply():
         var started:bool=not journey.work("returned_mayor").get("answer",{}).get("actions",[]).is_empty()
         caption_text=host._tr("继续寄信","Continue") if started else host._tr("装回信","Envelope")
         next_action=campaign.open_current

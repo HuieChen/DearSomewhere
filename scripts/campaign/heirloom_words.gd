@@ -60,8 +60,8 @@ static func back_of(data:Dictionary,word:String,english:bool)->PackedStringArray
 
 # Start with today's outing. Missed strips are still available on later days.
 static func trail(journey, english:bool)->String:
-    if not journey.state.evidence.has("attic_key") and not collected(journey):return ""
     if not collected(journey):
+        if not journey.state.evidence.has("attic_key"):return ""
         return "The suitcase is by the loft desk." if english else "手提箱在阁楼书桌右边。"
     var data:=read(journey)
     if data.open:return ""
@@ -174,11 +174,9 @@ static func reconcile(journey,restoring:=false)->Array[String]:
         if word in data.words:continue
         _add(data,word,source,acts[source])
         added.append(word)
-    # A first visit upstairs can be skipped via chapter replay. Give the
-    # actual case a permanent shortcut once Anne has the loft key.
-    var carried:bool=not collected(journey) and (state.get("evidence",{}).has("attic_key") or (day==5 and data.words.size()==WORDS.size()))
-    if carried:data.collected=true
-    if carried or not added.is_empty():state.heirloom=data
+    # Paper can be kept before Anne knows what it belongs to. A key
+    # or a complete set of slips never means she has handled the case.
+    if not added.is_empty():state.heirloom=data
     return added
 
 static func earn(controller, word:String, source:String="") -> bool:
@@ -199,6 +197,7 @@ static func earn(controller, word:String, source:String="") -> bool:
     return true
 
 static func arrived(controller,word:String)->void:
+    if not collected(controller.journey):return
     controller.host.sound.play("paper",-5.0)
     controller._refresh_task_caption()
     var waiting:Array=controller.get_meta("arriving_word_slips",[])

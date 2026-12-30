@@ -102,6 +102,9 @@ var road:Control
 var bounds:Rect2
 var gate:float
 var dog:TextureRect
+var costume:Control
+var features:TextureRect
+var original_loop:Vector2
 var bag:TextureRect
 var ground:Control
 var last_x:float
@@ -225,12 +228,30 @@ func follow()->void:
         pose.region=area
         pose.filter_clip=true
         stride.append(pose)
-    dog.modulate=Color("a9adda")
     bag=sprite("DriedFish",sheet,Rect2(1010,215,632,524),Rect2(Vector2(gate+DISTANCE+54,808),Carry.PACKET_SIZE))
     bag.z_index=walker.z_index+3
     Carry.tie(bag)
     holder=Carry.new()
     holder.equip(walker,Beam.ICON)
+    dog.material=holder.reflection
+    costume=Control.new()
+    costume.name="LittleGhost"
+    costume.mouse_filter=MOUSE_FILTER_IGNORE
+    costume.material=ShaderMaterial.new()
+    costume.material.shader=Carry.LIGHT
+    costume.material.set_shader_parameter("cotton",true)
+    dog.add_child(costume)
+    costume.draw.connect(drape)
+    features=TextureRect.new()
+    features.name="EarsEyesNose"
+    features.mouse_filter=MOUSE_FILTER_IGNORE
+    features.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    features.material=ShaderMaterial.new()
+    features.material.shader=Carry.LIGHT
+    features.material.set_shader_parameter("features",true)
+    dog.add_child(features)
+    bag.material=holder.reflection
+    bag.get_node("Twine").material=holder.reflection
     aim()
     say("")
 
@@ -292,13 +313,23 @@ func follow_bag(target:float,delta:float)->void:
             dog.position=Vector2(x,692)
 
 func _process(delta:float)->void:
+    if changing and is_instance_valid(holder):
+        holder.advance(delta)
+        holder.cast_light(0.0)
+        return
     if is_instance_valid(holder) and not changing:
         if reaching>=0.0:
             reaching+=delta
-            var reach:=sin(minf(reaching/.44,1.0)*PI)
-            holder.advance(delta,reach)
+            holder.advance(delta)
+            if not returning:
+                # Raise only the loose handle. The paper packet remains
+                # on the paving until the original fist meets the loop.
+                var lift:=smoothstep(.08,.21,reaching)
+                var wrist:Vector2=holder.position+holder.bag_hand
+                bag.position=original_loop.lerp(wrist,lift)-Carry.LOOP
             if reaching>=.22 and not returning:
                 if not advance("carrying"):
+                    bag.position=original_loop-Carry.LOOP
                     reaching=-1
                     host.walker.manual_enabled=true
                     return
@@ -310,7 +341,7 @@ func _process(delta:float)->void:
             if reaching>=.44:
                 reaching=-1
                 host.walker.manual_enabled=true
-            ground.queue_redraw()
+            aim()
             return
         holder.advance(delta)
     if not allows_world_walk():return
@@ -371,30 +402,84 @@ func finish()->void:
         visit(c,true)
 
 func aim()->void:
-    var foot:Vector2=host.walker.foot
-    if not returning:
-        bag.modulate=Color("8c91b0").lerp(Color("ffecd7"),clampf((foot.x-gate-DISTANCE+330.0)/160.0,0,1))
-        dog.modulate=Color("8c91b0").lerp(Color("ede0dd"),clampf((foot.x-gate-DISTANCE+300.0)/220.0,0,1))
+    var street:Color=host.walker.modulate
+    dog.self_modulate=street
+    features.modulate=street
+    if features.texture!=dog.texture or features.flip_h!=dog.flip_h:
+        features.texture=dog.texture
+        features.flip_h=dog.flip_h
+        features.size=dog.size
+        costume.queue_redraw()
+    costume.material.set_shader_parameter("night",street)
+    for layer:CanvasItem in [costume,features]:
+        layer.material.set_shader_parameter("strength",ground.modulate.a)
+        layer.material.set_shader_parameter("wick",holder.lamp.get_global_transform()*(holder.lamp.size*Carry.GLASS))
+    if not returning:bag.modulate=street
+    holder.cast_light(ground.modulate.a)
     ground.queue_redraw()
+
+func cotton(points:Array,tint:String)->void:
+    var points_2d:=PackedVector2Array()
+    for index in range(0,points.size(),2):points_2d.append(Vector2(points[index],points[index+1]))
+    costume.draw_colored_polygon(points_2d,Color(tint))
+
+func drape()->void:
+    # A loose white handkerchief, cut around the ears. Use the actual
+    # atlas pose underneath for the eyes, muzzle, ears, feet and tail.
+    var x:float=dog.size.x if dog.flip_h else 0.0
+    costume.draw_set_transform(Vector2(x,0),0,Vector2(-1 if dog.flip_h else 1,1))
+    if dog.texture==sitting:
+        cotton([18,80,24,43,35,22,53,8,78,0,101,4,125,17,137,40,143,79,140,97,145,126,158,150,145,156,131,151,116,160,102,156,91,162,72,158,58,162,44,155,32,157,14,150,5,152,15,126,20,96],"fff5de")
+        cotton([19,90,30,109,57,124,41,139,31,157,15,150,5,152,15,126],"cac8cd")
+        cotton([128,110,140,94,145,127,158,150,145,156,132,151,116,160,125,144],"c6c2cb")
+        cotton([48,114,67,119,92,124,117,118,105,127,82,130,63,125],"dfdce0")
+        cotton([60,134,57,162,44,155],"d7d6d9")
+        cotton([101,134,109,158,99,156,90,162],"d5d2d7")
+    else:
+        var h:float=[3,0,-3,-1][stride.find(dog.texture)]
+        cotton([10,69,23,34,41,16,62,8,81,7,100,15,119,32,126,60,135,92,149,100,158,114,165,128+h,151,135+h,135,130+h,118,137,106,134,88,141,71,136,58,140,45,133+h,51,114,32,106,17,93],"fff5de")
+        cotton([31,104,59,109,87,103,68,115,57,130,45,133+h,51,114],"d3d2d6")
+        cotton([86,141,104,110,102,130,115,136,104,134],"d3d1d6")
+        cotton([131,104,151,118,165,128+h,151,135+h,135,130+h],"c5c4cb")
+    costume.draw_set_transform(Vector2.ZERO)
+
+# All footprints have fixed positions on the road. A dog runs in paired
+# strides, leaving less of the powder as it gets farther from the door.
+const STRIDE:=[0,61,127,185,259,320,396,456,521,578,651,719,783,842,916,987,1064,1129,1201,1265,1336,1396,1452,1502]
+
+func patch(at:Vector2,radii:Vector2,tint:Color)->void:
+    ground.draw_set_transform(at,0,radii)
+    var shade:=tint
+    # A feathered pool on the same scale as the paving stones.
+    for i:int in 9:
+        shade.a=tint.a*(.045+.018*i)
+        ground.draw_circle(Vector2.ZERO,1.0-.091*i,shade)
+    ground.draw_set_transform(Vector2.ZERO)
 
 func paint_road()->void:
     if not is_instance_valid(holder):return
     var origin:=holder.flame()
-    var here:=Vector2(origin.x+30*host.walker._facing,854)
-    Beam.pool(ground,here,Vector2(294,46))
-    Beam.pool(ground,origin,Vector2(41,37))
-    ground.draw_colored_polygon(PackedVector2Array([origin+Vector2(-13,0),origin+Vector2(13,0),here+Vector2(158,5),here+Vector2(-158,5)]),Color("c19df516"))
-    for i:int in 18:
-        var print_at:=Vector2(gate+96+i*83,850+sin(i*.71)*10+(-12 if i%2 else 12))
-        var intensity:=1.0-smoothstep(98,290,absf(print_at.x-here.x))
-        if intensity<.01:continue
-        if returning:intensity*=.35
-        Beam.print_pad(ground,print_at,1.55+sin(i*.7)*.19,intensity,1.0 if i<12 else .86)
-    if near and not returning:
-        Beam.pool(ground,bag.position+Vector2(38,58),Vector2(88,20))
-    ground.draw_set_transform(Vector2(dog.position.x+82,862),0,Vector2(1,.18))
-    ground.draw_circle(Vector2.ZERO,91,Color("13183359"))
-    ground.draw_set_transform(Vector2.ZERO)
+    var here:=Vector2(origin.x+41.0*host.walker._facing,855)
+    patch(here,Vector2(273,62),Color("c3a1ff81"))
+    patch(origin,Vector2(84,68),Color("cea3ff57"))
+    # Shadows stay grounded when the lamp swings. The penumbra shifts
+    # away from the wick, while the small contact patch stays underfoot.
+    var dog_x:=dog.position.x+dog.size.x*.5
+    var offset:=clampf((dog_x-origin.x)*.12,-23,23)
+    patch(Vector2(dog_x+offset,862),Vector2(113,21),Color("1d193b77"))
+    patch(Vector2(dog_x,862),Vector2(83,12),Color("16133081"))
+    patch(Vector2(host.walker.foot.x,869),Vector2(77,13),Color("1e19395a"))
+    if not returning:
+        patch(Vector2(bag.position.x+38,868),Vector2(62,14),Color("251932b9"))
+    for i:int in STRIDE.size():
+        var across:float=1.0 if i%2 else -1.0
+        var foot:=Vector2(gate+93+STRIDE[i],853+sin(i*.54)*8.0+across*(9+cos(i*.85)*3))
+        var range_x:=absf(foot.x-here.x)
+        if range_x>=253:continue
+        var intensity:float=(1.0-smoothstep(68.0,253.0,range_x))*(.90-.24*i/STRIDE.size())
+        if returning:intensity*=.38
+        var angle:=PI*.5+across*.11+sin(i*.72)*.08
+        Beam.print_pad(ground,foot,angle,intensity,1.06+sin(i*1.67)*.084,true,i)
 
 func pickup()->void:
     if not near or returning or not allows_world_walk():return
@@ -408,6 +493,7 @@ func reach_for_loop()->void:
     if absf(host.walker.foot.x-bag.position.x-3)>5.0:return
     host.walker.manual_enabled=false
     host.walker.face_towards(Vector2(gate,872))
+    original_loop=bag.position+Carry.LOOP
     reaching=0.0
     say("")
 

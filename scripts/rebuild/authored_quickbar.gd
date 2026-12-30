@@ -11,6 +11,44 @@ var buttons:Dictionary={}
 var keepsakes:Node
 var carries_notebook:Callable
 var _has_notebook:=false
+var _lit_entry:=-1
+var _glow_tween:Tween
+
+func _book_light()->void:
+	var entry:=-1
+	if _has_notebook and is_instance_valid(keepsakes):
+		entry=preload("res://scripts/campaign/grandma_notebook.gd").next_unread(keepsakes.journey.state)
+	if entry==_lit_entry:return
+	_lit_entry=entry
+	var book:Button=buttons.book
+	if _glow_tween and _glow_tween.is_valid():_glow_tween.kill()
+	book.self_modulate=Color.WHITE
+	var light:=book.get_node_or_null("NewPages") as Control
+	if entry<0:
+		if light:light.hide()
+		book.accessibility_description=""
+		return
+	if light==null:
+		light=Control.new()
+		light.mouse_filter=MOUSE_FILTER_IGNORE
+		light.name="NewPages"
+		light.size=Vector2(80,69)
+		book.add_child(light)
+		light.draw.connect(func():
+			var dot:=Vector2(63,10)
+			for k in range(10,0,-1):
+				light.draw_circle(dot,k+5,Color("ffda8514"),true,-1,true)
+			light.draw_circle(dot,6.0,Color("865134"),true,-1,true)
+			light.draw_circle(dot,4.6,Color("ffe494"),true,-1,true)
+			light.draw_circle(dot-Vector2(1,1),2.6,Color("fff6ca"),true,-1,true))
+	light.show()
+	book.accessibility_description="New pages" if locale=="en" else "有新页"
+	light.modulate.a=.7
+	_glow_tween=light.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	for alpha in [1.0,.64,1.0,.86]:
+		_glow_tween.tween_property(light,"modulate:a",alpha,.54)
+		_glow_tween.parallel().tween_property(book,"self_modulate",Color(1.2,1.14,1.05) if alpha==1 else Color.WHITE,.54)
+
 var _notes:PaperButton
 var available:Callable
 var locale:="zh"
@@ -188,6 +226,7 @@ func add_heirloom(controller:Node)->void:
 	button.pressed.connect(func():_activate("heirloom"))
 	word_ledger=Control.new()
 	word_ledger.name="EarnedWords"
+	word_ledger.hide()
 	word_ledger.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(word_ledger)
 	var ui=preload("res://scripts/ui/paper_ui.gd")
@@ -252,6 +291,14 @@ func _localize()->void:
 
 func _refresh_word_ledger(force:=false)->void:
 	if not is_instance_valid(word_ledger) or not is_instance_valid(keepsakes):return
+	if not Ledger.collected(keepsakes.journey):
+		if word_ledger.visible:
+			word_ledger.hide()
+			_word_snapshot.clear()
+			shown_words.clear()
+			_set_words_expanded(false,false)
+			_link_focus()
+		return
 	# Only the word list appears here. Do not deep-copy origins and validate
 	# the entire keepsake box every frame, including while it is hidden.
 	var saved:Variant=keepsakes.journey.state.get("heirloom")
@@ -411,7 +458,8 @@ func _process(_delta:float)->void:
 			_link_focus()
 	var word_destination:Control=buttons.get("heirloom")
 	if is_instance_valid(word_destination) and not word_destination.visible:
-		word_destination=get_node_or_null("OpenTasks")
+		word_destination=null
+		if keepsakes.has_meta("arriving_word_slips"):keepsakes.remove_meta("arriving_word_slips")
 	if visible and is_instance_valid(keepsakes) and is_instance_valid(word_destination) and keepsakes.has_meta("arriving_word_slips") and not word_destination.has_node("ArrivingSlip"):
 		var waiting:Array=keepsakes.get_meta("arriving_word_slips")
 		var word:String=waiting.pop_front()
@@ -421,7 +469,10 @@ func _process(_delta:float)->void:
 	if obtained!=_has_notebook or locale!=_last_locale:
 		_has_notebook=obtained
 		_localize()
+	_book_light()
+
 func tuck_word(word:String,_box:Control)->void:
+	if not Ledger.collected(keepsakes.journey):return
 	_refresh_word_ledger()
 	# A fresh physical slip is seen on arrival; the resting HUD remains compact.
 	if not _words_expanded or _words_auto_until>0:

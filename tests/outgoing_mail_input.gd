@@ -64,7 +64,7 @@ func check_saved_actions(english:bool)->void:
             host.view="postal_loft" if page.place=="postal_loft" else "post_office_room"
             # A desk action belongs to its own room. The opposite room
             # intentionally shows the way back instead of this operation.
-            host.post_office_room_index=1 if event.id in ["returned_mayor","somewhere"] else 0
+            host.post_office_room_index=1 if event.id =="somewhere" else 0
             var token:String=journey.token()
             var labels:Array=page.actions_en if english else page.get("actions_zh",page.actions)
             if not verify(labels.size()==page.actions.size(),"each gesture has words "+token):continue
@@ -118,7 +118,7 @@ func select_case(id:String,index:int,show_desk:=true)->void:
         journey.state.flags.mayor_reply=chapter.steps[2].options[0].id
     host.core.state.minute=chapter.minute
     host.core.state.location="post_office"
-    if show_desk:host._post_office_room(1 if id in ["returned_mayor","somewhere"] else 0)
+    if show_desk:host._post_office_room(1 if id =="somewhere" else 0)
 
 func check_loft_resume(english:bool)->void:
     # Pre-manuscript saves with no read_sheets intentionally reopen at the
@@ -192,8 +192,8 @@ func replay(id:String,index:int,reply:="")->void:
     verify(not unsent.is_empty(),"preparation cannot skip the slot "+token)
     if id=="returned_mayor":
         await wait_ready()
-        if not await click("WindowWritingChair"):return
-        verify(node("LetterOfficeTable")!=null,"reply uses the seated surface")
+        if not await click("CounterWork_returned_mayor"):return
+        verify(node("PostalCounter")!=null and host.post_office_room_index==0,"reply uses the sorting counter")
         await shot("star-south-quill")
         if not reply.is_empty():
             await settle(1.55)

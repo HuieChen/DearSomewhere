@@ -18,6 +18,9 @@ const SETTINGS_WATER := {
 }
 const AMBIENT_BUS := "SolmereAmbience"
 const POOLS := {
+	"cup_set":["cups/place.wav"],
+	"cup_move":["cups/slide_a.wav","cups/slide_b.wav"],
+	"cup_lift":["cups/lift.wav"],
 	"tarot_shuffle": ["tarot/shuffle-stroke.wav"],
 	"tarot_deal": ["tarot/fan-spread.wav"],
 	"tarot_slide": ["tarot/slide-tight-1.wav", "tarot/slide-tight-2.wav"],
@@ -536,8 +539,23 @@ func control_feedback(kind:String,button:BaseButton=null)->void:
 		return
 	_button_fallback.call_deferred(Engine.get_process_frames())
 
-func _button_fallback(frame:int)->void:
-	if _last_action_frame<frame and is_inside_tree():play("paper",-6.0)
+# A custom control may free itself as soon as it is pressed. Queue only
+# the frame and material here, never the departing node. Explicit sounds
+# from the action (including the existing paper helpers) win on that frame.
+func contact_button(button:BaseButton)->void:
+	if muted or _shutdown_complete or _sfx_volume<=0 or _settings_feedback_mode:return
+	var target:=str(button.name)
+	var cue:="paper_touch"
+	if target.begins_with("PackPiece") or target.begins_with("CounterWork"):cue="letter_lift"
+	elif target.begins_with("AtticObject") or target.begins_with("AtticPast"):cue="journal_turn"
+	elif target.begins_with("CollectedPhoto") or target.begins_with("Photo"):cue="sheet_turn"
+	elif target.begins_with("Ledger") or target.begins_with("PencilRow"):cue="note_write"
+	elif target.begins_with("Choice_") or target.ends_with("Bubble"):cue="ui_select"
+	elif target.begins_with("LiftCup") or target in ["MixCups","ReplayCups","TakeNotebook","AcceptNotebook"]:return
+	_button_fallback.call_deferred(Engine.get_process_frames(),cue)
+
+func _button_fallback(frame:int,kind:="paper")->void:
+	if _last_action_frame<frame and is_inside_tree():play(kind,-6.0 if kind=="paper" else -1.0)
 
 func dialogue_feedback(kind:String)->void:
 	if kind=="flip":play("dialogue_turn")
@@ -639,6 +657,9 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 		_spawn(kind,str(variants[index]),-15.5+gain_offset_db,SFX_BUS,.79)
 	elif kind=="needle_lift":
 		_spawn(kind,str(variants[index]),-24.0+gain_offset_db,SFX_BUS,1.16)
+	elif kind.begins_with("cup_"):
+		var level:float=-12.0 if kind=="cup_move" else -13.5
+		_spawn(kind,str(variants[index]),level+gain_offset_db,SFX_BUS,1.0)
 	elif kind=="chess_lift":
 		_spawn(kind,str(variants[index]),-23.0+gain_offset_db,SFX_BUS,1.22)
 	elif kind=="chess_wood_take":
@@ -736,7 +757,7 @@ func _stream(file: String) -> AudioStream:
 		stream = _recording(ROOT + "gentle_ocean_cc0.mp3", true)
 	if not stream:
 		var raw := file in [LEAVES, "chess_stone.wav", "chess_gather.wav", "camera_shutter_soft.wav", "door_open_soft.wav", "door_close_soft.wav", "puppy_bark_cc0.wav", "cat_meow_cc0.mp3"]
-		raw = raw or file.begins_with("soft_step_") or file.begins_with("tarot/") or file.begins_with("stationery/")
+		raw = raw or file.begins_with("cups/") or file.begins_with("soft_step_") or file.begins_with("tarot/") or file.begins_with("stationery/")
 		stream = _recording(ROOT + file, raw)
 	if stream: _streams[file] = stream
 	return stream

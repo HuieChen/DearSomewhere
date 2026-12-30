@@ -50,7 +50,7 @@ const TOPICS:=[
 	["做一枚书签","Make a bookmark","挑张现成的，或自己裁纸、画画、盖章。先打孔，再穿绳。想夹在哪一页，就翻到那儿再打开书签册。下次点露在书边的书签，直接翻回来。","Pick a design or draw, stamp and cut your own. Punch a hole before threading the cord. Open Bookmarks on the page you want to keep. Tap the tab to return."],
 	["写书和装订","Write and bind","书名自己起，署名可以空着。写完一页再添一页，顺序随时能换。预览过再装订，旧版仍在。想把不同日子写的字留在一起，就放进第 101 本书。","Give your book a title. You can leave the byline blank. Add or rearrange pages, then preview and bind it. Your old edition stays on the shelf. Book 101 keeps writing from different days together."],
 	["柜台上的信","Letters at the counter","在收发件里写一封信，挑一枚自己做的书签夹进去。信和小刊的草稿都留在这里，不会寄出去。读者推荐册也只收你自己写的推荐。","Compose a letter at the counter and enclose a bookmark you made. Letters, zine drafts and your own recommendations stay on this device."],
-	["下次再来","Your next visit","读到一半，合上就好。下次到柜台接着读，借阅记录、笔记和书签也在那儿。柜台旁的黑猫喜欢被摸摸头。故事结束后，主菜单里还有「再待一会儿」。","Close a book whenever you like. Pick up where you left off at the counter, where you’ll also find your loans, notes and bookmarks. The cat likes a scratch behind the ears. After the story, choose Stay a Little Longer."],
+	["下次再来","Your next visit","读到一半，合上就好。下次到柜台接着读，借阅记录、笔记和书签也在那儿。柜台旁的黑猫喜欢被摸摸头。故事结束后，从主菜单选「再待一会儿」，就能回镇上来。","Close a book whenever you like. Pick up where you left off at the counter, where you’ll also find your loans, notes and bookmarks. The cat likes a scratch behind the ears. After the story, choose Stay a While to return to town."],
 	["从书堆里抽一本","Pick a local book","柜台旁的矮架上，都是镇上自己印的书。\n点一下书脊，或按住往下抽，就能看封面。\n点封面翻开，读完了选「放回书架」。","The low shelf by the counter holds books printed here in town. Click a spine or drag it down and let go. Click the cover to read. Choose Put back to return it."]
 ]
 

@@ -211,7 +211,7 @@ func run()->void:
     verify(journey.token()=="grandmother:3" and is_instance_valid(node("CampaignDocument")) and node("CampaignDocument").text==pages[1],"a rapid second click cannot put the letter away during a turn")
     await click("CampaignFinish")
     await settle(.5)
-    verify(journey.state.evidence.has("notebook"),"finished letter grants Grandma’s notebook")
+    verify(not journey.state.evidence.has("notebook"),"Mossner has not handed over the notebook yet")
     if not await skip_film_to_anne(english,true):
         quit(1);return
     if not await greet_at_post_office(english,true):

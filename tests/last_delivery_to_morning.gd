@@ -126,13 +126,7 @@ func _route()->void:
     await wait_ready()
     if not verify(j.token()=="radio:3" and not j.day_complete(),"one dispatch remains"):return
     if not await open_current():return
-    var radio:=node("ArthurRadioTuner")
-    if not verify(radio!=null,"Arthur receives the radio at the chess stall"):return
-    var dial:Rect2=radio.get_global_transform()*radio.SCALE
-    await click_at(dial.position+dial.size*Vector2(.73,.5))
-    await settle(.9)
-    if not await click("ConfirmRadioStation"):return
-    if not verify(j.work("radio").get("radio_tuned",false),"station confirmed before handoff"):return
+    if not verify(node("ArthurRadioTuner")==null and node("CampaignConversation")!=null,"Arthur receives the radio immediately"):return
     if "--frames" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
         phase="hand"
         started=Time.get_ticks_msec()

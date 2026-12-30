@@ -239,9 +239,25 @@ static func purchase_words(count:int,en:bool)->String:
 
 func _purchase_reply(count:int)->void:
     var words:=purchase_words(count,_tr("zh","en")=="en")
-    if campaign.journey.knows_flyer():
-        var clue:Array=campaign._referral_words("offer:1","咸鱼")
-        words+=("  " if not words.is_empty() else "")+campaign.host._tr(clue[0],clue[1])
+    if campaign.journey.can_ask_about_flyer():
+        # The sale is complete. Only Anne can change the subject, and
+        # the ordinary continue arrow leaves the flyer in her bag.
+        var greeting:=purchase_words(count,false)
+        var hello:=purchase_words(count,true)
+        if greeting.is_empty():
+            greeting="喏，给南星的那根。"
+            hello="Here you go. One for Star South."
+        campaign._start_conversation({
+            "speaker":"咸鱼","ambient":true,"flyer_at_truck":true,
+            "optional_question":["问问红单上的铅笔","Ask about the pencil"],
+            "turns":[
+                {"speaker":"咸鱼","zh":greeting,"en":hello,"round_line":true},
+                {"speaker":"Anne","zh":"对了，帮我看一眼这张红单。你见谁用过这种铅笔吗？","en":"Oh, have a look at this flyer. Have you seen anyone using a pencil like this?","asked_line":true},
+                {"speaker":"咸鱼","zh":"见过。有个姑娘等餐的时候，拿它在纸袋上画了辆小餐车，跟我这辆一模一样。","en":"A girl had one the other day. While she waited for her food, she drew my truck on the bag. Got every little detail right.","asked_line":true},
+                {"speaker":"Anne","zh":"我上哪儿能碰见她呀？","en":"Where could I find her?","asked_line":true},
+                {"speaker":"咸鱼","zh":"海阶居民楼下。她常坐在那儿画画。","en":"Outside the Sea Steps flats. She often sits there sketching.","asked_line":true}
+            ]})
+        return
     if words.is_empty():return
     # The purchase is already saved. Let Anne move straight on or open the bag.
     var reply:=_caption(campaign.host.stage,_tr("咸鱼　","Xianyu   ")+words,Rect2(),26)
@@ -256,7 +272,7 @@ func _purchase_reply(count:int)->void:
     tween.tween_property(reply,"position:y",336.0,.18).set_trans(Tween.TRANS_SINE)
     # Walking and shortcuts can both leave the truck without a scene reload.
     var owner=campaign
-    var duration:=5.0 if campaign.journey.knows_flyer() else 3.0
+    var duration:=3.0
     tween.tween_method(func(_elapsed:float):
         if not is_instance_valid(owner) or not owner.at("food_truck"):
             reply.hide()

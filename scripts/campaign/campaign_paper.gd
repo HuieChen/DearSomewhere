@@ -165,16 +165,6 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
             UI.place(shelving,self,Rect2(0,0,1600,900))
             # AtlasTexture preserves the panorama UVs, including the awning.
             preload("res://scripts/rebuild/room_light.gd").attach(shelving,"post_office",int(controller.host.core.state.minute))
-        elif at_post_office_counter and expected_token=="returned_mayor:3":
-            # Keep the approved reply and its paw print on the same walnut
-            # surface as personal letters without touching the player's draft.
-            const Office=preload("res://modules/letter_office/desk_view.gd")
-            var table:=Control.new()
-            table.name="LetterOfficeTable"
-            table.mouse_filter=MOUSE_FILTER_IGNORE
-            UI.place(table,self,Office.SURFACE)
-            table.scale=Vector2(1600,900)/Office.SURFACE.size
-            table.draw.connect(Office.draw_surface.bind(table))
         elif at_post_office_counter:
             MailDesk.counter(self,int(controller.host.core.state.minute))
         else:
@@ -270,9 +260,6 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
         area.position += Vector2(-86,-38)
         area.scale = Vector2.ONE * 1.18
         _desk_tab(close,Vector2(1458,754))
-        if expected_token=="returned_mayor:3":
-            var other:=UI.paper_action(self,_tr("写别的信","Other letters"),Rect2(84,750,215,56),_other_letters)
-            other.name="OtherLetters"
         notice.position = Vector2(92,531)
         notice.size = Vector2(900,65)
     if str(step.kind) == "pack":
@@ -1268,7 +1255,7 @@ func _inspection() -> void:
                     answer.pencil_rows=prior
                     desk.crossed_rows=Desk._row_indices(prior.get(str(page),[]),desk.ledger_hits.size())
                     desk._pencil_state()
-                else:sound.play("paper",-6.0))
+                else:sound.play("note_write" if desk.crossed_rows.size()>prior.get(str(page),[]).size() else "brush_pass",-1.0))
         desk.configure(record, page in seen, english)
         if record.get("at_shelf",false):
             desk.tool_lifted.connect(func():sound.play("tool"))
@@ -1846,14 +1833,6 @@ static func sequence_caption(token:String, page:Dictionary, count:int, english:b
         _:
             return "Drop it in “Outgoing mail”" if english else "投进发信格"
 
-func _other_letters()->void:
-    if locked or controller.host.modal!=self:return
-    var hand:=area.get_node_or_null("LetterHandling") as LetterHandling
-    if hand!=null and (hand.tracking or hand.committing):return
-    var game=controller.host
-    request_close()
-    if not is_instance_valid(game.modal):game._open_workshop("seated")
-
 # Ink the chosen wording on the actual insert. Taking the paper early
 # finishes the stroke immediately and never delays a drag or a key press.
 func _write_reply(hand:LetterHandling)->void:
@@ -1884,6 +1863,20 @@ func _write_reply(hand:LetterHandling)->void:
             stroke.kill()
             finish.call(),CONNECT_ONE_SHOT)
 
+func _dress_hand(hand:LetterHandling)->void:
+    if event_id=="solmere":
+        var public_letter:Dictionary = controller.journey.event("solmere").steps[0]
+        var leaves:Array = public_letter.letter_pages_en if controller.host.preferences.values.language=="en" else public_letter.letter_pages
+        # The closing and signature identify the same public letter on the unfolded sheet.
+        var paragraphs:PackedStringArray = str(leaves.back()).split("\n\n",false)
+        hand.public_signoff = "\n\n".join(paragraphs.slice(maxi(0,paragraphs.size()-2)))
+    if event_id=="returned_mayor":
+        var reply_id:String=controller.journey.state.flags.get("mayor_reply","")
+        for option:Dictionary in controller.journey.event(event_id).steps[2].options:
+            if option.id==reply_id:hand.public_signoff=_localized(option,"label")
+    if event_id in ["portfolio", "dog_gift"]:
+        hand.packed_contents = _packed_carton
+
 func _sequence() -> void:
     # The usual counter ink is cream on wood. This notice has its own paper.
     notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(16,5)))
@@ -1910,18 +1903,7 @@ func _sequence() -> void:
     hand.name = "LetterHandling"
     UI.place(hand,area,Rect2(Vector2.ZERO,area.size))
     var caption:=sequence_caption(expected_token,step,count,controller.host.preferences.values.language=="en")
-    if event_id=="solmere":
-        var public_letter:Dictionary = controller.journey.event("solmere").steps[0]
-        var leaves:Array = public_letter.letter_pages_en if controller.host.preferences.values.language=="en" else public_letter.letter_pages
-        # The closing and signature identify the same public letter on the unfolded sheet.
-        var paragraphs:PackedStringArray = str(leaves.back()).split("\n\n",false)
-        hand.public_signoff = "\n\n".join(paragraphs.slice(maxi(0,paragraphs.size()-2)))
-    if event_id=="returned_mayor":
-        var reply_id:String=controller.journey.state.flags.get("mayor_reply","")
-        for option:Dictionary in controller.journey.event(event_id).steps[2].options:
-            if option.id==reply_id:hand.public_signoff=_localized(option,"label")
-    if event_id in ["portfolio", "dog_gift"]:
-        hand.packed_contents = _packed_carton
+    _dress_hand(hand)
     hand.configure(event_id,count,caption,_tr,sound,outbox_item if outgoing else "")
     if event_id=="returned_mayor" and count==0 and not answer.has("actions"):
         _write_reply(hand)
@@ -2125,15 +2107,75 @@ func _change_packing(undo: bool) -> void:
     pointer_placement = false
     _sync_packing()
 
+func _restore_packing()->void:
+    if event_id=="dog_gift":
+        cell_size=63.0
+        grid_origin=Vector2(398,108)
+    answer.positions=State.recover_packing(step,answer.get("positions",{}))
+
+func _packing_rect(item:Dictionary,pos:Array)->Rect2:
+    # Each centre has room for both orientations. A gift has the same scale
+    # on the counter, under the pointer and against the carton walls.
+    const CENTRES := {
+        "cv":Vector2(45,163), "portfolio":Vector2(263,163), "attachments":Vector2(24,350),
+        "process_template":Vector2(179,350), "contact_slip":Vector2(309,350),
+        "bone":Vector2(37,145), "toy":Vector2(199,343), "frame":Vector2(232,145),
+        "knot":Vector2(35,338), "treat":Vector2(359,156), "pad":Vector2(328,337)
+    }
+    var dimensions:=Vector2(item.h,item.w) if bool(pos[2]) else Vector2(item.w,item.h)
+    var footprint := dimensions * cell_size - Vector2.ONE * 6
+    var at:Vector2=grid_origin+Vector2(pos[0],pos[1])*cell_size if int(pos[0])>=0 else CENTRES[item.id]-footprint*.5
+    if event_id=="dog_gift" and int(pos[0])>=0:at+=Vector2(3,3)
+    return Rect2(at,footprint)
+
+# A passive view of the actual working surface. Nothing in this view
+# owns input, advances an action, awards evidence or saves a draft.
+func show_counter_work(owner_node:Node,token:String,frame:Vector2)->void:
+    controller=owner_node
+    expected_token=token
+    event_id=token.get_slice(":",0)
+    step=controller.journey.current_step()
+    answer=controller.journey.work(event_id).get("answer",{}).duplicate(true)
+    process_mode=Node.PROCESS_MODE_DISABLED
+    mouse_filter=MOUSE_FILTER_IGNORE
+    var bounds:=Rect2(-24,-46,1028,546)
+    if step.kind=="pack":
+        _restore_packing()
+        var tray:=Control.new()
+        tray.name="PackingBox"
+        var grid:=Rect2(grid_origin,Vector2(step.columns,step.rows)*cell_size)
+        UI.place(tray,self,grid)
+        _draw_packing_box(tray,step,cell_size,true)
+        bounds=Rect2(-86,8,963,456)
+        for item:Dictionary in step.items:
+            var pos:Array=answer.positions.get(item.id,[-1,-1,false])
+            var pose:=_packing_rect(item,pos)
+            var piece:=Control.new()
+            piece.name="PackPiece_"+item.id
+            piece.z_index=2
+            UI.place(piece,self,pose)
+            _packing_piece_art(piece,item,pose.size,bool(pos[2]))
+            bounds=bounds.merge(pose.grow(5))
+    elif step.kind=="sequence":
+        var actions:=sequence_actions(token,step,answer)
+        var count:=actions.size()
+        var outbox:String=step.get("outbox_item","") if count==step.actions.size() else ""
+        if count>=step.actions.size() and outbox.is_empty():count=step.actions.size()-1
+        var hand:=LetterHandling.new()
+        hand.name="CounterHandling"
+        UI.place(hand,self,Rect2(0,0,1036,440))
+        _dress_hand(hand)
+        hand.configure(event_id,count,"",_tr,null,outbox,true)
+        if hand.closing_carton:bounds=Rect2(18,22,858,396)
+        elif hand.crease:bounds=Rect2(104,-55,820,524)
+    var ratio:=minf(frame.x/bounds.size.x,frame.y/bounds.size.y)
+    scale=Vector2.ONE*ratio
+    position=frame*.5-bounds.get_center()*ratio
+
 func _packing()->void:
     pieces.clear()
     turned_in_hand=false
-    if event_id=="dog_gift":
-        # The six loose silhouettes fit both orientations with equal scale
-        # on the wood and in the box. Keep the first day's desk unchanged.
-        cell_size=63.0
-        grid_origin=Vector2(398,108)
-    answer.positions = State.recover_packing(step, answer.get("positions", {}))
+    _restore_packing()
     var pack_hint:=UI.paper_heading(area,"",Rect2(0,-30,800,64),23)
     pack_hint.name="PackingHint"
     pack_hint.add_theme_stylebox_override("normal",UI.Fittings.stock("paper",Color("fff1d7"),Vector2(18,4)))
@@ -2217,14 +2259,6 @@ func _packing()->void:
 # Keep the same paper, photo and controls under the pointer across placements.
 # Only the pose changes. The contents are already drawn at their natural size.
 func _sync_packing() -> void:
-    # Each centre has room for both orientations. A gift has the same scale
-    # on the counter, under the pointer and against the carton walls.
-    const CENTRES := {
-        "cv":Vector2(45,163), "portfolio":Vector2(263,163), "attachments":Vector2(24,350),
-        "process_template":Vector2(179,350), "contact_slip":Vector2(309,350),
-        "bone":Vector2(37,145), "toy":Vector2(199,343), "frame":Vector2(232,145),
-        "knot":Vector2(35,338), "treat":Vector2(359,156), "pad":Vector2(328,337)
-    }
     var pack_hint:=area.get_node("PackingHint") as Label
     pack_hint.set_meta("rejected_piece","")
     pack_hint.set_meta("packed",false)
@@ -2232,10 +2266,9 @@ func _sync_packing() -> void:
     packing_guide.hide()
     for item:Dictionary in step.items:
         var pos:Array=answer.positions.get(item.id,[-1,-1,false])
-        var dimensions:=Vector2(item.h,item.w) if bool(pos[2]) else Vector2(item.w,item.h)
-        var footprint := dimensions * cell_size - Vector2.ONE * 6
-        var at:Vector2=grid_origin+Vector2(pos[0],pos[1])*cell_size if int(pos[0])>=0 else CENTRES[item.id]-footprint*.5
-        if event_id=="dog_gift" and int(pos[0])>=0:at+=Vector2(3,3)
+        var pose:=_packing_rect(item,pos)
+        var footprint:=pose.size
+        var at:=pose.position
         var piece:Button=pieces[item.id]
         var leaf:Control=piece.get_meta("packing_leaf")
         if piece.has_meta("packing_motion"):
@@ -3719,6 +3752,9 @@ func _close_recorded()->void:
         # without advancing the event. Refresh only after saving and closing.
         if not kept_letter and step.kind in ["inspect","sort","read"]:
             controller._refresh_task_caption()
+        if not kept_letter and not waiting_mail and at_post_office_counter:
+            var pile:=controller.host.stage.get_node_or_null("CounterMailPile") as MailDesk
+            if pile!=null and not pile.refresh_room_pile():controller.mount()
         if waiting_mail and return_to_bag:controller.host._bag(event_id,false,true)
 
 func _submit()->void:

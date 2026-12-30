@@ -69,12 +69,46 @@ var _returning := false
 var _letter_token := ""
 var _excerpt: Dictionary = {}
 
+# A bit identifies a whole, exposed entry. Pages turn in pairs; a hidden
+# preview during a cancelled corner pull must never mark the next entry.
+static func next_unread(state:Dictionary)->int:
+	var day:=clampi(int(state.get("day",1)),1,COUNTS.size())
+	var first:=0 if day==1 else int(COUNTS[day-2])
+	var seen:=int(state.get("flags",{}).get("notebook_seen",0))
+	for index in range(first,int(COUNTS[day-1])):
+		if not (seen & (1<<index)):return index
+	return -1
+
+var _farewell:=false
+
+func _seen_page()->void:
+	if not _reading or not is_inside_tree() or _host.modal!=get_parent():return
+	var journey=_host.campaign.journey
+	var flags:Dictionary=journey.state.flags
+	var prior:=int(flags.get("notebook_seen",0))
+	var unlocked:bool=flags.get("journal_clasp_released",false)
+	# Remember the coda separately. Reading ahead in the morning must not
+	# remove the reunion with this very song after opening the suitcase.
+	var coda:bool=_page==COUNTS.back()-1 and journey.needs_last_page() and not journey.needs_case()
+	if unlocked and prior & (1<<_page) and not coda:return
+	if coda:flags.farewell_page=true
+	flags.journal_clasp_released=true
+	flags.notebook_seen=prior | (1<<_page)
+	if not journey.save():
+		if coda:flags.erase("farewell_page")
+		if not unlocked:flags.erase("journal_clasp_released")
+		if prior==0:flags.erase("notebook_seen")
+		else:flags.notebook_seen=prior
+		_host._show_save_problem(_host.campaign.localized_error(journey.last_error))
+	elif coda:
+		_host.campaign._refresh_task_caption()
+
 static func entry_at(index:int)->Dictionary:
 	var file := "res://data/campaign/grandma_journal/p%02d.json" % (index + 1)
 	return JSON.parse_string(FileAccess.get_file_as_string(file))
 
 
-static func show_book(host: Control, on_dismiss := Callable(), compare := false) -> void:
+static func show_book(host: Control, on_dismiss := Callable(), compare := false, farewell := false) -> void:
 	var journey = host.campaign.journey
 	if not journey.active() or not journey.state.evidence.has("notebook"):
 		return
@@ -85,12 +119,15 @@ static func show_book(host: Control, on_dismiss := Callable(), compare := false)
 	reader.name = "GrandmaNotebookReader"
 	UI.place(reader, root, Rect2(0, 0, 1600, 900))
 	UI.reading_scale(reader,1.10,.93)
+	reader._farewell=farewell
 	reader._configure(host,compare)
 	host.sound.play("paper",-6.0)
 
 func _configure(host: Control, compare:bool) -> void:
 	_host = host
 	var journey = host.campaign.journey
+	if journey.state.flags.get("notebook_handover",false):
+		_page=maxi(0,next_unread(journey.state))
 	var place: Dictionary = journey.get_meta(PLACE, {})
 	if not place.is_empty() and is_same(place.get("flags"), journey.state.flags) and place.day == journey.state.day:
 		_page = int(place.page)
@@ -99,6 +136,7 @@ func _configure(host: Control, compare:bool) -> void:
 		_excerpt = host.campaign.current_excerpt()
 		# A specific marked passage takes priority over casual reading.
 		_page = int(_excerpt.get("page", _page))
+	if _farewell:_page=COUNTS.back()-1
 	if not _valid_page(_page): _page = 0
 	get_window().focus_exited.connect(_cancel_pull)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -131,7 +169,7 @@ func _configure(host: Control, compare:bool) -> void:
 	_binding = Binding.new()
 	_binding.name = "JournalBinding"
 	UI.place(_binding, self, Rect2(0, 0, 1600, 900))
-	_binding.setup(_host.campaign.journey.state.flags.get("journal_clasp_released", false))
+	_binding.setup(_farewell or _host.campaign.journey.state.flags.get("journal_clasp_released", false))
 	_binding.lift_changed.connect(_show_lift)
 	_binding.reading_ready.connect(_finish_opening)
 	_binding.material_sound.connect(func(cue: String): _host.sound.play("book_open" if cue == "journal_cover" else cue))
@@ -149,7 +187,7 @@ func _configure(host: Control, compare:bool) -> void:
 	_render_page()
 	_host.preferences.changed.connect(_preference_changed)
 	_set_navigation_visible(false)
-	if compare and not _excerpt.is_empty() and _binding.state == Binding.State.LOOSE:
+	if (_farewell or (compare and not _excerpt.is_empty())) and _binding.state == Binding.State.LOOSE:
 		_binding._commit()
 
 func _set_navigation_visible(value: bool) -> void:
@@ -198,10 +236,6 @@ func _show_lift(amount: float) -> void:
 
 func _finish_opening() -> void:
 	_reading = true
-	var journey = _host.campaign.journey
-	if not journey.state.flags.get("journal_clasp_released", false):
-		journey.state.flags.journal_clasp_released = true
-		journey.save()
 	if is_instance_valid(_turning_left):
 		remove_child(_turning_left)
 		_turning_left.queue_free()
@@ -213,6 +247,10 @@ func _finish_opening() -> void:
 	_close_button.position = Vector2(1356, 62)
 	_set_navigation_visible(true)
 	_remember_page()
+	if _farewell or _page==COUNTS.back()-1:
+		# A cancelled cover animation is not a read. Wait for the visible sheet.
+		get_tree().process_frame.connect(_seen_page,CONNECT_ONE_SHOT)
+	else:_seen_page()
 	if not _next.disabled:
 		_next.grab_focus()
 	else:
@@ -318,6 +356,7 @@ func _commit_turn(index: int, start: float) -> void:
 	_turn_motion.set_ease(Tween.EASE_IN_OUT if start < .08 else Tween.EASE_OUT)
 	_turn_motion.tween_method(_sheet.bend, start, 1.0, .08 + .32 * (1.0 - start))
 	_turn_motion.finished.connect(_clear_turn)
+	_turn_motion.finished.connect(_seen_page)
 	_host.sound.play("book_flip")
 
 func _cancel_pull() -> void:

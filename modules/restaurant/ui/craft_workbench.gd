@@ -13,6 +13,7 @@ var tray: Control
 func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe := true) -> void:
 	game = owner_game
 	canvas = paper
+	if canvas.has_signal("contact") and not canvas.contact.is_connected(_on_contact):canvas.contact.connect(_on_contact)
 	custom_minimum_size = Vector2(1330,690)
 	var sheet := Paper.new()
 	sheet.position = Vector2(12,0)
@@ -226,3 +227,7 @@ class Tool extends Button:
 			draw_arc(p+Vector2(0,3),15,0,PI,24,color,2,true)
 			for x in [-12,-4,4,12]: draw_line(p+Vector2(x,3),p+Vector2(x,-16+abs(x)*0.3),color,3,true)
 		draw_string(Ink.font(),Vector2(0,69),text,HORIZONTAL_ALIGNMENT_CENTER,size.x,16,color)
+
+func _on_contact(placed:bool)->void:
+	if not is_instance_valid(game) or not is_instance_valid(game.get("world")):return
+	game.world.audio.play_effect("paper",.37 if placed else .23,.96 if placed else 1.08)

@@ -11,7 +11,14 @@ const TANGRAM:=[
     [[0,0],[4,0],[2,2]],[[0,0],[2,2],[0,4]],[[2,4],[4,2],[4,4]],
     [[2,2],[3,1],[4,2],[3,3]],[[4,0],[4,2],[3,1]],[[1,3],[3,3],[2,2]],
     [[0,4],[1,3],[3,3],[2,4]]]
-const WOOD:=["bc7653","e1ac69","a96548","e8c193","bb7e54","f1d091","c99164"]
+const WOOD:=["ac5137","437a76","d0903e","d9b879","cd7350","659b91","65728a"]
+const Lighting=preload("res://scripts/rebuild/room_light.gd")
+const NONE:=Vector2.INF
+const CONTACT:=22.0
+var catch_at:=NONE
+var lift_from:=Vector2.ZERO
+var pickup_offset:=Vector2.ZERO
+var over_piece:=-1
 const WORK:=Rect2(42,114,1486,645)
 # The first incoming envelope on DailyMailDesk is centred at (800,476).
 # Frame the two trays as one object between the parcel and the telephone.
@@ -98,16 +105,18 @@ static func draw_miniature(tab:Button,photo_job:bool)->void:
         tab.draw_polyline(rim,Color("ecf8ecc0"),2,true)
         for offset in [0,9]:tab.draw_line(Vector2(103+offset,76),Vector2(148+offset,12),Color("fbf8dc85"),4,true)
     else:
-        tab.draw_colored_polygon(top,Color("cb874b"))
-        for i in 5:
-            tab.draw_line(Vector2(24,17+13*i),Vector2(170,17+13*i),Color("85463227"),1)
-        # The same tied instruction is visible when Anne picks up the box.
-        tab.draw_line(Vector2(49,48),Vector2(92,34),Color("88562f"),3,true)
-        tab.draw_set_transform(Vector2(84,29),.09)
-        tab.draw_texture_rect(P.stock(),Rect2(0,0,67,31),false,Color("ffedca"))
-        tab.draw_circle(Vector2(6,5),2,Color("774227"))
-        for y in [10,16,22]:
-            tab.draw_line(Vector2(14,y),Vector2(55 if y<22 else 37,y),Color("825233a8"),1.5)
+        tab.draw_colored_polygon(top,Color("ae6940"))
+        tab.draw_colored_polygon(top,Color(1.55,1.43,1.36,1),PackedVector2Array([Vector2(.12,.21),Vector2(.86,.21),Vector2(.86,.73),Vector2(.12,.73)]),P.WOOD)
+        tab.draw_set_transform(Vector2(49,16),0,Vector2(.21,.102))
+        cutter(tab)
+        tab.draw_set_transform_matrix(Transform2D.IDENTITY)
+        # The label stays tied to the same catch when unfolded.
+        tab.draw_line(Vector2(179,50),Vector2(151,48),Color("b68854"),2,true)
+        tab.draw_set_transform(Vector2(143,37),.07)
+        tab.draw_texture_rect(P.stock(),Rect2(0,0,54,27),false,Color("ffedca"))
+        tab.draw_circle(Vector2(5,6),2,Color("774227"))
+        for y in [8,14,19]:
+            tab.draw_line(Vector2(11,y),Vector2(42 if y<19 else 32,y),Color("825233a8"),1)
         tab.draw_set_transform_matrix(Transform2D.IDENTITY)
     for x in [29,146]:
         tab.draw_rect(Rect2(x,78,17,19),edge)
@@ -240,6 +249,9 @@ func _ready()->void:
             status=words("还没能记下摆法。挪动后再试一次。","Couldn’t save this layout. Moving a piece will try again.")
     table=Control.new()
     UI.place(table,self,Rect2(0,0,1600,900))
+    if not photo:
+        var hour:=float(game.core.state.minute)
+        table.modulate=Lighting.color_at(hour,Lighting.ROOM_COLORS).lerp(Color("ffdeb3"),Lighting.lamp_level(hour)*.20)
     table.draw.connect(paint)
     table.gui_input.connect(pointer)
     inscription=UI.paper_heading(self,"",Rect2(279,131,729,58),28)
@@ -467,27 +479,53 @@ func translate(ids:Array,delta:Vector2)->void:
     for i in ids:tiles[i].p+=delta
 
 func turn()->void:
-    if picked<0 or phase!="play" or held>=0:return
+    if picked<0 or phase!="play" or (photo and held>=0):return
     var ids:=members(picked)
     var origin:Vector2=tiles[picked].p
     for i in ids:
         tiles[i].lean=0.0
         tiles[i].angle=(int(tiles[i].angle)+1)%(4 if photo else 8)
         tiles[i].p=origin+(tiles[i].p-origin).rotated(PI*.5 if photo else PI*.25)
+    if held>=0:
+        pickup_offset=pickup_offset.rotated(PI*.25)
+        move_wood(last)
+        game.sound.play("chess_lift",-11)
+        return
     translate(ids,Vector2.ZERO)
     snap(picked)
     commit()
 
 func split_or_flip()->void:
-    if picked<0 or phase!="play" or held>=0:return
+    if picked<0 or phase!="play" or (photo and held>=0):return
     var ids:=members(picked)
     if photo:
         for i in ids:tiles[i].group=i
         translate([picked],Vector2(28,26))
     else:
         tiles[picked].flip=not tiles[picked].flip
+        if held>=0:
+            var local:=pickup_offset.rotated(-angle(picked))
+            pickup_offset=Vector2(-local.x,local.y).rotated(angle(picked))
+            move_wood(last)
+            game.sound.play("chess_lift",-11)
+            return
         translate([picked],Vector2.ZERO)
+        snap(picked)
     commit()
+
+# A grip remains attached to one material point even while the block
+# touches the edge of the work area or turns under the mouse.
+func move_wood(at:Vector2)->void:
+    last=at
+    translate([held],at-pickup_offset-tiles[held].p)
+    catch_at=wood_rest(held)
+    table.queue_redraw()
+
+func top_at(at:Vector2)->int:
+    for n in range(stack.size()-1,-1,-1):
+        var i:int=stack[n]
+        if Geometry2D.is_point_in_polygon(at,polygon(i)):return i
+    return -1
 
 func pointer(event:InputEvent)->void:
     if phase in ["lid","check"] and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and tray.has_point(event.position):
@@ -499,7 +537,16 @@ func pointer(event:InputEvent)->void:
             if motion:motion.kill()
             move_lid(1.0)
         return
+    if not photo and event is InputEventMouseMotion and held<0:
+        var over:=top_at(event.position)
+        if over!=over_piece:
+            over_piece=over
+            table.mouse_default_cursor_shape=CURSOR_POINTING_HAND if over>=0 else CURSOR_ARROW
+            table.queue_redraw()
     if event is InputEventMouseButton:
+        if not photo and held>=0 and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
+            turn()
+            return
         if event.pressed and held<0 and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
             for n in range(stack.size()-1,-1,-1):
                 var i:int=stack[n]
@@ -510,6 +557,10 @@ func pointer(event:InputEvent)->void:
                     return
                 if event.button_index!=MOUSE_BUTTON_LEFT:return
                 held=i
+                lift_from=tiles[i].p
+                pickup_offset=event.position-lift_from
+                catch_at=NONE
+                if not photo:table.mouse_default_cursor_shape=CURSOR_DRAG
                 if photo:tiles[i].lean=0.0
                 game.sound.play("letter_lift" if photo else "chess_lift",-9)
                 last=event.position
@@ -520,12 +571,27 @@ func pointer(event:InputEvent)->void:
                 break
         elif not event.pressed and held>=0 and event.button_index==MOUSE_BUTTON_LEFT:
             if event.canceled:restore(prior)
+            elif not photo:
+                move_wood(event.position)
+                if tiles[held].p.distance_to(lift_from)<3 and prior.tiles[held][2]==tiles[held].angle and prior.tiles[held][3]==tiles[held].flip:
+                    restore(prior)
+                elif catch_at!=NONE:
+                    tiles[held].p=catch_at
+                elif touches_box(held):
+                    # Never file a piece through a neighbour or a raised lip.
+                    restore(prior)
+                    game.sound.play("chess_wood",-12)
+                catch_at=NONE
             else:
                 translate(members(held),event.position-last)
                 snap(held)
             held=-1
+            table.mouse_default_cursor_shape=CURSOR_ARROW
             commit()
     elif event is InputEventMouseMotion and held>=0:
+        if not photo:
+            move_wood(event.position)
+            return
         translate(members(held),event.position-last)
         last=event.position
         table.queue_redraw()
@@ -534,6 +600,7 @@ func _notification(what:int)->void:
     if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and held>=0:
         restore(prior)
         held=-1
+        catch_at=NONE
         sync()
 
 func _input(event:InputEvent)->void:
@@ -556,16 +623,61 @@ func _input(event:InputEvent)->void:
     else:return
     get_viewport().set_input_as_handled()
 
+func touches_box(i:int)->bool:
+    for poly in Geometry2D.intersect_polygons(polygon(i),box_outline()):
+        if area(poly)>1.0:return true
+    return false
+
+func box_outline()->PackedVector2Array:
+    return PackedVector2Array([tray.position,Vector2(tray.end.x,tray.position.y),tray.end,Vector2(tray.position.x,tray.end.y)])
+
+func wood_rest(i:int)->Vector2:
+    var origin:Vector2=tiles[i].p
+    if not tray.grow(CONTACT).has_point(origin):return NONE
+    var face:=polygon(i)
+    var fixed:=[box_outline()]
+    for j in tiles.size():
+        if j!=i and tray.has_point(tiles[j].p):fixed.append(polygon(j))
+    # Corner to corner and corner to seam. Two vertices on a long edge
+    # can seat even when neither reaches a corner. No solution map is used.
+    var candidates:={Vector2.ZERO:0}
+    for target:PackedVector2Array in fixed:
+        for k in target.size():
+            var a:=target[k]
+            var b:=target[(k+1)%target.size()]
+            for v in face:
+                var end:Vector2=a-v
+                if end.length()<=CONTACT:candidates[end]=4
+                var along:=Geometry2D.get_closest_point_to_segment(v,a,b)-v
+                if along.length()<=CONTACT:
+                    candidates[along]=int(candidates.get(along,0))+1
+    var best:=NONE
+    var cost:=INF
+    for d:Vector2 in candidates:
+        var price:float=d.length()-minf(4,float(candidates[d]))*6.0
+        if price>=cost:continue
+        var valid:=true
+        for v in face:
+            if not tray.grow(.25).has_point(v+d):
+                valid=false
+                break
+        if not valid:continue
+        var moved:=Transform2D(0,d)*face
+        for k in range(1,fixed.size()):
+            for clash in Geometry2D.intersect_polygons(moved,fixed[k]):
+                if area(clash)>.8:
+                    valid=false
+                    break
+            if not valid:break
+        if valid:
+            best=origin+d
+            cost=price
+    return best
+
 func snap(i:int)->void:
     if not photo:
-        var delta:=Vector2(15,15)
-        var points:=[tray.position,tray.end,Vector2(tray.position.x,tray.end.y),Vector2(tray.end.x,tray.position.y)]
-        for j in tiles.size():
-            if i!=j:points.append_array(polygon(j))
-        for v in polygon(i):
-            for p in points:
-                if v.distance_to(p)<delta.length():delta=p-v
-        if delta.length()<18:translate([i],delta)
+        var place:=wood_rest(i)
+        if place!=NONE:tiles[i].p=place
         return
     # The lid is a resting surface only. A group must return to the box
     # before it can join other pieces or be accepted as the finished print.
@@ -674,7 +786,7 @@ func sync()->void:
     actions[2].disabled=history.is_empty()
     go.text={"check":words("取出清点","Take out"),"lid":words("打开盖子","Lift lid"),"play":words("看地址","Read") if photo else words("检查","Check"),"read":words("合盖","Close lid") if photo else words("合盖寄出","Seal & post"),"sealed":words("带上","Take it"),"sent":words("收好","Done")}[phase]
     UI.fit_action(go,22,17)
-    var line:=words("在左边盒里拼，右边暂放。右键或 R 旋转，Tab 换片。","Assemble inside the left case. Rest pieces on the right. R rotates, Tab selects.") if photo else words("七块，正好。装回盒里再寄出。R 转 45°，F 翻面，Tab 换块。","Seven. Pack them back in the box. R turns 45°, F flips, Tab selects.")
+    var line:=words("在左边盒里拼，右边暂放。右键或 R 旋转，Tab 换片。","Assemble inside the left case. Rest pieces on the right. R rotates, Tab selects.") if photo else words("拖进盒里。右键或 R 旋转，F 翻面，Tab 换块。","Drag into the box. Right-click or R turns, F flips, Tab selects.")
     if phase=="check":line=words("先把木片取出来，数一数。","Take out the wooden pieces and count them.")
     elif phase=="read":line=words("看清收件人后，把透明盖合好。","Read the address, then close the lid.") if photo else words("七块都平放进去了。","All seven lie flat.")
     elif phase=="sealed":line=words("盖紧了。路上想再看地址，就从邮袋里拿出来。","The lid fits. You can check the address in your bag.")
@@ -689,7 +801,7 @@ func sync()->void:
         inscription.text=words("冥冥的七巧板","Mingming’s tangram")
         if phase=="play":inscription.text=words("学校的七巧板","The school’s tangram")
         if phase in ["read","sent"]:inscription.text=words("一块也没少。","All seven. Not a single one missing.")
-    var closed:=photo and phase in ["lid","sealed"] and status.is_empty()
+    var closed:=((photo and phase in ["lid","sealed"]) or (not photo and phase=="check")) and status.is_empty()
     get_node("ActionPaper").visible=not closed
     notice.visible=not closed
     go.position=Vector2(672,801) if closed else Vector2(1374,792)
@@ -701,6 +813,7 @@ func sync()->void:
     inscription.position=Vector2(384,126) if closed else Vector2(279,131)
     inscription.size=Vector2(832,42) if closed else Vector2(729,58)
     if closed and phase=="lid":inscription.text=words("透明盖松了。","The lid has come loose.")
+    if closed and not photo:inscription.text=""
     P.fit(inscription,28)
     notice.text=status if status else line
     P.fit(notice,25)
@@ -714,7 +827,7 @@ func frame_case()->void:
     table.pivot_offset=OPEN_CENTRE.lerp(tray.get_center(),near)
     table.position=Vector2(Desk.MAIL_SURFACE.get_center().x,476)-table.pivot_offset
     table.scale=Vector2.ONE*lerpf(OPEN_SCALE,CLOSED_SCALE,near)
-    table.mouse_default_cursor_shape=CURSOR_POINTING_HAND if phase=="lid" else CURSOR_ARROW
+    table.mouse_default_cursor_shape=CURSOR_DRAG if held>=0 else (CURSOR_POINTING_HAND if phase in ["check","lid"] else CURSOR_ARROW)
 
 func move_lid(position_ratio:float)->void:
     lid_position=position_ratio
@@ -726,23 +839,31 @@ func move_lid(position_ratio:float)->void:
 
 func paint()->void:
     var wood:=Color("815136")
-    table.draw_rect(Rect2(tray.position+Vector2(2,17),tray.size).grow(21),Color("321d177b"))
-    table.draw_rect(Rect2(tray.position+Vector2(0,12),tray.size).grow(18),Color("55311f"))
-    table.draw_rect(tray.grow(19),Color("472e26"))
-    table.draw_rect(tray.grow(12),Color("dfa367"))
-    table.draw_rect(tray.grow(5),wood)
-    table.draw_rect(tray,Color("d8a46f"))
-    for dx in [4,8,12]:
-        table.draw_rect(tray.grow(dx),Color("efbe8060"),false,2)
-    table.draw_rect(Rect2(tray.position,tray.size*Vector2(1,0)+Vector2(0,10)),Color("683b2588"))
-    table.draw_rect(Rect2(tray.position,Vector2(6,tray.size.y)),Color("683b2560"))
-    for pt in [tray.position,Vector2(tray.end.x,tray.position.y),tray.end,Vector2(tray.position.x,tray.end.y)]:
-        var offset:Vector2=(pt-tray.get_center()).sign()
-        table.draw_line(pt,pt+offset*17,Color("85431d"),2,true)
+    if not photo:
+        wood_box()
+    else:
+        table.draw_rect(Rect2(tray.position+Vector2(2,17),tray.size).grow(21),Color("321d177b"))
+        table.draw_rect(Rect2(tray.position+Vector2(0,12),tray.size).grow(18),Color("55311f"))
+        table.draw_rect(tray.grow(19),Color("472e26"))
+        table.draw_rect(tray.grow(12),Color("dfa367"))
+        table.draw_rect(tray.grow(5),wood)
+        table.draw_rect(tray,Color("d8a46f"))
+        for dx in [4,8,12]:
+            table.draw_rect(tray.grow(dx),Color("efbe8060"),false,2)
+        table.draw_rect(Rect2(tray.position,tray.size*Vector2(1,0)+Vector2(0,10)),Color("683b2588"))
+        table.draw_rect(Rect2(tray.position,Vector2(6,tray.size.y)),Color("683b2560"))
+        for pt in [tray.position,Vector2(tray.end.x,tray.position.y),tray.end,Vector2(tray.position.x,tray.end.y)]:
+            var offset:Vector2=(pt-tray.get_center()).sign()
+            table.draw_line(pt,pt+offset*17,Color("85431d"),2,true)
     if phase in ["check","sent"]:
         draw_lid(wood)
         school_tag()
         return
+    if not photo and held>=0 and catch_at!=NONE and tray.has_point(catch_at):
+        var seat:=Transform2D(0,catch_at-tiles[held].p)*polygon(held)
+        table.draw_colored_polygon(seat,Color("edc98f68"))
+        seat.append(seat[0])
+        table.draw_polyline(seat,Color("ffe4a8"),3,true)
     var complete:=photo and fits()
     if complete:table.draw_texture_rect(sheet.get_texture(),tray,false)
     var border:=Color("714832")
@@ -756,9 +877,9 @@ func paint()->void:
         if complete and not moving:
             table.draw_polyline(rim,Color("542b2237"),1.1,true)
             continue
-        var rise:=Vector2(0,-8) if moving else Vector2.ZERO
+        var rise:=Vector2(0,-8 if photo else -4) if moving else Vector2.ZERO
         var top:=Transform2D(0,rise)*poly
-        var depth:=6 if photo else 11
+        var depth:=6 if photo or tray.has_point(tiles[i].p) else 10
         var shade:=Transform2D(0,Vector2(9,depth+10) if moving else Vector2(3,depth+4))*poly
         table.draw_colored_polygon(shade,Color("361a127a"))
         table.draw_colored_polygon(Transform2D(0,Vector2(0,depth))*top,Color("532e22"))
@@ -770,22 +891,13 @@ func paint()->void:
             for j in uv.size():uv[j]/=SIZE
             table.draw_colored_polygon(poly,Color.WHITE,uv,sheet.get_texture())
         else:
-            table.draw_colored_polygon(poly,Color(WOOD[i]))
-            # Faint grain follows the local wood, including the mirrored parallelogram.
-            for band in range(1,8):
-                var ratio:=float(band)/8
-                var a:=poly[0].lerp(poly[1],ratio)
-                var b:=poly[poly.size()-1].lerp(poly[2],ratio)
-                if poly.size()==3:b=poly[0].lerp(poly[2],ratio)
-                if a.distance_to(b)<12:continue
-                var begin:=a.lerp(b,.05+fmod(i*.07+band*.14,.3))
-                var end:=a.lerp(b,.76+fmod(i*.02+band*.05,.2))
-                var mid:=begin.lerp(end,.57)+Vector2(1,-2)
-                table.draw_polyline(PackedVector2Array([begin,mid,end]),Color("6e371622") if band%2==0 else Color("ffe1a842"),1.5,true)
-            var inset:=PackedVector2Array()
-            for v in poly:inset.append(v.lerp(tiles[i].p,.032))
-            inset.append(inset[0])
-            table.draw_polyline(inset,Color("ffedba66"),2.5,true)
+            var tint:=Color(WOOD[i])
+            if over_piece==i and held<0:tint=tint.lightened(.07)
+            table.draw_colored_polygon(poly,tint)
+            var uv:=PackedVector2Array()
+            for v:Vector2 in shapes[i]:
+                uv.append(Vector2(.12+v.x*.0012,.212+v.y*.00089))
+            table.draw_colored_polygon(poly,Color(2.13,2.97,3.9,.38),uv,P.WOOD)
         poly.append(poly[0])
         for n in range(1,poly.size()):
             var a:=poly[n-1]
@@ -798,35 +910,71 @@ func paint()->void:
     if photo and lid_position<1:draw_lid(wood)
     elif not photo and phase=="read":school_tag()
 
+# A small boat printed from seven pieces on the lid of the school set.
+# Reuse this same print in the foreshortened view across the counter.
+static func cutter(canvas:CanvasItem)->void:
+    var blocks:=[
+        [0,138,76,138,76,214],[76,138,154,138,76,214],
+        [76,214,154,138,231,138,153,214],[153,214,231,138,231,214],
+        [231,138,305,138,231,214],[34,125,154,5,154,125],[166,32,259,125,166,125]]
+    for i in blocks.size():
+        var points:=PackedVector2Array()
+        for j in range(0,blocks[i].size(),2):
+            points.append(Vector2(blocks[i][j],blocks[i][j+1]))
+        canvas.draw_colored_polygon(points,Color(["e4ad61","cf7553","547878","e4ad61","cf7553","ffe4ae","efbb72"][i]))
+        points.append(points[0])
+        canvas.draw_polyline(points,Color("875437"),3,true)
+
+func wood_box()->void:
+    var base:=tray.grow(21)
+    table.draw_rect(Rect2(base.position+Vector2(6,21),base.size),Color("28131266"))
+    table.draw_rect(Rect2(base.position+Vector2(0,14),base.size),Color("743e26"))
+    table.draw_rect(base,Color("c58954"))
+    table.draw_rect(Rect2(base.position,Vector2(base.size.x,4)),Color("ecb974"))
+    table.draw_rect(tray.grow(3),Color("865539"))
+    table.draw_rect(tray,Color("c49865"))
+    table.draw_texture_rect_region(P.WOOD,tray,Rect2(345,163,1280,367),Color(1.91,2.37,2.75,.42))
+    table.draw_rect(Rect2(tray.position,Vector2(tray.size.x,12)),Color("673d2a66"))
+    table.draw_rect(Rect2(tray.position,Vector2(7,tray.size.y)),Color("673d2a44"))
+    for dx in [82,433]:
+        var clasp:=Rect2(tray.position+Vector2(dx,548),Vector2(32,22))
+        table.draw_rect(clasp,Color("79432e"))
+        table.draw_rect(clasp.grow(-2),Color("d9a256"))
+        table.draw_circle(clasp.get_center(),3.3,Color("875338"),true,-1,true)
+
 func school_tag()->void:
     var ink:=Letter.font_for("冥冥",en)
-    table.draw_set_transform(Vector2(840,290),.065)
-    var note:=Rect2(0,0,535,254)
-    table.draw_rect(Rect2(3,10,535,254),Color("40251795"))
-    table.draw_rect(Rect2(1,4,535,254),Color("c6925f"))
-    table.draw_texture_rect(P.stock(),note,false,Color("ffedca"))
-    for i in 3:
-        var a:=Vector2(48,105+53*i)
-        table.draw_line(a,a+Vector2(438,0),Color("87705656"),2)
-    table.draw_line(Vector2(83,0),Vector2(83,254),Color("ae423368"),2)
-    table.draw_circle(Vector2(41,35),13,Color("bd9149"))
-    table.draw_circle(Vector2(41,35),8,Color("633e2b"))
-    table.draw_string(ink,Vector2(81,100),words("请寄给学校的孩子们","For the children at school"),HORIZONTAL_ALIGNMENT_CENTER,440,34 if en else 42,P.INK)
-    var request:=words("寄出前帮我数数，七块都在吗？","Could you check all seven are here?")
-    var pt:=30
-    while pt>20 and ink.get_string_size(request,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>424:pt-=1
-    table.draw_string(ink,Vector2(87,151),request,HORIZONTAL_ALIGNMENT_CENTER,428,pt,P.INK)
-    table.draw_string(ink,Vector2(270,204),words("冥冥","Mingming"),HORIZONTAL_ALIGNMENT_CENTER,212,33,P.INK)
-    table.draw_set_transform_matrix(Transform2D.IDENTITY)
+    # A slack cotton string rests on the counter from the brass catch
+    # to the punched corner. Neither end disappears behind a hard join.
+    var tie:=Vector2(688,414)
+    var tag:=Transform2D(-.047,Vector2(818,303))
+    var eye:=tag*Vector2(36,46)
     var thread:=Curve2D.new()
-    thread.add_point(Vector2(880,325),Vector2.ZERO,Vector2(-67,-129))
-    thread.add_point(Vector2(730,310),Vector2(38,-79),Vector2(-65,121))
-    thread.add_point(Vector2(680,395),Vector2(24,35))
+    thread.add_point(tie,Vector2.ZERO,Vector2(57,73))
+    thread.add_point(eye,Vector2(-76,8))
     var line:=thread.get_baked_points()
-    table.draw_polyline(Transform2D(0,Vector2(0,5))*line,Color("4322158a"),8,true)
-    table.draw_polyline(line,Color("dcaf70"),7,true)
-    table.draw_polyline(line,Color("fff0c0"),2,true)
-    table.draw_circle(Vector2(878,324),7,Color("eed49d"))
+    table.draw_polyline(Transform2D(0,Vector2(1,4))*line,Color("4322157e"),6,true)
+    table.draw_polyline(line,Color("d7ac75"),5,true)
+    table.draw_circle(tie,8,Color("bc874e"),true,-1,true)
+    table.draw_circle(tie,4,Color("824628"),true,-1,true)
+    table.draw_set_transform_matrix(tag)
+    var card:=PackedVector2Array([Vector2(0,35),Vector2(33,0),Vector2(559,2),Vector2(561,253),Vector2(34,255),Vector2(0,224)])
+    table.draw_colored_polygon(Transform2D(0,Vector2(2,8))*card,Color("341a1566"))
+    table.draw_colored_polygon(Transform2D(0,Vector2(0,3))*card,Color("ca9866"))
+    var uv:=PackedVector2Array()
+    for point:Vector2 in card:uv.append((Vector2(250,186)+point)/P.STOCK.get_size())
+    table.draw_colored_polygon(card,Color("ffefce"),uv,P.STOCK)
+    for k in 2:
+        var msg:=words("给学校的孩子们。","For the children at school.") if k==0 else words("麻烦你数数，七块都在吗？","Are all seven pieces in there?")
+        var pt:=33
+        while pt>22 and ink.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>470:pt-=1
+        table.draw_string(ink,Vector2(83-k*12,86+k*57),msg,HORIZONTAL_ALIGNMENT_LEFT,471,pt,Color("594b41"))
+    table.draw_string(ink,Vector2(259,208),words("冥冥","Mingming"),HORIZONTAL_ALIGNMENT_RIGHT,235,32,Color("594b41"))
+    table.draw_set_transform_matrix(Transform2D.IDENTITY)
+    table.draw_circle(eye,12,Color("c79450"),true,-1,true)
+    table.draw_circle(eye,7,Color("633e2b"),true,-1,true)
+    table.draw_line(eye+Vector2(-40,8),eye,Color("d7ac75"),5,true)
+    table.draw_circle(eye,4,Color("c69961"),true,-1,true)
 
 func draw_lid(wood:Color)->void:
     var lid:=Rect2(tray.position.lerp(Vector2(836,159),lid_position),tray.size)
@@ -838,22 +986,13 @@ func draw_lid(wood:Color)->void:
             var at:=lid.position+Vector2(lid.size.x*x,lid.size.y)
             table.draw_rect(Rect2(at-Vector2(0,6),Vector2(42,22)),Color("82482e"))
             table.draw_rect(Rect2(at-Vector2(0,7),Vector2(42,15)),Color("edbb70"))
-    table.draw_rect(lid,Color("b9deed19") if photo else wood)
-    table.draw_rect(lid,Color("edd9bdad"),false,5)
-    table.draw_line(lid.position+Vector2(6,8),lid.position+Vector2(lid.size.x-8,8),Color("ffffff88"),3)
-    if photo:
+        table.draw_rect(lid,Color("b9deed19"))
+        table.draw_rect(lid,Color("edd9bdad"),false,5)
+        table.draw_line(lid.position+Vector2(6,8),lid.position+Vector2(lid.size.x-8,8),Color("ffffff88"),3)
         table.draw_line(lid.end-Vector2(132,6),lid.end-Vector2(6,132),Color("ffffff22"),22)
     else:
-        for i in 13:
-            var y:=lid.position.y+i*41+22
-            var start:=lid.position.x+29+fmod(i*337.1,147)
-            var grain:=PackedVector2Array([Vector2(start,y),Vector2(start+131,y-3),Vector2(start+196,y+2),Vector2(lid.end.x-41-i*4,y)])
-            table.draw_polyline(grain,Color("eac38220") if i%2 else Color("4a251724"),2,true)
-        table.draw_rect(lid.grow(-27),Color("eebd80a9"),false,3)
-        table.draw_rect(lid.grow(-33),Color("542f259d"),false,2)
-        for x in [.17,.83]:
-            var at:=lid.position+Vector2(lid.size.x*x,lid.size.y)
-            table.draw_rect(Rect2(at-Vector2(23,17),Vector2(50,39)),Color("4e2b1b"))
-            table.draw_rect(Rect2(at-Vector2(22,18),Vector2(44,32)),Color("dfac61"))
-            table.draw_rect(Rect2(at-Vector2(22,17),Vector2(44,6)),Color("ffda95"))
-            table.draw_circle(at,5,Color("86543e"))
+        table.draw_rect(lid.grow(7),wood)
+        table.draw_texture_rect_region(P.WOOD,lid.grow(5),Rect2(354,168,1340,355),Color(1.64,1.65,1.57))
+        table.draw_set_transform(lid.get_center()-Vector2(153,107),0)
+        cutter(table)
+        table.draw_set_transform_matrix(Transform2D.IDENTITY)

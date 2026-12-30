@@ -215,6 +215,13 @@ func _consider_id(id: int) -> void:
 func _consider(node: Node) -> void:
     if not is_instance_valid(node) or not get_parent().is_ancestor_of(node):return
     var control := node as Control
+    # Include the handmade hit targets, not just PaperUI's factory buttons.
+    # A contact belongs to an activated control, never hover or a cancelled drag.
+    if control is BaseButton and not control.has_meta("paper_button_sound") and not control.has_meta("silent_control") and control.get_viewport()==get_viewport():
+        var mixer:Variant=get_parent().get("sound")
+        if is_instance_valid(mixer) and mixer.has_method("contact_button"):
+            var action:Callable=mixer.contact_button.bind(control)
+            if not control.pressed.is_connected(action):control.pressed.connect(action)
     if control == null or control is HandPaperButton or control is BagObjectButton or control.get_node_or_null(NodePath(CUE_NAME)) != null:return
     if control.mouse_filter == Control.MOUSE_FILTER_IGNORE or control.has_method("owns_interaction_feedback"):return
     if control.has_meta("owns_interaction_feedback") or str(control.name).begins_with("Map_"):return

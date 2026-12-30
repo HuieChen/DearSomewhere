@@ -55,6 +55,7 @@ func run()->void:
         verify(j.select_chapter(1) and j.state.get("private_sheet","")=="Thursday\n周四","private sheet follows chapter replay")
         verify(not j.state.chapter_saves["5"].has("private_sheet") and j.select_chapter(5),"no hidden copy in the chapter slot")
         j.state.selected="somewhere"
+        preload("res://tests/after_case_fixture.gd").ready_for_draft(j)
         for id:String in j.event("somewhere").get("after",[]):
             j.state.events[id].step=j.event(id).steps.size()
             j.state.events[id].done=true

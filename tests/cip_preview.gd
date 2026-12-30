@@ -1,6 +1,6 @@
 extends "res://tests/choice_branches.gd"
 ## Direct play for reviewers. Each launch starts a fresh checkpoint in a private profile.
-const Cards=preload("res://scripts/chess_corner/square_table.gd")
+const Cards=preload("res://scripts/chess_corner/hand_table.gd")
 
 func run()->void:
     var args:=OS.get_cmdline_user_args()
@@ -63,8 +63,8 @@ func run()->void:
                 journey.save()
                 host.campaign._render_loft()
                 await settle(.55)
-                await click("SortPrints")
-                verify(node("LoftSorting")!=null,"table")
+                await click("JournalPhotographs")
+                verify(node("KeptPhotoCollection")!=null,"album")
             "pen":
                 await start_route("mayor",0,1)
                 var intro:=preload("res://scripts/ui/opening_cinematic.gd").new()

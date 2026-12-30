@@ -64,6 +64,7 @@ func run()->void:
         j.state.events[prior].done=true
         j.state.events[prior].step=j.event(prior).steps.size()
     j.state.events.somewhere.collected=true
+    preload("res://tests/after_case_fixture.gd").ready_for_draft(j)
     var from_loft:bool="--loft" in OS.get_cmdline_user_args()
     if from_loft:j.state.private_sheet="Thursday\n周四"
     var with_music:bool="--no-recording" not in OS.get_cmdline_user_args()

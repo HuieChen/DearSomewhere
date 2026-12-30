@@ -395,6 +395,7 @@ static func button(parent: Node, text: String, rect: Rect2, callback: Callable, 
 	b.pivot_offset = rect.size * 0.5
 	b.add_child(preload("res://scripts/ui/button_press_feedback.gd").new())
 	b.mouse_entered.connect(func():_play_sound(b,"title_hover"))
+	b.set_meta("paper_button_sound",true)
 	b.pressed.connect(func():_play_sound(b,"paper"))
 	b.pressed.connect(callback)
 	return b

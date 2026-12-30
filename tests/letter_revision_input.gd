@@ -36,6 +36,7 @@ func run()->void:
         j.state.events[prior].done=true
         j.state.events[prior].step=j.event(prior).steps.size()
     j.state.events.somewhere.collected=true
+    preload("res://tests/after_case_fixture.gd").ready_for_draft(j)
     for id in ["childhood","departure","young","theo","rae","food_truck","maya"]:j.state.evidence[id+"_photo"]="test"
     var handoff:="--qa-photo-handoff" in OS.get_cmdline_user_args()
     var owns:="--qa-no-departure" not in OS.get_cmdline_user_args()

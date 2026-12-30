@@ -159,6 +159,7 @@ func run()->void:
     await wait_ready()
     if await open_route("jo-letter","TasksToBag"):await follow_object("jo-on-desk")
     setup_step("somewhere",0)
+    preload("res://tests/after_case_fixture.gd").ready_for_draft(host.campaign.journey)
     host._post_office_room(1)
     await wait_ready()
     if await open_route("last-letter-at-desk","TasksToBag"):await follow_object("last-letter")

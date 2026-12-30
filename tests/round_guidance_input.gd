@@ -313,6 +313,7 @@ func run()->void:
     await check_slip("lookout-not-counter","观景台","lookout")
     verify(host.campaign.task_room()==-1,"never offer the absent card at the counter")
     setup_step("somewhere",0)
+    preload("res://tests/after_case_fixture.gd").ready_for_draft(host.campaign.journey)
     host._post_office_room(0)
     await wait_ready()
     await check_slip("final-left","右","right")

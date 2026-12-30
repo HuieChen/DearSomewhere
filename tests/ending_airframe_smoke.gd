@@ -99,7 +99,10 @@ func _initialize()->void:
         expect(film.plan[18][1].ends_with("/rae_photo.png"),"Grandma's partner accompanies the line about love")
         var duration:=film.duration
         replay.depart(true,duration,film.starts[18]-.65)
+        replay.passage=Vector2(film.starts[18]-1.28,film.starts[19]+.45)+Vector2.ONE*replay.air_seconds
         replay.frame_memories(film.plan)
+        var crosses:=0
+        var left:=false
         film.free()
         var last_tip:=Vector2.ZERO
         var previous_center:=Vector2.ZERO
@@ -109,6 +112,11 @@ func _initialize()->void:
             if i>0:replay.advance(1.0/60)
             replay.promenade=maxf(i/60.0-duration-6.88,0.0)
             var xf:=replay.projection()
+            if i/60.0>duration*.50 and i/60.0<duration:
+                if xf.origin.x<600 and not left:
+                    left=true
+                    crosses+=1
+                if xf.origin.x>942:left=false
             var distance:=0.0 if i==0 else distances[i-1]+xf.origin.distance_to(previous_center)
             distances.append(distance)
             previous_center=xf.origin
@@ -129,6 +137,7 @@ func _initialize()->void:
             for pt:Vector2 in [tip,tail,near,far]:
                 expect(Rect2(0,0,1600,680).has_point(pt),"flight intrudes into subtitles or leaves screen")
                 if i/60.0>=duration:expect(pt.y<355.0 and pt.y>106.0 and pt.x>700.0,"flight through title or names")
+        expect(crosses>=3,"camera crosses the glider repeatedly after halfway")
         print("GLIDE ",locale," least one-second travel ",least_travel)
         expect(least_travel>12.0,"hovering for a second at "+locale)
     page.free()

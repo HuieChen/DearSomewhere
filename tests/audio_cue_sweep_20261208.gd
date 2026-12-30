@@ -97,13 +97,19 @@ func run() -> void:
 	sound=Sound.new();sound.settings_path=out.path_join("preferences.cfg");root.add_child(sound)
 	sound.cue_played.connect(func(_kind:String,file:String):last_sample=file)
 	sound.set_location("post_office",600,true);sound.set_volumes(0,.85,0);sound.set_process(false)
-	for kind in Sound.POOLS:
-		# One actual trigger for every selected take, with native no-repeat routing.
-		for n in Sound.POOLS[kind].size():
+	# Authored dialogue and selection now use the three short UI takes.
+	# Sweep the actual aliases as well as the base pools and check each file.
+	var routes:=Sound.POOLS.duplicate()
+	routes["dialogue_turn"]=Sound.POOLS.title_hover
+	routes["ui_select"]=Sound.POOLS.title_hover
+	routes["tarot_settle"]=Sound.POOLS.tarot_place
+	for kind in routes:
+		for n in routes[kind].size():
 			stop_contacts();sound._elapsed+=3.0
-			select_take(kind,n,Sound.POOLS[kind].size())
+			last_sample=""
+			select_take(kind,n,routes[kind].size())
 			await excerpt("global/"+kind+"/"+str(n),func():sound.play(kind),.75,func():return last_sample)
-			check(last_sample==Sound.POOLS[kind][n],"selected exact take "+kind+"/"+str(n))
+			check(last_sample==routes[kind][n],"selected exact take "+kind+"/"+str(n))
 	for place in ["post_office","residential","bus_stop"]:
 		sound.set_location(place,600,place=="post_office")
 		for n in 3:

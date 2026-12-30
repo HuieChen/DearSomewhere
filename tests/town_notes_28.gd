@@ -325,7 +325,7 @@ func write_back()->void:
     j.state.flags.mayor_reply=choice.id
     for dep:String in j.event("returned_mayor").get("after",[]):
         j.state.events[dep].step=j.event(dep).steps.size()
-    host._post_office_room(1)
+    host._post_office_room(0)
     await wait_ready()
     for entry:String in ["FindMail_returned_mayor","TasksToSeat"]:
         if not await click("OpenTasks"):return
@@ -335,7 +335,7 @@ func write_back()->void:
         await shot("reply-note")
         if not await click(entry):return
         await settle(1.1)
-        if not verify(node("LetterOfficeTable")!=null and node("CampaignSatchel")==null,"reach the desk directly from "+entry):return
+        if not verify(node("PostalCounter")!=null and node("CampaignSatchel")==null,"reach the desk directly from "+entry):return
         verify(node("PublicLetterSignoff").text==choice.get("label_en" if english else "label"),"same reply, no reselection")
         if entry=="TasksToSeat":
             if not await click("SequenceAction") or not await click("SequenceTarget"):return
@@ -345,7 +345,7 @@ func write_back()->void:
             await shot("write-at-desk")
             await key(KEY_ESCAPE)
         await settle(.44)
-        verify(j.token()=="returned_mayor:3" and host.post_office_room_index==1 and host.modal==null,"closing the letter never signs or sends")
+        verify(j.token()=="returned_mayor:3" and host.post_office_room_index==0 and host.modal==null,"closing the letter never signs or sends")
 
     if not verify(j.load_journey() and not j.recovered_backup and j.token()=="returned_mayor:3","reload the inserted reply before sealing"):return
     host.campaign._refresh_task_caption()
@@ -356,7 +356,7 @@ func write_back()->void:
     await shot("after-insertion")
     if not await click("FindMail_returned_mayor"):return
     await settle(.4)
-    verify(node("LetterOfficeTable")!=null and host.modal.answer.get("actions",[]).size()==1 and node("ReplyQuill")==null,"the letter stays inside on return")
+    verify(node("PostalCounter")!=null and host.modal.answer.get("actions",[]).size()==1 and node("ReplyQuill")==null,"the letter stays inside on return")
     await shot("envelope-closed")
     await key(KEY_ESCAPE)
     await settle(.4)

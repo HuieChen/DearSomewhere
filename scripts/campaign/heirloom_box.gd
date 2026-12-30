@@ -340,6 +340,7 @@ func try_latch()->void:
         message.text=tr2("没能保存开锁进度。","Couldn’t save the open lock.")
         return
     at_lock=false
+    host.campaign._refresh_task_caption()
     host.sound.play("snap")
     render()
     var case_art:=page.find_child("OpenCase",true,false) as Control

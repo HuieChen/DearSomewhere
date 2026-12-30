@@ -204,6 +204,7 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
     return str(item.get("memory_en" if english else "memory",fallback))
 
 func available(id:String)->bool:
+    if state.get("town_visit",false):return false
     var item:=event(id)
     if not active() or item.is_empty() or int(item.day)>int(state.day):return false
     # A carried envelope is physical inventory. The prior delivery unlocks its story.
@@ -239,7 +240,7 @@ func progress_minute()->int:
     return maxi(reached,next_minute)
 
 func current_id()->String:
-    if not active():return ""
+    if not active() or state.get("town_visit",false):return ""
     var selected:=str(state.selected)
     if available(selected) and not state.events[selected].done:return selected
     for entry:Dictionary in catalog.events:
@@ -652,6 +653,25 @@ func knows_flyer()->bool:
     var flyer:Dictionary=state.events.offer
     return flyer.get("collected",false) and not flyer.done and (flyer.work.get("0",{}).get("pocketed",false) or int(flyer.step)>0)
 
+func can_ask_about_flyer()->bool:
+    if token()!="mayor:4" or not knows_flyer():return false
+    var next:Dictionary=state.events.offer.work.get("1",{})
+    return "咸鱼" not in next.get("heard_directions",[]) and "咸鱼" not in next.get("heard_referrals",[])
+
+func heard_at_truck()->bool:
+    if not can_ask_about_flyer():return false
+    # The flyer may still be in its inspection slot. Store the answer on
+    # the upcoming visit without selecting it or disturbing the bone order.
+    var work_before:Dictionary=state.events.offer.work.duplicate(true)
+    var visits:Dictionary=state.events.offer.work
+    if not visits.has("1"):visits["1"]={}
+    var directions:Array=visits["1"].get("heard_directions",[]).duplicate()
+    directions.append("咸鱼")
+    visits["1"].heard_directions=directions
+    if save():return true
+    state.events.offer.work=work_before
+    return false
+
 func bone_count()->int:
     if not active() or not state.evidence.has("bone"):
         return 0
@@ -683,9 +703,18 @@ func record_location(snapshot:Dictionary)->void:
     else:
         state.erase("street_checkpoint")
 
+# These are physical steps within the last event. Keep the same token,
+# drafts and checkpoints in older games, including a flight already in progress.
+func needs_case() -> bool:
+    return token()=="somewhere:0" and not Keepsakes.read(self).open
+
+func needs_last_page() -> bool:
+    return token()=="somewhere:0" and not state.flags.get("farewell_page",false)
+
 func submit(expected_token:String,answer:Dictionary,place:String,location_snapshot:Dictionary={})->String:
     var id:=current_id()
     if id.is_empty() or token(id)!=expected_token:return "这一步已经变化，请重新查看。"
+    if expected_token=="somewhere:0" and (needs_case() or needs_last_page()):return "还有记录尚未核对，可以在本子里查看。"
     var step:=current_step(id)
     if step.kind=="retired":return "这一步已经变化，请重新查看。"
     if step.has("pull_sheet") and not may_extract(expected_token):return "这一步已经变化，请重新查看。"
@@ -739,21 +768,18 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
         # must not leave a completed register and an empty bag.
         progress.choices["2"]={"choice":answer.claim_piece}
         progress.step=2
-    if expected_token=="mayor:3" and knows_flyer():
-        # The words belong to the visit, not to the future appointment.
-        var second:Dictionary=state.events.offer.work
-        if not second.has("1"):second["1"]={}
-        second["1"].heard_directions=["咸鱼"]
     if expected_token=="maya_private:0":progress.collected=true
     if step.kind=="talk" and progress.work.has(str(int(progress.step))):
         progress.work[str(int(progress.step))].erase("bookmark")
-    if expected_token=="radio:3" and work(id).get("radio_tuned",false):
-        progress.choices[str(int(progress.step))].radio_tuned = true
     if step.kind=="talk" and answer.has("heard_mail"):
         var news:Dictionary=state.get("heard_town_news",{}).duplicate()
         for detail:String in answer.heard_mail:news["mail/"+detail]=true
         state.heard_town_news=news
-    for key:String in step.get("gives",{}):state.evidence[key]=step.gives[key]
+    for key:String in step.get("gives",{}):
+        # The private letter is read before Anne reaches Mossner. Only his
+        # hand-off at the counter gives her the physical notebook.
+        if key=="notebook" and expected_token=="grandmother:3":continue
+        state.evidence[key]=step.gives[key]
     if expected_token=="war_letter:1":
         state.flags.erase("war_sealed")
         state.flags.war_opened=true
@@ -1080,6 +1106,7 @@ static func _readable_stop(mark:Variant)->bool:
 
 func _valid_save(parsed:Variant)->bool:
     if not parsed is Dictionary or parsed.get("format")!=FORMAT or parsed.get("version")!=1:return false
+    if bool(parsed.get("town_visit",false))!=path.ends_with(".town.json"):return false
     if not _index(parsed.get("day")) or parsed.day<1 or parsed.day>5:return false
     if not _index(parsed.get("room",0)) or not parsed.get("finished",false) is bool:return false
     if not parsed.get("flight_pending",false) is bool:return false
@@ -1262,6 +1289,10 @@ func _restore_active_chapter()->void:
     for day:String in state.attic:state.attic[day]=state.attic[day].map(func(value:Variant):return int(value))
     Photos.restore_earned(state)
     if state.evidence.get("last_photo") in ["外婆。","Grandma."]:state.evidence.last_photo=Photos.info("last_photo").note
+    # Old saves after the welcome already carried the book. Keep them,
+    # including old chapter snapshots without a separate hand-off flag.
+    if (int(state.day)>1 or state.get("briefings",{}).get("1",false)) and state.events.grandmother.done and not state.evidence.has("notebook"):
+        state.evidence.notebook=event("grandmother").steps[3].gives.notebook
     Keepsakes.reconcile(self,true)
     state["location"]=str(state.get("location","post_office"));state["room"]=clampi(int(state.get("room",0)),0,1)
     state.minute=progress_minute()
@@ -1276,7 +1307,7 @@ func load_journey()->bool:
         if not _valid_save(parsed):continue
         state=parsed;state["selected"]=str(state.get("selected",""));state["finished"]=bool(state.get("finished",false))
         if not state.get("chapter_saves",{}) is Dictionary:state.erase("chapter_saves")
-        _restore_active_chapter()
+        if not state.get("town_visit",false):_restore_active_chapter()
         recovered_backup=candidate.ends_with(".bak")
         return true
     last_error="旅程记录暂时无法读取，原文件已保留。"
@@ -1526,7 +1557,7 @@ func write_last_letter(tree:SceneTree,operation:String,message:Dictionary={},che
     if operation=="draft" and generation!=_letter_generation:return false
     if operation=="land":
         if not state.get("flight_pending",false):return true
-    elif token()!="somewhere:0":return false
+    elif token()!="somewhere:0" or needs_case() or needs_last_page():return false
     var job:=LetterWrite.new()
     job.slot=path
     job.snapshot=state.duplicate(true)

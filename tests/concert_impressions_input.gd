@@ -162,20 +162,18 @@ func kept_print(en:bool)->void:
     s.attic["1"]=[0,1]
     host.campaign._render_loft()
     await settle(.7)
-    if not await click("SortPrints"):return
+    verify(node("SortPrints")==null and node("OpenAlbumPrint").get_meta("photo_id")==id,"chosen print on the open album")
+    if not await click("JournalPhotographs"):return
+    await settle(.38)
+    if not await click("CollectedPhoto_"+id):return
     await settle(.25)
-    if not verify(host.modal.chosen==id,"photo on the sorting table"):return
-    await click("TurnPrint")
-    await settle(.37)
-    if not verify(host.modal.prints[id].find_child("IndexStamp",true,false)!=null,"desk keeps the mark"):return
-    await shot("loft-back")
-    await click("InspectPrint")
-    await settle(.4)
-    if not verify(host.modal.viewer.find_child("IndexStamp",true,false)!=null,"magnified reverse keeps the mark"):return
-    await shot("loft-close")
-    await click("PutDownLarge")
+    if not await click("PhotoTurn"):return
     await settle(.35)
-    await click("LeaveTable")
+    verify(node("IndexStamp")!=null,"album reverse keeps the impression")
+    await shot("loft-back")
+    await key(KEY_ESCAPE)
+    await settle(.4)
+    if is_instance_valid(host.modal):await key(KEY_ESCAPE)
     await settle(.45)
     host._post_office_room(0)
     await settle(.55)
@@ -186,6 +184,7 @@ func kept_print(en:bool)->void:
         s.events[dep].done=true
         s.events[dep].step=j.event(dep).steps.size()
     s.events.somewhere.collected=true
+    preload("res://tests/after_case_fixture.gd").ready_for_draft(j)
     s.evidence.performance=true
     s.evidence.notebook=true
     await host.campaign._open_paper(j.current_step())

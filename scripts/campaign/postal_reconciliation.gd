@@ -223,6 +223,8 @@ func _inventory() -> void:
     art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     art.mouse_filter = MOUSE_FILTER_IGNORE
+    art.material=ShaderMaterial.new()
+    art.material.shader=preload("res://scripts/campaign/crescent_case.gdshader")
     art.name="CrescentCase"
     UI.place(art,self,Rect2(-12,8,254,285))
     var band := sheet(self,Rect2(0,266,238,173),Color("efdbc7"))

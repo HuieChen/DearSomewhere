@@ -8,6 +8,8 @@ const Post=preload("postage.gd")
 const StockUI=preload("res://scripts/ui/paper_ui.gd")
 const FACES=[preload("res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf"),preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"),preload("res://assets/fonts/handwriting/MaShanZheng-Regular.ttf"),preload("res://assets/fonts/ChillRoundF.ttf"),preload("res://assets/fonts/NotoSansSC.ttf")]
 var session
+var off_duty:=false
+var suspended_request:=""
 var original:Dictionary={}
 var folio
 var front
@@ -60,7 +62,9 @@ func _ready()->void:
 		add_child(audio)
 		delay=Timer.new();delay.one_shot=true;delay.wait_time=.7;add_child(delay);delay.timeout.connect(save_game)
 		load_page()
-	else:super._ready()
+	else:
+		off_duty=bool(session.get_meta("off_duty",false))
+		super._ready()
 
 func load_page()->void:
 	history.clear();future.clear()
@@ -69,7 +73,8 @@ func load_page()->void:
 	review=false;reading=false;menu="main"
 	# Old saves predate the personal editor. A commission left open in
 	# that version must not replace the chair's first writing session.
-	if not is_instance_valid(ui) and is_story_job() and not state.get("shelved",{}).get("own",{}).has("pages"):
+	if not is_instance_valid(ui) and is_story_job() and (off_duty or not state.get("shelved",{}).get("own",{}).has("pages")):
+		if off_duty:suspended_request=active_letter()
 		request_index=Source.CASES.keys().find(active_letter())
 		if not state.has("shelved"):state.shelved={}
 		state.shelved[active_letter()]=draft()
@@ -417,6 +422,22 @@ func answer()->Dictionary:
 	a.picked=a.self_addressed or not a.address.is_empty()
 	return a
 
+# An off-duty visit can edit the personal letter on the shared desk.
+# Keep the original commission selected on disk for the next shift.
+func write_state()->bool:
+	if suspended_request.is_empty():return super.write_state()
+	var own:=state
+	var saved:=own.duplicate()
+	saved.shelved=own.shelved.duplicate()
+	saved.active_letter=suspended_request
+	saved.draft=saved.shelved[suspended_request]
+	saved.shelved.erase(suspended_request)
+	saved.shelved.own=own.draft
+	state=saved
+	var ok:=super.write_state()
+	state=own
+	return ok
+
 func save_game()->bool:
 	if is_story_job():return super.save_game()
 	if is_instance_valid(editor) and (editor.has_ime_text() or address.has_ime_text()):return false
@@ -672,7 +693,8 @@ func refresh()->void:
 		action("Bookmark",t("附上书签","Add bookmark"),Rect2(1075,659,310,51),attach_mark)
 	elif session.context=="personal_compose":
 		var incoming:=t("看回信","Read reply") if _pending_reply()>=0 else t("代写委托","Help write")
-		row([["Mail","私人信箱","My mail",archive],["ResidentLetters",incoming,incoming,_read_incoming]],653,1081,148,0)
+		if off_duty:row([["Mail","私人信箱","My mail",archive]],653,1081,310,0)
+		else:row([["Mail","私人信箱","My mail",archive],["ResidentLetters",incoming,incoming,_read_incoming]],653,1081,148,0)
 		if active_letter()!="own":
 			action("PersonalLetter",t("写自己的信","My letter"),Rect2(1000,13,164,45),switch_letter.bind("own"))
 	if session.context=="personal_compose":

@@ -31,7 +31,6 @@ static func room_view(game,side:String)->Control:
 		if game.campaign.journey.state.evidence.has(id):
 			var print_art:=Prints.place_on_surface(room,id,Loft.photo_plane(id))
 			if Loft.PHOTO_PLANES[id] is Rect2:Loft.shade_paper(print_art,int(game.core.state.minute))
-	Loft.Spread.arrange_on_wall(room,game.campaign.journey.state)
 	room.scale=Vector2.ONE*1.76
 	room.position=Vector2(-18,-98) if side=="LoftLeft" else Vector2(-1194,-188)
 	return frame
@@ -137,6 +136,9 @@ static func signatures(game,roll:Control,y:float)->float:
 		var record:Dictionary=journey.delivery_record(token)
 		if record.is_empty():continue
 		var signer:=str(record.get("signer",record.recipient_en if english else record.recipient))
+		# The end roll names the resident, even on pre-name birthday receipts.
+		if token=="music_home:2" or signer in ["Siri","小浣熊","Raccoon"]:
+			signer=game._tr("小浣熊Siri","Siri the raccoon")
 		if signer not in names:names.append(signer)
 	if names.is_empty():return y
 	ink(roll,"ReceivedBy",game._tr("在回执上留下名字的人","SIGNED FOR BY"),Rect2(72,y,520,46),24,true)

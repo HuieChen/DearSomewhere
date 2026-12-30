@@ -121,6 +121,7 @@ func check_writer(older_save:=false)->void:
     for prior:String in j.event("somewhere").after:
         j.state.events[prior].step=j.event(prior).steps.size()
     j.state.evidence.performance=true
+    preload("res://tests/after_case_fixture.gd").ready_for_draft(j)
     j.state.evidence.notebook=true
     j.state.flags.journal_clasp_released=true
     # Old saves made between writing and mailing must resume as a draft.

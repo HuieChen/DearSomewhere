@@ -146,12 +146,21 @@ func inspect_grips()->void:
         if scene.desk.modulate.a>.1 and scene.ground.modulate.a>.001:uncovered+=1
         if scene.desk.modulate.a<.48:keep_frame("transfer")
         return
-    var m:Transform2D=rig.get_global_transform()*rig.torso
-    var front:Vector2=m*Vector2(1009,1226)
-    var near_wrist:Vector2=m*Vector2(552,1340)
+    var walker=host.walker
+    var source_index:int=walker._frame_for_time(walker.carry_time())
+    var geometry:Dictionary=walker._frame_geometry[walker._walk_keys[source_index]]
+    var anchor:=Vector2(geometry.foot_anchor_px[0],geometry.foot_anchor_px[1])
+    var factor:=Vector2(walker._facing,1)*float(walker.actor_height)/float(geometry.reference_height_px)
+    var hands:Array=[Vector2(631,1199),Vector2(626,1178),Vector2(926,1251),Vector2(1009,1226)]
+    var wrists:Array=[Vector2(987,1153),Vector2(893,1311),Vector2(757,1376),Vector2(552,1340)]
+    var far:Vector2=hands[source_index%4]
+    var close:Vector2=wrists[source_index%4]
+    var reg:Vector2=walker.walk_shift(walker.carry_time())
+    var front:Vector2=walker.get_global_transform()*(walker.foot+factor*(far-anchor+reg*(1-smoothstep(.58,.8,far.y/1920.0))))
+    var near_wrist:Vector2=walker.get_global_transform()*(walker.foot+factor*(close-anchor+reg*(1-smoothstep(.58,.8,close.y/1920.0))))
     var handle:Vector2=rig.lamp.get_global_transform()*(rig.lamp.size*Vector2(.494,.094))
     var loop:Vector2=scene.bag.get_global_transform()*Vector2(38.5,-16)
-    if not rig.lamp.is_visible_in_tree() or not rig.lamp.show_behind_parent or rig.get_parent()!=host.walker or host.walker.self_modulate.a!=0:uncovered+=1
+    if not rig.lamp.is_visible_in_tree() or not rig.lamp.show_behind_parent or rig.get_parent()!=host.walker or host.walker.self_modulate.a==0 or not walker.lantern_in_hand or rig.pose!=source_index or not rig.lamp.has_node("WickLight") or scene.features.texture!=scene.dog.texture or scene.features.modulate!=walker.modulate:uncovered+=1
     lamp_offset=maxf(lamp_offset,front.distance_to(handle))
     if scene.returning:
         both_frames+=1

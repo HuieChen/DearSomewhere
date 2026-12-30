@@ -762,10 +762,10 @@
           "lines": [
             "回来了？阁楼的钥匙给你。床铺好了。对了，这张照片你见过吗？",
             "没见过。这是外婆？她看着跟我差不多大。",
-            "是她。带上去吧。箱子明天收也行，今晚困了就睡。"
+            "是她。带上去吧。楼上书桌旁边有只小箱子，我想，你外婆可能给你留了点东西。"
           ],
           "gives": {
-            "attic_key": "阁楼可以使用；每天收工后可上楼整理遗物、睡觉。",
+            "attic_key": "阁楼的钥匙。Mossner 说书桌旁有只小箱子。",
             "young_photo": "第一天收工时，Mossner 交给我的旧照片。"
           },
           "turns": [
@@ -781,13 +781,13 @@
             },
             {
               "speaker": "Mossner",
-              "zh": "是她。带上去吧。箱子明天收也行，今晚困了就睡。",
-              "en": "It is. Take it up with you. The boxes will keep till morning if you’re tired."
+              "zh": "是她。带上去吧。楼上书桌旁边有只小箱子，我想，你外婆可能给你留了点东西。",
+              "en": "It is. Take it upstairs with you. There’s a little case by the desk. I think your grandma left something in it for you."
             }
           ],
           "title_en": "Mossner",
           "gives_en": {
-            "attic_key": "The attic is open. After work I can sort through Grandma's things and sleep there.",
+            "attic_key": "The loft key. Mossner mentioned a little case by the desk.",
             "young_photo": "Mossner gave me this photograph after my first day’s rounds."
           }
         }
@@ -4278,10 +4278,10 @@
           "speaker": "Mossner",
           "lines": [
             "忙完啦？这几天替你外婆送信，觉得怎么样？",
-            "还怪有意思的。浣熊和海鸥来申请吃的，还有人专门寄张白纸……我有点明白外婆为什么这么喜欢这儿了。",
+            "还怪有意思的。小浣熊Siri和海鸥来申请吃的，还有人专门寄张白纸……我有点明白外婆为什么这么喜欢这儿了。",
             "看来这活儿你干得挺顺手了。你外婆当年也这样，一回来就有一肚子事要讲。",
             "桌上还有一封信。你外婆留给你的，最后一封了。等你读完，我答应她的事也就差不多办完了。",
-            "那老太婆到底和你约定什么了，藏得这么神秘……",
+            "外婆让你答应她什么了呀？连我也不能说吗？",
             "我答应她，原封不动交到你手上。喏，拆开看看吧。"
           ],
           "turns": [
@@ -4292,8 +4292,8 @@
             },
             {
               "speaker": "Anne",
-              "zh": "还怪有意思的。浣熊和海鸥来申请吃的，还有人专门寄张白纸……我有点明白外婆为什么这么喜欢这儿了。",
-              "en": "I had fun, actually. A raccoon and a seagull put in a request for food. Someone mailed a blank page on purpose… I think I see why Grandma loved it here."
+              "zh": "还怪有意思的。小浣熊Siri和海鸥来申请吃的，还有人专门寄张白纸……我有点明白外婆为什么这么喜欢这儿了。",
+              "en": "I had fun, actually. Siri the raccoon and a seagull put in a request for food. Someone mailed a blank page on purpose… I think I see why Grandma loved it here."
             },
             {
               "speaker": "Mossner",
@@ -4307,8 +4307,8 @@
             },
             {
               "speaker": "Anne",
-              "zh": "那老太婆到底和你约定什么了，藏得这么神秘……",
-              "en": "What did that old lady have you promise her? Why all the secrecy?"
+              "zh": "外婆让你答应她什么了呀？连我也不能说吗？",
+              "en": "What did Grandma ask you to promise? Can you tell me now?"
             },
             {
               "speaker": "Mossner",

@@ -308,6 +308,15 @@ func run()->void:
             if expected in State.DELIVERY_MILESTONES:
                 check(resumed.delivery_record(expected).is_empty(),"no delivery before recipient acknowledgement "+expected)
             var result:String
+            if expected=="somewhere:0":
+                var case_data:=State.Keepsakes.read(resumed)
+                check(case_data.words.size()==9 and case_data.origins.size()==9 and not State.Keepsakes.collected(resumed),"nine real origins without touching the case")
+                check(resumed.needs_case() and not resumed.submit(expected,answer,current.place).is_empty(),"cannot send through a closed lock")
+                case_data.collected=true
+                case_data.order=["Sign","Observe","Make","Eat","Wander","Hear","Exchange","Rest","Exhale"]
+                check(State.Keepsakes.write(resumed,case_data) and State.Keepsakes.unlock(resumed),"open the full case")
+                check(resumed.needs_last_page() and not resumed.submit(expected,answer,current.place).is_empty(),"cannot send before the last page")
+                resumed.state.flags.farewell_page=true
             if variant<2 and expected in ["maya_private:1","solmere:6","last_letter:1"]:
                 var good_path:String=resumed.path
                 var content_before:=FileAccess.get_sha256(good_path)
@@ -360,8 +369,8 @@ func run()->void:
             state=resumed
         check(state.state.finished and int(state.state.day)==5,"all five days reach ending")
         var complete:=State.Keepsakes.read(state)
-        check(complete.words.size()==9 and complete.order.size()==9 and not complete.open,"nine before the flight, latch unsolved")
-        check(State.Keepsakes.collected(state) and complete.origins.size()==9,"nine real origins and case accessible")
+        check(complete.words.size()==9 and complete.order.size()==9 and complete.open,"nine before the flight, latch solved")
+        check(State.Keepsakes.collected(state) and complete.origins.size()==9,"case discovered before sending")
         var migrated=State.new()
         migrated.state=state.state.duplicate(true)
         migrated.path=state.path+".loststrips"

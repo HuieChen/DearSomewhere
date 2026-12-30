@@ -2,7 +2,6 @@ extends "res://tests/choice_branches.gd"
 ## Input queue to renderer submission in a real window. This excludes monitor latency.
 const Cards=preload("res://scripts/chess_corner/square_table.gd")
 const Puzzle=preload("res://scripts/campaign/parcel_puzzles.gd")
-const Loft=preload("res://scripts/campaign/loft_table.gd")
 var report:={}
 var route_id:=""
 
@@ -65,27 +64,10 @@ func run()->void:
             verify(box.held==-1 and box.snapshot()==old,"cancel without snapping")
             await key(KEY_ESCAPE)
             await settle(.3)
-    await start_route("music_found",2,1)
-    journey.state.evidence.attic_key="key"
-    journey.state.evidence.young_photo="portrait"
-    journey.state.attic["1"]=[0,1]
-    journey.save()
-    host.campaign._render_loft()
-    await settle(.54)
-    if await click("SortPrints"):
-        var table:=host.modal as Loft
-        if verify(table!=null,"photographs open"):
-            var top:Control=table.prints[table.chosen]
-            var old:=table.entries.duplicate(true)
-            route_id="loft"
-            await drag_test(top.global_position+top.size*.5+Vector2(-28,10),Vector2(950,355),Vector2(329,162),func():return top.global_position)
-            verify(table.dragging=="" and table.entries==old,"cancel without rearranging")
-            await key(KEY_ESCAPE)
-            await settle(.35)
     var file:=FileAccess.open(evidence.path_join("handling-"+en_locale+".json"),FileAccess.WRITE)
     file.store_string(JSON.stringify(report))
     file.close()
-    verify(report.size()==4,"four sampling windows")
+    verify(report.size()==3,"three sampling windows")
     await retire_fixture()
     print("CIP HANDLING ",checks," ",errors)
     quit(int(not errors.is_empty()))

@@ -141,7 +141,7 @@ func reenter(id:String,step:int,actor:String)->void:
         var ok:=panel=="CampaignPaper" or panel=="CampaignBoneTrade"
         if current.kind=="talk":
             ok=(node("ReadDialogue")!=null or node("PresentEnvelope")!=null or node("TalkPrompt")!=null) and panel!="ChessInvitation" and not host.modal.has_meta("favour_page")
-        if expected=="radio:3":ok=panel=="ArthurRadioTuner"
+        if expected=="radio:3":ok=panel=="CampaignConversation"
         if id=="recipe":
             ok=ok and panel=="CampaignConversation" and not journey.state.evidence.has("food_truck_photo")
         print("RESUME ",expected," ",attempt," ",panel," ",journey.token())

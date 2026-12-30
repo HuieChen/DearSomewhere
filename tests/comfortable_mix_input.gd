@@ -126,18 +126,18 @@ func run() -> void:
     check(radio._receiving and radio._station==2,"station holds")
     if not baseline:
         check(sound.music.volume_db<-36.0,"the second guitar stays behind the tune")
-        check(levels.tune[Sound.AMBIENT_BUS].rms>levels.tune[Sound.MUSIC_BUS].rms*1.8,"audible clue is distinct from the score")
+        check(levels.tune[Sound.AMBIENT_BUS].rms>levels.tune[Sound.MUSIC_BUS].rms*1.8,"broadcast is distinct from the score")
     start()
     for at:float in [.355,.89,.24,.48,.73]:
         radio._tune(at)
         await wait_s(.39)
-    radio._hear_again()
+    radio._tune(.24)
     await wait_s(.87)
-    radio._tune(.89)
+    radio._tune(.73)
     await wait_s(.57)
     finish_clip("dial")
     if not baseline:
-        check(not radio._sample.playing and radio._station==4,"no reference voice left behind")
+        check(radio._audio.size()==3 and radio._station==2,"no reference voice left behind")
         radio._tune(.04)
         await wait_s(.32)
         var active_hiss:float=radio._noise.volume_db
@@ -149,7 +149,7 @@ func run() -> void:
     sound.set_muted(true)
     await wait_s(.22)
     start()
-    radio._hear_again()
+    radio._tune(.24)
     sound.play("stamp")
     await wait_s(.43)
     finish_clip("quiet")

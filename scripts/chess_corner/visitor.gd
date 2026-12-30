@@ -41,7 +41,7 @@ class TableRadio extends TextureRect:
 	func _draw()->void:
 		if texture==null:return
 		draw_line(Vector2(3,64),Vector2(size.x-3,64),Color(.12,.07,.035,.32),2.6,true)
-		# Keep the pointer where Anne left it on the working tuning scale.
+		# Same scale and starting frequency as the close view.
 		var scale_start:=(Tuner.SCALE.position-Tuner.ORIGIN)*(PIXEL/Tuner.ZOOM)
 		var width:=Tuner.SCALE.size.x*PIXEL/Tuner.ZOOM
 		var line:=scale_start+Vector2(0,2.6)
@@ -90,6 +90,18 @@ func _sync_radio()->void:
 		await get_tree().process_frame
 		if not is_inside_tree() or not is_instance_valid(radio) or not radio.is_inside_tree():return
 	radio.texture=Props.radio()
+	var listen:=Button.new()
+	listen.name="ListenToArthurRadio"
+	listen.flat=true
+	listen.accessibility_name=host._tr("听收音机","Listen to the radio")
+	listen.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	for state:String in ["normal","pressed","hover","hover_pressed","disabled"]:
+		listen.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	listen.add_theme_stylebox_override("focus",UI.ink_focus(Color("f2c888")))
+	listen.set_meta("owns_interaction_feedback",true)
+	listen.set_meta("silent_control",true)
+	UI.place(listen,radio,Rect2(Vector2.ZERO,dims))
+	listen.pressed.connect(host.campaign.listen_at_table)
 
 static func visitor_for(day:int,minute:int,appointment:bool) -> String:
 	if appointment:return "resident"
@@ -196,7 +208,7 @@ func _dialogue(choosing:bool,page:=0) -> void:
 	# The mail handoff takes priority. No table activity follows it until
 	# the player initiates a separate conversation at the stall.
 	var offer_cards:bool=not choosing and guest=="resident" and host.campaign.at("chess_stall") and can_play_squares(host)
-	var saved:Dictionary=host.campaign.journey.state.get("squares",{}) if offer_cards else {}
+	var saved:Dictionary=host.campaign.journey.state.get("stamp_run",{}) if offer_cards else {}
 	if not choosing and guest=="resident":
 		ids.insert(1,"cups")
 		if offer_cards:ids.insert(1,"squares")
@@ -233,7 +245,7 @@ func _dialogue(choosing:bool,page:=0) -> void:
 		match saved.get("phase",""):
 			"lost":line=host._tr("上回那副牌，要不要再试试？","Fancy another go at that last deal?")
 			"won":line=host._tr("五轮打完，茶都凉了。换你洗牌？","Five rounds and the tea’s gone cold. Your shuffle?")
-			"":line=host._tr("今天下棋，还是试试我的牌？我这桌子小，横竖摆三张，正好。","Board game or cards today? Three cards across, three down. Just right for my little table.")
+			"":line=host._tr("今天下棋，还是来把牌？我刚洗好。","A board game or cards? I’ve just shuffled.")
 			"upgrade":line=host._tr("上回那三枚邮票，你挑好哪一枚了？","Have you decided which of those three stamps you want?")
 			"edit":line=host._tr("趁我还没洗牌，要换一张吗？","Want to change your deck before I shuffle?")
 			"lock":line=host._tr("九张都齐了。数数咱们得了几分？","All nine are down. Shall we count them up?")
@@ -250,6 +262,7 @@ func _dialogue(choosing:bool,page:=0) -> void:
 			options.insert(0,{"id":"ask_story","text":host._tr("最近有新笑话吗？","Any new jokes?")})
 		elif Stories.has_next(j,lang,_where_talking(),true):
 			options.insert(0,{"id":"old_story","text":host._tr("讲个以前的？","An old favourite?")})
+	if offer_cards and saved.get("phase")=="play":line=host._tr("牌还给你扣着呢，接着来？","I kept your hand face down. Shall we carry on?")
 	if dog_story:line=_words(["南星","bone_reply","bone_invite"][page])
 	d.configure(who,line,options,"courier_source.jpg",PROFILES[guest][3])
 	if dog_story and page<2:
@@ -257,7 +270,7 @@ func _dialogue(choosing:bool,page:=0) -> void:
 	d.chosen.connect(_answer.bind(d))
 
 static func can_play_squares(game)->bool:
-	return game.campaign.active() and game.campaign.journey.state.events.radio.done
+	return game.campaign.active() and (game.campaign.in_town_visit() or game.campaign.journey.state.events.radio.done)
 
 func _where_talking()->String:
 	return "street" if get_parent()==figure else "chess_stall"
@@ -299,7 +312,7 @@ func _answer(id:String,dialogue:Control) -> void:
 			_dialogue(true)
 		"squares":
 			if guest=="resident" and can_play_squares(host):
-				preload("res://scripts/chess_corner/square_table.gd").open(host)
+				preload("res://scripts/chess_corner/hand_table.gd").open(host)
 		"cups":
 			var root:Control=host._overlay(true,.39,false)
 			root.name="ChessCups"

@@ -55,20 +55,26 @@ func match_cups()->void:
                 slot=2*n+1-slot
                 moved+=1
         verify(moved>=2 and slot in [0,1,2],"fair permutation")
+    var cues:Array[String]=[]
+    host.sound.cue_played.connect(func(k:String,_file:String):
+        if k.begins_with("cup_"):cues.append(k))
     var start:int=g.start_slot
     var moves:Array=g.path.duplicate()
     if not await click("MixCups"):return
-    await settle(1.65)
+    verify(g.speed<=.56 and moves.size()==4,"quicker first round")
+    await settle(1.56)
     await shot("move")
     verify(not g.spots[0].is_visible_in_tree(),"no early guess")
     await click_at(g._at(0))
     await settle(2.6)
     verify(g.phase==g.GUESS and g.order[g.target]==start,"same hidden stone at the end")
+    verify(cues.count("cup_move")==moves.size() and cues.count("cup_set")==2,"one slide per exchange and two contacts")
     await shot("guess")
     var result:int=g.target
     if not await click("LiftCup"+str((result+1)%3)):return
     await settle(1.25)
     verify(g.phase==g.RESULT and g.target!=g.picked,"wrong guess reveals both cups")
+    verify(cues.count("cup_lift")==2,"lift the guess, then the real cup")
     await shot("miss")
     if not await click("ReplayCups"):return
     await settle(.32)
@@ -88,7 +94,7 @@ func match_cups()->void:
     await settle(1.16)
     await shot("second")
     if not await click("MixCups"):return
-    verify(g.level==1 and g.path.size()==4,"regular win adds one pass")
+    verify(g.level==1 and g.path.size()==5,"regular win adds one pass")
     await click("MixCups")
     await settle(1.58)
     await key(KEY_ESCAPE)
