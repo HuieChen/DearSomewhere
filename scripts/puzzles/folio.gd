@@ -5,7 +5,7 @@ const UI=preload("res://scripts/ui/paper_ui.gd")
 const Leaf=preload("res://scripts/puzzles/leaf.gd")
 const CASES={
     "offer:0":["A2","repair","拼好红单","Mend the flyer","红单右下角印着一支铅笔。海阶楼下常有人坐着画画……","A pencil in the corner… Someone’s always sketching outside the Sea Steps flats."],
-    "cici_forward:0":["H1","register","查转递簿","Route register","孔纸上的四个字母对应转递登记 47。","The four windows match forwarding record 47."],
+    "cici_forward:0":["H1","register","查转递簿","Route register","转递簿里，码头那一栏写着 47。","The pier is listed under 47 in the forwarding register."],
 }
 var paper:Control
 var note_paper:Control
@@ -35,6 +35,7 @@ static func finding(token:String,answer:Dictionary,en:bool)->String:
 static func pending_title(token:String,answer:Dictionary,en:bool)->String:
     if not CASES.has(token) or answer.get("case_verified",false):return ""
     if not answer.get("seen",[]).is_empty() or answer.get("exterior_restored",false):return ""
+    if token=="cici_forward:0" and answer.get("label_out",false):return ""
     if not answer.get("exterior",{}).is_empty() and answer.get("leaf",{}).is_empty():return ""
     return CASES[token][2+int(en)]
 
@@ -43,7 +44,7 @@ static func attach(owner_paper)->Button:
     if not CASES.has(token) or owner_paper.kept_letter:return null
     var info:Array=CASES[token]
     var a:Dictionary=owner_paper.answer
-    if token=="cici_forward:0" and a.get("exterior_restored",false):return null
+    if token=="cici_forward:0" and (a.get("case_verified",false) or not a.get("seen",[]).is_empty()):return null
     var label:String=owner_paper._tr(info[2],info[3])
     if a.get("case_verified",false):
         label=owner_paper._tr("重看 · ","Revisit · ")+label
@@ -79,13 +80,9 @@ func open_leaf(parent_paper,info:Array)->void:
         back.name="WorkPaper"
     heading=UI.paper_heading(self,"",Rect2(126,48,310,60) if on_counter else Rect2(108,54,1090,60),28 if on_counter else 30)
     if on_counter:heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    # Putting the register down exposes the return label. Make that existing
-    # action discoverable without putting two exits on the same desk.
-    var register:bool=item[0]=="H1"
-    if register:exit_tab=UI.paper_action(self,"",Rect2(1196,54,302,56),put_back)
-    else:exit_tab=UI.tool_close(self,Vector2(1430,50),put_back)
+    exit_tab=UI.tool_close(self,Vector2(1430,50),put_back)
     exit_tab.name="CloseFolio"
-    zoom=UI.paper_action(self,"",Rect2(987 if register else 1220,54,183,56),func():
+    zoom=UI.paper_action(self,"",Rect2(1220,54,183,56),func():
         _magnify(viewing.size*.5,1.6 if leaf.scale.x==1.0 else 1.0)
         leaf.grab_focus())
     zoom.name="ExaminePrint"
@@ -134,9 +131,6 @@ func open_leaf(parent_paper,info:Array)->void:
 func localize()->void:
     leaf.english=paper.controller.host.preferences.values.language=="en"
     heading.text=paper._tr(item[2],item[3])
-    if item[0]=="H1":
-        exit_tab.text=paper._tr("看信封上的旧签","Check the old label")+"    ×"
-        UI.fit_action(exit_tab,23,16)
     undo.text=paper._tr("撤销","Undo")
     _zoom_title()
     reset.text=paper._tr("重置","Reset")
@@ -243,7 +237,7 @@ func filed()->void:
 
 func _done_label()->String:
     match item[0]:
-        "H1":return paper._tr("核对收件人","Check recipient")
+        "H1":return paper._tr("查看退件","Inspect envelope")
     return paper._tr("放回原件","Put back")
 
 func _return_record()->void:
@@ -255,6 +249,8 @@ func put_back()->void:
     if not _pending_move.is_empty():
         paper.close_after_table=true
         return
+    if item[0]=="H1":
+        paper.answer.label_out=true
     paper.case_page=null
     paper.surface.process_mode=Node.PROCESS_MODE_INHERIT
     paper.surface.show()

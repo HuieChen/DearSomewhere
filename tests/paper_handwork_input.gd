@@ -79,65 +79,13 @@ func run()->void:
             await shot("civic-postmark")
             n+=1
             continue
-        if not verify(work!=null and not work.cue.visible and not paper.title_label.visible,"instruction-free exterior "+id):quit(1);return
-        var mode:String=work.mode
-        var trans:Transform2D=work.get_global_transform()
-        await shot("before-"+work.mode)
-        if work.mode=="pieces":
-            verify(work.torn_mail.original.find_child("RaeDedication",true,false).text=="To my darling","dedication uses ordinary sentence case")
-            verify(work.torn_mail.original.find_child("RaeDate",true,false).text=="Thursday","weekday keeps its initial capital")
-            var preview:=Control.new()
-            var cover:Control=host.campaign.place_carried_exterior(preview,"rae",Rect2(0,0,240,150))
-            verify(cover.find_child("RaeSignature",true,false)==null,"the unexamined bag cannot reveal Jo")
-            preview.free()
-            verify(work.has_node("RaeFoldedSheet") and node("ReturnRaeEnclosure")==null,"the folded private enclosure lies beside the damaged envelope")
-            var torn=work.torn_mail
-            verify(torn.original.find_child("RaeSignature",true,false).text=="Jo","the signature matches Grandma’s manuscript")
-            verify(node("RaeRepairDialogue")==null,"Anne does not recognise the signature before the repair")
-            await verify_clipped_ink(torn.get_child(0),"RaeDedication")
-            await verify_clipped_ink(torn.scraps[0],"RaeDedication")
-            await verify_clipped_ink(torn.scraps[1],"RaeDedication")
-            await verify_clipped_ink(torn.scraps[1],"RaeSignature")
-            await verify_clipped_ink(torn.scraps[2],"RaeSignature")
-            await slide_on_desk(trans*work.pieces[0],trans*work.piece_target(1))
-            verify(work.progress.done.is_empty(),"a differently shaped edge does not fit")
-            verify(work.pieces[0].is_equal_approx(torn.RESTING[0]),"a misplaced fragment slides back to its own spot")
-            var fit:Vector2=work.piece_target(0)
-            var approach:Vector2=fit+Vector2(17,0)
-            work.take(work.pieces[0])
-            work.move_to(approach)
-            verify(work.progress.done.is_empty() and work.pieces[0].distance_to(fit)<approach.distance_to(fit),"the edge draws the held fragment in without committing")
-            work.return_fragment()
-            await settle(.25)
-            verify(work.progress.done.is_empty() and work.pieces[0].is_equal_approx(torn.RESTING[0]),"cancelling does not commit a nearly aligned fragment")
-            for i in [0,2,1]:
-                await slide_on_desk(trans*work.pieces[i],trans*work.piece_target(i))
-                verify(i in work.progress.done,"torn piece seats at its physical edge "+str(i))
-                if i==2:
-                    await shot("partial-pieces")
-                    verify(node("RaeRepairDialogue")==null,"two joined pieces still leave the name incomplete")
-                    host._close()
-                    await process_frame
-                    host.campaign._open_paper(story.steps[0])
-                    paper=host.modal
-                    work=node("SealedAddressWork")
-                    trans=work.get_global_transform()
-                    verify(work.progress.done==[0,2],"partially matched lettering survives reopening")
-        elif work.mode=="mask":
-            await slide_on_desk(trans*(work.mask_at+Vector2(35,31)),trans*(work.ORIGIN+Vector2(35,31)))
-            await shot("broken-waves")
-            await connect_waves(work)
-        else:await unfold_return(work)
-        await shot("after-"+mode)
-        await settle(.9)
-        verify(paper.answer.get("exterior_restored",false),"restored exterior saved "+id)
-        if mode=="pieces":
-            var preview:=Control.new()
-            var cover:Control=host.campaign.place_carried_exterior(preview,"rae",Rect2(0,0,240,150))
-            verify(cover.find_child("RaeSignature",true,false)!=null,"the restored bag envelope keeps Jo’s signature")
-            preview.free()
+        if id=="rae":
+            verify(work==null and node("ReturnRaeEnclosure")==null and node("RaeFoldedSheet")!=null,"Anne sees the whole envelope beside the folded sheet")
+            verify(node("RaeDedication").text=="To my darling" and node("RaeDate").text=="Thursday" and node("RaeSignature").text=="Jo","the original inscription is intact")
+            verify(not paper.answer.get("signature_reflected",false) and paper.answer.seen.is_empty(),"seeing the envelope does not complete a conversation")
+            await verify_visible_ink(paper,"RaeSignature")
             var dialogue:=node("RaeRepairDialogue")
-            if not verify(dialogue!=null,"the repaired signature opens Anne’s normal dialogue"):quit(1);return
+            if not verify(dialogue!=null,"Anne speaks with the intact envelope on the desk"):quit(1);return
             await settle(.45)
             var copy:Array=story.steps[0].repair_reaction
             var locale:String=host.preferences.values.language
@@ -151,6 +99,11 @@ func run()->void:
             await settle(.45)
             var hand:=node("ReturnRaeEnclosure")
             if not verify(hand!=null and paper.answer.get("signature_reflected",false) and node("EvidenceDesk")==null,"the folded enclosure is next after Anne’s reaction"):quit(1);return
+            verify(paper.answer.get("exterior_restored",false) and paper.answer.seen.is_empty(),"the bag may show Jo, but the notebook is still unread")
+            var known:=Control.new()
+            var carried_rae:Control=host.campaign.place_carried_exterior(known,"rae",Rect2(0,0,240,150))
+            verify(carried_rae.find_child("RaeSignature",true,false)!=null,"Jo remains on the envelope after Anne reads it")
+            known.free()
             await shot("folded-sheet")
             var grip:Vector2=hand.from_piece.get_global_rect().get_center()
             var mouth:Vector2=hand.to_piece.get_global_rect().get_center()
@@ -161,7 +114,7 @@ func run()->void:
             host.campaign._open_paper(story.steps[0])
             paper=host.modal
             hand=node("ReturnRaeEnclosure")
-            if not verify(hand!=null and node("RaeRepairDialogue")==null,"return to the same folded sheet without repeating the repair or dialogue"):quit(1);return
+            if not verify(hand!=null and node("RaeRepairDialogue")==null,"return to the same folded sheet without repeating the dialogue"):quit(1);return
             if english:
                 hand.from_piece.grab_focus()
                 await key(KEY_ENTER)
@@ -182,6 +135,25 @@ func run()->void:
             await process_frame
             host.campaign._open_paper(story.steps[0])
             verify(node("EvidenceDesk")!=null and node("ReturnRaeEnclosure")==null and node("RaeRepairDialogue")==null,"neither the enclosure nor the dialogue repeats on reopening")
+            n+=1
+            continue
+        if id=="cici_forward":
+            verify(work==null and node("OldAddress")!=null and node("LoupeDock")!=null,"the lens is available on the actual label")
+            verify(node("ForwardingMark")!=null and not node("ForwardingMark").is_visible_in_tree(),"no result before reading the label")
+            await shot("return-label")
+            await inspect_detail()
+            verify(paper.answer.seen==[0] and not paper.answer.get("case_verified",false),"reading the letter does not solve the index")
+            verify(node("ForwardingMark").is_visible_in_tree() and node("ForwardingMark").text=="CICI","uncovered name only")
+            await shot("return-read")
+            n+=1
+            continue
+        if not verify(work!=null and not work.cue.visible and not paper.title_label.visible,"instruction-free exterior "+id):quit(1);return
+        var mode:String=work.mode
+        await shot("before-"+work.mode)
+        await unfold_return(work)
+        await shot("after-"+mode)
+        await settle(.9)
+        verify(paper.answer.get("exterior_restored",false),"restored exterior saved "+id)
         n+=1
     host._close()
     j.state.day=1
@@ -233,10 +205,10 @@ func run()->void:
     else:
         quit(1)
 
-func verify_clipped_ink(part:Node,inscription:String)->void:
+func verify_visible_ink(part:Node,inscription:String)->void:
     if DisplayServer.get_name()=="headless":return
     var label:=part.find_child(inscription,true,false) as Label
-    if not verify(is_instance_valid(label),"inscription follows the fragment: "+inscription):return
+    if not verify(is_instance_valid(label),"ink on the envelope: "+inscription):return
     await RenderingServer.frame_post_draw
     var with_ink:=root.get_texture().get_image()
     var to_pixels:=root.get_final_transform()*label.get_global_transform_with_canvas()
@@ -250,4 +222,4 @@ func verify_clipped_ink(part:Node,inscription:String)->void:
         for col in range(crop.position.x,crop.end.x,2):
             if without_ink.get_pixel(col,row).get_luminance()-with_ink.get_pixel(col,row).get_luminance()>.12:
                 strokes+=1
-    verify(strokes>=5,inscription+" carries visible ink on fragment "+str(part.get_index()))
+    verify(strokes>=5,inscription+" is visible on the envelope")

@@ -1114,6 +1114,11 @@ func _inspection() -> void:
     title_label.hide()
     notice.text=""
     var exterior=preload("res://scripts/campaign/sealed_address_work.gd")
+    if expected_token=="cici_forward:0" and answer.get("exterior") is Dictionary:
+        # A player who put down the register to examine the envelope stays
+        # at the envelope. Neither the reading nor the log is filled in here.
+        answer.label_out=not answer.exterior.is_empty()
+        answer.erase("exterior")
     if expected_token in exterior.KINDS and seen.is_empty() and not answer.get("exterior_restored",false):
         finish_button.hide()
         var work=exterior.new()
@@ -1121,7 +1126,6 @@ func _inspection() -> void:
         work.configure(expected_token,answer.get("exterior",{}),english)
         work.checkpoint.connect(func(saved:Dictionary):
             answer.exterior=saved
-            if work.mode=="pieces" and work.finished:answer.exterior_restored=true
             _persist())
         if work.mode=="flap":
             work.paper_moved.connect(func():sound.play("paper"))
@@ -1133,7 +1137,9 @@ func _inspection() -> void:
             else:sound.play("paper")
             _build.call_deferred())
         return
-    if step.has("repair_reaction") and answer.get("exterior_restored",false) and seen.is_empty() and not answer.get("signature_reflected",false):
+    # Use the original envelope and handwriting even for a save with loose
+    # pieces. Looking at the signature must not mark either register as read.
+    if step.has("repair_reaction") and seen.is_empty() and not answer.get("signature_reflected",false):
         finish_button.hide()
         AuthoredMail.place(area,"rae_closed",AuthoredMail.RAE_ENVELOPE,true)
         AuthoredMail.place_rae_enclosure(area,AuthoredMail.RAE_ENCLOSURE)
@@ -1180,8 +1186,7 @@ func _inspection() -> void:
             record.historic_stamp=true
         elif expected_token=="music_home:1":
             record.echo_pattern=true
-        if expected_token=="cici_forward:0" and answer.get("exterior_restored",false):
-            # Preserve just the reading on the paper the player actually aligned.
+        if expected_token=="cici_forward:0":
             record.forwarding_mark="PIER · %d"%preload("res://scripts/campaign/postal_reconciliation_rules.gd").FORWARDING_REFERENCE if answer.get("case_verified",false) else "CICI"
         if expected_token=="offer:0":
             record.repaired=answer.get("leaf",{}).get("fixed",false)
@@ -3496,9 +3501,11 @@ func _show_repair_reaction()->void:
     dialogue.authored_text_enabled=true
     dialogue.locale=controller.host.preferences.values.language
     var lines:Array=step.repair_reaction
-    var index:={"page":0}
+    var index:={"page":clampi(int(answer.get("signature_page",0)),0,lines.size()-1)}
+    var desk_close:=surface.get_node("CampaignClose") as Button
+    desk_close.hide()
     UI.place(dialogue,self,Rect2(0,0,1600,900))
-    dialogue.configure("Anne",lines[0][dialogue.locale],[],"courier_source.jpg")
+    dialogue.configure("Anne",lines[index.page][dialogue.locale],[],"courier_source.jpg")
     dialogue.set_text_rate(controller.host.preferences.text_rate())
     dialogue.cue.connect(sound.dialogue_feedback)
     dialogue.refresh_language=func():dialogue.set_line_immediately("Anne",lines[index.page][dialogue.locale])
@@ -3507,12 +3514,24 @@ func _show_repair_reaction()->void:
             dialogue.finish()
         else:
             index.page+=1
+            answer.signature_page=index.page
             dialogue.set_line("Anne",lines[index.page][dialogue.locale]))
     dialogue.closed.connect(func():
-        answer.signature_reflected=true
-        if not _persist():answer.erase("signature_reflected")
+        var interrupted:bool=dialogue.get_meta("interrupted",false)
         repair_dialogue=null
         dialogue.queue_free()
+        desk_close.show()
+        if interrupted:
+            # Putting the letter away is not the end of Anne's thought.
+            if checkpoint_for_quit():_close_recorded()
+            else:_build.call_deferred()
+            return
+        var previous:=answer.duplicate(true)
+        answer.signature_reflected=true
+        answer.exterior_restored=true
+        answer.erase("signature_page")
+        answer.erase("exterior")
+        if not _persist():answer=previous
         _build.call_deferred())
 
 func _remember_writing_position()->void:

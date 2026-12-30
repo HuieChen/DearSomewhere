@@ -3374,7 +3374,7 @@
     {
       "id": "rae",
       "day": 4,
-      "title": "撕破的花纹信封",
+      "title": "花纹信封",
       "steps": [
         {
           "kind": "inspect",
@@ -3621,7 +3621,7 @@
         "solmere"
       ],
       "minute": 1050,
-      "title_en": "The torn floral envelope",
+      "title_en": "The floral envelope",
       "memory_en": "Rae knew Grandma’s handwriting. I waited by the railing while she opened the letter."
     },
     {

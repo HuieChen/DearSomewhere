@@ -9,6 +9,13 @@ var errors:Array[String]=[]
 var checks:=0
 var out:=""
 var sound:AudioFeedback
+# The dialogue now alternates the supplied UI paper takes. Check the duration
+# of the actual selected file, allowing for the importer's block padding.
+const TURN_LENGTHS:={
+    "user_sfx/SFX_DS_UI_Paper_01.wav":.363854,
+    "user_sfx/SFX_DS_UI_Paper_02.wav":.384083,
+    "user_sfx/SFX_DS_UI_Paper_03.wav":.331021,
+}
 
 func _initialize()->void:
     for arg in OS.get_cmdline_user_args():
@@ -45,7 +52,7 @@ func run()->void:
     sound.control_feedback("paper")
     sound.dialogue_feedback("flip")
     await wait(.40)
-    check(heard==["dialogue_turn"] and files[0].begins_with("stationery/touch_"),"a spoken line has one short contact")
+    check(heard==["dialogue_turn"] and files[0] in TURN_LENGTHS and files[0] in Audio.POOLS.paper,"a spoken line has one short contact")
     sound.control_feedback("paper")
     sound.play("map")
     await wait(.20)
@@ -56,6 +63,9 @@ func run()->void:
     await wait(1.45)
     heard.clear()
     files.clear()
+    for take:String in TURN_LENGTHS:
+        var sample:=sound._stream(take)
+        check(take in Audio.POOLS.paper and sample!=null and absf(sample.get_length()-TURN_LENGTHS[take])<.003,"original dialogue stock "+take)
     var pcm:=PackedByteArray()
     for kind:String in ["dialogue_turn","dialogue_turn","task_arrive","task_check","task_check","paper_touch","paper_stop","brush_pass","note_write"]:
         var n:=heard.size()
@@ -73,7 +83,10 @@ func run()->void:
             pcm.encode_s16(start+i*2,roundi(clampf(value,-1,1)*32767))
         check(frames.size()>8000 and peak>.001 and peak<.98,"audible PCM without overload: "+kind)
         if kind=="dialogue_turn":
-            check(sound._stream(files.back()).get_length()<.20 and peak<.04,"short and soft dialogue contact")
+            var expected:float=TURN_LENGTHS.get(files.back(),-1.0)
+            var duration:float=sound._stream(files.back()).get_length()
+            print("Dialogue ",files.back()," seconds=",duration)
+            check(absf(duration-expected)<.003 and peak<.04,"single soft paper take at the recorded length")
         if kind=="task_check":check(peak<.10,"pencil stays under the original sharp attack")
         print(kind," peak=",peak," frames=",frames.size())
     check(files.size()==9 and files[0]!=files[1] and files[3]!=files[4],"vary dialogue and pencil takes")
@@ -115,19 +128,7 @@ func run()->void:
     check(heard.size()==before,"resting tool does not repeat")
     brush.queue_free()
     await process_frame
-    var mask:=Work.new()
-    desk.add_child(mask)
-    mask.size=Vector2(960,420)
-    mask.configure("cici_forward:0",{},false)
-    mask.fragment_contact.connect(sound.play)
-    heard.clear()
-    mask.take(mask.home())
-    mask.move_to(mask.ORIGIN+mask.PLATE*.5)
-    for i in 5:mask.move_to(mask.pointer)
-    check(heard==["letter_lift","paper_touch"] and not mask.finished,"register at the corner marks without completing too early")
-    mask.cancel_mask()
-    check(not mask.finished and mask.mask_at!=mask.ORIGIN,"alignment may be cancelled")
-    mask.queue_free()
+    check(not Work.KINDS.has("cici_forward:0") and not Work.KINDS.has("rae:0"),"no extra handling cues on the intact envelopes")
     await wait(.81)
     var sheet:=Sheet.new()
     desk.add_child(sheet)

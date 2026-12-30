@@ -24,54 +24,9 @@ func run()->void:
     host.preferences.values.language=en_locale
     journey=host.campaign.journey
     journey.path="user://preview.json"
-    for mode in ["team","ink","cards","wood","photo","loft","pen","forward","postmark","scraps"]:
+    for mode in ["team","ink","cards","wood","photo","loft","pen"]:
         if (not check or args.has("--focus")) and not args.has("--"+mode):continue
         match mode:
-            "forward","postmark","scraps":
-                var task:String={"forward":"cici_forward","postmark":"old_quarrel","scraps":"rae"}[mode]
-                await start_route(task,0,3 if mode=="forward" else 4)
-                host.campaign.open_current()
-                await settle(.48)
-                if mode=="forward" and node("EvidenceFolio")!=null:
-                    if check:await shot("routes-"+en_locale)
-                    if not await click("CloseFolio"):return
-                    await settle(.28)
-                var target:=node("EvidenceDesk" if mode=="postmark" else "SealedAddressWork")
-                if not verify(is_instance_valid(target),"open "+task+" from the inspection table"):
-                    quit(1)
-                    return
-                if check:
-                    await shot("scene-"+mode+"-"+en_locale)
-                    if mode=="forward":
-                        var motion:=target.get_global_transform()
-                        var grip:=Vector2(37,28)
-                        await slide_on_desk(motion*(target.mask_at+grip),motion*(target.ORIGIN+grip))
-                        if not verify(target.docked and not target.finished,"rest the label before reading"):
-                            quit(1)
-                            return
-                        await shot("label-open-"+en_locale)
-                        # A wrong shift breaks the line without completing it.
-                        await click_at(motion*target.strip_centre(1))
-                        verify(not target.finished and not target.continuous(),"a wrong band is reversible")
-                        var saved:Array=target.rails.duplicate()
-                        await key(KEY_ESCAPE)
-                        await settle(.45)
-                        verify(journey.load_journey(),"shifted label saved")
-                        host.campaign.open_current()
-                        await settle(.48)
-                        target=node("SealedAddressWork")
-                        if not verify(target!=null and target.docked and target.rails==saved,"all four openings survive reopening"):
-                            quit(1)
-                            return
-                        target.grab_focus()
-                        for i in 4:
-                            if i>0:await key(KEY_RIGHT)
-                            if target.joint(i)!=0:await key(KEY_UP if target.joint(i)>0 else KEY_DOWN)
-                            if target.finished:break
-                        verify(target.finished and target.continuous(),"matched the two wave ends with keys")
-                        await shot("label-solved-"+en_locale)
-                        await settle(1.0)
-                        verify(node("EvidenceDesk")!=null,"read the restored forwarding label with the loupe")
             "team":
                 await start_route("food_application",2,2)
                 journey.state.events.food_application.step=journey.event("food_application").steps.size()

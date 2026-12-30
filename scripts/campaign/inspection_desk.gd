@@ -93,11 +93,6 @@ var search_regions:Array[Rect2]=[]
 var read_spots:Array=[]
 var tool_tag:Button
 var pencil_marks:Control
-var old_fold:Control
-var fold_grip:=Vector2.INF
-var fold_ink:=""
-const POSTMARK_REST:=Vector2(216,30)
-const POSTMARK_SIZE:=Vector2(202,88)
 
 func configure(record: Dictionary, observed: bool, en: bool) -> void:
     english = en
@@ -252,8 +247,6 @@ func _add_tool() -> void:
     dock.accessibility_name = "Magnifier" if english else "放大镜"
     dock.accessibility_description = "L to take or return the lens. Arrow keys to move, Enter to examine." if english else "L 拿起或放回。方向键移动，回车观察。"
     tool_directions=dock.accessibility_description
-    if old_fold and not found:
-        tool_directions+=(" Match the two halves of the postmark." if english else " 将两半邮戳对齐。")
     UI.place(dock, self, tray_rect)
     dock.gui_input.connect(_dock_input)
     dock.mouse_entered.connect(_invite_loupe)
@@ -303,7 +296,6 @@ func _mount_search()->void:
     # still handles its own click.
     for region in search_regions:
         var area:=region.grow(12.0).intersection(inspect_rect)
-        if old_fold:area=Rect2(mark.get_center()-POSTMARK_SIZE*.5,POSTMARK_SIZE)
         if not area.has_area():continue
         var touch:=Button.new()
         touch.name="InspectPrintedDetail"
@@ -315,12 +307,6 @@ func _mount_search()->void:
         move_child(touch,0)
         touch.gui_input.connect(func(event:InputEvent):
             if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not carrying and not pencilling:
-                # Reaching for the fixed print lifts the loose corner.
-                # The player must still bring the impressions together.
-                if old_fold and not found:
-                    _take_fold()
-                    touch.accept_event()
-                    return
                 var local_point:Vector2=touch.position+event.position
                 read_print_at(local_point)
                 pointer_down=false
@@ -344,7 +330,6 @@ func _mount_search()->void:
     _position_tool_tag()
     _update_tool_tag()
     tool_tag.accessibility_description="Tap a detail or hold the lens over it." if english else "点一下痕迹，或把镜片停在上面。"
-    if old_fold and not found:tool_tag.accessibility_description=old_fold.accessibility_name
     dock.mouse_entered.connect(func():dock.self_modulate=Color(1.12,1.10,1.02))
     dock.mouse_exited.connect(func():dock.self_modulate=Color.WHITE)
 
@@ -618,123 +603,15 @@ func _opened_insert(surface: Control, record: Dictionary) -> void:
     target.mouse_filter = MOUSE_FILTER_IGNORE
     UI.place(target,self,mark)
 
-# The flap picked up the lower half of the cancellation while the ink was
-# still wet. Each half contains actual strokes. Sliding them together is
-# what makes the initials readable, even before the note is copied out.
-func _impression(layer:Control,lower:bool)->void:
-    var stamp_ink:=Color("482b24e0")
-    var centre:=Vector2(158,44)
-    var start:=0.0 if lower else PI
-    layer.draw_arc(centre,36,start,start+PI,32,stamp_ink,2.8,true)
-    layer.draw_arc(centre,31,start,start+PI,32,stamp_ink,1.5,true)
-    var y:=58.0 if lower else 30.0
-    layer.draw_line(Vector2(129,y),Vector2(187,y),stamp_ink,1.6,true)
-    layer.draw_string(Trace.HAND,Vector2(9,54),fold_ink.get_slice("　",0).get_slice(" /",0),HORIZONTAL_ALIGNMENT_CENTER,109,28,Color("33221c"))
-    layer.draw_string(UI.ACTION_FONT,Vector2(129,50),"POST",HORIZONTAL_ALIGNMENT_CENTER,58,16,stamp_ink)
-
-func _waves(layer:Control,lower:bool)->void:
-    # Each run has three small gaps that the other impression completes.
-    for row:float in [17.0,23.0,65.0,71.0]:
-        for i in 3:
-            var a:=Vector2(13+36*i+(18 if lower else 0),row)
-            var arc:=PackedVector2Array()
-            for j in 9:arc.append(a+Vector2(j*2.25,sin(j*PI/8)*(3 if lower else -3)))
-            layer.draw_polyline(arc,Color("482b24cd"),2,true)
-
-func _fold_leaf()->void:
-    var edge:=PackedVector2Array([Vector2(0,3),Vector2(201,0),Vector2(202,72),Vector2(187,88),Vector2(2,87)])
-    var lifted:=not found and (old_fold.has_focus() or fold_grip.is_finite() or get_viewport().gui_get_hovered_control()==old_fold)
-    if not found:
-        old_fold.draw_colored_polygon(Transform2D(0,Vector2(2,5 if lifted else 2))*edge,Color("45291951"))
-    old_fold.draw_colored_polygon(edge,Color("fff2cf89" if lifted else "ffedbf61"))
-    if not found:
-        old_fold.draw_line(Vector2(2,44),Vector2(200,44),Color("69482c54"),1.3)
-        old_fold.draw_line(Vector2(2,45),Vector2(200,45),Color("fff0cb80"),1.2)
-    old_fold.draw_colored_polygon(PackedVector2Array([Vector2(202,72),Vector2(186,72),Vector2(187,88)]),Color("efd7a4db"))
-    if lifted and not found:old_fold.draw_polyline(edge,Color("ffdf99d3"),2,true)
-
-func _historic_stamp(art:Control,bounds:Rect2,ink:String,header:String)->void:
-    fold_ink=ink
-    # The next conversation can refer to a show. Let Anne actually see
-    # that much on the outside, without naming either correspondent.
-    var heading:=_archive_ink(art,header,Rect2(bounds.get_center().x-170,bounds.position.y+32,340,46),
-        20 if english else 24,Color("542d23"),true)
-    heading.name="HistoricReturnLabel"
-    heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    heading.pivot_offset=heading.size*.5
-    heading.rotation=-.029
-    var fixed:=Control.new()
-    fixed.name="HistoricPostmark"
-    fixed.mouse_filter=MOUSE_FILTER_IGNORE
-    UI.place(fixed,art,Rect2(bounds.position+bounds.size*Vector2(.09,.615),POSTMARK_SIZE))
-    old_fold=Control.new()
-    old_fold.name="HistoricFold"
-    UI.place(old_fold,fixed,Rect2(Vector2.ZERO if found else POSTMARK_REST,POSTMARK_SIZE))
-    old_fold.draw.connect(_fold_leaf)
-    old_fold.mouse_entered.connect(old_fold.queue_redraw)
-    old_fold.mouse_exited.connect(old_fold.queue_redraw)
-    old_fold.focus_entered.connect(old_fold.queue_redraw)
-    old_fold.focus_exited.connect(old_fold.queue_redraw)
-    old_fold.gui_input.connect(_fold_input)
-    old_fold.mouse_default_cursor_shape=CURSOR_DRAG
-    old_fold.accessibility_name="Slide the two halves of the postmark together" if english else "挪动薄纸，拼合两半邮戳"
-    old_fold.accessibility_description="Arrow keys to move, Enter to read." if english else "方向键移动，回车查看。"
-    old_fold.tooltip_text=old_fold.accessibility_name
-    old_fold.focus_mode=FOCUS_ALL
-    var centre:=OBJECT.position+art.position+fixed.position+fixed.size*.5
-    mark=Rect2(centre-Vector2(16,15),Vector2(32,30))
-    # Split the original ink at the crease, including both words, without
-    # putting a complete answer in a readable Label or accessible name.
-    for lower in [false,true]:
-        var layer:Control=old_fold if lower else fixed
-        layer.draw.connect(_waves.bind(layer,lower))
-        var clip:=Control.new()
-        clip.mouse_filter=MOUSE_FILTER_IGNORE
-        clip.clip_contents=true
-        UI.place(clip,layer,Rect2(0,44 if lower else 0,202,44))
-        var half:=Control.new()
-        half.mouse_filter=MOUSE_FILTER_IGNORE
-        UI.place(half,clip,Rect2(-clip.position,POSTMARK_SIZE))
-        half.draw.connect(_impression.bind(half,lower))
-
-func _move_fold(offset:Vector2)->void:
-    if mark.has_point(mark.get_center()+offset):offset=Vector2.ZERO
-    old_fold.position=offset.clamp(Vector2(-36,-132),Vector2(222,36))
-
-func _take_fold()->void:
-    if lens.visible:
-        # Catch the exposed corner where it rests, even on a near miss.
-        # Only an explicit cancellation should put the slip back.
-        var parked:=old_fold.position
-        _return_lens()
-        old_fold.position=parked
-    old_fold.grab_focus()
-
-func _fold_input(event:InputEvent)->void:
-    if found or carrying:return
-    if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-        if event.pressed:
-            _take_fold()
-            fold_grip=event.position
-            handling_sound.emit("paper")
-        elif fold_grip.is_finite():
-            if event.canceled:old_fold.position=POSTMARK_REST
-            else:_move_fold(old_fold.position+event.position-fold_grip)
-            fold_grip=Vector2.INF
-            if old_fold.position==Vector2.ZERO:_observe_at(mark.get_center())
-        old_fold.queue_redraw()
-    elif event is InputEventMouseMotion and fold_grip.is_finite():
-        _move_fold(old_fold.position+event.position-fold_grip)
-    elif event is InputEventKey and event.pressed:
-        match event.keycode:
-            KEY_LEFT:_move_fold(old_fold.position+Vector2.LEFT*18)
-            KEY_RIGHT:_move_fold(old_fold.position+Vector2.RIGHT*18)
-            KEY_UP:_move_fold(old_fold.position+Vector2.UP*18)
-            KEY_DOWN:_move_fold(old_fold.position+Vector2.DOWN*18)
-            KEY_SPACE,KEY_ENTER,KEY_KP_ENTER:_observe_at(mark.get_center())
-            _:return
-    else:return
-    old_fold.accept_event()
+func _draw_cancellation(stamp:Control)->void:
+    var ink:=Color("482b24cd")
+    var center:=Vector2(138,38)
+    stamp.draw_arc(center,34,-.15,5.98,46,ink,2.4,true)
+    stamp.draw_arc(center,29,.16,TAU,40,ink,1.5,true)
+    for y:float in [24.0,51.0]:
+        stamp.draw_line(Vector2(111,y),Vector2(164,y),ink,1.6,true)
+    for y:float in [12.0,18.0]:
+        stamp.draw_polyline(PackedVector2Array([Vector2(4,y),Vector2(27,y-4),Vector2(60,y+1),Vector2(84,y-3),Vector2(108,y)]),ink,2,true)
 
 # These are ruled entries. Establish their width before setting text so a
 # first-frame autowrap at zero width cannot displace the lens target.
@@ -748,7 +625,7 @@ func _archive_ink(parent:Control,words:String,box:Rect2,px:int,tint:Color,handwr
     label.size=box.size
     return label
 
-# The repaired enclosure is back in its envelope. Read the two actual
+# The folded sheet is back in its envelope. Read the two actual
 # witnesses on the counter, keeping the show title in sight on both sides.
 func _listening_archive(sheet:Control,record:Dictionary,ink:String)->void:
     var lines:=ink.split("\n")
@@ -844,8 +721,32 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         "cloth_closed":clue=Rect2(.10,.22,.45,.20)
         "cici_open":clue=Rect2(.18,.42,.56,.23)
     mark=Rect2(OBJECT.position+art_box.position+image_bounds.position+image_bounds.size*clue.position,image_bounds.size*clue.size)
+    if record.has("forwarding_mark"):
+        # Both readings refer to the same worn address label, not the wax.
+        var lower:=UI.paper_leaf(art,Rect2(image_bounds.position+image_bounds.size*Vector2(.075,.641),Vector2(180,76)),Color("e8d7b9"))
+        lower.name="OldAddress"
+        lower.rotation=-.049
+        lower.mouse_filter=MOUSE_FILTER_IGNORE
+        _archive_ink(lower,"cici",Rect2(20,21,116,49),35,Color("6c5345"),true).mouse_filter=MOUSE_FILTER_IGNORE
+        var upper:=UI.paper_leaf(art,Rect2(lower.position+Vector2(12,-10),Vector2(173,46)))
+        upper.name="ReturnLabel"
+        upper.rotation=.035
+        upper.mouse_filter=MOUSE_FILTER_IGNORE
+        var caption:="Moved away" if english else "旧址迁出"
+        _archive_ink(upper,caption,Rect2(16,3,144,38),21,Color("7d4436")).mouse_filter=MOUSE_FILTER_IGNORE
+        mark=Rect2(OBJECT.position+art_box.position+lower.position-Vector2(0,12),Vector2(183,88))
     if record.get("historic_stamp",false):
-        _historic_stamp(art,image_bounds,ink,record.header[int(english)])
+        var stamp:=Control.new()
+        stamp.name="HistoricPostmark"
+        stamp.mouse_filter=MOUSE_FILTER_IGNORE
+        UI.place(stamp,art,Rect2(image_bounds.position+image_bounds.size*Vector2(.085,.69),Vector2(174,76)))
+        stamp.rotation=-.055
+        stamp.draw.connect(_draw_cancellation.bind(stamp))
+        _archive_ink(stamp,"N. → X.",Rect2(4,24,112,38),25,Color("382a23"),true)
+        var office:=_archive_ink(stamp,"POST",Rect2(109,25,57,26),16,Color("493126"))
+        office.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        office.mouse_filter=MOUSE_FILTER_IGNORE
+        mark=Rect2(OBJECT.position+art_box.position+stamp.position,stamp.size)
     if not kind.is_empty():
         trace = Trace.new()
         UI.place(trace,sheet,Rect2(art_box.position+image_bounds.position,image_bounds.size))
@@ -864,11 +765,12 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     surface.name="EvidenceObject"
     surface.set_meta("observed_surface",true)
     var language:=1 if english else 0
-    art.accessibility_description=record.header[language] if old_fold and not found else record.header[language]+" "+ink
+    art.accessibility_description=record.header[language]+" "+ink
     if not with_transcription: return
     if record.has("forwarding_mark"):
         var slip:=UI.paper_leaf(sheet,Rect2(524,98,210,154))
         slip.name="ForwardingStub"
+        slip.visible=found or record.forwarding_mark!="CICI"
         slip.mouse_filter=MOUSE_FILTER_IGNORE
         var reading:=UI.label(slip,record.forwarding_mark,Rect2(15,12,180,44),28,Color("325d55"))
         reading.name="ForwardingMark"
@@ -879,21 +781,8 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         UI.place(rule,slip,Rect2(15,60,180,2))
         transcription=UI.body(slip,ink.replace("   /   ","\n"),Rect2(15,70,180,76),19)
         transcription.add_theme_color_override("default_color",INK)
-        art.accessibility_description=record.forwarding_mark+" "+art.accessibility_description
-    elif old_fold:
-        # A single handwritten line fits on a slip just below the resting
-        # glass, including when Anne examines the envelope in the street.
-        var width:=ceilf(Trace.HAND.get_string_size(ink,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x)+8
-        var copy:=UI.paper_leaf(sheet,Rect2(514,284,width+36,74))
-        copy.name="InscriptionSlip"
-        copy.rotation=-.025
-        transcription=UI.body(copy,"",Rect2(18,18,width,46),24)
-        transcription.add_theme_font_override("normal_font",Trace.HAND)
-        transcription.add_theme_color_override("default_color",INK)
-        transcription.autowrap_mode=TextServer.AUTOWRAP_OFF
-        transcription.selection_enabled=false
-        transcription.focus_mode=FOCUS_NONE
-        copy.visible=found
+        if not slip.visible:art.accessibility_description=record.header[language]
+        else:art.accessibility_description=record.forwarding_mark+" "+art.accessibility_description
     else:
         var note:=UI.paper_leaf(sheet,Rect2(521,90,210,174))
         note.name="InscriptionSlip"
@@ -992,18 +881,10 @@ func _image(parent: Control, texture: Texture2D, box: Rect2, region := Rect2(), 
     return image
 
 func _refresh_note() -> void:
-    if old_fold and found:
-        old_fold.mouse_filter=MOUSE_FILTER_IGNORE
-        old_fold.focus_mode=FOCUS_NONE
-        old_fold.tooltip_text=""
-        old_fold.accessibility_name=fold_ink
-        old_fold.accessibility_description=""
-        old_fold.queue_redraw()
-        transcription.text=fold_ink
-        tool_tag.accessibility_description=fold_ink
     if is_instance_valid(transcription):
         transcription.visible=found
         if transcription.get_parent().name=="InscriptionSlip":transcription.get_parent().visible=found
+        elif found and transcription.get_parent().name=="ForwardingStub":transcription.get_parent().show()
     var observed:=last_comparison if not last_comparison.is_empty() else (finding if found else "")
     dock.accessibility_description=tool_directions if observed.is_empty() else tool_directions+" "+observed
     if is_instance_valid(ledger_margin):
@@ -1044,9 +925,6 @@ func take_from_tray() -> void:
     _carry(tray_rect.position + tray_rect.size * Loupe.CENTER)
 
 func _carry(point: Vector2, from_shortcut:=false) -> void:
-    if old_fold and not found:
-        fold_grip=Vector2.INF
-        if from_shortcut:point=mark.get_center()+old_fold.position
     tap_detail=-1
     lifted_once=true
     if loupe_hint:loupe_hint.kill()
@@ -1089,9 +967,6 @@ func rest_loupe(point:Vector2)->void:
 
 func _move_lens(point: Vector2) -> void:
     lens.position = point - lens.size * Loupe.CENTER
-    if old_fold and not found and carrying:
-        var offset:=point-mark.get_center()
-        _move_fold(offset if Rect2(-48,-148,292,201).has_point(offset) else POSTMARK_REST)
     if inspecting_evidence:_nearby_ink(point)
     if trace != null: trace.sight(mark.grow(14).has_point(point))
     if carrying and inspecting_evidence and steady_origin.distance_to(point)>7.0:
@@ -1103,7 +978,6 @@ func _move_lens(point: Vector2) -> void:
 
 func _readable_detail(point: Vector2) -> int:
     if concert!=null and not concert.prepared:return -1
-    if old_fold and old_fold.position!=Vector2.ZERO:return -1
     for i in spread.size():
         if spread[i].rect.has_point(point):
             return i if not spread[i].get("raking",false) or trace.ready_to_read else -1
@@ -1161,7 +1035,6 @@ func _observe_at(point: Vector2) -> void:
         _return_lens()
         concert.feedback.emit(concert.prompt())
         return
-    if old_fold and old_fold.position!=Vector2.ZERO:return
     if not pickup_rows.is_empty():
         # The glass reads every line equally. Only the actual deposit tests
         # the player's inference, even when the glass rests on the right line.
@@ -1211,7 +1084,6 @@ func _observe_at(point: Vector2) -> void:
         examined.emit()
 
 func _return_lens(audible:=true) -> void:
-    if old_fold and not found:old_fold.position=POSTMARK_REST
     if audible and lens.visible:handling_sound.emit("loupe_rest")
     tap_detail=-1
     grip_offset=Vector2.ZERO
@@ -1228,9 +1100,6 @@ func _return_lens(audible:=true) -> void:
 
 func _notification(what: int) -> void:
     if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and is_instance_valid(lens):
-        if old_fold and not found:
-            fold_grip=Vector2.INF
-            old_fold.queue_redraw()
         if pencilling:
             pencilling=false
             _pencil_state()

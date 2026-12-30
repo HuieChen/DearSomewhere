@@ -215,8 +215,8 @@ func route(token:String)->bool:
     if "--native" in OS.get_cmdline_user_args():
         return await native_forwarding()
     if code=="H1" and "--repeat-forwarding" in OS.get_cmdline_user_args():
-        verify(node("ForwardingMark")==null,"no reading before alignment")
-        await solve_address()
+        if node("EvidenceFolio")!=null:await click("CloseFolio")
+        verify(node("OldAddress")!=null and not node("ForwardingMark").is_visible_in_tree(),"reading waits for the glass")
         await check_forwarding("CICI")
         await key(KEY_ESCAPE)
         await wait_ready()
@@ -246,15 +246,19 @@ func check_forwarding(reading:String)->void:
         var stored:Dictionary=j.work("cici_forward").get("answer",{})
         print("STUB ",key_name," value=",JSON.stringify(mark.text if mark else "")," visible=",mark!=null and mark.is_visible_in_tree()," path=",str(mark.get_path()) if mark else "missing"," modal=",host.modal.name if is_instance_valid(host.modal) else "none"," state=",JSON.stringify(stored))
         await shot(_prefix+"-probe-"+key_name)
-        verify(stored.get("exterior_restored",false) and stored.get("case_verified",false)==reading.begins_with("PIER"),"stored path "+key_name)
+        verify(stored.get("case_verified",false)==reading.begins_with("PIER"),"stored path "+key_name)
+        if reading=="CICI" and visit==0:
+            verify(mark!=null and not mark.is_visible_in_tree() and node("SealedAddressWork")==null,"no prefilled answer")
+            await inspect_detail()
+            await settle(.32)
         if not verify(mark!=null,"present reading "+key_name):continue
         verify(root.find_children("ForwardingMark","Label",true,false).size()==1,"one mounted reading "+key_name)
         verify(mark.is_visible_in_tree(),"visible reading "+key_name)
         verify(mark.text==reading,"exact reading "+key_name)
         var words:=host.modal.find_child("DocumentInk",true,false) as RichTextLabel
         if not verify(words!=null,"ink for "+key_name):continue
-        verify(words.is_visible_in_tree()==(visit==1),"movement note waits for the lens")
-        if visit==0 and node("LoupeDock")!=null:await inspect_detail()
+        verify(words.is_visible_in_tree()==(visit==1 or reading=="CICI"),"movement note waits for the lens")
+        if visit==0 and reading!="CICI" and node("LoupeDock")!=null:await inspect_detail()
         await settle(.32)
         if not verify(is_instance_valid(words),"same sheet "+key_name):continue
         verify(words.is_visible_in_tree() and words.get_content_height()<=words.size.y,"legible note fits on the paper "+key_name)

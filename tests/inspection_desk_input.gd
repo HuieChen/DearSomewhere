@@ -206,13 +206,8 @@ func run() -> void:
                         if page_index==1:
                             verify(node("ShowTitle").get_global_rect().end.y<=node("DocumentInk").get_global_rect().position.y,"borrower below show")
                     if story.id=="old_quarrel":
-                        var fold:=node("HistoricFold")
-                        var heading:=node("HistoricReturnLabel") as Label
-                        var record:Dictionary=Paper.InspectionPages.data["old_quarrel:0"].pages[0]
-                        verify(heading!=null and heading.is_visible_in_tree() and heading.text==record.header[int(en)],"the show is identified by the returned envelope itself")
-                        verify(fold!=null and fold.is_visible_in_tree() and not fold.get_global_rect().has_point(hit.get_center()),"the second half starts apart from the postmark")
-                        verify(desk.transcription.text.is_empty() and not desk.transcription.is_visible_in_tree() and not desk.dock.accessibility_description.contains("N."),"no unseen initials on the paper or lens")
                         var wax:=node("EvidenceObject").get_global_rect().get_center()
+                        verify(node("HistoricFold")==null,"the complete postmark can be inspected without a separate overlay")
                         verify(not hit.has_point(wax),"the historic postmark is separate from the central seal")
                         await click("LoupeDock")
                         await click_at(wax)
@@ -247,9 +242,6 @@ func run() -> void:
                         verify(page_index in journey.work(story.id).get("answer",{}).get("prepared_pages",[]),"the solved physical arrangement survives closing the page")
                 verify(page_index in paper.answer.seen, "examined "+str(story.id)+" page "+str(page_index))
                 verify(desk.dock.accessibility_description.ends_with(desk.finding), "entry records observed detail")
-                if story.id=="old_quarrel":
-                    verify(node("HistoricFold").get_global_rect().get_center().distance_to(node("InspectMark").get_global_rect().get_center())<1.0,"matching waves and circles on the old stamp")
-                    verify(desk.transcription.is_visible_in_tree() and desk.transcription.text==Paper.InspectionPages.data["old_quarrel:0"].pages[0].ink[int(en)],"the two halves reveal only the original inscription")
                 if story.id=="offer":
                     verify(trace==null and node("ObservationNote")==null and node("DocumentInk")==null,"the original flyer has no added drawing, caption or transcription")
                 if is_instance_valid(trace) and trace.kind in ["civic","fur"]:

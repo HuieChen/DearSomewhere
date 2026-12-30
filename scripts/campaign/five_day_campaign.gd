@@ -212,7 +212,6 @@ func counter_work_label()->String:
         "rae:0":
             var saved:Dictionary=journey.work("rae").get("answer",{})
             if saved.get("seen",[]).is_empty():
-                if not saved.get("exterior_restored",false):return host._tr("拼信封","Mend envelope")
                 if not saved.get("signature_reflected",false):return host._tr("看署名","Read signature")
                 if not saved.get("enclosure_returned",false):return host._tr("放回信纸","Put letter back")
             return host._tr("核对登记","Check register")
@@ -3933,7 +3932,8 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
         if not work.get("unfolded",false) and (not first or not matched):return host._tr("重新打开贺卡","Reopen the card")
         if not matched:return host._tr("照着吼声敲卡上的小孔","Tap the holes to echo the roars")
         if not first:return host._tr("用放大镜看孔边的声纹","Check the waves above the holes")
-    if token=="rae:0" and work.get("exterior_restored",false) and not work.get("enclosure_returned",false) and seen.is_empty():
+    if token=="rae:0" and seen.is_empty() and not work.get("enclosure_returned",false):
+        if not work.get("signature_reflected",false):return host._tr("看信封上的署名","Read the signature")
         return host._tr("把信装回信封","Put the letter back")
     if seen.is_empty():return ""
     var sheets:int=journey.current_step().get("pages",[]).size()
@@ -4212,9 +4212,7 @@ func _short_task(full:String)->String:
         if token in exterior.KINDS and not work.get("exterior_restored",false) and work.get("seen",[]).is_empty():
             match exterior.KINDS[token]:
                 "dust":return host._tr("刷净信封地址","Brush the address")
-                "mask":return host._tr("对齐孔纸角标","Align the corner marks")
                 "flap":return host._tr("展开纸角，抚平折痕","Smooth the folds")
-                "pieces":return host._tr("按断边拼合信封","Match the torn edges")
         var next:=_resume_inspection(token,work,true)
         if not next.is_empty():return next
         return host._tr("对照两份文字","Compare both texts") if journey.current_step().get("folio","")=="comparison" else host._tr("用放大镜细看","Inspect with the lens")
@@ -4808,8 +4806,7 @@ func _process(delta:float)->void:
         elif _portrait_day==5:
             if preload("res://scripts/campaign/gift_photo.gd").prepare_courtyard():_paper_index+=1
         elif _portrait_day==3:
-            var register_ready:=preload("res://scripts/puzzles/register.gd").prepare_paper()
-            if preload("res://scripts/campaign/sealed_address_work.gd").prepare_mask() and register_ready:_paper_index+=1
+            if preload("res://scripts/puzzles/register.gd").prepare_paper():_paper_index+=1
         elif _portrait_day==4 and _paper_index==2:
             if RadioTuner.prepare_audio(_radio_bank):_paper_index+=1
         elif preload("res://scripts/campaign/desk_props.gd").prepare_one(_portrait_day,_paper_index):
