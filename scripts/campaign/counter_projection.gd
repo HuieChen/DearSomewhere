@@ -32,10 +32,33 @@ static func paper_target(dimensions:Vector2)->SubViewport:
     viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
     return viewport
 
+# The distant pile has three overlapping slots. Reuse only their transparent
+# render surfaces, never yesterday's handwriting, address or input controls.
+# The campaign owns the surfaces just like its magnifier print. Larger items,
+# ledger pages and close-ups keep their own exact-sized targets.
+const ROOM_CAPACITY:=Vector2(445,242)
+
+static func room_target(owner_node:Node,slot:int,dimensions:Vector2)->SubViewport:
+    if slot<0 or slot>=3 or dimensions.x>ROOM_CAPACITY.x or dimensions.y>ROOM_CAPACITY.y:return null
+    var key:="CounterEnvelopePrint%d"%slot
+    var target:=owner_node.get_node_or_null(key) as SubViewport
+    if target==null:
+        target=paper_target(ROOM_CAPACITY)
+        target.name=key
+        target.set_meta("counter_slot",true)
+        owner_node.add_child(target)
+    for item in target.get_children():
+        if not item.is_queued_for_deletion():return null
+        target.remove_child(item)
+    return target
+
 static func mount(button:Button, artwork:Control, centre:Vector2, yaw:float, prepared:SubViewport=null)->PackedVector2Array:
     var dimensions := artwork.size
     var viewport:=prepared if prepared!=null else paper_target(dimensions)
-    if prepared!=null:
+    if viewport.has_meta("counter_slot"):
+        # Queue only the old artwork when the physical letter leaves the room.
+        button.tree_exiting.connect(artwork.queue_free,CONNECT_ONE_SHOT)
+    elif prepared!=null:
         viewport.reparent(button,false)
     else:
         button.add_child(viewport)
@@ -81,7 +104,10 @@ static func _place_sheet(button:Button,dimensions:Vector2,centre:Vector2,yaw:flo
 
 static func reposition(button:Button,dimensions:Vector2,centre:Vector2,yaw:float)->PackedVector2Array:
     var corners:=_place_sheet(button,dimensions,centre,yaw)
-    var mesh:=_paper_mesh(dimensions+MARGIN*2.0,centre,yaw,button.position)
+    var picture_face:=button.get_node("LetterFace").get_child(0) as MeshInstance2D
+    var baked:=dimensions+MARGIN*2.0
+    var span:=baked*BAKE_SCALE/picture_face.texture.get_size()
+    var mesh:=_paper_mesh(baked,centre,yaw,button.position,span)
     for layer_name:String in ["ContactShadow","LetterFace"]:
         var picture:=button.get_node(layer_name).get_child(0) as MeshInstance2D
         picture.mesh=mesh
@@ -89,7 +115,9 @@ static func reposition(button:Button,dimensions:Vector2,centre:Vector2,yaw:float
 
 static func _mount_print(button:Button,viewport:SubViewport,dimensions:Vector2,centre:Vector2,yaw:float)->PackedVector2Array:
     var corners:=_place_sheet(button,dimensions,centre,yaw)
-    var mesh := _paper_mesh(dimensions+MARGIN*2.0,centre,yaw,button.position)
+    var baked:=dimensions+MARGIN*2.0
+    var span:=baked*BAKE_SCALE/Vector2(viewport.size)
+    var mesh := _paper_mesh(baked,centre,yaw,button.position,span)
     var material:=ShaderMaterial.new()
     material.shader=PAPER_FILTER
     for layer_name:String in ["ContactShadow","LetterFace"]:
@@ -108,7 +136,7 @@ static func _mount_print(button:Button,viewport:SubViewport,dimensions:Vector2,c
             layer.modulate = Color(.16,.09,.04,.31)
     return corners
 
-static func _paper_mesh(dimensions:Vector2, centre:Vector2, yaw:float, origin:Vector2)->ArrayMesh:
+static func _paper_mesh(dimensions:Vector2, centre:Vector2, yaw:float, origin:Vector2,span:Vector2=Vector2.ONE)->ArrayMesh:
     # Short triangles keep printed straight lines continuous across the fold.
     const COLUMNS := 6
     const ROWS := 4
@@ -118,7 +146,7 @@ static func _paper_mesh(dimensions:Vector2, centre:Vector2, yaw:float, origin:Ve
     for y in ROWS+1:
         for x in COLUMNS+1:
             var uv := Vector2(float(x)/COLUMNS,float(y)/ROWS)
-            uvs.append(uv)
+            uvs.append(uv*span)
             vertices.append(project((uv-Vector2(.5,.5))*dimensions,centre,yaw)-origin)
             if x<COLUMNS and y<ROWS:
                 var i := y*(COLUMNS+1)+x

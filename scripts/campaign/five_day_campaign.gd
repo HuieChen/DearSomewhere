@@ -1482,7 +1482,10 @@ func refresh_stage_language()->void:
         notice.accessibility_name=title
     var posted:=host.stage.find_child("TownLetter",true,false) as Button
     if posted!=null:posted.accessibility_name=host._tr("重读《致 Solmere》","Read the letter to Solmere again")
-    if host.view=="post_office_room":host._label_letter_office()
+    if host.view=="post_office_room":
+        host._label_letter_office()
+        var pile:=host.stage.get_node_or_null("CounterMailPile") as DailyDesk
+        if pile!=null:pile.refresh_room_language.call_deferred()
     var attic:Button=host.stage.find_child("AtticEntry",true,false) as Button
     if attic!=null:UI.NavigationMark.caption(attic,host._tr("▲ 二楼","▲ Upstairs"))
     if is_instance_valid(supplied_actor):

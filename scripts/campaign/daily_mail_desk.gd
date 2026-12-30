@@ -234,6 +234,19 @@ static func reserve_ledger(room:Node,dialogue:Control)->void:
     target.name="ClaimPageTarget"
     room.add_child(target)
 
+# Changing languages while staying in the office must also reprint the
+# envelopes visible behind Settings. Leave any open letter and save alone.
+func refresh_room_language()->void:
+    if not small or not is_inside_tree() or _room_language==controller.host.preferences.values.language:return
+    var focus:=get_viewport().gui_get_focus_owner()
+    var previous:=focus.name if focus!=null and focus.get_parent()==self else &""
+    for item in get_children():
+        remove_child(item)
+        item.queue_free()
+    configure(controller,true)
+    if previous!=&"" and has_node(NodePath(previous)):
+        get_node(NodePath(previous)).grab_focus()
+
 func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->void:
     controller=owner_node
     small=room_view
@@ -272,11 +285,15 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
     # Allocate only the first target in the otherwise empty mount frame.
     # The desk owns it even if the transition is cancelled before drawing.
     var first:SubViewport
-    if small and spread_arrival and not pending.is_empty():
+    # A returned item may be a box or a claims book. Size it from the
+    # actual artwork in _letter, not the original sealed envelope.
+    if small and spread_arrival and not pending.is_empty() and pending[0]!=working_id:
         var role:=AuthoredMail.sealed_for(pending[0])
         var print_size:=AuthoredMail.envelope_size(role)
-        first=CounterProjection.paper_target(print_size)
-        add_child(first)
+        first=CounterProjection.room_target(controller,slots.find(pending[0]),print_size)
+        if first==null:
+            first=CounterProjection.paper_target(print_size)
+            add_child(first)
     for id:String in pending:
         if spread_arrival:
             # Render the loading sheet between each envelope's texture bake.
@@ -377,6 +394,8 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null,working:=fa
             var label := UI.label(face,ink,Rect2(83,143,237,48),22,Color("49382b"))
             label.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
     if small:
+        if prepared==null and not working:
+            prepared=CounterProjection.room_target(controller,index,physical_size)
         if ledger and prepared==null:
             prepared=controller.host.stage.get_node_or_null("ClaimPageTarget") as SubViewport
         btn.footprint=CounterProjection.mount(btn,face,Vector2(x,y),yaw,prepared)

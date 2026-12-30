@@ -26,7 +26,7 @@ func run() -> void:
         journey.state.intro_seen = true
         host._post_office_room(0)
         await settle(.35)
-        verify(node("DailyMailDesk") == null and node("DeskLetter_grandmother") != null and not journey.state.events.grandmother.get("collected",false), "morning mail rests unclaimed on the counter before the briefing")
+        verify(node("DailyMailDesk") == null and node("DeskLetter_grandmother") == null and node("DeskLetter_mayor") != null and not journey.state.events.mayor.get("collected",false), "morning mail rests unclaimed on the counter before the briefing")
         await click("TalkToOpeningMossner")
         for line in 30:
             if node("ReadDialogue") == null:
@@ -48,6 +48,19 @@ func run() -> void:
             if not verify(is_instance_valid(unopened), fixture+" today's first envelope appears in the room"):
                 quit(1)
                 return
+            var targets:=0
+            for child in host.campaign.get_children():
+                if child is SubViewport and child.has_meta("counter_slot"):
+                    targets+=1
+                    verify(child.get_child_count()<=1,fixture+" only the current artwork is attached")
+            verify(targets==(2 if day==1 else 3),fixture+" use two prints for the first batch then three across shifts")
+            for piece:String in Counter.BATCHES[day-1]:
+                var item:=host.stage.get_node("CounterMailPile/DeskLetter_"+piece) as Button
+                var print_layer:=item.get_node("LetterFace").get_child(0) as MeshInstance2D
+                var uv:PackedVector2Array=print_layer.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+                var dimensions:=Counter.AuthoredMail.envelope_size(Counter.AuthoredMail.sealed_for(piece))
+                var extent:=(dimensions+Counter.CounterProjection.MARGIN*2.0)*Counter.CounterProjection.BAKE_SCALE
+                verify((uv[-1]*print_layer.texture.get_size()).distance_to(extent)<1.0,fixture+" correct painted area for "+piece)
             var save_before := FileAccess.get_file_as_bytes(journey.path)
             await click_at(unopened.get_global_transform()*(unopened.size*.5))
             await settle(.45)
