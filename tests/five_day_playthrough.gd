@@ -556,8 +556,21 @@ func wait_for_table_write(label:String)->bool:
         await process_frame
     return verify(is_instance_valid(paper) and host.modal==paper and not paper.table_saving and not paper.locked,"saved "+label)
 
+func match_concert()->void:
+    var slips=node("ConcertImpressions")
+    if slips==null or slips.prepared:return
+    if slips.archive:
+        await slide_on_desk(node("AlbumStub").get_global_rect().get_center(),node("LoanPocket3").get_global_rect().get_center())
+    else:
+        await click("TurnConcertPhoto")
+        await click("ConcertStub1")
+    await settle(.32)
+    verify(slips.prepared and node("DocumentInk")!=null,"recovered the recording from the stamp "+host.campaign.journey.token())
+
 func inspect_detail() -> void:
     await solve_address()
+    await match_concert()
+    if node("ConcertImpressions")!=null:return
     var trace=node("EnvelopeTrace")
     if is_instance_valid(trace) and not trace.ready_to_read:
         var start:Vector2=trace.handle.get_global_rect().get_center()
@@ -1169,6 +1182,8 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                     _route_log(str("INVENTORY ",slot," ",inventory.cards," held=",inventory.get("held",-1)," gap=",inventory.get("gap",-1)))
                     if not verify(inventory!=before,"each tap registers on the inventory slip "+str(slot)):return
                 await click("CampaignFinish")
+            elif token=="rae:1":
+                verify(journey.token()=="rae:2" and is_instance_valid(node("AdvanceDialogue")) and journey.delivery_record("rae:2").is_empty(),"show the sealed letter to Rae before she signs")
             elif token=="blank:1":
                 verify(journey.token()=="blank:2" and is_instance_valid(node("AdvanceDialogue")),"showing the sealed cloth envelope starts Chenyuan's own reply")
             elif token=="old_quarrel:2" and chosen=="edit":

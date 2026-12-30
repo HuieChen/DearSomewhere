@@ -12,6 +12,8 @@ signal trace_prepared
 signal handling_sound(kind: String)
 const Trace = preload("res://scripts/campaign/envelope_trace.gd")
 var trace: Trace
+const Concert=preload("res://scripts/campaign/concert_impressions.gd")
+var concert:Concert
 var inspecting_evidence:=false
 
 const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
@@ -385,6 +387,7 @@ func _unhandled_key_input(event:InputEvent)->void:
         get_viewport().set_input_as_handled()
 
 func _nearby_ink(point:Vector2)->void:
+    if concert!=null and not concert.prepared:return
     var closest:=Vector2.ZERO
     var reach:=minf(lens.size.x,lens.size.y)*.60
     var distance:=reach
@@ -405,6 +408,21 @@ func _paper(record: Dictionary) -> void:
     sheet.mouse_filter = MOUSE_FILTER_IGNORE
     var kind: String = record.get("material", "slip")
     var authored: String = record.get("authored_mail", "")
+    if record.get("concert",false):
+        concert=Concert.new()
+        UI.place(concert,sheet,Rect2(Vector2.ZERO,sheet.size))
+        mark=concert.configure(record,english,found)
+        mark.position+=OBJECT.position
+        concert.moved.connect(func(cue:String):handling_sound.emit(cue))
+        concert.joined.connect(func():
+            dock.grab_focus()
+            # The join exposes the whole imprint or the signed request.
+            # The glass remains for a closer look, never a second gate.
+            found=true
+            _refresh_note()
+            examined.emit())
+        _detail_target()
+        return
     if record.has("inside_sheet"):
         _opened_insert(sheet,record)
         return
@@ -485,6 +503,10 @@ func _paper(record: Dictionary) -> void:
     else:
         var heading := UI.label(sheet, record.header[1 if english else 0], Rect2(side,40 if kind=="programme" else 52,580,74 if kind=="programme" else 64), 24 if kind=="programme" else 20, Color("71675c"))
         heading.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+        # The bookshop copy already lies open. Carry the shop stamp across
+        # to the later register without adding a search or a film here.
+        if kind=="programme" and not record.get("transcript",false):
+            Concert.stamp(sheet,Vector2(585,78),Concert.EVENING,0,43)
         if record.get("direct_lookup",false):
             heading.position.y=31
             heading.size=Vector2(407,39)
@@ -522,6 +544,9 @@ func _paper(record: Dictionary) -> void:
             var footprint := Vector2(minf(box.size.x, measured.x + 14), minf(box.size.y, measured.y + 18))
             if transcript:footprint.y=minf(box.size.y,lines.get_content_height()+8)
             mark = Rect2(OBJECT.position + lines.position + Vector2(-5, -5), footprint)
+    _detail_target()
+
+func _detail_target()->void:
     var detail := Control.new()
     detail.name = "InspectMark"
     detail.mouse_filter = MOUSE_FILTER_IGNORE
@@ -603,7 +628,6 @@ func _archive_ink(parent:Control,words:String,box:Rect2,px:int,tint:Color,handwr
 # The repaired enclosure is back in its envelope. Read the two actual
 # witnesses on the counter, keeping the show title in sight on both sides.
 func _listening_archive(sheet:Control,record:Dictionary,ink:String)->void:
-    var loan:bool=record.listening_log==1
     var lines:=ink.split("\n")
     var first:=UI.paper_leaf(sheet,Rect2(28,45,331,247),Color("fff4d8"))
     first.name="GrandmaNote"
@@ -612,20 +636,17 @@ func _listening_archive(sheet:Control,record:Dictionary,ink:String)->void:
     var words:String=record.notebook_line
     _archive_ink(first,words.replace(", ",",\n"),Rect2(32,98,283,94),25 if english else 29,INK,true)
     var slip:=UI.paper_leaf(sheet,Rect2(378,58,341,233),Color("f4e2bd"))
-    slip.name="RaeLoan" if loan else "RaeIndex"
-    var title:String=record.header[int(english)] if loan else ("Concert index" if english else "演出索引")
+    slip.name="RaeIndex"
+    var title:String="Concert index" if english else "演出索引"
     _archive_ink(slip,title,Rect2(25,19,296,48),18 if english else 23,Color("72402e"),true)
     for y:float in [69.0,75.0,191.0]:
         var rule:=ColorRect.new()
         rule.color=Color("8d695580")
         rule.mouse_filter=MOUSE_FILTER_IGNORE
         UI.place(rule,slip,Rect2(26,y,288,1.6))
-    var show:String=lines[0] if loan else lines[1].split(" · ")[0].split("　")[0]
-    var index:=_archive_ink(slip,show.replace(" · ","\n"),Rect2(26,79,292,64),22 if english else 26,Color("254d47"),english)
-    var focus:=index
-    if loan:
-        index.name="ShowTitle"
-        focus=_archive_ink(slip,lines[1],Rect2(26,150,284,40),25,INK,true)
+    var show:String=lines[1].split(" · ")[0].split("　")[0]
+    var focus:=_archive_ink(slip,show.replace(" · ","\n"),Rect2(26,79,292,64),22 if english else 26,Color("254d47"),english)
+    Concert.stamp(slip,Vector2(274,156),Concert.EVENING,0,26)
     focus.name="DocumentInk"
     var font:=focus.get_theme_font("font")
     var px:=focus.get_theme_font_size("font_size")
@@ -939,6 +960,7 @@ func _move_lens(point: Vector2) -> void:
         lens.set_reading_progress(-1.0)
 
 func _readable_detail(point: Vector2) -> int:
+    if concert!=null and not concert.prepared:return -1
     for i in spread.size():
         if spread[i].rect.has_point(point):
             return i if not spread[i].get("raking",false) or trace.ready_to_read else -1
@@ -992,6 +1014,10 @@ func _place_lens(point: Vector2) -> void:
     _observe_at(point)
 
 func _observe_at(point: Vector2) -> void:
+    if concert!=null and not concert.prepared:
+        _return_lens()
+        concert.feedback.emit(concert.prompt())
+        return
     if not pickup_rows.is_empty():
         # The glass reads every line equally. Only the actual deposit tests
         # the player's inference, even when the glass rests on the right line.

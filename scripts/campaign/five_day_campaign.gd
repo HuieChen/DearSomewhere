@@ -1910,6 +1910,12 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false, open_in
     if journey.token() in ["cat_letter:1","cat_letter:5","theo:0","theo:3","theo:4","theo:5"]:
         _start_conversation(current)
         return
+    # The loan slip established who can recognise the handwriting. Let
+    # Anne show the closed envelope to that person here, without choosing
+    # a name a second time. Only the ensuing conversation gives a receipt.
+    if journey.token()=="rae:1" and has_mail_to_present():
+        _present_letter(current.merged({"speaker":"Rae"},true))
+        return
     if (current.kind=="talk" or journey.token()=="blank:1") and has_mail_to_present():
         _present_letter(current)
         return
@@ -2228,10 +2234,10 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         if other_person.is_empty() and presented_token!="blank:1" and not at(str(current.place)):
             put_back.call()
             return
-        # At the bus stop the matching witness and choice are committed by
-        # submit together. Other questions can end without advancing a step.
-        var confirms_cloth:=presented_token=="blank:1" and other_person.is_empty()
-        if not confirms_cloth and not journey.remember(journey.current_id(),"asked",person):
+        # These sealed handoffs advance through a single verified save.
+        # A visit to another witness still leaves the envelope in the bag.
+        var showing_original:=presented_token in ["blank:1","rae:1"] and other_person.is_empty()
+        if not showing_original and not journey.remember(journey.current_id(),"asked",person):
             put_back.call()
             host._show_save_problem(localized_error(journey.last_error));return
         # Keep the search intact until the actual handoff. If the player
@@ -2244,8 +2250,9 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
             var reply := {"speaker":person,"ambient":true,"referral_token":presented_token,
                 "turns":[{"speaker":person,"zh":words[0],"en":words[1]}]}
             _start_conversation(reply)
-        elif presented_token=="blank:1":
-            var error:=complete(presented_token,{"choice":"chen"},"bus_stop")
+        elif showing_original:
+            var match_id:="rae" if presented_token=="rae:1" else "chen"
+            var error:=complete(presented_token,{"choice":match_id},str(current.place))
             if not error.is_empty():
                 put_back.call()
                 host._show_save_problem(localized_error(error))

@@ -1,0 +1,274 @@
+extends "res://tests/five_day_playthrough.gd"
+## A fresh album and a late-show loan. Only pointer and keyboard events
+## touch the pieces. Fixtures start at the two existing inspection beats.
+const Paper = preload("res://scripts/campaign/campaign_paper.gd")
+const Concert = preload("res://scripts/campaign/concert_impressions.gd")
+
+func mount()->Paper:
+    host._close()
+    await process_frame
+    var paper:=Paper.new()
+    host.modal=paper
+    host.add_child(paper)
+    paper.size=Vector2(1600,900)
+    paper.configure(host.campaign,host.campaign.journey.current_step())
+    await settle(.32)
+    return paper
+
+func see(label:String)->void:
+    await shot(label)
+    var surface:=node("ConcertImpressions")
+    if not verify(surface!=null,"concert work present at "+label):return
+    for line in surface.find_children("*","Label",true,false):
+        if not line.is_visible_in_tree():continue
+        var width:float=line.get_theme_font("font").get_string_size(line.text,HORIZONTAL_ALIGNMENT_LEFT,-1,line.get_theme_font_size("font_size")).x
+        verify(width<=line.size.x+1 and line.get_line_count()==1 and line.get_visible_line_count()==1,label+" fits "+line.text)
+
+func cancel_slide(from:Vector2,to:Vector2)->void:
+    var origin:=root.get_final_transform()*from
+    var destination:=root.get_final_transform()*to
+    var hover:=InputEventMouseMotion.new()
+    hover.position=origin
+    hover.global_position=origin
+    Input.parse_input_event(hover)
+    await process_frame
+    var down:=InputEventMouseButton.new()
+    down.position=origin
+    down.global_position=origin
+    down.button_index=MOUSE_BUTTON_LEFT
+    down.pressed=true
+    Input.parse_input_event(down)
+    await process_frame
+    var move:=InputEventMouseMotion.new()
+    move.position=destination
+    move.global_position=destination
+    move.relative=destination-origin
+    move.button_mask=MOUSE_BUTTON_MASK_LEFT
+    Input.parse_input_event(move)
+    await process_frame
+    var stage:=node("ConcertImpressions") as Concert
+    verify(stage.dragging and not stage.prepared,"hovering a valid match never commits it")
+    await shot("held-"+host.campaign.journey.current_id())
+    await key(KEY_ESCAPE)
+    var up:=InputEventMouseButton.new()
+    up.position=destination
+    up.global_position=destination
+    up.button_index=MOUSE_BUTTON_LEFT
+    Input.parse_input_event(up)
+    await settle(.25)
+    verify(is_instance_valid(stage) and stage.is_inside_tree() and not stage.prepared and not stage.dragging,"Escape gives back just the paper")
+
+func old_programme()->void:
+    var j=host.campaign.journey
+    var event:Dictionary=j.event("maya_fracture")
+    j.state.day=event.day
+    j.state.selected=event.id
+    for dep in event.get("after",[]):
+        j.state.events[dep].done=true
+        j.state.events[dep].step=j.event(dep).steps.size()
+    j.state.minute=670
+    host._shop_room("bookstore")
+    await settle(.6)
+    var paper:=await mount()
+    verify(node("IndexStamp")!=null and node("ConcertImpressions")==null,"the programme shares the impression without a new task")
+    await shot("bookshop")
+    await inspect_detail()
+    await click("PageNext")
+    verify(node("IndexStamp")==null,"stamp stays on the programme")
+    var original:Dictionary=event.steps[0]
+    verify(node("DocumentInk").text==str((original.pages_en if host.preferences.values.language=="en" else original.pages)[1]).split("\n\n",true,1)[1],"unabridged original interview")
+    await shot("interview")
+    await inspect_detail()
+    verify(not paper.finish_button.disabled,"plain two-page reading retained")
+    paper.request_close()
+    await settle(.25)
+
+func lookout(drag:bool)->void:
+    var j=host.campaign.journey
+    j.state.events.rae.step=1
+    j.state.events.rae.collected=true
+    j.state.events.rae.choices["0"]=j.state.events.rae.work["0"].answer.duplicate(true)
+    j.state.minute=1075
+    host.core.state.location=host.campaign._district("lookout")
+    host._world("lookout")
+    await wait_ready()
+    await settle(.7)
+    if not verify(host.campaign.at("lookout") and j.token()=="rae:1","on location for the late show listener"):return
+    host.campaign.open_current()
+    await settle(.48)
+    await shot("lookout")
+    var seal:=node("PresentEnvelope")
+    if not verify(seal!=null and node("RaeDedication")!=null and node("RecipientOnly")!=null and node("DrawOutLetter")==null and node("Choice_arthur")==null,"the repaired letter is still closed and there is no repeat quiz"):return
+    var receiver:=node("OfferToResident")
+    if not verify(receiver!=null and "Rae" in receiver.accessibility_name and is_instance_valid(host.resident_portrait("Rae")),"the recipient is present"):return
+    await click("PresentEnvelope")
+    await settle(.25)
+    await shot("lookout-give")
+    await click("PresentEnvelope")
+    await settle(.25)
+    if not verify(not receiver.visible and j.token()=="rae:1" and not j.state.events.rae.choices.has("1") and j.delivery_record("rae:2").is_empty(),"put it down without handing it over"):return
+    await key(KEY_ESCAPE)
+    await settle(.3)
+    if not verify(not is_instance_valid(host.modal) and j.token()=="rae:1","walk away with the private letter"):return
+    host.campaign.open_current()
+    await settle(.36)
+    if drag:
+        await slide_on_desk(node("PresentEnvelope").get_global_rect().get_center(),node("OfferToResident").get_global_rect().get_center())
+    else:
+        node("PresentEnvelope").grab_focus()
+        await key(KEY_ENTER)
+        await key(KEY_ENTER)
+    await settle(.81)
+    verify(j.token()=="rae:2" and node("AdvanceDialogue")!=null and j.delivery_record("rae:2").is_empty(),"let her recognise it, no early signature")
+    await shot("lookout-reply")
+    verify(j.load_journey() and j.state.events.rae.choices.get("1",{}).get("choice")=="rae","right lead survives a reload")
+
+func run()->void:
+    var en:bool="--english" in OS.get_cmdline_user_args()
+    var small:bool="--small" in OS.get_cmdline_user_args()
+    var drag:bool="--testdrag" in OS.get_cmdline_user_args()
+    root.unfocusable=true
+    root.size=Vector2i(960,540) if small else Vector2i(1280,720)
+    root.content_scale_size=Vector2i(1600,900)
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.size=Vector2(1600,900)
+    var base:="user://qa/impressions/%s/"%Time.get_ticks_usec()
+    host.core.save_path=base+"legacy.json"
+    host.preferences.path=base+"preferences.json"
+    host.preferences.values.language="en" if en else "zh"
+    var j=host.campaign.journey
+    j.path=base+"campaign.json"
+    j.new_journey()
+    host._post_office_room(0)
+    await settle(.5)
+    for id:String in ["xanni","rae"]:
+        var later:=id=="rae"
+        if later:await old_programme()
+        var step:=0 if later else 1
+        var page:=1 if later else 0
+        var story:Dictionary=j.event(id)
+        j.state.day=story.day
+        for dep in story.get("after",[]):
+            j.state.events[dep].done=true
+            j.state.events[dep].step=j.event(dep).steps.size()
+        j.state.selected=id
+        j.state.events[id].step=step
+        j.state.minute=660
+        if later:
+            host._post_office_room(0)
+            j.state.evidence.notebook="notebook"
+            j.state.evidence.xanni_photo="photo"
+            j.state.evidence.theo_photo="photo"
+            j.state.evidence.arthur_thursday="chess"
+            verify(j.remember(id,"answer",{"seen":[0],"page":1,"exterior_restored":true,"signature_reflected":true,"enclosure_returned":true}),"repaired mail")
+        else:host._shop_room("record_store")
+        await settle(.62)
+        if not verify(j.token()==id+":"+str(step),"ready for "+id):break
+        var paper:=await mount()
+        var stage:=node("ConcertImpressions") as Concert
+        if not verify(stage!=null,"printed pieces "+id):break
+        verify(not stage.prepared and node("DocumentInk")==null and paper.finish_button.disabled,"no text or auto-claim")
+        await see(id+"-01")
+        # Even an exact press on the future text under the loupe cannot
+        # collect evidence while the register is shut.
+        await click("LoupeDock")
+        await click_at(node("InspectMark").get_global_rect().get_center())
+        verify(page not in paper.answer.seen and not stage.prepared,"glass cannot bypass paper")
+        if node("InspectionLoupe").visible:await key(KEY_ESCAPE)
+        if later:
+            if drag:
+                await cancel_slide(node("AlbumStub").get_global_rect().get_center(),node("LoanPocket3").get_global_rect().get_center())
+            await click("LoanPocket1")
+            verify(not stage.prepared,"same seal, wrong day")
+            await see(id+"-wrong-day")
+            await click("LoanPocket2")
+            verify(not stage.prepared,"right day, wrong seal")
+            await see(id+"-wrong-show")
+            await click("PagePrevious")
+            verify(node("RaeIndex")!=null,"can return to the concert index")
+            await shot("rae-index")
+            await click("PageNext")
+        else:
+            await click("TurnConcertPhoto")
+            await see(id+"-02")
+            await click("PhotoTab")
+            verify(node("TurnConcertPhoto").is_visible_in_tree() and not stage.prepared,"can see the group again")
+            await click("PhotoTab")
+            await settle(.22)
+            if drag:
+                await cancel_slide(node("ConcertStub1").get_global_rect().get_center(),stage.get_global_transform()*Vector2(445,161))
+            await click("ConcertStub0")
+            verify(not stage.prepared,"upper line broken")
+            await see(id+"-wrong")
+            await settle(1.02)
+            await click("ConcertStub2")
+            verify(not stage.prepared,"lower line broken")
+            await see(id+"-lower")
+            await settle(1.02)
+        verify(page not in paper.answer.seen and paper.answer.get("prepared_pages",[]).is_empty(),"false pair not recorded")
+        paper.request_close()
+        await settle(.2)
+        paper=await mount()
+        stage=node("ConcertImpressions") as Concert
+        if not verify(stage!=null and not stage.prepared,"come back and try again"):break
+        if not drag:
+            var path:String=j.path
+            var original:=FileAccess.get_sha256(path)
+            j.path=path+"/no-write"
+            if not later:await click("TurnConcertPhoto")
+            await click("LoanPocket3" if later else "ConcertStub1")
+            await settle(.4)
+            stage=node("ConcertImpressions") as Concert
+            if not verify(stage!=null and not stage.prepared and page not in paper.answer.seen and not paper.notice.text.is_empty() and FileAccess.get_sha256(path)==original,"failed save reveals no signature or observation"):break
+            await shot(id+"-retry")
+            j.path=path
+        if drag:
+            if later:
+                await match_concert()
+            else:
+                await click("TurnConcertPhoto")
+                await slide_on_desk(node("ConcertStub1").get_global_rect().get_center(),stage.get_global_transform()*Vector2(445,161))
+        else:
+            if not later:
+                node("TurnConcertPhoto").grab_focus()
+                await key(KEY_ENTER)
+            node("LoanPocket3" if later else "ConcertStub1").grab_focus()
+            await key(KEY_ENTER)
+        await settle(.38)
+        if not verify(stage.prepared and page in paper.answer.seen and not paper.finish_button.disabled,"match committed "+id):break
+        await see(id+"-joined")
+        if not later:
+            await click("PhotoTab")
+            verify(node("TurnConcertPhoto").is_visible_in_tree() and stage.prepared,"revisit the photo after solving")
+            await shot("album-face")
+            await click("PhotoTab")
+            await settle(.24)
+        verify(node("DocumentInk").get_global_rect().has_point(node("InspectMark").get_global_rect().get_center()),"reading rests over ink")
+        verify(paper.answer.seen.count(page)==1,"the join records a single discovery")
+        paper.request_close()
+        await settle(.2)
+        verify(j.load_journey(),"load matching objects")
+        paper=await mount()
+        stage=node("ConcertImpressions") as Concert
+        if not verify(stage!=null and stage.prepared and node("DocumentInk").visible,"saved match "+id):break
+        await click("LoupeDock")
+        await click_at(node("InspectMark").get_global_rect().get_center())
+        verify(paper.answer.seen.count(page)==1 and not paper.finish_button.disabled,"optional glass never duplicates discovery "+id)
+        await see(id+"-found")
+        paper.request_close()
+        await settle(.18)
+        var old:Dictionary=j.work(id).answer.duplicate(true)
+        old.erase("prepared_pages")
+        verify(j.remember(id,"answer",old),"old save accepted")
+        paper=await mount()
+        verify(node("ConcertImpressions").prepared and not paper.finish_button.disabled,"observed legacy page "+id)
+        paper.request_close()
+        await settle(.25)
+    if errors.is_empty():await lookout(drag)
+    print("CONCERT ",checks," checks / ",errors.size()," failures ",errors)
+    host.sound.shutdown()
+    host.queue_free()
+    await process_frame
+    quit(0 if errors.is_empty() else 1)

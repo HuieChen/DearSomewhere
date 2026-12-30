@@ -3970,3 +3970,7 @@ Baseline cf775a08, four independent routes. The first PostOfficeExit was 52.554�
 ## 2026-12-29 | Claim register, overnight counter and first seal
 
 [Measured timings, failed probes and independent save readback](docs/testing/FRAME_COSTS_20261229.md#follow-up-after-four-uninterrupted-runs-of-67320811). Earlier full runs are kept separately. The receipt and the item share one verified commit.
+
+## 2026-12-30 · 周四晚场的索引章
+
+[过程与来源](docs/testing/CONCERT_20261230.md)。唱片店合照、旧节目单、周四借听登记与观景台当面认信。修复拖动中取消后松手仍会误选的问题。图形专项两语各 204 + 203 项，814 项全过，原档与系统静音未改动。专项不计入合版后连续四轮。

@@ -1171,6 +1171,7 @@ func _inspection() -> void:
         var record: Dictionary = pages[page].duplicate(true)
         var prepared_pages: Array = answer.get("prepared_pages", [])
         record.prepared = page in prepared_pages
+        record.concert = expected_token=="xanni:1" or (expected_token=="rae:0" and page==1)
         if expected_token=="rae:0":
             record.listening_log=page
             record.notebook_line=pages[0].ink[int(english)].get_slice("\n",0)
@@ -1349,7 +1350,7 @@ func _inspection() -> void:
         next.visible = not next.disabled
         if not next.disabled:
             _label_source_tab(next, pages[page+1], false, english)
-    if folio!="comparison" and not folding_card and expected_token!="music_home:1":
+    if folio!="comparison" and not folding_card and expected_token!="music_home:1" and desk.concert==null:
         var edge:=Button.new()
         edge.name="ObjectEdge"
         edge.flat=true;MailDesk.bare(edge)
@@ -1414,6 +1415,10 @@ func _inspection() -> void:
         if desk.get_parent()!=area or page in seen or not notice.text.is_empty() or not last_save_notice.is_empty():return
         notice.text=_search_question(entry,english))
     read_detail.call()
+    if desk.concert!=null:
+        desk.concert.feedback.connect(func(words:String):
+            if last_save_notice.is_empty() and page not in seen:notice.text=words)
+        desk.concert.feedback.emit(desk.concert.prompt())
     desk.examined.connect(read_detail)
     desk.spread_examined.connect(func(_index:int):read_detail.call())
     if expected_token=="returned_mayor:0":
@@ -2622,6 +2627,13 @@ func _input(input: InputEvent) -> void:
     if is_instance_valid(office):return
     if is_instance_valid(case_page):return
     if is_instance_valid(repair_dialogue):return
+    if is_instance_valid(area) and area.has_node("EvidenceDesk"):
+        var evidence:=area.get_node("EvidenceDesk") as Desk
+        if evidence!=null and evidence.concert!=null and evidence.concert.held!=null:
+            if input.is_action_pressed("ui_cancel") or (input is InputEventMouseButton and input.button_index==MOUSE_BUTTON_RIGHT and input.pressed):
+                evidence.concert.cancel_drag()
+                get_viewport().set_input_as_handled()
+            return
     # Enlarged facsimiles can scroll within a page. Only loose,
     # fully visible sheets use the wheel to turn the physical page.
     if is_instance_valid(reading_stack) and reading_stack.is_visible_in_tree():

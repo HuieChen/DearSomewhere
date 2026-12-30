@@ -130,6 +130,7 @@ func run() -> void:
                     await shot(tag+"-after")
                     continue
                 if page_index > 0: await click("PageNext")
+                await match_concert()
                 var dock := node("LoupeDock")
                 if not verify(dock != null, "loupe on "+str(story.id)): break
                 var desk = dock.get_parent()
