@@ -173,7 +173,7 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
                 "naonao":
                     line=[item.memory,item.memory_en]
                     if flags.get("doubao","")=="fed":
-                        line=["年糕的投诉信。晚上我和闹闹追回了鱼干。豆包一路跟着纸袋走，连叫都不用叫。","Niangao’s complaint. Naonao and I got the dried fish back that night. Doubao followed the bag all the way home. We didn’t even have to call him."]
+                        line=["年糕才吃了两口，豆包就来抢饭。晚上，它连赔给年糕的鱼干都叼走了。闹闹替它写了道歉信，爪印是它自己签的。","Niangao only got two bites before Doubao helped himself. That evening he even ran off with the dried fish meant to make up for it. Naonao wrote his apology. He signed it with a paw print."]
                 "outside":line=["孩子认出了年糕的爪印。信送到豆包家时，封蜡还是好好的。","The child recognised Niangao’s paw print. The seal was intact when I handed it to Doubao’s family."]
                 "open":line=["我拆了年糕的信，又把它封了回去。邻居看见封口翘起来了。","I opened Niangao’s letter and sealed it again. The neighbour noticed the loose seal."]
         "maya_truth":

@@ -2,10 +2,10 @@ extends Control
 ## Tuesday's detour belongs to the cat's envelope. It is never a second
 ## delivery and it never seals the stairs, the diary or a later chapter.
 const UI=preload("res://scripts/ui/paper_ui.gd")
+const Carry=preload("res://scripts/campaign/lantern_carry.gd")
 const Beam=preload("res://scripts/campaign/violet_lantern.gd")
 const INVITATION:={"speaker":"闹闹","speaker_en":"Naonao",
-    "zh":"咦，刚才还趴在这儿呢。你送完信能陪我找找它吗？我一喊，它就当我在跟它捉迷藏。",
-    "en":"He was right here a minute ago. Will you help me look for him after your round? He thinks we’re playing hide-and-seek when I call."}
+    "zh":"我也想给年糕回封信。你收工了还打这儿过吗？帮我看看写得行不行。","en":"I’d like to write back to Niangao. If you’re passing after work, could you read it and tell me what you think?"}
 const PACKET:="res://assets/authoring/night_walk_1231/doubao.png"
 const TROT:="res://assets/authoring/night_walk_1231/doubao_trot.png"
 # All poses share a single world-space reference at the feet. The actual
@@ -27,11 +27,14 @@ static func caption(c,brief:bool)->String:
     if c.journey.state.flags.doubao in ["door","carrying"]:
         if brief:return g._tr("把鱼干带回\n海阶", "Take the fish\nto Sea Steps")
         return g._tr("带豆包回海阶，闹闹还在家门口等着。","Take Doubao home to Sea Steps. Naonao’s waiting at the door.")
+    if c.journey.state.flags.doubao in ["ink","lit"]:
+        if brief:return g._tr("去海阶\n找豆包","Sea Steps\nFind Doubao")
+        return g._tr("豆包叼走了鱼干。闹闹把灯留在海阶的家门口了。","Doubao ran off with the fish. Naonao has the lantern at her door at Sea Steps.")
     if c.at("residential"):
         if brief:return g._tr("找闹闹\n或回邮局","Naonao or\nthe post office")
-        return g._tr("闹闹在家门口等我。也可以先回邮局休息。","Naonao’s at her door. I can also go back to the post office to rest.")
+        return g._tr("闹闹想让我看一眼回信。她就在门口。","Naonao wanted me to read her reply. There she is at the door.")
     if brief:return g._tr("海阶找闹闹\n或回阁楼","Sea Steps\nor the attic")
-    return g._tr("闹闹约我去海阶找豆包。累了就回邮局上阁楼。","I can help Naonao find Doubao at Sea Steps, or turn in upstairs at the post office.")
+    return g._tr("闹闹想让我看看她给年糕的回信。可以绕去海阶，也可以回邮局休息。","Naonao asked me to read her reply to Niangao. I could stop at Sea Steps or head back to the post office.")
 
 static func change(j,step:String)->bool:
     if not available(j) or STEPS.find(step)!=STEPS.find(j.state.flags.doubao)+1:return false
@@ -50,9 +53,11 @@ static func visit(c,via_cue:bool)->void:
     match j.state.flags.doubao:
         "asked":
             c._talk({"speaker":"闹闹","ambient":true,"turns":[
-                {"speaker":"闹闹","zh":"我正给门牌描夜光字，豆包突然蹿出来，踩翻了粉盒，还叼走了年糕的鱼干！","en":"I was painting glow-in-the-dark numbers on our door when Doubao dashed out, stepped in the powder and ran off with Niangao’s dried fish!"},
-                {"speaker":"闹闹","zh":"袋子外头全是荧光粉。年糕也拿爪子蘸了点，在你送来的信封上写了几个字。","en":"There’s fluorescent powder all over the bag. Niangao dipped a paw in it and wrote something on the envelope you brought."},
-                {"speaker":"闹闹","zh":"来，拿这盏紫光灯照照。","en":"Here, shine this violet lantern on it."}
+                {"speaker":"闹闹","zh":"安妮！我跟豆包谈好了，拿袋鱼干赔给年糕。可我一转身……","en":"Anne! Doubao and I had our little chat. A bag of dried fish for Niangao, we agreed. Then I turned my back…"},
+                {"speaker":"Anne","zh":"鱼干呢？","en":"Where’s the bag?"},
+                {"speaker":"闹闹","zh":"豆包叼跑了。临走还在回信上踩了一脚。","en":"Doubao ran off with it. Stepped right on my letter on the way out."},
+                {"speaker":"Anne","zh":"这是白天那只信封。你写在哪儿了？","en":"That’s the envelope I brought you. Where did you write it?"},
+                {"speaker":"闹闹","zh":"背面。我用荧光粉写的，想给年糕一封密信。用这盏灯就能看见啦。","en":"On the back. I used fluorescent powder so it’d be a secret letter, just for Niangao. Here, try my lantern."}
             ]},func()->bool:
                 if not change(j,"ink"):return false
                 begin(g)
@@ -63,9 +68,10 @@ static func visit(c,via_cue:bool)->void:
                 g._show_save_problem(c.localized_error(j.last_error))
                 return
             c._talk({"speaker":"闹闹","ambient":true,"turns":[
-                {"speaker":"Anne","zh":"袋子还没咬破。喏，年糕，拿好。","en":"No holes in the bag. Here you go, Niangao."},
-                {"speaker":"闹闹","zh":"豆包，我喊你半天，你倒肯跟着一个纸袋回家。","en":"I called and called, Doubao. And you came all the way home for a paper bag."},
-                {"speaker":"闹闹","zh":"来，坐我脚边。今天咱俩一起等年糕吃完。","en":"Come sit by my feet. You and I are going to wait till she’s finished."}
+                {"speaker":"Anne","zh":"喏，袋子都没咬破。回信我也看了，能寄了。","en":"Here you go. Not a single tooth mark. And I think your letter’s ready to send."},
+                {"speaker":"闹闹","zh":"可我还没替它签名呢。","en":"But I haven’t signed his name yet."},
+                {"speaker":"Anne","zh":"那枚大爪印呀。豆包自己签了。","en":"See that big paw print? Doubao signed it himself."},
+                {"speaker":"闹闹","zh":"……也是。来，豆包，坐我脚边。咱俩等年糕吃完。","en":"Oh! He did. Here, Doubao. Sit by me. We’ll wait till Niangao’s finished."}
             ]},func()->bool:
                 if not change(j,"fed"):return false
                 g._close(true)
@@ -85,7 +91,12 @@ static func begin(g)->void:
 var host
 var desk:Control
 var caption_line:Label
-var lamp:TextureRect
+var holder:Carry
+var reaching:=-1.0
+var quiet:=0.0
+var offered_help:=false
+var walking_started:=false
+var changing:=false
 var close:Button
 var road:Control
 var bounds:Rect2
@@ -102,8 +113,6 @@ var near:=false
 var returning:=false
 var advancing:=false
 var walked:=0.0
-var painted_x:float=INF
-var painted_side:=0.0
 var hidden_hud:Array[CanvasItem]=[]
 var behind_paper:Array[CanvasItem]=[]
 var tip_time:=0.0
@@ -145,16 +154,41 @@ func setup()->void:
         desk.prepare(host,depart)
         move_child(close,-1)
         move_child(caption_line,-1)
-        caption_line.text=host._tr("移动紫光灯，看看猫爪旁边。","Move the violet light around the paw seal.")
+        desk.modulate.a=0.0
+        var arrive:=desk.create_tween()
+        arrive.tween_property(desk,"modulate:a",1.0,.28).set_trans(Tween.TRANS_SINE)
 
 func depart()->void:
     if not is_instance_valid(desk) or not desk.is_inside_tree() or not desk.readable():return
-    if not advance("lit"):return
-    remove_child(desk)
-    desk.queue_free()
-    desk=null
+    if changing or not advance("lit"):return
+    changing=true
+    desk.next.disabled=true
     host.sound.play("paper")
     follow()
+    host.walker.manual_enabled=false
+    holder.lamp.hide()
+    # Light reaches the cobbles only as the lantern settles into her hand.
+    ground.modulate.a=0.0
+    var glass:TextureRect=desk.glass
+    var grip:Vector2=get_global_transform().affine_inverse()*holder.get_global_transform()*holder.light_hand
+    glass.reparent(self)
+    glass.pivot_offset=glass.size*Carry.BAIL
+    glass.mouse_filter=MOUSE_FILTER_IGNORE
+    var lift:=create_tween().set_parallel()
+    lift.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+    create_tween().tween_property(ground,"modulate:a",1.0,.23).set_delay(.37).set_trans(Tween.TRANS_SINE)
+    lift.tween_property(desk,"modulate:a",0.0,.35)
+    lift.tween_property(desk,"position:y",64.0,.38)
+    lift.tween_property(glass,"position",grip-glass.pivot_offset,.46)
+    lift.tween_property(glass,"scale",holder.lamp.size/glass.size,.46)
+    # The last fraction of the glow can overlap the first step.
+    await lift.finished
+    glass.queue_free()
+    desk.queue_free()
+    desk=null
+    holder.lamp.show()
+    changing=false
+    host.walker.manual_enabled=true
 
 func advance(step:String)->bool:
     if change(host.campaign.journey,step):
@@ -172,17 +206,17 @@ func follow()->void:
     show_neighbours()
     var walker=host.walker
     last_x=walker.foot.x
-    walker.walk_bounds=Rect2(gate-305,872,DISTANCE+318,0)
+    walker.walk_bounds=Rect2(gate-305,872,DISTANCE+380,0)
     close.focus_mode=FOCUS_CLICK
     walker.manual_enabled=true
     ground=Control.new()
     ground.name="VioletPrints"
     ground.mouse_filter=MOUSE_FILTER_IGNORE
-    ground.z_index=1
+    ground.z_index=0
     UI.place(ground,road.world,Rect2(Vector2.ZERO,road.world.size))
     ground.draw.connect(paint_road)
     var sheet:=load(PACKET) as Texture2D
-    dog=sprite("Doubao",sheet,Rect2(60,60,750,803),Rect2(gate+DISTANCE+123,692,164,176))
+    dog=sprite("Doubao",sheet,Rect2(60,60,750,803),Rect2(gate+DISTANCE+162,692,164,176))
     sitting=dog.texture
     var side:=load(TROT) as Texture2D
     for area:Rect2 in POSES:
@@ -192,14 +226,13 @@ func follow()->void:
         pose.filter_clip=true
         stride.append(pose)
     dog.modulate=Color("a9adda")
-    bag=sprite("DriedFish",sheet,Rect2(1010,215,632,524),Rect2(gate+DISTANCE+48,784,106,88))
-    bag.z_index=3
-    lamp=UI.texture(road.world,Beam.ICON,Rect2(0,0,82,82))
-    lamp.name="CarriedVioletLamp"
-    lamp.z_index=4
-    lamp.modulate=Color("c1b6ef")
+    bag=sprite("DriedFish",sheet,Rect2(1010,215,632,524),Rect2(Vector2(gate+DISTANCE+54,808),Carry.PACKET_SIZE))
+    bag.z_index=walker.z_index+3
+    Carry.tie(bag)
+    holder=Carry.new()
+    holder.equip(walker,Beam.ICON)
     aim()
-    say(host._tr("点地面或按方向键，沿着脚印走。","Click the ground or use the arrow keys to follow the prints."),4.5)
+    say("")
 
 func sprite(id:String,sheet:Texture2D,region:Rect2,rect:Rect2)->TextureRect:
     var texture:=AtlasTexture.new()
@@ -218,7 +251,7 @@ func say(words:String,seconds:float=0.0)->void:
     tip_time=seconds
 
 func allows_world_walk()->bool:
-    return is_instance_valid(ground) and not advancing
+    return is_instance_valid(ground) and not advancing and not changing and reaching<0.0
 
 func _exit_tree()->void:
     show_neighbours()
@@ -227,7 +260,8 @@ func _exit_tree()->void:
     if is_instance_valid(host.walker):
         host.walker.cancel()
         host.walker.walk_bounds=bounds
-    for item:Control in [ground,dog,bag,lamp]:
+    if is_instance_valid(holder):holder.release()
+    for item:Control in [ground,dog,bag]:
         if is_instance_valid(item):
             item.hide()
             item.queue_free()
@@ -258,6 +292,27 @@ func follow_bag(target:float,delta:float)->void:
             dog.position=Vector2(x,692)
 
 func _process(delta:float)->void:
+    if is_instance_valid(holder) and not changing:
+        if reaching>=0.0:
+            reaching+=delta
+            var reach:=sin(minf(reaching/.44,1.0)*PI)
+            holder.advance(delta,reach)
+            if reaching>=.22 and not returning:
+                if not advance("carrying"):
+                    reaching=-1
+                    host.walker.manual_enabled=true
+                    return
+                holder.take(bag)
+                returning=true
+                host.sound.play("paper")
+                say("")
+                quiet=0
+            if reaching>=.44:
+                reaching=-1
+                host.walker.manual_enabled=true
+            ground.queue_redraw()
+            return
+        holder.advance(delta)
     if not allows_world_walk():return
     if tip_time>0:
         tip_time=maxf(0.0,tip_time-delta)
@@ -266,6 +321,20 @@ func _process(delta:float)->void:
     var dx:=absf(foot.x-last_x)
     # Discontinuous scene placement must not count as a step on this road.
     if dx<75.0:walked+=dx
+    if dx>.1:
+        quiet=0
+        if offered_help or not walking_started:say("")
+        walking_started=true
+        offered_help=false
+    else:
+        quiet+=delta
+        if near and not returning and not offered_help and quiet>1.0:
+            offered_help=true
+            say(host._tr("拿起鱼干袋  ·  E","Pick up the dried fish  ·  E"),3.0)
+        if not offered_help and quiet>3.5 and (returning or not near):
+            offered_help=true
+            if returning:say(host._tr("豆包在等我带它回家。","Doubao’s waiting for me to lead him home."),3.0)
+            else:say(host._tr("点路面或按方向键走动。","Click the road or use the arrow keys to walk."),3.0)
     last_x=foot.x
     if returning:
         follow_bag(foot.x+104,delta)
@@ -287,10 +356,12 @@ func _process(delta:float)->void:
             near=reached
             if near:
                 host.sound.play("dog")
-                say(host._tr("豆包！  点一下鱼干袋，或按 E 拿回来。","Doubao!  Click the bag or press E to pick it up."))
+                quiet=0
+                offered_help=false
+                say("")
             else:say("",.1)
         if foot.x<gate-153 and dx>0.0:
-            say(host._tr("这边没有脚印。","No prints this way."),2.5)
+            say(host._tr("脚印到这儿就断了。","The prints stop here."),2.0)
     aim()
 
 func finish()->void:
@@ -301,27 +372,18 @@ func finish()->void:
 
 func aim()->void:
     var foot:Vector2=host.walker.foot
-    var sign_x:=1.0 if host.walker._facing>=0 else -1.0
-    var sway:float=sin(foot.x*.043)*clampf(absf(host.walker.velocity.x)/180.0,0,1)
-    lamp.pivot_offset=Vector2(41,8)
-    lamp.position=foot+Vector2(51*sign_x-41,-127+sway*3)
-    lamp.rotation=sway*.12
-    if returning:
-        bag.position=foot+Vector2(-43*sign_x-39,-118)
-    else:
+    if not returning:
         bag.modulate=Color("8c91b0").lerp(Color("ffecd7"),clampf((foot.x-gate-DISTANCE+330.0)/160.0,0,1))
         dog.modulate=Color("8c91b0").lerp(Color("ede0dd"),clampf((foot.x-gate-DISTANCE+300.0)/220.0,0,1))
-    if painted_x!=foot.x or painted_side!=sign_x or (returning and dog.position.x!=foot.x+104):
-        painted_x=foot.x
-        painted_side=sign_x
-        ground.queue_redraw()
+    ground.queue_redraw()
 
 func paint_road()->void:
-    if not is_instance_valid(lamp):return
-    var origin:=lamp.position+Vector2(41,46)
-    var here:=Vector2(origin.x,854)
-    Beam.pool(ground,here,Vector2(312,53))
-    ground.draw_colored_polygon(PackedVector2Array([origin+Vector2(-17,0),origin+Vector2(17,0),here+Vector2(180,5),here+Vector2(-180,5)]),Color("c19df516"))
+    if not is_instance_valid(holder):return
+    var origin:=holder.flame()
+    var here:=Vector2(origin.x+30*host.walker._facing,854)
+    Beam.pool(ground,here,Vector2(294,46))
+    Beam.pool(ground,origin,Vector2(41,37))
+    ground.draw_colored_polygon(PackedVector2Array([origin+Vector2(-13,0),origin+Vector2(13,0),here+Vector2(158,5),here+Vector2(-158,5)]),Color("c19df516"))
     for i:int in 18:
         var print_at:=Vector2(gate+96+i*83,850+sin(i*.71)*10+(-12 if i%2 else 12))
         var intensity:=1.0-smoothstep(98,290,absf(print_at.x-here.x))
@@ -329,30 +391,38 @@ func paint_road()->void:
         if returning:intensity*=.35
         Beam.print_pad(ground,print_at,1.55+sin(i*.7)*.19,intensity,1.0 if i<12 else .86)
     if near and not returning:
-        Beam.pool(ground,bag.position+Vector2(55,76),Vector2(88,20))
+        Beam.pool(ground,bag.position+Vector2(38,58),Vector2(88,20))
     ground.draw_set_transform(Vector2(dog.position.x+82,862),0,Vector2(1,.18))
     ground.draw_circle(Vector2.ZERO,91,Color("13183359"))
     ground.draw_set_transform(Vector2.ZERO)
 
 func pickup()->void:
-    if not near or returning or not advance("carrying"):return
-    host.walker.cancel()
-    returning=true
-    bag.size=Vector2(78,65)
-    aim()
-    host.sound.play("paper")
-    say(host._tr("跟上来啦。带豆包回闹闹家。","He’s following! Walk him home to Naonao."),5.0)
+    if not near or returning or not allows_world_walk():return
+    # The near hand closes on the loop at the ground, not at the point
+    # where the player first spots Doubao. The approach can be cancelled.
+    host.walker.walk_to(Vector2(bag.position.x+3,872),reach_for_loop)
+
+func reach_for_loop()->void:
+    if not allows_world_walk() or returning or not near:return
+    mouse_default_cursor_shape=CURSOR_ARROW
+    if absf(host.walker.foot.x-bag.position.x-3)>5.0:return
+    host.walker.manual_enabled=false
+    host.walker.face_towards(Vector2(gate,872))
+    reaching=0.0
+    say("")
 
 func _gui_input(event:InputEvent)->void:
     if not allows_world_walk():return
+    if event is InputEventMouseMotion and not returning:
+        var hover:Vector2=road.world.get_global_transform().affine_inverse()*(get_global_transform()*event.position)
+        mouse_default_cursor_shape=CURSOR_POINTING_HAND if bag.get_rect().grow(25).has_point(hover) or dog.get_rect().has_point(hover) else CURSOR_ARROW
     if event is InputEventMouseButton and event.pressed and not event.canceled:
         if event.button_index==MOUSE_BUTTON_RIGHT:
             host.walker.cancel()
         elif event.button_index==MOUSE_BUTTON_LEFT:
             var point:Vector2=road.world.get_global_transform().affine_inverse()*(get_global_transform()*event.position)
             if not returning and (bag.get_rect().grow(34).has_point(point) or dog.get_rect().has_point(point)):
-                if near:pickup()
-                else:host.walker.walk_to(Vector2(gate+DISTANCE-30,872),pickup)
+                host.walker.walk_to(Vector2(bag.position.x+3,872),reach_for_loop)
             else:
                 host.walker.walk_to(Vector2(point.x,872))
         accept_event()
@@ -368,4 +438,3 @@ func _input(event:InputEvent)->void:
     elif allows_world_walk() and event.keycode==KEY_M:
         get_viewport().set_input_as_handled()
         say(host._tr("放下灯再展开地图。","Set down the lantern to open the map."),2.5)
-

@@ -4,8 +4,8 @@ extends Control
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const ICON:="res://assets/authoring/night_walk_1231/violet_lantern.png"
 const CAT:="res://assets/authoring/campaign_mail_20261204/cat_closed.png"
-const LEFT:=Vector2(592,476)
-const RIGHT:=Vector2(1036,441)
+const LEFT:=Vector2(577,405)
+const RIGHT:=Vector2(1021,456)
 const SEAL:=Vector2(810,454)
 const HAND=preload("res://scripts/campaign/envelope_trace.gd").HAND
 var beam:=SEAL
@@ -16,6 +16,9 @@ var glass:TextureRect
 var next:Button
 var hint:Label
 var host
+var still:=0.0
+var held_out:=false
+var slide:Tween
 
 static func pool(p:Control,pos:Vector2,radii:Vector2)->void:
     p.draw_set_transform(pos,0,radii)
@@ -51,7 +54,7 @@ func prepare(game,go:Callable)->void:
     UI.place(light,self,Rect2(Vector2.ZERO,size))
     light.draw.connect(paint)
     for i:int in 2:
-        var text:String=host._tr("豆包","Doubao") if i==0 else host._tr("往右跑了","went right")
+        var text:String=host._tr("年糕，","Niangao,") if i==0 else host._tr("对不起。","I’m sorry.")
         var center:=LEFT if i==0 else RIGHT
         var ink:=UI.label(self,text,Rect2(center-Vector2(146,50),Vector2(292,100)),53,Color("f8ffff"))
         ink.name="PowderInk"+str(i)
@@ -71,23 +74,36 @@ func prepare(game,go:Callable)->void:
         script_lines.append(ink)
     glass=UI.texture(self,ICON,Rect2(0,0,137,137))
     glass.name="VioletGlass"
+    glass.material=ShaderMaterial.new()
+    glass.material.shader=preload("res://scripts/campaign/lantern_glass.gdshader")
     glass.pivot_offset=Vector2(68,15)
     glass.rotation=.10
     next=Button.new()
     next.name="LiftVioletLamp"
-    next.accessibility_name=host._tr("提灯跟上脚印","Take the lantern and follow the prints")
+    next.accessibility_name=host._tr("提起紫光灯","Pick up the lantern")
     next.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     preload("res://scripts/campaign/daily_mail_desk.gd").bare(next)
     next.add_theme_stylebox_override("focus",UI.ink_focus(Color("d8c5fa0c")))
     UI.place(next,self,Rect2(1212,529,185,190))
-    next.pressed.connect(go)
+    next.pressed.connect(func():
+        held_out=true
+        if slide!=null:slide.kill()
+        go.call())
     next.hide()
-    hint=UI.label(self,host._tr("左右移动光斑，也可以按方向键。","Sweep the light left and right, or use the arrow keys."),Rect2(170,797,1260,62),27,Color("fff8de"))
+    hint=UI.label(self,"",Rect2(170,797,1260,62),27,Color("fff8de"))
     hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     hint.mouse_filter=MOUSE_FILTER_IGNORE
     hint.add_theme_constant_override("outline_size",6)
     hint.add_theme_color_override("font_outline_color",Color("282038"))
     illuminate(SEAL)
+
+func _process(delta:float)->void:
+    if held_out:return
+    still+=delta
+    if still<3.25:return
+    if readable():hint.text=host._tr("提起紫光灯  ·  Enter","Pick up the lantern  ·  Enter")
+    elif found[0] or found[1]:hint.text=host._tr("封蜡另一边也有粉。","There’s powder on the other side of the seal, too.")
+    else:hint.text=host._tr("移动灯光，或按左右方向键。","Move the light, or use the left and right arrows.")
 
 func readable()->bool:
     return found[0] and found[1]
@@ -97,15 +113,22 @@ func paint()->void:
     pool(light,origin,Vector2(400,151) if readable() else Vector2(204,156))
     for i:int in 2:
         var spot:=LEFT if i==0 else RIGHT
-        var direction:float=-1 if i==0 else 1
         for j:int in 16:
             var point:=SEAL.lerp(spot,.37+j*.045)+Vector2(sin(j*7.8)*17,cos(j*3.45)*11+30)
             var power:=1.0-smoothstep(74,208,point.distance_to(origin))
             if power>0.0:light.draw_circle(point,1.5+j%3,Color(.87,.89,1,power*.82))
-        if found[i]:print_pad(light,spot+Vector2(60*direction,72),direction*.45,.92,.76)
+    # A single clumsy signature, well below the much smaller wax seal.
+    if readable():
+        print_pad(light,Vector2(1058,569),.46,1.0,1.62)
+        for i:int in 21:
+            var point:=Vector2(1081+i*5.45,583+sin(i*2.67)*9+i*2.15)
+            light.draw_circle(point,2.3-i*.06,Color(.90,.93,1,.82-i*.024))
 
 func illuminate(point:Vector2)->void:
     if readable():return
+    if point.distance_to(beam)>6:
+        still=0.0
+        hint.text=""
     beam=point.clamp(Vector2(420,212),Vector2(1190,715))
     glass.position=beam+Vector2(50,-163)
     for i:int in 2:
@@ -117,15 +140,15 @@ func illuminate(point:Vector2)->void:
         script_lines[i].visible=script_lines[i].modulate.a>.001
     light.queue_redraw()
     if readable():
-        glass.rotation=0
-        glass.size=Vector2(180,180)
-        glass.position=next.position+Vector2(3,3)
         next.show()
         next.grab_focus()
-        get_parent().caption_line.text=""
-        hint.text=host._tr("提起灯，跟上脚印。","Take the lantern and follow the prints.")
-    elif found[0] or found[1]:
-        hint.text=host._tr("封蜡另一边也有粉。","There’s powder on the other side of the seal, too.")
+        still=0
+        hint.text=host._tr("咦，爪印上的粉一路蹭到了信封边上……","There’s a streak of powder from that paw print to the edge…")
+        slide=create_tween().set_parallel()
+        slide.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+        slide.tween_property(glass,"rotation",0.0,.24)
+        slide.tween_property(glass,"position",next.position+Vector2(10,7),.24)
+        slide.tween_property(glass,"size",Vector2(164,164),.24)
 
 func _gui_input(event:InputEvent)->void:
     if event is InputEventMouseMotion or (event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed):

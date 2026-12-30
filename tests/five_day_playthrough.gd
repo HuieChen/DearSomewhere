@@ -813,8 +813,13 @@ func walk_with_lantern(extra:bool=false)->bool:
     for i:int in 16:
         if node("CampaignConversation")==null:break
         spoken+=1
+        if "--qa-no-captures" not in OS.get_cmdline_user_args():
+            await read_spoken_line()
+            await shot("lantern-visit-"+str(spoken))
         if not await click("AdvanceDialogue"):return false
     if not verify(spoken>0 and is_instance_valid(node("VioletEnvelope")) and j.state.flags.doubao=="ink","Naonao lends her lamp after speaking"):return false
+    var paper:=node("VioletEnvelope")
+    while paper.modulate.a<.99:await process_frame
     await shot("lantern-wax")
     var seal:=node("VioletEnvelope")
     if not verify(not seal.script_lines[0].visible and not seal.script_lines[1].visible and not node("LiftVioletLamp").visible,"the unlit envelope gives away neither name nor direction"):return false
@@ -835,6 +840,7 @@ func walk_with_lantern(extra:bool=false)->bool:
         await click_at(seal.LEFT)
         await click_at(seal.RIGHT)
     if not verify(seal.readable() and node("LiftVioletLamp").visible,"both halves of the powder are legible"):return false
+    verify(seal.script_lines[0].text==("Niangao," if en else "年糕，") and seal.script_lines[1].text==("I’m sorry." if en else "对不起。"),"the reply is addressed to the cat, not directions")
     await shot("lantern-ink")
     if extra:
         var valid_path:String=j.path
@@ -845,6 +851,9 @@ func walk_with_lantern(extra:bool=false)->bool:
     if en and not extra:await key(KEY_ENTER)
     elif not await click("LiftVioletLamp"):return false
     if not verify(j.state.flags.doubao=="lit" and is_instance_valid(node("VioletPrints")),"the lantern is carried into this street"):return false
+    var deadline:=Time.get_ticks_msec()+2200
+    while is_instance_valid(host.modal) and host.modal.changing and Time.get_ticks_msec()<deadline:await process_frame
+    if not verify(host.modal.allows_world_walk() and host.modal.holder.lamp.visible and host.modal.holder.get_parent()==host.walker,"the same lantern reaches Anne’s waiting hand"):return false
     var gate:float=host.modal.gate
     var distance:float=host.modal.DISTANCE
     if extra:
@@ -873,7 +882,11 @@ func walk_with_lantern(extra:bool=false)->bool:
     await shot("lantern-doubao")
     if en:await key(KEY_E)
     else:await click_at(node("DriedFish").get_global_rect().get_center())
+    var pickup_deadline:=Time.get_ticks_msec()+3800
+    while (j.state.flags.doubao=="lit" or host.modal.reaching>=0.0) and Time.get_ticks_msec()<pickup_deadline:await process_frame
     if not verify(j.state.flags.doubao=="carrying","pick up the packet before the dog follows"):return false
+    if not verify(absf(host.walker.foot.x-gate-distance-57)<5 and host.modal.bag.get_parent()==host.modal.holder,"walk up to the loop before taking the bag"):return false
+    await shot("lantern-held")
     for i:int in 6:
         if j.state.flags.doubao!="carrying":break
         var point:Vector2=host._street_road.world.get_global_transform()*Vector2(maxf(gate,host.walker.foot.x-488),848)
@@ -891,14 +904,17 @@ func walk_with_lantern(extra:bool=false)->bool:
             await shot("lantern-homeward")
         await wait_street_steps()
     if not verify(j.state.flags.doubao=="door" and node("CampaignConversation")!=null,"the dog followed the paper bag home"):return false
-    await shot("lantern-home")
     for i:int in 18:
         if node("CampaignConversation")==null:break
+        if "--qa-no-captures" not in OS.get_cmdline_user_args():
+            await read_spoken_line()
+            await shot("lantern-home" if i==0 else "lantern-home-"+str(i))
         if not await click("AdvanceDialogue"):return false
     verify(j.state.flags.doubao=="fed" and not is_instance_valid(host.modal),"the family got the bag")
     verify(host.walker.manual_enabled and host.walker.walk_bounds==original and node("VioletPrints")==null,"restore the whole road")
     verify(j.state.journal.size()==journal_before and preload("res://scripts/campaign/heirloom_words.gd").read(j).words.size()==words_before,"no extra delivery or suitcase word")
     verify(not host.campaign.resident_present("Naonao"),"Tuesday's extra visit ends at home")
+    verify(host.walker.self_modulate.a==1.0 and node("LanternCarrier")==null and node("CarriedVioletLamp")==null,"return the light and the normal street pose")
     _route_log("DOUBAO_TRAIL night=2 walked=both bag=returned")
     return errors.is_empty()
 
