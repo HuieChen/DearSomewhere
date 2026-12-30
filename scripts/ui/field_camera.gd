@@ -265,7 +265,7 @@ func _toggle_format()->void:
 	if _frame:
 		_frame.position=Vector2(374,24) if instant_format else Vector2(24,24)
 		_frame.size=Vector2(852,852) if instant_format else Vector2(1552,852)
-	cue.emit("paper")
+	cue.emit("ui_select")
 
 func _fit_review_print()->void:
 	var square:=_review_paper.image.get_width()<=_review_paper.image.get_height()*1.1
@@ -452,7 +452,7 @@ func _show_review(index:int)->void:
 	_review_paper.image=ImageTexture.create_from_image(pixels);_review_paper.reveal=1.0;_set_review_active(true)
 	_fit_review_print()
 	_update_review_controls();_album_open.hide();_refresh_favorite()
-	cue.emit("flip" if was_visible else "paper")
+	cue.emit("flip" if was_visible else "ui_select")
 func _step_review(direction:int)->void:
 	if _closing or _album_busy or capture_busy or gallery_paths.size()<2:return
 	_show_review(_review_cursor+direction)
@@ -491,7 +491,7 @@ func _leave_review()->void:
 	if _album_busy:return
 	if gallery_only:_request_close();return
 	if not _save_caption():return
-	_set_review_active(false);cue.emit("paper");shutter.grab_focus()
+	_set_review_active(false);cue.emit("ui_select");shutter.grab_focus()
 
 func take_photo()->void:
 	if capture_busy or _album_busy or _closing or gallery_only:return
@@ -646,7 +646,7 @@ func _request_close()->void:
 	_closing=true
 	if _animation and _animation.is_valid():_animation.kill()
 	if _caption_editor.has_focus():_caption_editor.release_focus()
-	if not gallery_only:cue.emit("paper")
+	if not gallery_only:cue.emit("ui_select")
 	closed.emit()
 func _input(event:InputEvent)->void:
 	if event is InputEventMouseButton and not event.pressed and event.button_index==MOUSE_BUTTON_LEFT:_dragging=false

@@ -526,7 +526,7 @@ func turn_member(side:int)->void:
     pair[side].back=not pair[side].back
     lay_member(side)
     refresh_pair()
-    host.sound.play("sheet_turn",-7.0)
+    host.sound.play("book_flip",-7.0)
     if not quiet:
         var face:=faces[side]
         face.scale.x=.08
@@ -617,7 +617,7 @@ func examine(side:int,uv:Vector2,touch:bool)->void:
             noticed[pair_key()]=marks.duplicate()
             refresh_pair()
             glass.confirm_reading()
-            host.sound.play("paper_stop" if marks.size()==1 else "paper",-6.0)
+            host.sound.play("ui_select" if marks.size()==1 else "paper",-6.0)
         glass.set_search_feedback(distance.normalized(),0.0 if marks.has(row.id) else clampf(1.0-distance.length()/126.0,0.0,1.0))
     else:glass.set_search_feedback(Vector2.ZERO,0.0)
 

@@ -1301,7 +1301,7 @@ func _inspection() -> void:
             seen.erase(page)
             _build()
             return
-        sound.play("paper")
+        sound.play("commit" if is_instance_valid(desk) and desk.concert != null else "paper")
         if requested_face>=0 and not locked and controller.host.modal==self and is_instance_valid(desk) and desk.get_parent()==area:
             _page(requested_face-page,true,keep_loupe)
             return

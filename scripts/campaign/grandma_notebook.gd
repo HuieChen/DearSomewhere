@@ -86,7 +86,7 @@ static func show_book(host: Control, on_dismiss := Callable(), compare := false)
 	UI.place(reader, root, Rect2(0, 0, 1600, 900))
 	UI.reading_scale(reader,1.10,.93)
 	reader._configure(host,compare)
-	host.sound.play("book_open")
+	host.sound.play("paper",-6.0)
 
 func _configure(host: Control, compare:bool) -> void:
 	_host = host
@@ -134,7 +134,7 @@ func _configure(host: Control, compare:bool) -> void:
 	_binding.setup(_host.campaign.journey.state.flags.get("journal_clasp_released", false))
 	_binding.lift_changed.connect(_show_lift)
 	_binding.reading_ready.connect(_finish_opening)
-	_binding.material_sound.connect(func(cue: String): _host.sound.play(cue))
+	_binding.material_sound.connect(func(cue: String): _host.sound.play("book_open" if cue == "journal_cover" else cue))
 	_close_button = UI.tool_close(self,Vector2(1050,66),_host._dismiss_modal.bind(true))
 	_close_button.name = "CloseGrandmaNotebook"
 	_previous = _button("JournalPrevious", "◀", Rect2(219, 728, 96, 52), _turn.bind(-1))

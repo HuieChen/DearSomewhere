@@ -6,6 +6,16 @@ signal cue_played(kind: String, sample: String)
 const ROOT := "res://assets/audio/foley/"
 const MUSIC_BUS := "SolmereMusic"
 const SFX_BUS := "SolmereFoley"
+const AUTHORED_SFX_BUS := "SolmereAuthoredFoley"
+const FOOTSTEPS := {
+	"wood": ["soft_step_wood_1.wav", "soft_step_wood_2.wav", "soft_step_wood_3.wav"],
+	"grass": ["user_sfx/SFX_DS_Footstep_Grass_01.wav", "user_sfx/SFX_DS_Footstep_Grass_02.wav", "user_sfx/SFX_DS_Footstep_Grass_03.wav"],
+	"concrete": ["user_sfx/SFX_DS_Footstep_Stone_01.wav", "user_sfx/SFX_DS_Footstep_Stone_02.wav", "user_sfx/SFX_DS_Footstep_Stone_03.wav"],
+}
+const SETTINGS_WATER := {
+	true: ["user_sfx/SFX_DS_Settings_Water_Light_01.wav", "user_sfx/SFX_DS_Settings_Water_Light_02.wav"],
+	false: ["user_sfx/SFX_DS_Settings_Water_Direct_01.wav", "user_sfx/SFX_DS_Settings_Water_Direct_02.wav"],
+}
 const AMBIENT_BUS := "SolmereAmbience"
 const POOLS := {
 	"tarot_shuffle": ["tarot/shuffle-stroke.wav"],
@@ -23,7 +33,9 @@ const POOLS := {
 	"book_flip": ["user_sfx/SFX_DS_Book_Page_Turn_01.wav", "user_sfx/SFX_DS_Book_Page_Turn_02.wav", "user_sfx/SFX_DS_Book_Page_Turn_03.wav"],
 	"postal_door": ["user_sfx/SFX_DS_PostOffice_Door_Open.wav"],
 	"commit": ["user_sfx/SFX_DS_UI_Commit_01.wav", "user_sfx/SFX_DS_UI_Commit_02.wav", "user_sfx/SFX_DS_UI_Commit_03.wav"],
-	"journal_clasp": ["tool_metal.wav"],
+	"journal_clasp": ["user_sfx/SFX_DS_Book_Clasp.wav"],
+	"mailbox_open": ["user_sfx/SFX_DS_MailBox_Lid_Open.wav"],
+	"parcel_lid_close": ["user_sfx/SFX_DS_Parcel_Box_Lid_Close.wav"],
 	"journal_cover": ["paper_1.wav"],
 	"journal_turn": ["paper_1.wav", "paper_2.wav"],
 	"dialogue_turn": ["stationery/touch_1.wav", "stationery/touch_2.wav"],
@@ -147,7 +159,7 @@ var _retry_at: Dictionary = {}
 func _ready() -> void:
 	load_settings()
 	_rng.randomize()
-	for bus: String in [MUSIC_BUS, SFX_BUS, AMBIENT_BUS]:
+	for bus: String in [MUSIC_BUS, SFX_BUS, AUTHORED_SFX_BUS, AMBIENT_BUS]:
 		if AudioServer.get_bus_index(bus) == -1:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
@@ -182,11 +194,10 @@ func _ready() -> void:
 	ambience = _beds["sea_bed.ogg"]
 	set_volumes(_music_volume, _sfx_volume, _ambience_volume)
 	set_location(location_id, minute, indoors)
-	# Decode the nine original contacts during initialization, before movement
-	# owns the frame. First contact must not synchronously read a random take.
-	for surface:String in ["wood","grass","concrete"]:
-		for index:int in range(1,4):
-			_stream(("step_grass_%d.wav"%index) if surface=="grass" else ("soft_step_%s_%d.wav"%[surface,index]))
+	# Load each surface's takes before the first movement frame.
+	for samples: Array in FOOTSTEPS.values():
+		for file: String in samples:
+			_stream(file)
 	menu_music=AudioStreamPlayer.new();menu_music.bus=MUSIC_BUS;add_child(menu_music)
 	menu_music.volume_db = -80
 	_assign_loop(menu_music, "res://assets/audio/settings_vaporware.ogg")
@@ -484,7 +495,7 @@ func set_volumes(music_level: float, effects_level: float, ambient_level: float 
 	_music_volume = _safe_volume(music_level, _music_volume)
 	_sfx_volume = _safe_volume(effects_level, _sfx_volume)
 	_ambience_volume = _safe_volume(ambient_level, _ambience_volume)
-	for pair: Array in [[MUSIC_BUS, _music_volume], [SFX_BUS, _sfx_volume], [AMBIENT_BUS, _ambience_volume]]:
+	for pair: Array in [[MUSIC_BUS, _music_volume], [SFX_BUS, _sfx_volume], [AUTHORED_SFX_BUS, _sfx_volume], [AMBIENT_BUS, _ambience_volume]]:
 		var index: int = AudioServer.get_bus_index(pair[0])
 		if index >= 0:
 			# A change to a different slider must not bring the street back at
@@ -529,7 +540,7 @@ func _button_fallback(frame:int)->void:
 
 func dialogue_feedback(kind:String)->void:
 	if kind=="flip":play("dialogue_turn")
-	elif kind=="paper":play("paper",-6.0)
+	elif kind=="paper":play("ui_select")
 	else:play(kind)
 
 func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
@@ -553,35 +564,33 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	if settings_cue:cooldown=0.28
 	if _elapsed - float(_last_played.get(feedback_key, -100.0)) < cooldown: return
 	_last_played[feedback_key] = _elapsed
-	var variants: Array = []
+	var variants: Array
+	var variant_key := kind
 	if kind == "step":
 		var surface: String = "wood" if indoors else ("grass" if location_id == "residential" else "concrete")
-		# Residential paths use the softer grass contact. Other outdoor streets use stone/concrete.
-		for index: int in range(1, 4):
-			variants.append(("step_grass_%d.wav" % index) if surface == "grass" else ("soft_step_%s_%d.wav" % [surface, index]))
+		variants = FOOTSTEPS[surface]
+		variant_key = "step_" + surface
+	elif kind in ["dialogue_turn", "ui_select"]:
+		variants = POOLS.title_hover
 	else:
-		variants = POOLS.paper if kind=="dialogue_turn" else POOLS.tarot_place if kind=="tarot_settle" else POOLS.get(kind, POOLS.paper)
-	var variant_key := "paper" if kind=="dialogue_turn" else kind
+		variants = POOLS.tarot_place if kind=="tarot_settle" else POOLS.get(kind, POOLS.paper)
 	var index: int = _rng.randi_range(0, variants.size() - 1)
 	if variants.size() > 1 and index == int(_last_variant.get(variant_key, -1)):
 		index = (index + 1) % variants.size()
 	_last_variant[variant_key] = index
 	var gain: float = -13.0
-	# Actual street-mix review found the original soft contacts masked by
-	# guitar and birds. Preserve their cadence/takes; lift only the contact.
-	if kind == "step":
-		gain = -16.0
-		# Keep the different surfaces. Only the two louder grass recordings
-		# jumped by 4–6 dB relative to the first at each change of foot.
-		match str(variants[index]):
-			"step_grass_2.wav":gain-=4.5
-			"step_grass_3.wav":gain-=3.3
+	var file: String = variants[index]
+	# Newly supplied one-shots use the effects slider without the legacy
+	# transient compressor or pitch variation.
+	if (kind == "step" and not indoors) or kind in ["journal_clasp", "mailbox_open", "parcel_lid_close"]:
+		_spawn(kind, file, 0.0, AUTHORED_SFX_BUS)
+		return
+	if kind == "step": gain = -16.0
 	elif kind == "bell": gain = -23.0
 	elif kind in ["snap", "tool", "repair"]: gain = -18.0
-	elif kind == "journal_clasp": gain = -19.0
 	elif kind == "journal_cover": gain = -16.5
 	elif kind == "journal_turn": gain = -16.0
-	elif kind=="dialogue_turn":gain=-26.0 if index==0 else -27.5
+	elif kind in ["dialogue_turn", "ui_select"]:gain=-30.0
 	elif kind=="map":gain=-17.0
 	elif kind=="task_arrive":gain=-17.0 if index==0 else -20.5
 	elif kind in ["task_check","note_write"]:
@@ -762,7 +771,7 @@ func _spawn(kind: String, file: String, gain: float, bus: String, pitch: float =
 	_shots.append(shot)
 	shot.finished.connect(shot.queue_free)
 	shot.play()
-	if bus==SFX_BUS and kind not in ["step","title_hover"]:
+	if bus in [SFX_BUS, AUTHORED_SFX_BUS] and kind not in ["step","title_hover"]:
 		_last_action_frame=Engine.get_process_frames()
 		_hover_target=null
 	cue_played.emit(kind, file)
@@ -827,7 +836,7 @@ func _play_settings_water_touch(point:Vector2,value:float,body_contact:bool)->vo
 		if shot.playing and str(shot.bus).begins_with("SolmereSettingsWater"):
 			water_voices+=1
 	if water_voices>=2:return
-	var variants:Array=["water_touch_1.wav","water_touch_3.wav"] if gentle else ["water_touch_1.wav","water_touch_2.wav"]
+	var variants: Array = SETTINGS_WATER[gentle]
 	var file:String=variants[_rng.randi_range(0,variants.size()-1)]
 	if file==_last_settings_water_sample:
 		file=variants[1] if file==variants[0] else variants[0]
@@ -839,27 +848,11 @@ func _play_settings_water_touch(point:Vector2,value:float,body_contact:bool)->vo
 		AudioServer.add_bus()
 		var index:int=AudioServer.bus_count-1
 		AudioServer.set_bus_name(index,bus)
-		AudioServer.set_bus_send(index,SFX_BUS)
-		var soften:=AudioEffectLowPassFilter.new()
-		soften.cutoff_hz=3200.0
-		soften.resonance=0.5
-		soften.db=AudioEffectFilter.FILTER_12DB
-		AudioServer.add_bus_effect(index,soften)
-		# The recordings' strongest transients occur well after their start.
-		# A quick, gentle compressor softens those peaks without raising the tail.
-		var peaks:=AudioEffectCompressor.new()
-		peaks.threshold=-38.0
-		peaks.ratio=2.2
-		peaks.attack_us=400.0
-		peaks.release_ms=80.0
-		peaks.gain=0.0
-		AudioServer.add_bus_effect(index,peaks)
+		AudioServer.set_bus_send(index, AUTHORED_SFX_BUS)
 		var pan:=AudioEffectPanner.new()
 		pan.pan=float(side-1)*0.22
 		AudioServer.add_bus_effect(index,pan)
-	# Original CC0 samples are retained; this route removes the brittle high end
-	# and sits six decibels below the former setting beside the original guitar.
-	_spawn("water",file,_water_gain(file,-24.0)+linear_to_db(lerpf(0.35,1.0,value)),bus,_rng.randf_range(0.97,1.02))
+	_spawn("water", file, linear_to_db(lerpf(0.35, 1.0, value)), bus)
 
 
 func _water_gain(file:String,base:float)->float:

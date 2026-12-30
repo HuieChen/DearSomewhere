@@ -149,7 +149,7 @@ func _album()->void:
             turned=false
             _show_side(front)
             front.grab_focus()
-            moved.emit("flip")
+            moved.emit("book_flip")
             feedback.emit(prompt())
         else:_flip())
     front.visibility_changed.connect(func():
@@ -195,7 +195,7 @@ func _flip()->void:
     _show_side($ImpressionSide)
     if not papers.is_empty() and not prepared:papers[0].grab_focus()
     else:$PhotoTab.grab_focus()
-    moved.emit("flip")
+    moved.emit("book_flip")
     feedback.emit(prompt())
 
 func _register()->void:

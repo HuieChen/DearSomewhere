@@ -36,6 +36,7 @@ var picked:=-1
 var last:Vector2
 var phase:="lid"
 var lid_position:=0.0
+var lid_sound_pending := false
 var motion:Tween
 var number:int
 var notice:Label
@@ -414,6 +415,7 @@ func commit(record:=true)->void:
         if past.size()>20:past.pop_front()
     var journey=game.campaign.journey
     var old:Dictionary=journey.state.get(key(),{})
+    var closing_lid: bool = prior.phase == "read" and phase in ["sealed", "sent"]
     var save:=next.duplicate(true)
     save.history=past
     journey.state[key()]=save
@@ -421,7 +423,13 @@ func commit(record:=true)->void:
         prior=next
         history=past
         status=""
-        game.sound.play(("letter_slot" if phase in ["sealed","sent"] else ("chess_wood" if joined_tick or not photo else "paper_stop")),-6)
+        if closing_lid:
+            if photo:
+                lid_sound_pending = true
+            else:
+                game.sound.play("parcel_lid_close")
+        else:
+            game.sound.play("chess_wood" if joined_tick or not photo else "paper_stop", -6)
         joined_tick=false
     else:
         journey.state[key()]=old
@@ -710,6 +718,9 @@ func frame_case()->void:
 
 func move_lid(position_ratio:float)->void:
     lid_position=position_ratio
+    if lid_sound_pending and is_zero_approx(lid_position):
+        lid_sound_pending = false
+        game.sound.play("parcel_lid_close")
     frame_case()
     table.queue_redraw()
 

@@ -706,7 +706,7 @@ func _advance() -> void:
 		_render_choice_page()
 func _choose(id:String) -> void:
 	if _locked:return
-	_locked=true;get_viewport().set_input_as_handled();cue.emit("paper");chosen.emit(id)
+	_locked=true;get_viewport().set_input_as_handled();cue.emit("commit" if id=="leave" else "paper");chosen.emit(id)
 # A window close does not wait for the paper's fade and closed signal.
 # A turn already accepted before that fade must stay finished.
 func checkpoint_for_quit()->bool:
@@ -716,7 +716,7 @@ func checkpoint_for_quit()->bool:
 func request_close() -> void:
 	if _closing:return
 	set_meta("interrupted",true)
-	get_viewport().set_input_as_handled();cue.emit("paper");finish()
+	get_viewport().set_input_as_handled();cue.emit("commit");finish()
 func _input(event:InputEvent) -> void:
 	if not is_visible_in_tree() or _closing:return
 	if event is InputEventKey and event.pressed and not event.echo:

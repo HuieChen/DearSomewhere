@@ -127,9 +127,13 @@ func _gui_input(event: InputEvent) -> void:
 			if previous=="lid":
 				if p.distance_to(_drag_start)<8.0:
 					_lid_motion=create_tween()
-					_lid_motion.tween_property(self,"lid_open",0.0 if lid_open>0.5 else 1.0,0.32).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-					_lid_motion.tween_callback(func():cue.emit("door"))
-				elif lid_open>0.88:lid_open=1.0;cue.emit("door");_say("从箱里取出一封，放到面前。" if not waiting.is_empty() else "箱里暂时没有待取件。")
+					var opening := lid_open <= 0.5
+					_lid_motion.tween_property(self,"lid_open",1.0 if opening else 0.0,0.32).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+					_lid_motion.tween_callback(func():cue.emit("mailbox_open" if opening else "door"))
+				elif lid_open>0.88:
+					lid_open=1.0
+					if _lid_start<=0.88:cue.emit("mailbox_open")
+					_say("从箱里取出一封，放到面前。" if not waiting.is_empty() else "箱里暂时没有待取件。")
 				elif lid_open<0.08:lid_open=0.0
 			elif previous=="letter":
 				var clicked:=p.distance_to(_drag_start)<8.0 and LETTER.has_point(p)

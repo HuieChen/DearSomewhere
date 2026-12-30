@@ -156,7 +156,7 @@ func _finish()->void:
 		note.text=words("“你外婆路过这儿，隔着老远就喊左边。我一揭开，还真在左边。”","“Your grandma once called out ‘Left!’ from across the street. I lifted the cup. Sure enough.”")
 		if remembered:note.text=words("“这回看清了吧？你要不要再来一局？”","“Caught me, did you? One more round?”")
 		remembered=true
-		cue.emit("bell",-5)
+		cue.emit("commit",-5)
 	else:
 		caption.text=words("猜偏了","Not that one")
 		note.text=words("“瞧，黑子在%s。要不要我慢点儿，照刚才的样子再来一遍？”","“See? It was %s. Shall I do the same moves again, a bit slower?”")%[words("左边","on the left"),words("中间","in the middle"),words("右边","on the right")][target]

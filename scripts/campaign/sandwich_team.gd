@@ -329,12 +329,12 @@ func action(id:String,copy:String,box:Rect2,callback:Callable,primary:=false)->B
     UI.fit_action(button,24,18)
     return button
 
-func stage(next:String)->void:
+func stage(next:String, feedback := "flip")->void:
     if sheet.stage=="posted":return
     sheet.stage=next
     if store():
         status=""
-        host.sound.play("flip")
+        host.sound.play(feedback)
         rebuild()
         if next=="posted":host.campaign.refresh_street_residents.call_deferred()
 
@@ -461,7 +461,7 @@ func push()->void:
 func changed()->void:
     select(selected)
     if store():
-        host.sound.play("paper_touch" if pencil else "paper_stop",-8.0)
+        host.sound.play("ui_select" if pencil else "paper",-8.0)
         if not quiet and is_instance_valid(board):
             var puff:=P.paint(board,Rect2(pos(selected)+Vector2(8,8),Vector2.ONE*(CELL-16)),Color("ffe8a964"),5)
             var fade:=puff.create_tween()
@@ -539,7 +539,7 @@ func check()->void:
     confirm_reset=false
     var problem:=reason(sheet.values)
     if problem.is_empty():
-        stage("won" if replay else "sign")
+        stage("won" if replay else "sign", "commit")
         return
     status={
         "digit":words("只填 1 到 6。","Use digits 1 through 6."),
