@@ -94,7 +94,8 @@ var addressee_buttons:Array[Button]=[]
 var locked:=false
 var table_saving:=false
 var close_after_table:=false
-var queued_card_face:=-1
+var queued_inspection_face:=-1
+var queued_loupe:=false
 var unfolded_music_card := true
 var last_save_notice := ""
 var manuscript_page := -1
@@ -1272,8 +1273,10 @@ func _inspection() -> void:
         seen.append(page)
         var observe:bool=not waiting_mail and not kept_letter and page==0 and expected_token in ["tarot_damage:0","rae:0"]
         var saved:bool=(await _persist_table(observe)) if observe or _table_inspection() else _persist()
-        var requested_face:=queued_card_face
-        queued_card_face=-1
+        var requested_face:=queued_inspection_face
+        var keep_loupe:=queued_loupe
+        queued_inspection_face=-1
+        queued_loupe=false
         if not is_inside_tree():return
         if not saved:
             seen.erase(page)
@@ -1281,7 +1284,7 @@ func _inspection() -> void:
             return
         sound.play("paper")
         if requested_face>=0 and not locked and controller.host.modal==self and is_instance_valid(desk) and desk.get_parent()==area:
-            _page(requested_face-page)
+            _page(requested_face-page,true,keep_loupe)
             return
         if step.has("card_match"):_refresh_card_evidence()
         elif expected_token=="returned_mayor:0":
@@ -1342,7 +1345,9 @@ func _inspection() -> void:
                 if page in seen and seen.size()<pages.size():
                     pagination.text+="  "+_tr("已查","Seen")
         update_marks.call()
-        desk.examined.connect(update_marks)
+        desk.examined.connect(func():
+            if table_saving and not await wait_for_pending_save():return
+            if is_inside_tree() and is_instance_valid(desk) and desk.get_parent()==area:update_marks.call())
         var next := _action(area, "▶", Rect2(450,411,100,50),func():_page(1))
         next.name = "PageNext"
         next.disabled = page == pages.size()-1
@@ -1542,12 +1547,14 @@ func _ease_in_leaf(offset:Vector2,turn:bool)->void:
 func _table_inspection()->bool:
     return not waiting_mail and not kept_letter and expected_token in ["mayor:0","food_application:0","solmere:0","music_found:1","war_letter:0"]
 
-func _page(direction:int,animate:=true)->void:
+func _page(direction:int,animate:=true,keep_loupe:=false)->void:
     if table_saving:
-        # The player can fold the card as soon as the lens reveals a clue.
-        # Keep one turn during that write. Never chain turns through a second face.
-        if expected_token=="music_found:1" and not close_after_table and answer.get("page",-1)==page and page+direction in [0,1]:
-            queued_card_face=page+direction
+        # The lens may still be saving when the player turns the parcel,
+        # register or card. Keep one adjacent face and let close take priority.
+        # A page transition already in progress has a different answer.page.
+        if expected_token in ["music_found:1","tarot_damage:0","rae:0"] and not close_after_table and answer.get("page",-1)==page and page+direction in [0,1]:
+            queued_inspection_face=page+direction
+            queued_loupe=keep_loupe
         return
     if turn_scan.is_valid():
         turn_scan.call(direction)
@@ -1560,6 +1567,9 @@ func _page(direction:int,animate:=true)->void:
     var next := clampi(page+direction,0,maxi(0,count-1)) if count>0 else page+direction
     if next==page:return
     var previous_page := page
+    var glass:Desk=area.get_node_or_null("EvidenceDesk") as Desk if keep_loupe else null
+    var raise_glass:bool=glass!=null and glass.lens.visible
+    var center:Vector2=glass.lens.position+glass.lens.size*glass.Loupe.CENTER if raise_glass else Vector2.ZERO
     var previous_seen:Array=answer.get("seen",[])
     if expected_token=="grandmother:3" and next not in previous_seen:
         answer.seen=previous_seen+[next]
@@ -1584,6 +1594,8 @@ func _page(direction:int,animate:=true)->void:
     animate_card_turn=animate and folds_card
     _build()
     animate_card_turn=false
+    if raise_glass and page!=previous_page and area.has_node("EvidenceDesk"):
+        (area.get_node("EvidenceDesk") as Desk).rest_loupe(center)
     if animate and not folds_card:_ease_in_leaf(Vector2(24.0*direction,3),true)
 
 func _choices()->void:
@@ -2693,12 +2705,7 @@ func _input(input: InputEvent) -> void:
             elif input.keycode==KEY_PAGEUP:direction=-1
         if direction != 0 and not desk.pointer_down:
             get_viewport().set_input_as_handled()
-            var last_page := page
-            var on_paper := desk.lens.visible
-            var center:Vector2 = desk.lens.position + desk.lens.size*desk.Loupe.CENTER
-            _page(direction)
-            if on_paper and page != last_page:
-                (area.get_node("EvidenceDesk") as Desk).rest_loupe(center)
+            _page(direction,true,true)
             return
     if step.get("kind")=="pack" and not locked:
         var cancel_drag:bool=input.is_action_pressed("ui_cancel") or (input is InputEventMouseButton and input.pressed and input.button_index==MOUSE_BUTTON_RIGHT)
