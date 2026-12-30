@@ -24,13 +24,31 @@ func run()->void:
     host.allow_display_changes=false
     root.add_child(host)
     host.size=Vector2(1600,900)
+    var interrupted:="--qa-resume-quill" in OS.get_cmdline_user_args()
     var prefix:="user://qa/first-seal/%s/"%Time.get_ticks_usec()
+    if interrupted or "--qa-close-quill" in OS.get_cmdline_user_args():prefix="user://qa/first-seal/reopen/"
     host.core.save_path=prefix+"legacy.json"
     host.campaign.journey.path=prefix+"campaign.json"
     host.preferences.path=prefix+"preferences.json"
     host.preferences.values.language="en" if english else "zh"
     host.preferences.values.text_speed="instant"
     var journey=host.campaign.journey
+    if interrupted:
+        host._title()
+        await settle(.55)
+        if not await resume_from_cover():quit(1);return
+        var writing_deadline:=Time.get_ticks_msec()+18000
+        while node("AnneQuill")==null and Time.get_ticks_msec()<writing_deadline:await process_frame
+        await settle(1.4)
+        verify(node("AnneQuill")!=null and node("Handwriting")!=null and node("Handwriting").visible_characters>0 and node("FirstLetterSeal")==null,"continue returns to unfinished handwriting")
+        await shot("continued-writing")
+        await key(KEY_ESCAPE)
+        await wait_ready()
+        verify(host.view=="post_office_gate" and journey.state.intro_seen and not journey.state.flags.has("anne_on_resume"),"only the completed opening reaches the door")
+        print("RESUME_QUILL checks=%d failures=%d"%[checks,errors.size()])
+        await retire_fixture()
+        quit(0 if errors.is_empty() else 1)
+        return
     var cord_cues:Array[String]=[]
     host.sound.cue_played.connect(func(kind:String,_sample:String):
         if kind.begins_with("cord_"):cord_cues.append(kind))
@@ -66,7 +84,8 @@ func run()->void:
     var signals:Array[String]=[]
     seal.cue.connect(func(kind:String):signals.append(kind))
     var bounds:=seal.get_global_rect()
-    verify(bounds.size.y>840 and Rect2(0,0,1600,900).encloses(bounds) and absf(bounds.get_center().x-800)<2,"largest centred envelope without clipping")
+    verify(bounds.size.y>570 and bounds.size.y<610 and bounds.get_center().distance_to(Vector2(800,450))<2,"centred envelope leaves desk around all four edges")
+    await shot("sealed-letter")
     verify(node("UntieForMe")==null and node("LoupeDock")==null and node("CampaignClose")==null,"no bypass, lens or X")
     if english and "--qa-regrip" not in OS.get_cmdline_user_args():
         verify(seal.has_focus(),"keyboard reaches the seal without selecting it in the test")
@@ -87,6 +106,8 @@ func run()->void:
         quit(1);return
     await shot("open-envelope")
     var sheet=node("FirstLetterSheet")
+    var open_body:Rect2=sheet.envelope.get_global_rect()
+    verify(open_body.size.is_equal_approx(bounds.size) and open_body.end.y<880 and open_body.position.y>218,"flap and envelope fit the desk without a scale jump")
     verify(sheet.has_focus(),"opening the seal transfers focus to the paper")
     verify(sheet.paper != null,"authored stationery loaded")
     var tip:Vector2=sheet.get_global_transform()*Vector2(518,124)
@@ -191,11 +212,10 @@ func run()->void:
     await click("CampaignFinish")
     await settle(.5)
     verify(journey.state.evidence.has("notebook"),"finished letter grants Grandma’s notebook")
-    if node("SkipOpening")!=null:
-        await click("SkipOpening")
-        var until:=Time.get_ticks_msec()+10000
-        while is_instance_valid(node("OpeningCinematic")) and Time.get_ticks_msec()<until:await process_frame
-    await wait_ready()
+    if not await skip_film_to_anne(english,true):
+        quit(1);return
+    if not await greet_at_post_office(english,true):
+        quit(1);return
     # Fast reading can leave paper tails in every action voice. Keep the
     # two winding contacts and release audible without adding new voices.
     var audio=host.sound

@@ -73,6 +73,8 @@ const SCORE_GAIN := 0.5623413  # -5 dB, the established film mix.
 const SCORE_ATTACK := 0.50
 const SCORE_RELEASE := 1.40
 var _skip_requested := false
+var _closing_game := false
+var _writing_anne := false
 var _revealed := false
 var _first_page: TextureRect
 var _reading_task: int = -1
@@ -244,12 +246,12 @@ func _ready() -> void:
 	_end_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_end_title.modulate.a = 0.0
 	UI.place(_end_title, self, Rect2(500, 300, 600, 300))
-	_skip_button = UI.paper_action(self, "Skip · Esc" if locale == "en" else "跳过 · Esc",
-		Rect2(1390, 35, 160, 52), _request_skip)
+	_skip_button = UI.paper_action(self, "Skip film · Esc" if locale == "en" else "跳过影片 · Esc",
+		Rect2(1340, 35, 218, 52), _request_skip)
 	_skip_button.name = "SkipOpening"
 	_skip_button.hide()
 	_skip_button.add_theme_font_size_override("font_size", 23)
-	_skip_button.accessibility_name = "Skip opening (Escape)" if locale == "en" else "跳过开场动画（Esc）"
+	_skip_button.accessibility_name = "Skip film (Escape)" if locale == "en" else "跳过影片（Esc）"
 	grab_focus.call_deferred()
 
 
@@ -329,10 +331,14 @@ func _input(event:InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callable()) -> void:
+func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callable(),resume_writing:=false) -> void:
 	_handoff_cover=handoff_cover
-	_video.stream = load(PLAYBACK_VIDEO) as VideoStream
 	if is_instance_valid(feedback):feedback.set_opening_active(true)
+	if resume_writing:
+		_start_reading_music()
+		await _reveal_and_finish(prepare_arrival)
+		return
+	_video.stream = load(PLAYBACK_VIDEO) as VideoStream
 	if _video.stream == null:
 		push_error("The supplied opening video could not be loaded.")
 		await _reveal_and_finish(prepare_arrival)
@@ -370,10 +376,6 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 			await _show_film_memory(scene, lines[scene])
 	if not _skip_requested:
 		await _read_at_desk(lines[LAST_SCENE])
-	if not _skip_requested:
-		await _write_anne(1.10)
-	if is_instance_valid(_skip_button):
-		_skip_button.hide()
 	await _reveal_and_finish(prepare_arrival)
 
 
@@ -456,7 +458,7 @@ func _process(delta: float) -> void:
 		var left := _music.stream.get_length() - beat
 		if left<=2.6:_start_reading_music()
 		_music.volume_linear = SCORE_GAIN * smoothstep(0.0, SCORE_ATTACK, beat) * smoothstep(0.0, SCORE_RELEASE, left)
-	if not is_instance_valid(_video) or _closing_title:
+	if _writing_anne or not is_instance_valid(_video) or _closing_title:
 		return
 	var position_seconds := _video.stream_position
 	# Keep the original brush frames and cadence elsewhere. The score plays at
@@ -751,6 +753,8 @@ func _write_anne(remaining_hold:float=0.0)->void:
 	stock.name="AnneLetter"
 	ink_label.name="Handwriting"
 	_anne_ink=ink_label
+	_skip_button.text="Skip · Esc" if en else "跳过 · Esc"
+	_skip_button.size=Vector2(160,52)
 	_skip_button.position=Vector2(1416,12)
 	ink_label.visible_characters=0
 	for run in runs:run.show()
@@ -771,6 +775,9 @@ func _write_anne(remaining_hold:float=0.0)->void:
 	await _wait_for_motion(_scene_cut)
 	if _skip_requested:return
 	_pen_ready=true
+	_skip_button.accessibility_name="Skip Anne’s letter (Escape)" if en else "跳过 Anne 的手写信（Esc）"
+	_skip_button.modulate.a=1.0
+	_skip_button.show()
 	var rate:=float({"slow":9,"normal":14,"fast":24,"instant":32}.get(text_speed,14))
 	if en:rate*=2.55
 	var count:=0.0
@@ -833,8 +840,15 @@ func _wait_for_motion(motion:Tween)->void:
 	if _skip_requested and motion.is_running():motion.kill()
 
 
+func close_for_quit()->void:
+	if _revealed:return
+	_closing_game=true
+	_request_skip()
+
 func _request_skip() -> void:
 	if _skip_requested or _revealed:return
+	# One click skips one part. Don't forward a double press into the quill.
+	if _writing_anne and not _closing_game and not _skip_button.visible:return
 	_skip_requested = true
 	_video.paused=true
 	for motion:Tween in [_page_ink,_loft_blend,_scene_cut]:
@@ -843,6 +857,18 @@ func _request_skip() -> void:
 
 func _reveal_and_finish(prepare_arrival: Callable) -> void:
 	if _revealed:return
+	# Anne's page is the reason for the journey. It survives a film skip,
+	# including Esc during the first fade or the last desk dissolve.
+	if not _closing_game:
+		var skipped:=_skip_requested or _video.stream==null
+		_writing_anne=true
+		_skip_requested=false
+		_skip_button.hide()
+		if skipped:
+			modulate.a=1.0
+			_video.paused=true
+			_backdrop.show()
+		await _write_anne(.18 if skipped else 1.10)
 	_revealed = true
 	_skip_button.hide()
 	if _reading_music.playing:
@@ -862,7 +888,8 @@ func _reveal_and_finish(prepare_arrival: Callable) -> void:
 	_video.stop()
 	_music.stop()
 	_reading_music.stop()
-	if prepare_arrival.is_valid():
+	# Closing the window is never evidence that Anne finished the page.
+	if prepare_arrival.is_valid() and not _closing_game:
 		await get_tree().process_frame
 		await prepare_arrival.call()
 	if is_instance_valid(_handoff_cover):

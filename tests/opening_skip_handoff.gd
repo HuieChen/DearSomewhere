@@ -77,12 +77,20 @@ func run()->void:
     if (entering or leaving) and film._reading_music.volume_linear>score.volume_linear:score=film._reading_music
     var start_volume:float=score.volume_linear
     var initial_ink:float=film._copy.modulate.a
+    var wrote:=false
+    deadline=Time.get_ticks_msec()+18000
     while is_instance_valid(film) and Time.get_ticks_msec()<deadline:
+        if not wrote and film._pen_ready and is_instance_valid(film._anne_ink) and film._anne_ink.visible_characters>=12:
+            wrote=true
+            verify(film._anne_ink.text==(film.ANNE_EN if english else film.ANNE_ZH.replace("想念。外婆","想念。\n外婆")),"skip preserves Anne’s own words")
+            await key(KEY_ESCAPE)
+            continue
         if film.visible:
             stale=stale or film._copy.text!=first or film._copy.modulate.a>initial_ink+.01
             overlap=overlap or host.sound.music.playing
             fading=fading or (score.volume_linear<start_volume*.65 and score.volume_linear>start_volume*.1)
         await process_frame
+    verify(wrote and host.view=="post_office_gate","one skip reaches Anne and her own skip reveals the street")
     verify(not stale and count[0]==1,"no late words or second transition under the loading sheet")
     print("HANDOFF opening=",start_volume," overlap=",overlap," fade=",fading," next=",host.sound.music.playing," volume=",host.sound.music.volume_linear," stream=",host.sound.music.stream.resource_path if host.sound.music.stream else "-")
     verify(not overlap and fading and host.sound.music.playing,"recorded intro fades before the office guitar")

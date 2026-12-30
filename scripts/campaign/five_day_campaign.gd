@@ -321,7 +321,16 @@ func _morning_handoff()->void:
     # A restored morning may not have passed through the overnight cover.
     # Let Mossner and his first line be drawn before other portrait uploads.
     _briefing_draw_until=Engine.get_process_frames()+2
-    _start_conversation({"speaker":"Mossner","briefing":true,"ambient":true,"turns":_counter_exchange(int(journey.state.day))})
+    var turns:=_counter_exchange(int(journey.state.day))
+    if int(journey.state.day)==1 and journey.state.flags.get("welcomed_at_door",false):
+        turns=turns.slice(1)
+    _start_conversation({"speaker":"Mossner","briefing":true,"ambient":true,"turns":turns})
+
+func doorstep_greeting()->void:
+    if host.view!="post_office_gate" or host.busy or is_instance_valid(host.modal):return
+    host.stage.get_meta("door_greeting").hide()
+    _start_conversation({"speaker":"Mossner","ambient":true,"doorstep":true,"turns":_counter_mail(1).slice(0,1)})
+
 
 # The first object is already on the counter. Save the longer recollection for
 # the notes, without changing a letter, a choice, or the handoff checkpoint.
@@ -768,17 +777,29 @@ func sync_time()->void:
     if not active():return
     host.core.state.minute=int(journey.state.get("minute",540))
 
+func _awaiting_invitation()->bool:
+    # Saves made before the first click can still meet him outside. Do not
+    # move an interrupted counter conversation or a later delivery outdoors.
+    return (int(journey.state.day)==1 and not _morning_seen()
+        and not journey.state.flags.get("welcomed_at_door",false)
+        and not journey.state.get("conversation_stops",{}).has("counter")
+        and journey.state.events.grandmother.done and int(journey.state.events.mayor.step)==0)
+
 func begin_arrival(spread_arrival:bool=false)->void:
     task_hud_checks.clear()
     task_announced.clear()
     task_pencil_pending=false
-    if journey.state.get("intro_seen",false):
+    if journey.state.get("intro_seen",false) and not _awaiting_invitation():
         await host._post_office_room(int(journey.state.get("room",0)),spread_arrival)
         return
+    journey.state.flags.erase("anne_on_resume")
     journey.state["intro_seen"]=true
     journey.state["intro_turn"]=2
     host.core.state.location="post_office"
-    await host._post_office_room(0,spread_arrival)
+    if _awaiting_invitation():
+        await host._world("post_office",spread_arrival,true)
+    else:
+        await host._post_office_room(0,spread_arrival)
     if spread_arrival:
         await get_tree().process_frame
     if not persist():
@@ -913,6 +934,10 @@ func _location_snapshot()->Dictionary:
     var place:String=host._nearest_landmark() if host.view=="world" or host.view in host.SHOP_INTERIORS else "post_office"
     var current:={"location":place,"room":host.post_office_room_index,"view":host.view,
         "exploration":host.core.state.duplicate(true)}
+    # Older readers can safely fall back to the first counter greeting.
+    if host.view=="post_office_gate":
+        current.view="post_office_room"
+        current.room=0
     if host.view=="world":
         current["street_checkpoint"]=preload("res://scripts/rebuild/street_arrival.gd").checkpoint(host._street_road)
     return current
@@ -931,9 +956,13 @@ func resume()->bool:
         host._begin_private_letter()
         return true
     if int(journey.state.day)==1 and not journey.state.get("intro_seen",false):
+        host._letter_background()
         _resume_film.call_deferred()
         return true
-    if journey.state.get("view")=="postal_loft":_build_loft()
+    if _awaiting_invitation():
+        host.core.state.location="post_office"
+        host._world("post_office",false,true)
+    elif journey.state.get("view")=="postal_loft":_build_loft()
     elif journey.state.get("view","") in host.SHOP_INTERIORS:
         host._shop_room(str(journey.state.view))
     elif journey.state.get("view","post_office_room")=="world":
@@ -3157,6 +3186,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         # A story conversation replaces the seated keeper and shop controls
         # just like a casual chat, including when switching carried letters.
         host._hide_shop_speaker(dialogue)
+    if current.get("doorstep",false):
+        dialogue.track_scene_actors(host.walker,host.stage.find_child("OpeningMossner",true,false))
     if counter or (host.view=="post_office_room" and current.speaker in ["Mossner","Theo"]):
         # The counter portrait takes over from the small figure just like a
         # street conversation. The prompt and the body target are siblings.
@@ -3363,7 +3394,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     dialogue.closed.connect(func():
         if not dialogue.save_passage.call(dialogue.get_meta("interrupted",false)):
             host._show_save_problem(localized_error(journey.last_error))
-        host._close())
+        var invited:bool=current.get("doorstep",false) and not dialogue.get_meta("interrupted",false)
+        host._close()
+        if invited:host.enter_after_greeting())
     if current.get("ambient",false) and current.speaker=="Rae" and _deferred_photo() and not is_instance_valid(ask):
         var take:=UI.tool_action(dialogue,host._tr("拿回照片","Take the photo"),Rect2(365,footer_y,234,43),func():
             if host.modal!=dialogue or dialogue._closing or not _deferred_photo():return

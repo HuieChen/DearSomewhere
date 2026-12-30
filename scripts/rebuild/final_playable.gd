@@ -359,11 +359,10 @@ func _close_window_after_save()->void:
 			return
 	if busy and (view!="ending_still" or campaign.journey.landing_in_progress()):
 		_window_close_deferred=true
-		# A window-close request during the opening follows Escape's short
-		# handoff. Saving still waits for the first morning to be ready.
+		# A window close leaves the film or Anne's unfinished page resumable.
 		var film:=get_node_or_null("OpeningCinematic")
-		if is_instance_valid(film) and film.has_method("_request_skip"):
-			film._request_skip()
+		if is_instance_valid(film) and film.has_method("close_for_quit"):
+			film.close_for_quit()
 		return
 	_window_close_deferred=false
 	if not _prepare_quit():return
@@ -512,6 +511,11 @@ func _input(event:InputEvent)->void:
 				modal.request_close()
 				return
 		if event.physical_keycode!=KEY_E and event.keycode!=KEY_E:return
+		if view=="post_office_gate":
+			if not busy and not is_instance_valid(modal):
+				get_viewport().set_input_as_handled()
+				campaign.doorstep_greeting()
+			return
 		if view=="observatory":return
 		var telescope:=stage.find_child("LookoutTelescope",true,false) if is_instance_valid(stage) else null
 		if is_instance_valid(telescope) and not busy and not is_instance_valid(modal) and telescope.try_shortcut():
@@ -599,7 +603,7 @@ func _unhandled_input(event:InputEvent) -> void:
 				elif modal.has_method("close_safely"): modal.close_safely()
 				elif not core.state.active_operation.is_empty(): return
 				else: _dismiss_modal(true)
-			elif view in ["bookshop_free","private_letter"]:_title()
+			elif view in ["bookshop_free","private_letter","post_office_gate"]:_title()
 			elif view=="observatory":_observation.request_close()
 			elif view!="title": _pause()
 			else:_request_quit()
@@ -976,14 +980,17 @@ func _fresh() -> void:
 	sound.play("paper")
 	_begin_private_letter()
 
-func _begin_private_letter()->void:
-	preload("res://scripts/ui/opening_cinematic.gd").prepare_reel(get_tree())
+func _letter_background()->void:
 	_new_stage("private_letter")
 	var brown:=ColorRect.new()
 	brown.name="LetterBackground"
 	brown.color=Color("875a40")
 	brown.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(brown,stage,Rect2(0,0,1600,900))
+
+func _begin_private_letter()->void:
+	preload("res://scripts/ui/opening_cinematic.gd").prepare_reel(get_tree())
+	_letter_background()
 	campaign._open_paper(campaign.journey.current_step())
 	# Give the first letter its own draw before preparing the office.
 	await get_tree().create_timer(1.0).timeout
@@ -1032,10 +1039,15 @@ func _play_arrival()->void:
 	if not is_inside_tree() or not is_instance_valid(opening):return
 	_priming_intro=false
 	campaign.prepare_desk(1)
-	if _window_close_deferred:opening._request_skip()
-	await opening.start_sequence(fade, campaign.begin_arrival.bind(true))
+	if _window_close_deferred:opening.close_for_quit()
+	await opening.start_sequence(fade,campaign.begin_arrival.bind(true),campaign.journey.state.flags.get("anne_on_resume",false))
 
 func _finish_opening(opening:Control)->void:
+	if opening._closing_game:
+		if opening._writing_anne:campaign.journey.state.flags.anne_on_resume=true
+		# The letter is already put away. A failed close must leave Esc
+		# available to retry from the cover instead of a disabled scene.
+		_letter_background()
 	Walker.queue_walk()
 	if is_instance_valid(opening):remove_child(opening);opening.queue_free()
 	if is_instance_valid(_opening_passage):
@@ -1044,6 +1056,77 @@ func _finish_opening(opening:Control)->void:
 	busy=false
 	_briefing_pending=false
 	if _window_close_deferred:_close_window_after_save.call_deferred()
+
+# The first arrival uses the ordinary postal panorama and courier. The map,
+# other residents and delivery shortcuts become available after the briefing.
+func _mount_doorstep(road:Control)->void:
+	sound.set_location("post_office_gate",int(core.state.minute),false)
+	post_office_room_index=0
+	var door:Vector2=walker.foot
+	walker.manual_enabled=false
+	walker.foot=door-Vector2(196,0)
+	walker.target=walker.foot
+	walker.face_towards(door)
+	# The painted doorway sits left of the POST OFFICE sign. Centre the
+	# two waiting figures and keep his cue just beyond the sign's right edge.
+	var mossner_x:=250.0
+	var midpoint:=door.x+(mossner_x-196.0)*.5
+	road.camera_director.frame_foot(midpoint-800.0+road.camera_director.ANCHOR_X,road.world.size.x,true)
+	road.world.position.x=-road.camera_director.scroll
+	road.photo_composition_active=true
+	road.entry_hint.hide()
+	road.get_node("RoadMapReturn").hide()
+	var actor:=AuthoredCast.scene_figure("Mossner")
+	actor.name="OpeningMossner"
+	actor.flip_h=true
+	var dims:Vector2=actor.texture.get_size()*AuthoredCast.street_height("Mossner")/actor.texture.get_height()
+	UI.place(actor,road.world,Rect2(door+Vector2(mossner_x-dims.x*.5,-dims.y-8),dims))
+	actor.modulate=walker.modulate
+	actor.z_index=1
+	road.ambient_figures.append(actor)
+	var bubble:=_new_dialogue_bubble(_tr("和 Mossner 说话","Talk to Mossner"))
+	bubble.name="OpeningMossnerBubble"
+	bubble.get_node("SpeechMark").text="..."
+	bubble.z_index=5
+	UI.place(bubble,road.world,Rect2(Vector2(actor.position.x+dims.x*.5-52,actor.position.y-80),Vector2(104,69)))
+	bubble.pressed.connect(campaign.doorstep_greeting)
+	var body:=TextureButton.new()
+	body.name="TalkToOpeningMossner"
+	body.texture_normal=actor.texture
+	body.ignore_texture_size=true
+	body.stretch_mode=TextureButton.STRETCH_SCALE
+	body.flip_h=actor.flip_h
+	body.texture_click_mask=BitMap.new()
+	body.texture_click_mask.create_from_image_alpha(actor.texture.get_image(),.16)
+	body.self_modulate.a=0.0
+	body.z_index=3
+	body.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	body.focus_mode=Control.FOCUS_NONE
+	body.pressed.connect(campaign.doorstep_greeting)
+	UI.place(body,road.world,actor.get_rect())
+	body.accessibility_name=bubble.accessibility_name
+	bubble.visibility_changed.connect(func():
+		if is_instance_valid(body):body.visible=bubble.visible)
+	stage.set_meta("door_greeting",bubble)
+	stage.set_meta("arrival_foot",door)
+
+func enter_after_greeting()->void:
+	if view!="post_office_gate" or busy or is_instance_valid(modal):return
+	busy=true
+	var door:Vector2=stage.get_meta("arrival_foot")
+	walker.walk_to(door-Vector2(28,0))
+	# The walker cancels a pending destination on focus loss. The invitation
+	# is already complete, so the door transition must not depend on a callback.
+	while is_instance_valid(walker) and walker.walking:
+		await get_tree().process_frame
+		if not is_inside_tree() or view!="post_office_gate":return
+	var state:Dictionary=campaign.journey.state
+	state.intro_seen=true
+	state.flags.welcomed_at_door=true
+	busy=false
+	await _change_scene(_post_office_room.bind(0,false,true),false,"","",true)
+	if view=="post_office_room" and not busy and not _window_close_deferred and not is_instance_valid(modal):
+		campaign._morning_handoff()
 
 func _mount_morning_mossner()->void:
 	if not campaign.active() or not campaign.journey.state.get("intro_seen",false):return
@@ -1621,7 +1704,10 @@ func _process(_delta:float)->void:
 		if AudioServer.output_device!=preferences.values.output_device or AudioServer.get_time_since_last_mix()>.5:
 			_refresh_audio_output()
 	if is_instance_valid(modal) and modal.has_meta("cue_anchor"):_position_resident_cue(modal)
-	if view=="world" and is_instance_valid(_street_road):
+	if view=="post_office_gate" and not busy and not is_instance_valid(modal) and stage.has_meta("door_greeting"):
+		var bubble:TextureButton=stage.get_meta("door_greeting")
+		if not bubble.visible:bubble.show()
+	elif view=="world" and is_instance_valid(_street_road):
 		_refresh_shop_fronts()
 	elif view in SHOP_INTERIORS and is_instance_valid(stage):
 		_sync_shop_speech()
@@ -1980,10 +2066,10 @@ func _leave_post_office()->void:
 
 var _seen_roads:Dictionary={}
 
-func _world(arrival:String="",split_arrival:=false) -> void:
+func _world(arrival:String="",split_arrival:=false,doorstep:=false) -> void:
 	_shop_fronts.clear()
 	campaign.sync_time()
-	_new_stage("world")
+	_new_stage("post_office_gate" if doorstep else "world")
 	if _street_scene_script==null:_street_scene_script=load(STREET_SCENE_SCRIPT)
 	var road=_street_scene_script.new()
 	if _first_atmosphere!=null:
@@ -2019,6 +2105,9 @@ func _world(arrival:String="",split_arrival:=false) -> void:
 		await RenderingServer.frame_post_draw
 		if not is_inside_tree() or not is_instance_valid(road) or _street_road!=road:return
 		road.mount_street_sound()
+	if doorstep:
+		_mount_doorstep(road)
+		return
 	# Supplied street figures retain their original transparent pixels. They are
 	# ambient neighbours; no invented dialogue or false interaction affordance.
 	var loop_day:bool=campaign.active() and int(campaign.journey.state.day)==3
@@ -4024,7 +4113,7 @@ func _move_along_street(location:String,destination:String)->void:
 
 func _change_scene(build:Callable, overnight:=false, arrival_family:="", interior:="", save_arrival:=false, same_street:=false)->void:
 	if busy or not build.is_valid():return
-	var from_street:=view=="world"
+	var from_street:=view in ["world","post_office_gate"]
 	var leaving_shop:bool=view in SHOP_INTERIORS or (is_instance_valid(modal) and modal.name==&"FoodTruckKitchen")
 	busy=true
 	if is_instance_valid(walker):walker.cancel();walker.manual_enabled=false

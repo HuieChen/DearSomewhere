@@ -165,6 +165,69 @@ func key(code:Key)->void:
     await process_frame
     event=InputEventKey.new();event.keycode=code;event.physical_keycode=code;event.pressed=false;Input.parse_input_event(event)
     await settle()
+func skip_film_to_anne(english:bool,inspect:bool)->bool:
+    var limit:=Time.get_ticks_msec()+18000
+    var film=node("OpeningCinematic")
+    while (not is_instance_valid(film) or not film._skip_button.visible or film._skip_button.modulate.a<.1) and Time.get_ticks_msec()<limit:
+        await process_frame
+        film=node("OpeningCinematic")
+    if not await click("SkipOpening"):return false
+    while is_instance_valid(film) and (not film._pen_ready or film._anne_ink.visible_characters<12) and Time.get_ticks_msec()<limit:await process_frame
+    if not verify(is_instance_valid(film) and film._pen_ready and is_instance_valid(node("AnneQuill")),"film skip keeps Anne’s handwriting"):return false
+    var ink:Label=film._anne_ink
+    verify(ink.text==(film.ANNE_EN if english else film.ANNE_ZH.replace("想念。外婆","想念。\n外婆")),"original handwritten passage")
+    if inspect:
+        await shot("anne-writes")
+        if "--qa-close-quill" in OS.get_cmdline_user_args():
+            print("CLOSE_QUILL ",host.campaign.journey.path)
+            root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+            while true:await process_frame
+        await key(KEY_ENTER)
+        verify(ink.visible_characters==ink.text.length(),"read the whole page without leaving the desk")
+        await settle(.48)
+        await shot("anne-letter")
+    if not await click("SkipOpening"):return false
+    await wait_ready()
+    return verify(node("OpeningCinematic")==null,"the separate skip ends the writing")
+
+func greet_at_post_office(english:bool,inspect:bool)->bool:
+    if not verify(host.view=="post_office_gate" and node("OpeningMossnerBubble")!=null and node("PostOfficeInterior")==null and is_instance_valid(host.walker) and not is_instance_valid(host.modal),"both figures wait outdoors before speech"):return false
+    if inspect and not english:
+        await key(KEY_ESCAPE)
+        if not verify(host.view=="title","leave doorstep for the cover"):return false
+        if not await resume_from_cover():return false
+        await wait_ready()
+        if not verify(host.view=="post_office_gate" and node("OpeningCinematic")==null,"continue at the actual door"):return false
+        if not await click("OpeningMossnerBubble"):return false
+        await settle(.35)
+        await key(KEY_ESCAPE)
+        await settle(.42)
+        if not verify(host.view=="post_office_gate" and not is_instance_valid(host.modal) and node("OpeningMossnerBubble").visible,"cancel keeps both people outside"):return false
+    await shot("opening-handoff")
+    if inspect and english:
+        await key(KEY_E)
+    elif not await click("OpeningMossnerBubble"):return false
+    await settle(.42)
+    if not verify(host.view=="post_office_gate" and is_instance_valid(host.modal) and ("come on in" if english else "快进来") in host.modal._authored_text,"the invitation is spoken at the door"):return false
+    await read_spoken_line()
+    await shot("welcome-outside")
+    for i in 3:
+        await key(KEY_SPACE)
+        if host.busy or host.view!="post_office_gate":break
+    await wait_ready()
+    if not verify(host.view=="post_office_room" and host.post_office_room_index==0 and is_instance_valid(host.modal) and ("recognise" if english else "还认得") in host.modal._authored_text,"Anne replies inside without a second prompt"):return false
+    await read_spoken_line()
+    await shot("welcome-inside")
+    if inspect and english:verify(host.sound._score_request()=="welcome","guitar continues from the doorway through Anne’s reply")
+    _route_log("DOORSTEP "+("en" if english else "zh")+" invited=outside reply=inside")
+    if inspect:
+        await key(KEY_ESCAPE)
+        await settle(.42)
+        if not await click("OpeningMossnerBubble"):return false
+        await settle(.42)
+        if not verify(is_instance_valid(host.modal) and ("recognise" if english else "还认得") in host.modal._authored_text,"resuming indoors never invites Anne inside again"):return false
+    return true
+
 func wait_for_card_cue(id:String)->void:
     var action:=node(id) as Button
     var deadline:=Time.get_ticks_msec()+12000
@@ -658,16 +721,18 @@ func run()->void:
     while node("SkipOpening")==null and Time.get_ticks_msec()<opening_deadline:
         await process_frame
     var watch_opening := "--qa-watch-opening" in OS.get_cmdline_user_args()
-    if node("SkipOpening")!=null and not watch_opening:
-        await settle(.65)
-        var film=node("OpeningCinematic")
-        await click("SkipOpening")
-        verify(not is_instance_valid(film) or film._skip_requested,"mouse skip actually requested before natural end")
+    if not watch_opening and not await skip_film_to_anne(language=="en",false):
+        quit(1);return
     var dialogue_deadline:=Time.get_ticks_msec()+(240000 if watch_opening else 12000)
     var before:=Time.get_ticks_msec()
     var snap:=before+6500
+    var saw_anne:=false
+    var film=node("OpeningCinematic")
     while node("TalkToOpeningMossner")==null and node("ReadDialogue")==null and Time.get_ticks_msec()<dialogue_deadline:
         await process_frame
+        if watch_opening and not saw_anne and is_instance_valid(film) and is_instance_valid(film._anne_ink) and film._anne_ink.visible_characters>=20:
+            saw_anne=film._anne_ink.is_visible_in_tree() and node("AnneQuill")!=null
+            if saw_anne:_route_log("ANNE_WRITING "+language)
         if watch_opening and Time.get_ticks_msec()>=snap:
             await shot("opening-%03d"%int((snap-before)/1000.0))
             snap+=13700
@@ -675,12 +740,12 @@ func run()->void:
     while (node("OpeningCinematic")!=null or host.busy or host.campaign.opening) and Time.get_ticks_msec()<dialogue_deadline:
         await process_frame
     if watch_opening:
+        verify(saw_anne,"Anne writes before arriving in town")
         verify(node("OpeningCinematic")==null and node("TalkToOpeningMossner")!=null,"the complete opening hands over to Mossner")
     verify(node("TalkToOpeningMossner")!=null and node("OpeningCinematic")==null,"welcome follows the film")
     if node("TalkToOpeningMossner")!=null:
-        await shot("opening-handoff")
-        await click("TalkToOpeningMossner")
-        verify(node("CampaignConversation")!=null,"the first press reaches Mossner")
+        if not await greet_at_post_office(language=="en",false):
+            quit(1);return
         for speech in 40:
             if node("CampaignConversation")==null:break
             await read_spoken_line()

@@ -1757,24 +1757,27 @@ func _first_envelope()->void:
     # Only the existing open-paper transition may start the music.
     preload("res://scripts/campaign/ending_reel.gd").warm_letter_score(controller.host.sound)
     title_label.hide()
-    # Fit the uncut 1080 x 700 envelope to the short axis. Keep the paper
-    # coordinate system intact so string grabs match at all window sizes.
+    # Keep room above the flap. Its hinge moves down half the added height
+    # during the lift, so the loose sheet inherits exactly the same framing.
     var handling:String=answer.get("handling","sealed")
     var envelope:=FirstSheet.ENVELOPE
-    var factor:=minf(1552.0/envelope.size.x,860.0/envelope.size.y)
+    var factor:=1.45
+    var flap_height:=150.0
+    var frame:=envelope if handling=="sealed" else envelope.grow_individual(0,flap_height,0,0)
     area.scale=Vector2.ONE*factor
-    area.position=Vector2(800,450)-surface.position-envelope.get_center()*factor
+    area.position=Vector2(800,450)-surface.position-frame.get_center()*factor
     if handling in ["inside","folded"]:
-        var viewbox:=FirstSheet.FOLDED if handling=="folded" else envelope.grow_individual(0,150,0,0)
-        var zoom:=minf(2.45,836.0/viewbox.size.y)
-        var rest:=Vector2(800,440)-surface.position-viewbox.get_center()*zoom
-        var settle:=area.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-        settle.tween_property(area,"position",rest,.25)
-        settle.tween_property(area,"scale",Vector2.ONE*zoom,.25)
+        if handling=="folded":
+            var viewbox:=FirstSheet.FOLDED
+            var zoom:=minf(2.45,836.0/viewbox.size.y)
+            var rest:=Vector2(800,440)-surface.position-viewbox.get_center()*zoom
+            var settle:=area.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+            settle.tween_property(area,"position",rest,.25)
+            settle.tween_property(area,"scale",Vector2.ONE*zoom,.25)
         _handle_first_sheet(handling)
         return
-    title_label.hide()
     var seal:=preload("res://scripts/campaign/first_letter_seal.gd").new()
+    seal.flap_travel=flap_height*.5
     seal.name="FirstLetterSeal"
     UI.place(seal,area,FirstSheet.ENVELOPE)
     seal.cue.connect(sound.play)

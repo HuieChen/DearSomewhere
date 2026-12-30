@@ -46,6 +46,7 @@ var open_art:Texture2D=Art.texture("grandmother_opened")
 var cord_art:Texture2D=Art.texture("grandmother_cord")
 
 
+var flap_travel:=0.0
 var flap:=0.0:
     set(value):
         flap=value
@@ -429,6 +430,8 @@ func _lift_flap()->void:
     cue.emit("cord_release")
     motion.tween_property(self,"slip",1.0,.11 if armed else .19)
     motion.tween_property(self,"flap",1.0,.23)
+    if flap_travel>0.0:
+        motion.parallel().tween_property(self,"position:y",flap_travel,.23).as_relative()
     motion.tween_callback(opened.emit)
 
 func _draw()->void:

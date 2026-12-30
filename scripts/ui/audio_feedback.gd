@@ -290,7 +290,7 @@ func set_opening_active(enabled: bool) -> void:
 	# the recorded opening can queue the one-time arrival at the counter.
 	if enabled:
 		_welcome_guitar = false
-	elif _opening_active and location_id == "post_office" and indoors:
+	elif _opening_active and (location_id=="post_office_gate" or (location_id=="post_office" and indoors)):
 		_welcome_guitar = true
 	_opening_active = enabled
 	if enabled and location_id == "title":
@@ -380,7 +380,7 @@ func _score_request() -> String:
 			&"GrandmaNotebook": return "C"
 			&"FoodTruckKitchen": return "playful"
 			&"ShopListeningDesk": return ""
-	if _welcome_guitar and location_id == "post_office" and indoors: return "welcome"
+	if _welcome_guitar and (location_id=="post_office_gate" or (location_id=="post_office" and indoors)): return "welcome"
 	if indoors: return ""
 	if minute >= 1020 or minute < 360: return "F"
 	if location_id == "chess_stall": return "playful"
@@ -433,7 +433,8 @@ func _sync_score() -> void:
 func set_location(id: String, at_minute: int = 540, inside: bool = false) -> void:
 	var entering_cover := _configured and location_id != "title" and id == "title"
 	var changed: bool = not _configured or id != location_id or inside != indoors
-	if changed:_welcome_guitar = false
+	if changed and not (location_id=="post_office_gate" and id=="post_office" and inside):
+		_welcome_guitar = false
 	if changed and location_id=="ending_still":
 		hold_ending(false)
 		_closing_guitar=0.0
@@ -455,7 +456,7 @@ func set_location(id: String, at_minute: int = 540, inside: bool = false) -> voi
 		levels = {"room_bed.ogg": -20.0, "sea_bed.ogg": -40.0}
 	else:
 		match id:
-			"post_office": levels = {"town_bed.ogg": -32.0, "wind_bed.ogg": -35.0, "sea_bed.ogg": -20.0}
+			"post_office","post_office_gate": levels = {"town_bed.ogg": -32.0, "wind_bed.ogg": -35.0, "sea_bed.ogg": -20.0}
 			"community_center": levels = {"town_bed.ogg": -32.0, "wind_bed.ogg": -32.0, "sea_bed.ogg": -27.0}
 			"bus_stop": levels = {"town_bed.ogg": -20.0, "sea_bed.ogg": -22.0, "wind_bed.ogg": -24.0}
 			"lookout": levels = {"sea_bed.ogg": -12.0, "wind_bed.ogg": -20.0}
