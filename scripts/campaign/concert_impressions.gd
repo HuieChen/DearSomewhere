@@ -75,25 +75,31 @@ func hit(on:Control,id:String,words:String,box:Rect2)->Button:
 
 # Draw two impressions from a single die. The upper and lower strokes
 # independently vary; every wrong pair lines up on one of the two.
-static func stamp(on:Control,at:Vector2,design:int,side:=0,r:=44.0)->void:
+static func stamp(on:Control,at:Vector2,design:int,side:=0,r:=44.0,cut_print:=false)->void:
     var print:=Control.new()
     print.name="IndexStamp"
     print.mouse_filter=MOUSE_FILTER_IGNORE
-    print.clip_contents=true
+    # A rectangular scissor stays screen-aligned on rotated photos.
+    # Draw just the ink on the sheet when it can be turned or tilted.
+    print.clip_contents=not cut_print
     var width:=r+3
     var origin:=Vector2(width if side<=0 else 0.0,width)
     UI.place(print,on,Rect2(at-origin,Vector2(width*(2 if side==0 else 1),width*2)))
     print.draw.connect(func():
         for radius:float in [r,r*.86]:
-            print.draw_arc(origin,radius,0,TAU,72,TEAL,r*.048,true)
+            if cut_print:print.draw_arc(origin,radius,PI*.5,PI*1.5,37,TEAL,r*.048,true)
+            else:print.draw_arc(origin,radius,0,TAU,72,TEAL,r*.048,true)
         var top:float=-.42 if design!=0 else -.14
         var foot:float=.39 if design!=2 else .12
         for line:float in [top,foot]:
             var s:=r*.53
-            print.draw_line(origin+Vector2(-s,line*r),origin+Vector2(s,line*r),TEAL,r*.087,true)
+            print.draw_line(origin+Vector2(-s,line*r),origin+Vector2(0 if cut_print else s,line*r),TEAL,r*.087,true)
             for d in [-1,1]:
+                if cut_print and d==1:continue
                 print.draw_circle(origin+Vector2(d*s,line*r),r*.081,TEAL)
-        print.draw_circle(origin+Vector2(0,(foot+top)*.5*r),r*.095,TEAL,false,2,true))
+        var centre:=origin+Vector2(0,(foot+top)*.5*r)
+        if cut_print:print.draw_arc(centre,r*.095,PI*.5,PI*1.5,18,TEAL,2,true)
+        else:print.draw_circle(centre,r*.095,TEAL,false,2,true))
 
 func describe(design:int)->String:
     return [t("上边的线靠中间","upper line near centre"),t("两条线分得远","two lines far apart"),t("下边的线靠中间","lower line near centre")][design]

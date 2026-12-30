@@ -37,6 +37,18 @@ static func place(parent: Control, id: String, bounds: Rect2) -> TextureRect:
     art.material = _surface_material(id)
     return art
 
+# The numbered stub is a separate piece. The photograph itself carries
+# only the left half of the impression at every viewing size.
+static func turn_print(art: TextureRect, id: String, back: bool) -> void:
+    (art.material as ShaderMaterial).set_shader_parameter("reverse",back)
+    if id != "xanni_photo": return
+    var ink := art.get_node_or_null("IndexStamp") as Control
+    if ink != null:
+        ink.visible = back
+    elif back:
+        var index: GDScript = load("res://scripts/campaign/concert_impressions.gd")
+        index.stamp(art,Vector2(art.size.x-1.0,art.size.y*.5),index.EVENING,-1,art.size.y*(44.0/222.0),true)
+
 static func place_on_surface(parent: Control, id: String, corners: PackedVector2Array) -> Polygon2D:
     var photo := Polygon2D.new()
     photo.name = "KeptPhoto_" + id
@@ -89,7 +101,7 @@ func _build_photo() -> void:
         area.remove_child(print_art)
         print_art.queue_free()
     print_art=place(area,photo_id,Rect2(240,54,1120,704))
-    (print_art.material as ShaderMaterial).set_shader_parameter("reverse",flipped)
+    turn_print(print_art,photo_id,flipped)
     print_art.mouse_filter=MOUSE_FILTER_STOP
     print_art.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     print_art.gui_input.connect(func(event:InputEvent):

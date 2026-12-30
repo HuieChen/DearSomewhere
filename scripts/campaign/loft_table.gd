@@ -118,10 +118,12 @@ func print_art(parent:Control,row:Dictionary,rect:Rect2,large:bool)->TextureRect
     var art:=Print.place(parent,row.id,rect)
     art.mouse_filter=MOUSE_FILTER_IGNORE
     art.pivot_offset=art.size*.5
-    (art.material as ShaderMaterial).set_shader_parameter("reverse",row.back)
+    Print.turn_print(art,row.id,row.back)
     if row.back:
         var edge:=art.size*.104
-        P.text(art,Photos.text(row.id,"note",en),Rect2(edge,art.size-edge*2),34 if large else 22,P.INK,true,hand_font())
+        var extent:=art.size-edge*2
+        if row.id=="xanni_photo":extent.x-=maxf(0.0,art.size.y*.20+6.0-edge.x)
+        P.text(art,Photos.text(row.id,"note",en),Rect2(edge,extent),34 if large else 22,P.INK,true,hand_font())
     if row.id==Photos.beside_letter(journey.state):
         Print.paper_clip(art,row.back,1.0 if large else .56)
     return art

@@ -59,7 +59,8 @@ func _inscription()->void:
     var en:bool=host.preferences.values.language=="en"
     note.add_theme_font_override("font",Hand.EN_HAND if en else Hand.ZH_HAND)
     note.text=Photos.text(photo_id,"note",en)
-    note.size=paper.size-Vector2(32,30)
+    var right:=ceilf(paper.size.y*.20)+6.0 if photo_id=="xanni_photo" else 16.0
+    note.size=paper.size-Vector2(16+right,30)
 
 func _target(id:String,glyph:String,bounds:Rect2,action:Callable)->Button:
     var button := Desk.bare(Button.new())
@@ -119,7 +120,7 @@ func _layout()->void:
     _show_side()
 
 func _show_side()->void:
-    (art.material as ShaderMaterial).set_shader_parameter("reverse",flipped)
+    View.turn_print(art,photo_id,flipped)
     note.visible=flipped
     if is_instance_valid(clip):
         paper.remove_child(clip)

@@ -123,6 +123,102 @@ func lookout(drag:bool)->void:
     await shot("lookout-reply")
     verify(j.load_journey() and j.state.events.rae.choices.get("1",{}).get("choice")=="rae","right lead survives a reload")
 
+func kept_print(en:bool)->void:
+    const Album=preload("res://scripts/campaign/grandma_photos.gd")
+    const View=preload("res://scripts/ui/kept_photo_view.gd")
+    var j=host.campaign.journey
+    var id:="xanni_photo"
+    var s:Dictionary=j.state
+    s.intro_seen=true
+    s.events.xanni.step=1
+    Album.restore_earned(s)
+    verify(id not in Album.owned(s) and not Album.place_beside_letter(j,id),"cannot borrow a clue from a photo not yet received")
+    verify(Album.beside_letter(s)=="childhood_photo","no unearned photo beside the letter")
+    s.events.xanni.step=2
+    s.events.xanni.done=true
+    Album.restore_earned(s)
+    if not verify(id in Album.owned(s),"restore earned concert photograph only"):return
+    var original:String=Album.text(id,"note",en)
+    verify(original==("[Thursday, late show]" if en else "〔周四晚场〕"),"same writing with no future clue")
+    var viewer=View.show_photo(host,id)
+    await settle(.38)
+    verify(not viewer.print_art.has_node("IndexStamp"),"front has no ink")
+    await shot("kept-front")
+    await click("PhotoTurn")
+    await settle(.32)
+    if not verify(viewer.print_art.has_node("IndexStamp") and node("PhotoProvenance").get_parsed_text()==original,"only the handwriting and half impression on the back"):return
+    await click("KeepBesideLetter")
+    await settle(.25)
+    verify(Album.beside_letter(j.state)==id,"choose the same print for Anne")
+    await shot("kept-back")
+    await click("PhotoTurn")
+    await settle(.32)
+    verify(not viewer.print_art.has_node("IndexStamp"),"no ink bleeding through the front")
+    await click("SheetAction_0")
+    await settle(.4)
+    if not verify(j.load_journey() and Album.beside_letter(j.state)==id,"pin survives reloading"):return
+    s=j.state
+    s.evidence.attic_key="key"
+    s.attic["1"]=[0,1]
+    host.campaign._render_loft()
+    await settle(.7)
+    if not await click("SortPrints"):return
+    await settle(.25)
+    if not verify(host.modal.chosen==id,"photo on the sorting table"):return
+    await click("TurnPrint")
+    await settle(.37)
+    if not verify(host.modal.prints[id].find_child("IndexStamp",true,false)!=null,"desk keeps the mark"):return
+    await shot("loft-back")
+    await click("InspectPrint")
+    await settle(.4)
+    if not verify(host.modal.viewer.find_child("IndexStamp",true,false)!=null,"magnified reverse keeps the mark"):return
+    await shot("loft-close")
+    await click("PutDownLarge")
+    await settle(.35)
+    await click("LeaveTable")
+    await settle(.45)
+    host._post_office_room(0)
+    await settle(.55)
+    s=j.state
+    s.day=5
+    s.selected="somewhere"
+    for dep in j.event("somewhere").get("after",[]):
+        s.events[dep].done=true
+        s.events[dep].step=j.event(dep).steps.size()
+    s.events.somewhere.collected=true
+    s.evidence.performance=true
+    s.evidence.notebook=true
+    await host.campaign._open_paper(j.current_step())
+    await settle(.7)
+    if not verify(node("LetterText")!=null,"the writing office opens"):return
+    await click("ForGrandma")
+    var desk=host.modal.office.desk
+    var letter:="I found that photograph at the record shop." if en else "我在唱片店找到那张照片了。"
+    await click_at((desk.sheet_frame.position+Vector2(75,58))*(1600.0/1440))
+    desk.editor.insert_text_at_caret(letter)
+    await settle(1.1)
+    await click("FinishWriting")
+    await settle(.7)
+    if not verify(desk.review and node("BesideLetter")!=null and node("BesideLetter").photo_id==id,"original stays beside the paper, not inside"):return
+    await click("TurnDeskPhoto")
+    await settle(.33)
+    var ink:=node("IndexStamp")
+    var writing:=node("DeskPhotoNote") as Label
+    if not verify(ink!=null and ink.is_visible_in_tree() and writing.text==original,"back at the letter desk"):return
+    # Measure in print coordinates. The desk rotates both layers together.
+    verify(not writing.get_rect().intersects(ink.get_rect()) and writing.get_line_count()*writing.get_line_height()<=writing.size.y,"small print caption clears ink")
+    await shot("desk-back")
+    await click("TurnDeskPhoto")
+    await settle(.33)
+    verify(not ink.is_visible_in_tree(),"turn back to photo")
+    await shot("desk-front")
+    await click("TurnDeskPhoto")
+    await settle(.33)
+    verify(node("IndexStamp")==ink and ink.is_visible_in_tree(),"stamp reused on repeated turns")
+    verify(j.work("somewhere").answer.get("text","")==letter,"turning the photo keeps the player's wording")
+    host._close()
+    await settle(.35)
+
 func run()->void:
     var en:bool="--english" in OS.get_cmdline_user_args()
     var small:bool="--small" in OS.get_cmdline_user_args()
@@ -143,6 +239,10 @@ func run()->void:
     j.new_journey()
     host._post_office_room(0)
     await settle(.5)
+    if "--kept" in OS.get_cmdline_user_args():
+        await kept_print(en)
+        await finish_suite()
+        return
     for id:String in ["xanni","rae"]:
         var later:=id=="rae"
         if later:await old_programme()
@@ -267,6 +367,9 @@ func run()->void:
         paper.request_close()
         await settle(.25)
     if errors.is_empty():await lookout(drag)
+    await finish_suite()
+
+func finish_suite()->void:
     print("CONCERT ",checks," checks / ",errors.size()," failures ",errors)
     host.sound.shutdown()
     host.queue_free()
