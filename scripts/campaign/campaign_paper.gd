@@ -2953,37 +2953,50 @@ func _cover_draft(editing:bool)->void:
         finish_button.hide()
         UI.paper_action(area,_tr("放回桌上","Back to the desk"),Rect2(805,315,211,48),_toggle_cover)
 
-# A crossed-out clause can be restored before the preceding disk write
-# finishes. Keep drawing the player's latest marks while one snapshot is
-# verified. On failure return both clauses to the last verified revision.
-var _finish_cover_pending:=false
+# Edits stay live during the one active save. An undo can restore the
+# same visible words but change the history, so compare the whole draft.
+var _finish_ink_pending:=false
+
+func _ink_input_open()->bool:
+    return not (locked or close_after_table or _finish_ink_pending)
 
 func _mark_cover(mark:bool,index:int)->void:
-    if locked or close_after_table or _finish_cover_pending:return
-    var confirmed:Array=answer.strikes.duplicate()
-    if (index in confirmed)==mark:return
+    if not _ink_input_open() or (index in answer.strikes)==mark:return
+    var before:=answer.duplicate(true)
     if mark:answer.strikes.append(index)
     else:answer.strikes.erase(index)
     _show_cover_ink()
+    _write_ink_draft(before)
+
+func _write_ink_draft(confirmed:Dictionary)->void:
     if table_saving:return
     table_saving=true
     var success:=true
-    while confirmed!=answer.strikes:
+    while confirmed!=answer:
         var snapshot:=answer.duplicate(true)
         success=await controller.journey.remember_table(get_tree(),event_id,expected_token,snapshot)
         if not is_inside_tree():return
         if not success:
-            answer.strikes=confirmed
-            _show_cover_ink()
+            answer=confirmed
+            if expected_token=="cover_letter:1":
+                _show_cover_ink()
+            else:
+                # The visible page, language and preview may have changed.
+                # Rebuild the pen, all wrapped lines and the undo controls.
+                reviewing_ink=false
+                _build()
             break
-        confirmed=snapshot.strikes
+        if snapshot.get("ink_anchor",0)!=confirmed.get("ink_anchor",0):
+            sound.play("flip")
+        elif snapshot.get("strikes",[])!=confirmed.get("strikes",[]):
+            sound.play("paper")
+        confirmed=snapshot
     table_saving=false
-    var finish:=_finish_cover_pending
+    var finish:=_finish_ink_pending
     var close:=close_after_table
-    _finish_cover_pending=false
+    _finish_ink_pending=false
     close_after_table=false
     if not _show_draft_result(success):return
-    sound.play("paper")
     if finish:_submit()
     elif close:_close_recorded()
 
@@ -3007,6 +3020,7 @@ func _cover_paragraph(column:VBoxContainer,words:String,en:bool)->void:
 var reviewing_ink:=false
 
 func _revise_ink(marks:Array,undo:=false)->bool:
+    if not _ink_input_open():return false
     var before:=answer.duplicate(true)
     var history:Array=answer.get("ink_history",[]).duplicate()
     if undo:
@@ -3017,20 +3031,15 @@ func _revise_ink(marks:Array,undo:=false)->bool:
         if history.size()>48:history.pop_front()
     answer.ink_history=history
     answer.strikes=marks
-    if not _persist():
-        answer=before
-        return false
-    sound.play("paper")
+    _write_ink_draft(before)
     return true
 
 func _turn_ink(anchor:int)->void:
-    var previous:int=answer.get("ink_anchor",0)
+    if not _ink_input_open():return
+    var before:=answer.duplicate(true)
     answer.ink_anchor=anchor
-    if not _persist():
-        answer.ink_anchor=previous
-        return
-    sound.play("flip")
     _build()
+    _write_ink_draft(before)
 
 func _strikes()->void:
     if event_id=="cover_letter":
@@ -3136,6 +3145,7 @@ func _strikes()->void:
         turn.add_theme_font_size_override("font_size",38)
         turn.disabled=target<0 or target>=leaves.size()
     var review:=_action(area,_tr("继续修改","Edit") if reviewing_ink else _tr("预览","Preview"),Rect2(860,392,192,58),func():
+        if not _ink_input_open():return
         reviewing_ink=not reviewing_ink
         _build())
     review.name="InkPreview"
@@ -3667,9 +3677,9 @@ func checkpoint_for_quit()->bool:
         # A close queued during a rejected repair must leave the retry visible.
         case_page.repair_failed=false
         return false
-    # The insert or cover draft already verified this exact position. Preserve any new
+    # The insert or draft already verified this exact position. Preserve any new
     # observations through the regular checkpoint path.
-    if (expected_token=="cover_letter:1" or (expected_token=="offer:0" and answer.has("leaf"))) and answer==controller.journey.work(event_id).get("answer",{}):
+    if (expected_token in ["cover_letter:1","old_quarrel:5"] or (expected_token=="offer:0" and answer.has("leaf"))) and answer==controller.journey.work(event_id).get("answer",{}):
         return true
     if kept_letter:return true
     var work:=find_child("SealedAddressWork",true,false)
@@ -3683,6 +3693,7 @@ func request_close()->void:
         if not locked:office.request_close()
         return
     if table_saving:
+        if expected_token=="old_quarrel:5":_finish_ink_pending=false
         close_after_table=true
         return
     if is_instance_valid(case_page):
@@ -3708,8 +3719,8 @@ func _close_recorded()->void:
         if waiting_mail and return_to_bag:controller.host._bag(event_id,false,true)
 
 func _submit()->void:
-    if expected_token=="cover_letter:1" and table_saving:
-        if not close_after_table:_finish_cover_pending=true
+    if expected_token in ["cover_letter:1","old_quarrel:5"] and table_saving:
+        if not close_after_table:_finish_ink_pending=true
         return
     if locked or (table_saving and is_instance_valid(case_page)):return
     if is_instance_valid(active_sheets) and active_sheets.lifted:return

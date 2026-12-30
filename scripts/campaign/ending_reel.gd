@@ -763,6 +763,14 @@ func _launch()->void:
             if arrival>=1.0:
                 desk.hide()
     if skipped:return
+    # The first room is already on screen. Pass the same print to the
+    # third shot before releasing the desk, so the second shot never
+    # needs to request that file again. The normal cut retires it.
+    var third:String=plan[2][1]
+    for photo:Texture2D in desk.get_meta("farewell_prints",[]):
+        if photo and photo.resource_path==third:
+            prepared[third]=photo
+            break
     desk.queue_free()
     desk=null
 

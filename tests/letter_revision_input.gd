@@ -37,6 +37,11 @@ func run()->void:
         j.state.events[prior].step=j.event(prior).steps.size()
     j.state.events.somewhere.collected=true
     for id in ["childhood","departure","young","theo","rae","food_truck","maya"]:j.state.evidence[id+"_photo"]="test"
+    var handoff:="--qa-photo-handoff" in OS.get_cmdline_user_args()
+    var owns:="--qa-no-departure" not in OS.get_cmdline_user_args()
+    if handoff:
+        if owns:j.state.flags.writing_photo="departure_photo"
+        else:j.state.evidence.erase("departure_photo")
     j.state.evidence.performance=true
     j.state.evidence.notebook=true
     j.state.flags.journal_clasp_released=true
@@ -168,6 +173,11 @@ func run()->void:
     var film=node("EndingReel")
     if not verify(film!=null and host.busy and j.state.finished,"flight committed"):quit(1);return
     verify(film==ready,"same assets retained through submission")
+    if handoff:
+        var print_id:=selected.get_instance_id()
+        selected=null
+        await _check_print_handoff(film,print_id,owns)
+        return
     var quick:bool="--quick" in OS.get_cmdline_user_args()
     var normal:bool="--normal" in OS.get_cmdline_user_args()
     var skip:bool="--skip" in OS.get_cmdline_user_args()
@@ -358,4 +368,39 @@ func run()->void:
     print("FINAL LETTER ",checks," checks ",errors.size()," errors ",root.size)
     host.queue_free()
     await process_frame
+    quit(0 if errors.is_empty() else 1)
+
+# Read only the instance ID across the transition. Holding a Texture2D in
+# the test would prevent us from seeing it fall out of the engine cache.
+func _check_print_handoff(film,print_id:int,owns:bool)->void:
+    var until:=Time.get_ticks_msec()+65000
+    var seen:=[]
+    var path:String=film.PRINTS+"departure_photo.png"
+    verify(film.plan.size()==29 and (film.plan[2][1]==path)==owns,"the actual collection determines the third shot")
+    while is_instance_valid(film) and film.index<3 and Time.get_ticks_msec()<until:
+        await process_frame
+        if not is_instance_valid(film):break
+        if film.away:film._notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+        if film.phase!="memories" or film.index in seen:continue
+        seen.append(film.index)
+        verify(film.flight.is_visible_in_tree() and film.current.get_meta("planned_texture",false),"continuous flight over shot "+str(film.index))
+        if film.index==1:
+            verify(not is_instance_valid(film.desk),"writing desk retired")
+            verify(film.prepared.has(path)==owns,"only a held, collected photo passes to the reel")
+        if film.index==2:
+            var image:=film.current.get_child(0) as TextureRect
+            verify(is_instance_valid(image) and image.texture.resource_path==film.plan[2][1],"original source and framing")
+            if owns:verify(image.texture.get_instance_id()==print_id,"the original writing-desk texture, without a second request")
+            else:verify(image.texture.resource_path.ends_with("residential_noon.png"),"no photograph invented")
+    if verify(is_instance_valid(film) and seen==[0,1,2,3],"three consecutive memory transitions"):
+        verify(not film.prepared.has(path),"the print leaves the lookahead after its shot")
+        await key(KEY_ESCAPE)
+        await key(KEY_S)
+        await wait_ready()
+        await settle(.6)
+        await wait_ready()
+        verify(host.view=="title","leaving the reel returns to the title")
+    print("FAREWELL_PRINT checks=%d failures=%d"%[checks,errors.size()])
+    host.queue_free()
+    for i in 8:await process_frame
     quit(0 if errors.is_empty() else 1)

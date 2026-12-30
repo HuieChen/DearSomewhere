@@ -39,7 +39,10 @@ func run() -> void:
     await launch(false,-1)
     journey.task_marked.connect(_observe_retry_mark)
     process_frame.connect(_sample_retry_write)
-    await _run_retries()
+    if "--qa-ink-revisions" in args:
+        if await _attempt_quarrel(CHOOSE,false):await _ink_revisions()
+    else:
+        await _run_retries()
     process_frame.disconnect(_sample_retry_write)
     journey.task_marked.disconnect(_observe_retry_mark)
     print("QUARREL_RETRY ",en_locale," checks=",checks," failures=",errors.size()," marks=",_retry_marks," slot=",journey.path)
@@ -55,7 +58,7 @@ func _run_retries() -> void:
     if not await _attempt_quarrel(CHOOSE,true): return
     if not await _attempt_quarrel(CHOOSE,false): return
     var row = node("Sentence_0")
-    if not verify(is_instance_valid(row) and not row.marked and host.modal.finish_button.disabled,"unmarked sheet ready"): return
+    if not verify(is_instance_valid(row) and not row.marked and not host.modal.finish_button.disabled and host.modal.answer.get("strikes",[]).is_empty(),"unmarked original can go back unchanged"): return
     var span: Vector2 = row.text_span()
     var base: Vector2 = row.global_position + Vector2(0,row.size.y*.5)
     await slide_on_desk(base+Vector2(span.x,0),base+Vector2(span.y,0))
@@ -159,3 +162,83 @@ func _attempt_quarrel(before: String, reject: bool) -> bool:
         else:
             verify(_only_first_line(disk.state.flags.get("quarrel_strikes",[])) and _only_first_line(disk.state.events.old_quarrel.choices.get("5",{}).get("strikes",[])) and is_instance_valid(node("LetterHandling")),label+" one strike filed before resealing")
     return errors.is_empty()
+
+# Keep edits, their undo order and the page in a single recoverable draft.
+func _ink_revisions() -> void:
+    var sheet = host.modal
+    var row = node("Sentence_0")
+    if not verify(is_instance_valid(row) and not row.marked,"first line available for editing"): return
+    var span: Vector2 = row.text_span()
+    var base: Vector2 = row.global_position + Vector2(0,row.size.y*.5)
+    var left := base+Vector2(span.x,0)
+    var right := base+Vector2(span.y,0)
+    await slide_on_desk(left,left.lerp(right,.5))
+    verify(not row.marked and sheet.answer.get("ink_history",[]).is_empty(),"half stroke cannot add an undo step")
+    await slide_on_desk(left,right)
+    verify(row.marked,"crossed by hand")
+    await slide_on_desk(right,left)
+    verify(not row.marked,"restored by hand")
+    if not verify(await sheet.wait_for_pending_save(),"both hand edits verified"): return
+    row.grab_focus()
+    await key(KEY_ENTER)
+    verify(row.marked and sheet.answer.ink_history==[[],[0],[]],"keyboard edit preserves the earlier two strokes")
+    if not verify(await sheet.wait_for_pending_save(),"keyboard revision verified"): return
+    var verified: Dictionary = journey.work("old_quarrel").answer.duplicate(true)
+    verify(verified==sheet.answer,"visible words and complete history match disk")
+    var slot: String = journey.path
+    var prior := FileAccess.get_sha256(slot)
+    var blocked := ProjectSettings.globalize_path(slot+".tmp")
+    if not verify(DirAccess.make_dir_absolute(blocked)==OK,"occupy only this test draft's temporary file"): return
+    await click("InkReset")
+    await sheet.wait_for_pending_save()
+    verify(sheet.answer==verified and not sheet.last_save_notice.is_empty() and sheet.notice.is_visible_in_tree() and sheet.notice.text==sheet.last_save_notice and FileAccess.get_sha256(slot)==prior,"failed erase retains the exact draft and undo history")
+    verify(node("Sentence_0").marked and not node("InkUndo").disabled and not node("InkReset").disabled,"restore ink and controls after failed erase")
+    await click("InkNext")
+    await sheet.wait_for_pending_save()
+    verify(sheet.answer==verified and is_instance_valid(node("Sentence_0")) and FileAccess.get_sha256(slot)==prior,"failed turn returns to the saved passage")
+    if not verify(DirAccess.remove_absolute(blocked)==OK,"release the temporary slot"): return
+    await click("InkNext")
+    var anchor := int(sheet.answer.get("ink_anchor",0))
+    verify(anchor>0,"the next page is visible immediately")
+    await click("InkReset")
+    verify(sheet.answer.strikes.is_empty(),"restore the entire original")
+    await click("InkUndo")
+    verify(sheet.answer.strikes==[0] and sheet.answer.ink_history==[[],[0],[]],"undo whole-sheet reset on another page")
+    await key(KEY_ESCAPE)
+    await settle(.8)
+    if not verify(not is_instance_valid(host.modal) and journey.load_journey() and journey.token()==STRIKE,"put away without filing"): return
+    var kept: Dictionary = journey.work("old_quarrel").answer
+    verify(int(kept.ink_anchor)==anchor and _only_first_line(kept.strikes) and _ink_sequence(kept.ink_history,3),"reopen keeps page, marks and order")
+    host.preferences.set_value("language","zh" if english else "en")
+    await launch(false,-1)
+    sheet=host.modal
+    if not verify(int(sheet.answer.ink_anchor)==anchor,"other language uses same passage"): return
+    for i in 6:
+        if is_instance_valid(node("Sentence_0")): break
+        if not await click("InkPrevious"): return
+    if not verify(is_instance_valid(node("Sentence_0")) and node("Sentence_0").marked,"same ink in translation"): return
+    await click("InkUndo")
+    verify(not node("Sentence_0").marked and sheet.answer.strikes.is_empty() and _ink_sequence(sheet.answer.ink_history,2),"undo the key after switching languages")
+    verify(sheet._revise_ink(range(journey.current_step().sentences.size())),"edit every clause")
+    await click("CampaignFinish")
+    await sheet.wait_for_pending_save()
+    verify(sheet.reviewing_ink and journey.token()==STRIKE,"a blank letter still requires review")
+    await click("InkUndo")
+    verify(not sheet.reviewing_ink and sheet.answer.strikes.is_empty(),"blank can still be undone")
+    await click("Sentence_0")
+    _watch_step=STRIKE
+    await click("CampaignFinish")
+    await settle(1.0)
+    _watch_step=""
+    if not verify(journey.load_journey() and journey.token()==RESEAL,"finished exactly once and still needs a seal"): return
+    verify(_only_first_line(journey.state.flags.quarrel_strikes) and _retry_marks==["step:"+CHOOSE,"step:"+STRIKE],"only the final chosen words go into the envelope")
+
+# JSON reloads indices as floats. Check the numeric values as well as
+# each empty entry, including the second empty entry after a reversal.
+func _ink_sequence(history: Array, length: int) -> bool:
+    if history.size()!=length: return false
+    for i in history.size():
+        if i==1:
+            if not _only_first_line(history[i]): return false
+        elif not history[i].is_empty(): return false
+    return true
