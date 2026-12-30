@@ -330,6 +330,7 @@ func current_step(id:String="")->Dictionary:
     if id=="anonymous" and index==2 and state.events.anonymous.choices.has("3"):
         # No need for the cook to identify a letter Anne already delivered.
         current.turns.pop_back()
+        current.lines.pop_back()
     return current
 
 func token(id:String="")->String:

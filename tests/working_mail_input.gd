@@ -184,20 +184,34 @@ func _drop_mail(index:int,destination:String)->bool:
     await settle(.35)
     return verify(host.campaign.current_hunch()==destination and host.view=="post_office_room","paper drag stays put and marks "+destination)
 
+func _check_cloth_record(heard:bool)->void:
+    var line:Dictionary=j.event("anonymous").steps[2].turns.back()
+    var quote:String=host.campaign._map_quote(line.speaker,line.en if english else line.zh)
+    var record:String=host.campaign._letter_history(english)
+    verify(host.campaign._cook_memory(english)==(quote if heard else ""),"reloaded cloth clue matches what Xianyu said")
+    verify(record.count(quote)==int(heard),"only file the spoken clue and only once")
+    verify(("All three delivered" if english else "三封都送到了") in record and ("Verify before delivery" if english else "投递前须核实") not in record,"all signed, no outstanding instruction")
+    verify(("mint tea" if english else "薄荷茶") in record and ("last one" if english else "最后那封") not in record,"the note names Xia without asserting who was last")
+
 func _map_check()->void:
     await _at_counter("anonymous",0)
     for route in [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]:
         var fresh:Dictionary=j.state.duplicate(true)
         for number:int in route:
             verify(j.sort_unsigned(number),"select order "+str(route))
+            if number==route.front():
+                verify(("Verify before delivery" if english else "投递前须核实") in host.campaign._letter_history(english),"sorting reminder stays until delivery")
             if number==1:
                 var spoken:Array=j.current_step().turns
                 var authored:Array=j.event("anonymous").steps[1].turns
-                verify(spoken.size()==2 and spoken[0].zh==authored[0].zh and spoken[1].zh==authored[1].zh and spoken[0].en==authored[0].en and spoken[1].en==authored[1].en,"same short thank-you at every stop order")
+                verify(spoken.size()==authored.size() and spoken.size()>=2,"complete exchange at the railing")
+                for k in mini(spoken.size(),authored.size()):
+                    verify(spoken[k].zh==authored[k].zh and spoken[k].en==authored[k].en and spoken[k].speaker==authored[k].speaker,"same speaker and words at every stop order")
             if number==2:
                 var blue_cloth:Dictionary=j.event("anonymous").steps[2].turns.back()
                 var mentioned:bool=j.current_step().turns.any(func(t:Dictionary):return t.zh==blue_cloth.zh and t.en==blue_cloth.en)
                 verify(mentioned==(route.find(2)<route.find(3)),"a clue is only offered for a letter still in the bag")
+                verify((blue_cloth.zh in j.current_step().lines)==mentioned,"both dialogue representations agree")
             if number==3:
                 var remembered:String=host.campaign._cook_memory(english)
                 verify(remembered.is_empty()==(route.find(2)>route.find(3)),"recall the cook only after the visit")
@@ -205,6 +219,28 @@ func _map_check()->void:
                     verify(remembered in host.campaign._heard_letter_notes() and remembered in host.campaign._letter_history(english),"the same words on map and in records")
             verify(j.submit(j.token(),{"heard":true},j.current_step().place)=="" and j.load_journey(),"resume order "+str(route))
         verify(j.state.events.anonymous.done,"three and only three signed letters")
+        _check_cloth_record(route.find(2)<route.find(3))
+        if route==[2,1,3] or route==[3,1,2]:
+            host.campaign.show_mail_records()
+            await settle(.45)
+            await shot("cook-first" if route[0]==2 else "xia-first")
+            await key(KEY_ESCAPE)
+            await settle(.3)
+        j.state=fresh
+        j.save()
+    # The first selection can be a false lead. Deliver the other one
+    # first, then reopen on the two later days before checking the diary.
+    for route in [[2,1,3],[3,1,2]]:
+        var fresh:Dictionary=j.state.duplicate(true)
+        verify(j.sort_unsigned(route.back()),"pencil guess before signing")
+        for i in route.size():
+            j.state.day=3+i
+            j.state.briefings[str(3+i)]=true
+            verify(j.sort_unsigned(route[i]),"choose another envelope after saving")
+            verify(j.submit(j.token(),{"heard":true},j.current_step().place)=="" and j.load_journey(),"cross-day receipt "+str(route[i]))
+        _check_cloth_record(route[0]==2)
+        j.state.erase("task_marks")
+        _check_cloth_record(false)
         j.state=fresh
         j.save()
     var before:=FileAccess.get_file_as_bytes(j.path)
@@ -266,6 +302,7 @@ func _map_check()->void:
     verify(j.token()=="anonymous:2" and host.campaign.at("food_truck"),"travel follows the player's own independent guess")
     verify(j.submit("anonymous:2",{"heard":true},"food_truck")=="" and j.token()=="anonymous:1","remaining letter")
     verify(j.submit("anonymous:1",{"heard":true},"lookout")=="" and j.load_journey() and j.state.events.anonymous.done,"all three receipts survive reload")
+    _check_cloth_record(false)
     await _at_counter("anonymous",0)
     j.state.day=4
     verify(j.sort_unsigned(3) and j.current_step().place=="tarot_shop","later days honour the open shop")

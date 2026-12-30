@@ -2708,7 +2708,17 @@ func _cook_memory(english:bool)->String:
     # A real line from the completed food-truck visit. Turning the
     # envelope over or marking the truck on the map isn't enough.
     var progress:Dictionary=journey.state.events.anonymous
-    if not progress.choices.has("2") or not progress.choices.get("0",{}).has("first"):return ""
+    if not progress.choices.get("2",{}).get("heard",false) or not progress.choices.get("0",{}).has("first"):return ""
+    # The last line is omitted if Xia already has her letter. The first
+    # envelope selected is only a guess. Use the signed visits, which
+    # retain their order across days and reloads, even in a v1 save.
+    if progress.choices.has("3"):
+        var visits:Array[String]=[]
+        var marks:Dictionary=journey.state.get("task_marks",{})
+        for day in range(int(journey.event("anonymous").day),int(journey.state.day)+1):
+            for mark in marks.get(str(day),[]):
+                if mark in ["step:anonymous:2","step:anonymous:3"]:visits.append(mark)
+        if visits!=["step:anonymous:2","step:anonymous:3"]:return ""
     var turn:Dictionary=journey.event("anonymous").steps[2].turns.back()
     return _map_quote(turn.speaker,turn.en if english else turn.zh)
 
@@ -4443,6 +4453,11 @@ func _letter_history(english:bool,marks:Dictionary={},receipts:Dictionary={})->S
     for id:String in journey.state.events:
         if id in State.PERSONAL_LETTERS:continue
         var facts:=_observed_facts(id,english)
+        if id=="anonymous" and journey.state.events[id].done:
+            # The completed journal replaces the pending sorting instruction.
+            # Leave actual addresses, witness words and guesses untouched.
+            var sorting:Dictionary=preload("res://data/campaign/inspection_pages.json").data["anonymous:0"].pages[0]
+            facts.erase(sorting.note[int(english)])
         if id=="cici_forward" and journey.state.events[id].done and facts.size()>1:
             # The signed entry already names cici under the return label.
             # Keep record 47 as independent proof, and leave the loose label intact.

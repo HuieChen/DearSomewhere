@@ -55,7 +55,9 @@ func run()->void:
         await settle(.5)
         if id=="anonymous":
             j.state.events.anonymous.choices["3"]={"heard":true}
-            verify(j.current_step().turns.size()==2,"no expired blue cloth clue")
+            var later:Dictionary=j.current_step()
+            verify(step.turns.size()>1 and "蓝布" in step.turns.back().zh and "blue cloth" in step.turns.back().en,"the cook can recognise Xia's cloth")
+            verify(later.turns==step.turns.slice(0,step.turns.size()-1) and later.lines==step.lines.slice(0,step.lines.size()-1),"keep every spoken line except the unneeded clue after Xia signs")
             j.state.events.anonymous.choices.erase("3")
         campaign._start_conversation(step)
         await settle(.76)

@@ -2637,14 +2637,14 @@
           ]
         }
       ],
-      "memory": "三封都没写名字。最后那封连夏透明喝薄荷茶不加糖都记得。",
+      "memory": "三封都送到了。写给夏透明的那封，连她喝薄荷茶不加糖都记得。",
       "after": [
         "maya_fracture"
       ],
       "optional": true,
       "minute": 900,
       "title_en": "Three unsigned letters",
-      "memory_en": "Three letters, no names. Whoever wrote the last one knew Xia Touming took her mint tea without sugar."
+      "memory_en": "All three delivered. Whoever wrote to Xia Touming remembered she takes her mint tea without sugar."
     },
     {
       "id": "maya_truth",
