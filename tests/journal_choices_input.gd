@@ -29,9 +29,9 @@ func run()->void:
         ["cat_letter","cat_open","open","拆了","opened"],
         ["cat_letter","cat_open","outside","爪印","paw print"],
         ["old_quarrel","quarrel_route","intact","原封","unopened"],
-        ["old_quarrel","quarrel_route","edit","墨迹","noticed the ink"],
+        ["old_quarrel","quarrel_route","edit","重新封好","resealed"],
         ["old_quarrel","quarrel_route","hold","搁了","a while"],
-        ["old_quarrel","quarrel_route","contact","闹闹","Naonao"]]:
+        ["old_quarrel","quarrel_route","contact","给她吧","give it to her"]]:
         j.state.flags.erase(pair[1])
         var generic:String=j.journal_note(pair[0],english)
         j.state.flags[pair[1]]=pair[2]
@@ -41,6 +41,27 @@ func run()->void:
             var actor:="替南星"
             if english:actor="I asked" if pair[2]=="ask" else "I sent"
             verify(note.begins_with(actor),"Anne picked the reply and Star South signed it: "+pair[2])
+    # Exercise the actual strike decision. The journal must not reinstate
+    # Xanni's retired line about noticing ink on every resealed letter.
+    var ink_step:Dictionary=j.event("old_quarrel").steps[5]
+    var anger:=[];var both:=[];var notes:={}
+    for index in ink_step.tone.size():
+        if ink_step.tone[index]=="anger":anger.append(index)
+        if ink_step.tone[index] in ["anger","warm"]:both.append(index)
+    j.state.flags.quarrel_route="edit"
+    for result in [[[],"whole","道个歉","apologise"],[[anger[0]],"mixed","聊聊","talk to Naonao"],[anger,"warm","情书","love letter"],[both,"quiet","收好信","put away"]]:
+        j.state.flags.quarrel_strikes=result[0]
+        j.state.flags.quarrel_reply=j.quarrel_reply(ink_step,result[0])
+        var note:String=j.journal_note("old_quarrel",english)
+        verify(j.state.flags.quarrel_reply==result[1],"letter tone "+result[1])
+        verify(note.contains(result[2+int(english)]) and note.contains("resealed" if english else "重新封好"),"delivery and reply "+result[1])
+        verify(note.contains("my edits" if english else "改过")==(not result[0].is_empty()),"only record actual edits "+result[1])
+        notes[result[1]]=note
+    j.state.flags.erase("quarrel_reply")
+    j.state.flags.quarrel_strikes=[anger[0]]
+    verify(j.journal_note("old_quarrel",english)==notes.mixed,"older strike save matches Xanni's spoken reply")
+    j.state.flags.erase("quarrel_strikes")
+    j.state.flags.erase("quarrel_route")
     j.state.day=5
     j.state.selected="offer"
     j.state.evidence.notebook="外婆的笔记本"

@@ -90,7 +90,19 @@ func _draw()->void:
 	draw_set_transform(size*.5+Vector2(0,lift))
 	var base:=-size*.5
 	var paper:=Rect2(base+Vector2(2,66),Vector2(size.x-4,28)) if texture_normal or paint_icon.is_valid() else Rect2(base+Vector2(3,3),size-Vector2(6,6))
-	if nameplate_texture:paper.size.y=paper.size.x*nameplate_texture.get_height()/nameplate_texture.get_width()
+	var pt:=caption_size
+	# The six field tools share a narrow strip. Keep long names inside the
+	# same patch even when the player switches language on the street.
+	var on_bar:=nameplate_texture!=null and size==Vector2(80,108)
+	if nameplate_texture:
+		paper.size.y=paper.size.x*nameplate_texture.get_height()/nameplate_texture.get_width()
+		if on_bar:
+			paper.position.x=base.x-2
+			paper.size.x=size.x+4
+			paper.size.y=maxf(paper.size.y,31.0)
+			pt=maxi(pt,21)
+			while pt>15 and FONT.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>paper.size.x-4:
+				pt-=1
 	var tint:=Color(1,1,1,0.48) if disabled else Color(shade,shade,shade)
 	if texture_normal:
 		var content:=source_content_size if source_content_size!=Vector2.ZERO else texture_normal.get_size()
@@ -116,7 +128,13 @@ func _draw()->void:
 	var w:=paper.size.x
 	var h:=paper.size.y
 	if nameplate_texture:
-		draw_texture_rect(nameplate_texture,paper,false,tint*Color("e5d5b6") if has_focus() else tint*preload("res://scripts/ui/paper_ui.gd").STOCK_TINT)
+		if on_bar:
+			draw_texture_rect(nameplate_texture,Rect2(p+Vector2(0,2),paper.size),false,Color("51302240")*tint)
+		var active:=on_bar and not disabled and (_hover or has_focus(true))
+		var stock:=Color("f8d6a5") if active else preload("res://scripts/ui/paper_ui.gd").STOCK_TINT
+		draw_texture_rect(nameplate_texture,paper,false,stock*tint)
+		if active:
+			draw_line(p+Vector2(12,h-1),p+Vector2(w-12,h-1),Color("934229"),2.6,true)
 	else:
 		var contour:=PackedVector2Array()
 		var radius:=minf(h*0.44,15.0)
@@ -135,6 +153,6 @@ func _draw()->void:
 		draw_colored_polygon(shadow,Color(0.25,0.23,0.18,0.13)*tint)
 		draw_colored_polygon(contour,Color("e7d7bc" if has_focus() else "fff3d9")*tint)
 		draw_polyline(contour,Color("998266")*tint,1.1,true)
-	var text_size:=FONT.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,caption_size)
-	var at:=p+Vector2((w-text_size.x)*.5,(h-FONT.get_height(caption_size))*.5+FONT.get_ascent(caption_size))
-	draw_string(FONT,at,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,caption_size,Color("665240")*tint)
+	var text_size:=FONT.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,pt)
+	var at:=p+Vector2((w-text_size.x)*.5,(h-FONT.get_height(pt))*.5+FONT.get_ascent(pt))
+	draw_string(FONT,at,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,Color("513d30" if on_bar else "665240")*tint)

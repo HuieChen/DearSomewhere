@@ -18,6 +18,7 @@ var selector:Control
 var status:Label
 var object_title:Label
 var chrome:Control
+var instruments:Control
 var restore_hint:Label
 var hint_tween:Tween
 var ui_hidden:=false
@@ -125,16 +126,26 @@ func _ready()->void:
 				glass.draw_line(center+radial*(346 if i==0 else 354),center+radial*360,brass,1.35,true)
 		var ratio:=tan(deg_to_rad(49.0)*.5)/tan(deg_to_rad(distance)*.5)
 		glass.draw_string(glass.get_theme_default_font(),Vector2(755,128),"%.2f ×"%ratio,HORIZONTAL_ALIGNMENT_CENTER,90,17,Color("fff1d9",.85)))
-	mount_action=UI.paper_action(chrome,"",Rect2(1250,600,280,52),toggle_mount)
+	# This group folds under the chart. The camera can still remember and
+	# restore each key's visibility independently when opened over a chart.
+	instruments=Control.new()
+	instruments.name="InstrumentKeys"
+	instruments.mouse_filter=MOUSE_FILTER_IGNORE
+	UI.place(instruments,chrome,Rect2(0,0,1600,900))
+	mount_action=UI.paper_action(instruments,"",Rect2(1250,600,280,52),toggle_mount)
 	mount_action.name="TrackSky"
-	var hide_ui:=UI.paper_action(chrome,t("隐藏界面","Hide interface"),Rect2(1250,665,280,52),hide_interface)
+	var hide_ui:=UI.paper_action(instruments,t("隐藏界面","Hide interface"),Rect2(1250,665,280,52),hide_interface)
 	hide_ui.name="HideObservationUI"
-	var explain:=UI.paper_action(chrome,t("讲解与图源","Notes & credits"),Rect2(1250,730,280,52),toggle_explanation)
+	var explain:=UI.paper_action(instruments,t("讲解与图源","Notes & credits"),Rect2(1250,730,280,52),toggle_explanation)
 	explain.name="ExplainNebula"
-	var find:=UI.paper_action(chrome,t("寻找星图","Find a nebula"),Rect2(1250,795,280,58),toggle_selector)
+	var find:=UI.paper_action(instruments,t("寻找星图","Find a nebula"),Rect2(1250,795,280,58),toggle_selector)
 	find.name="FindStarChart"
-	var back:=UI.tool_close(chrome,Vector2(1462,150),request_close)
+	var back:=UI.tool_close(instruments,Vector2(1462,156),request_close)
 	back.name="LeaveTelescope"
+	# Hang the graduations directly on the existing controls. They fade with
+	# the finder, never with the photographed field of stars.
+	for key:Button in [mount_action,hide_ui,explain,find,back]:
+		_engrave(key)
 	# Feather the lower corner under the name. The shade belongs to chrome,
 	# never to the optical viewport or a saved exposure.
 	var gradient:=GradientTexture2D.new()
@@ -162,11 +173,58 @@ func _ready()->void:
 	restore_hint.hide()
 	# Host camera composition hides the existing HideObservationUI action.
 	# Keep all of the local caption and mount controls out of its finder.
-	hide_ui.visibility_changed.connect(func():
+	var sync_finder:=func():
 		for item:Control in [mount_action,shade,status,object_title,travel_hint]:
-			item.visible=hide_ui.visible)
+			item.visible=hide_ui.visible and instruments.visible
+	hide_ui.visibility_changed.connect(sync_finder)
+	instruments.visibility_changed.connect(sync_finder)
 	travel_labels.assign([mount_action,hide_ui,explain,find,shade,object_title,travel_hint])
 	_load_target();plane.grab_focus()
+
+func _engrave(key:Button)->void:
+	var close:=key.name=="LeaveTelescope"
+	for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+		var face:=StyleBoxFlat.new()
+		var bright:bool=state in ["hover","focus"]
+		var held:bool=state in ["pressed","hover_pressed"]
+		face.bg_color=Color("0d1b2bd9") if not bright else Color("28415aee")
+		if state=="focus":face.bg_color=Color("4662846b")
+		if held:face.bg_color=Color("654936eb")
+		face.set_corner_radius_all(30 if close else 6)
+		face.content_margin_left=0 if close else 58
+		face.content_margin_right=0 if close else 14
+		face.border_color=Color("f4d290") if bright or held else Color("ccb68994")
+		face.set_border_width_all(2 if bright else 1)
+		key.add_theme_stylebox_override(state,face)
+		key.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",Color("ffedc9"))
+	if close:return
+	key.add_theme_font_size_override("font_size",24)
+	UI.fit_action(key,24,19)
+	key.draw.connect(func():
+		var p:=Vector2(31,key.size.y*.5)
+		var brass:=Color("f1ce88")
+		match key.name:
+			"TrackSky":
+				key.draw_arc(p,11,0,TAU,32,brass,1.8,true)
+				for a in 4:
+					var dir:=Vector2.from_angle(PI*.5*a)
+					key.draw_line(p+dir*7,p+dir*16,brass,2,true)
+				if fixed_mount:key.draw_circle(p,4,brass,true,-1,true)
+			"HideObservationUI":
+				for sx in [-1,1]:
+					for sy in [-1,1]:
+						var at:=p+Vector2(13*sx,10*sy)
+						key.draw_polyline(PackedVector2Array([at-Vector2(7*sx,0),at,at-Vector2(0,6*sy)]),brass,2,true)
+			"ExplainNebula":
+				key.draw_rect(Rect2(p-Vector2(10,13),Vector2(20,26)),brass,false,2,true)
+				for i in 3:
+					var at:=p+Vector2(-6,-6+6*i)
+					key.draw_line(at,at+Vector2(9 if i==2 else 12,0),brass,1.6,true)
+			"FindStarChart":
+				var points:=PackedVector2Array([p+Vector2(-13,6),p+Vector2(-5,-8),p+Vector2(4,4),p+Vector2(14,-8)])
+				key.draw_polyline(points,brass,1.6,true)
+				for dot in points:key.draw_circle(dot,3.1,brass,true,-1,true)
+		return)
 
 # Use the actual display density while steering. Allocate full resolution
 # only for an exposure, never on a press or release of a flight control.
@@ -224,6 +282,7 @@ func _update_title()->void:
 	object_title.text=str(entries[selected]["en" if locale=="en" else "zh"])
 	chrome.get_node("Eyepiece").queue_redraw()
 	mount_action.text=t("恢复穿行","Resume travel") if fixed_mount else t("定点观测","Hold position")
+	UI.fit_action(mount_action,24,19)
 	if fixed_mount:
 		travel_hint.text=t("定点观测 · 拖动寻星 · 滚轮调节倍率","Mount fixed · Drag to aim · Wheel to zoom")
 	else:
@@ -561,20 +620,49 @@ func toggle_selector()->void:
 	finder_frame.render_target_update_mode=SubViewport.UPDATE_ONCE
 func _show_catalog_page()->void:
 	_fold_selector();dragging=false
-	selector=Control.new();selector.name="StarChartSelection";UI.place(selector,chrome,Rect2(900,186,624,580))
-	UI.paper_leaf(selector,Rect2(0,0,624,580))
+	instruments.hide()
+	selector=Control.new();selector.name="StarChartSelection";UI.place(selector,chrome,Rect2(932,190,624,548))
+	var stock:=UI.paper_leaf(selector,Rect2(Vector2.ZERO,selector.size))
+	# The brass arc is the same engraved scale as the eyepiece. Its count
+	# follows the actual catalogue page, even for the final partial page.
+	var heading_marks:=Control.new()
+	heading_marks.mouse_filter=MOUSE_FILTER_IGNORE
+	UI.place(heading_marks,stock,Rect2(34,14,556,56))
+	heading_marks.draw.connect(func():
+		var ink:=Color("98543998")
+		var pivot:=Vector2(480,167)
+		heading_marks.draw_line(Vector2(0,55),Vector2(556,55),ink,1.8,true)
+		heading_marks.draw_arc(pivot,145,3*PI/2-.48,3*PI/2+.48,32,ink,1.6,true)
+		var pages:=ceili(entries.size()/5.0)
+		for i in pages:
+			var ray:=Vector2.UP.rotated(lerpf(-.46,.46,float(i)/maxi(1,pages-1)))
+			var len_tick:=18 if i==catalog_page else (10 if i%5==0 else 5)
+			heading_marks.draw_line(pivot+ray*145,pivot+ray*(145+len_tick),Color("853c2b") if i==catalog_page else ink,3.5 if i==catalog_page else 1.7,true))
 	var caption:=UI.label(selector,t("星空收藏","Sky collection"),Rect2(34,22,500,40),28)
 	caption.name="StarChartTitle"
+	caption.add_theme_color_override("font_color",Color("734730"))
 	for i in range(catalog_page*5,mini(catalog_page*5+5,entries.size())):
 		var row:Dictionary=entries[i]
 		var b:=UI.ink_action(selector,str(row["en" if locale=="en" else "zh"]),Rect2(34,80+(i%5)*76,556,60),select_target.bind(i))
 		b.name="ChooseNebula_"+str(row.id)
+		preload("res://scripts/ui/postal_finish.gd").link(b)
+		b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		for mode in ["normal","hover","pressed","hover_pressed","disabled"]:
+			b.get_theme_stylebox(mode).content_margin_left=79
+		UI.fit_action(b,25,17)
+		var ordinal:=UI.paper_heading(b,"%02d"%(i+1),Rect2(6,0,54,60),21)
+		ordinal.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		ordinal.add_theme_color_override("font_color",Color("9c4830") if i==selected else Color("796348"))
+		if i==selected:
+			b.draw.connect(func():
+				b.draw_arc(Vector2(33,30),21,-.34,TAU-.45,32,Color("ab503ace"),2.1,true))
 		b.mouse_entered.connect(space.anticipate.bind(row))
 		b.focus_entered.connect(space.anticipate.bind(row))
 		if i==selected:b.grab_focus()
 	var count:int=ceili(entries.size()/5.0)
 	var page:=OptionButton.new()
 	page.name="StarChartPage"
+	UI.apply_button_style(page)
 	page.flat=true
 	page.add_theme_font_override("font",UI.ACTION_FONT)
 	page.add_theme_font_size_override("font_size",23)
@@ -584,10 +672,10 @@ func _show_catalog_page()->void:
 		page.add_item("%d – %d"%[index*5+1,mini(index*5+5,entries.size())])
 	page.select(catalog_page)
 	page.item_selected.connect(func(index:int):_catalog_turn(index-catalog_page))
-	UI.place(page,selector,Rect2(190,500,244,52))
-	var prev:=UI.ink_action(selector,"◀",Rect2(34,502,80,48),_catalog_turn.bind(-1));prev.name="PreviousStarChart";prev.disabled=catalog_page==0
-	var next:=UI.ink_action(selector,"▶",Rect2(420,502,80,48),_catalog_turn.bind(1));next.name="NextStarChart";next.disabled=catalog_page==count-1
-	UI.ink_action(selector,"×",Rect2(544,502,44,48),_fold_selector)
+	UI.place(page,selector,Rect2(153,470,242,52))
+	var prev:=UI.ink_action(selector,"◀",Rect2(34,472,80,48),_catalog_turn.bind(-1));prev.name="PreviousStarChart";prev.disabled=catalog_page==0
+	var next:=UI.ink_action(selector,"▶",Rect2(432,472,72,48),_catalog_turn.bind(1));next.name="NextStarChart";next.disabled=catalog_page==count-1
+	UI.paper_close(selector,Rect2(540,470,52,52),_fold_selector).name="FoldStarChart"
 func _catalog_turn(step:int)->void:
 	catalog_page=clampi(catalog_page+step,0,ceili(entries.size()/5.0)-1);_show_catalog_page()
 func toggle_explanation()->void:
@@ -596,9 +684,13 @@ func toggle_explanation()->void:
 	if is_instance_valid(explanation):_fold_explanation();return
 	_fold_selector();dragging=false
 	var entry:Dictionary=entries[selected]
-	explanation=Control.new();explanation.name="NebulaExplanation";UI.place(explanation,chrome,Rect2(720,140,820,650))
-	UI.paper_leaf(explanation,Rect2(0,0,820,650))
-	UI.label(explanation,str(entry["en" if locale=="en" else "zh"]),Rect2(36,26,690,54),28)
+	instruments.hide()
+	explanation=Control.new();explanation.name="NebulaExplanation";UI.place(explanation,chrome,Rect2(736,140,820,650))
+	var paper:=UI.paper_leaf(explanation,Rect2(0,0,820,650))
+	var heading:=UI.paper_heading(explanation,str(entry["en" if locale=="en" else "zh"]),Rect2(36,22,690,54),30)
+	heading.add_theme_color_override("font_color",Color("734730"))
+	heading.draw.connect(func():
+		heading.draw_line(Vector2(0,59),Vector2(paper.size.x-72,59),Color("98543998"),1.8,true))
 	var column:=VBoxContainer.new()
 	UI.place(column,explanation,Rect2(36,92,748,482))
 	column.add_theme_constant_override("separation",12)
@@ -614,10 +706,11 @@ func toggle_explanation()->void:
 	link.add_theme_font_override("font",UI.ACTION_FONT);link.add_theme_font_size_override("font_size",22)
 	link.add_theme_color_override("font_color",Color("3e5f5a"));link.add_theme_color_override("font_hover_color",Color("557e75"));link.add_theme_color_override("font_pressed_color",Color("283c39"))
 	UI.place(link,explanation,Rect2(36,584,650,44))
-	var close:=UI.ink_action(explanation,"×",Rect2(740,26,44,44),_fold_explanation);close.name="CloseNebulaExplanation";close.grab_focus()
+	var close:=UI.paper_close(explanation,Rect2(732,26,52,52),_fold_explanation);close.name="CloseNebulaExplanation";close.grab_focus()
 func _fold_explanation()->void:
 	if is_instance_valid(explanation):explanation.get_parent().remove_child(explanation);explanation.queue_free()
 	explanation=null
+	if not is_instance_valid(selector):instruments.show()
 	if is_instance_valid(plane) and plane.is_visible_in_tree():plane.grab_focus()
 func select_target(index:int)->void:
 	_stop_travel()
@@ -648,6 +741,7 @@ func _dissolve_target()->void:
 func _fold_selector()->void:
 	if is_instance_valid(selector):selector.get_parent().remove_child(selector);selector.queue_free()
 	selector=null
+	if not is_instance_valid(explanation):instruments.show()
 	if plane.focus_mode!=FOCUS_NONE and plane.is_visible_in_tree():plane.grab_focus()
 func request_close()->void:
 	if ui_hidden:restore_interface();return
@@ -675,9 +769,9 @@ func capture_image()->Image:
 func refresh_language(language:String)->void:
 	locale=language
 	_update_title()
-	chrome.get_node("FindStarChart").text=t("寻找星图","Find a nebula")
-	chrome.get_node("HideObservationUI").text=t("隐藏界面","Hide interface")
-	chrome.get_node("ExplainNebula").text=t("讲解与图源","Notes & credits")
+	instruments.get_node("FindStarChart").text=t("寻找星图","Find a nebula")
+	instruments.get_node("HideObservationUI").text=t("隐藏界面","Hide interface")
+	instruments.get_node("ExplainNebula").text=t("讲解与图源","Notes & credits")
 	restore_hint.text=t("右键或 E 恢复界面","Right-click or press E to restore")
 	if is_instance_valid(selector):_fold_selector()
 	if is_instance_valid(explanation):_fold_explanation()

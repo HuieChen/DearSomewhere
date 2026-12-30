@@ -1047,6 +1047,9 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         if previous==null:action_row.grab_focus()
     var notes:=UI.tool_action(paper,host._tr("随信手记","Journal"),Rect2(Vector2(1046,729-paper.fold+paper.footer_gap)-region.position,Vector2(160,52)),campaign.show_mail_records.bind(0.0,false,0.0,resume))
     notes.name="OpenMailRecords"
+    const Finish=preload("res://scripts/ui/postal_finish.gd")
+    Finish.link(bag)
+    Finish.link(notes,Finish.RUST)
     notes.accessibility_name=notes.text
     if page_count>1:
         var nav:=Vector2(974,340)-region.position

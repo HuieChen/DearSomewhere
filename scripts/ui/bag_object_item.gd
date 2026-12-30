@@ -26,8 +26,15 @@ func _draw()->void:
 	if not _selected or not is_instance_valid(artwork):return
 	var caption:=get_node_or_null("ObjectCaption") as Label
 	if not caption or not caption.visible:return
-	var mid:=Vector2(size.x*.5,size.y-2)
-	draw_line(mid-Vector2(17,0),mid+Vector2(17,0),Color("398072"),3.0,true)
+	# Two small pencil strokes beneath the name, never across the object.
+	var mid:=Vector2(size.x*.5,size.y-5)
+	var radius:=clampf(caption.get_minimum_size().x*.46,31,52)
+	var stroke:=PackedVector2Array()
+	for i in 13:
+		var t:=float(i)/12
+		stroke.append(mid+Vector2(lerpf(-radius,radius,t),2.1*t*t-3.6*t))
+	draw_polyline(stroke,Color("34756a"),3.5,true)
+	draw_line(mid+Vector2(-radius*.65,3),mid+Vector2(radius*.42,2),Color("438577b0"),1.6,true)
 
 func _ready()->void:
 	set_process(false)

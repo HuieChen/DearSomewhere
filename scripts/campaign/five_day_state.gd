@@ -178,11 +178,25 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
                 "listen":line=["两份稿子都摊在桌上。我跟 Maya 说：「你要是还想说，我在听。」","We had both copies open at the bookshop. I told Maya I’d listen if she wanted to say more."]
                 "acknowledge":line=["我跟 Maya 说，删掉买药那句，整段话的意思都变了。","I told Maya that cutting the line about buying medicine changed what the whole passage meant."]
         "old_quarrel":
-            match flags.get("quarrel_reply","whole"):
+            # The route belongs to Anne. Only the words left on the page
+            # decide Xanni's reaction. Older saves may have strikes alone.
+            var marked:bool=flags.get("quarrel_strikes") is Array and not flags.quarrel_strikes.is_empty()
+            var reply:String=flags.get("quarrel_reply","mixed" if marked else "whole")
+            match reply:
                 "mixed":line=["Xanni 读完，想去找闹闹聊聊。","Xanni wanted to talk to Naonao after reading the letter."]
                 "warm":line=["Xanni 笑着问我，这是不是一封情书。","Xanni laughed and asked if it was a love letter."]
                 "quiet":line=["Xanni 收好信，说要去找闹闹。","Xanni put away the letter and went to find Naonao."]
                 _:line=["Xanni 想再为那晚的事向闹闹道个歉。","Xanni wanted to apologise again for that night."]
+            var route:=str(flags.get("quarrel_route",""))
+            var action:=""
+            match route:
+                "intact":action="I delivered the letter unopened." if english else "我把信原封不动地送去了。"
+                "contact":action="Naonao said, “Go on, give it to her.”" if english else "闹闹说：「给她吧。」"
+                "hold":action="I left the letter in the tray for a while." if english else "信在待处理格里搁了一阵。"
+                "edit":
+                    if marked:action="I resealed the letter after my edits." if english else "我把改过的信重新封好了。"
+                    else:action="I resealed the letter." if english else "我把信重新封好了。"
+            if not action.is_empty():return action+(" " if english else "")+str(line[int(english)])
     if not line.is_empty():return line[int(english)]
     return str(item.get("memory_en" if english else "memory",fallback))
 

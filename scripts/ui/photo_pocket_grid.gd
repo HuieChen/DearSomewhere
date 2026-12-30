@@ -78,8 +78,8 @@ func _display(index:int,texture:Texture2D)->void:
 	var paper=item.get_node("PhotoPrint")
 	paper.image=texture;paper.queue_redraw()
 	var square:=texture!=null and texture.get_width()<=texture.get_height()*1.1
-	paper.position=Vector2(60,2) if square else Vector2(5,2)
 	paper.size=Vector2(110,151) if square else Vector2(220,151)
+	paper.position.x=(item.custom_minimum_size.x-paper.size.x*paper.scale.x)*.5
 	var caption:Label=paper.get_node("PhotoCaption")
 	caption.position=Vector2(6,117) if square else Vector2(15,124)
 	caption.size=Vector2(98,27) if square else Vector2(190,24)
