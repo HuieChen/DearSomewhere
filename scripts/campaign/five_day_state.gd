@@ -856,6 +856,16 @@ static func gift_test(step: Dictionary, positions: Dictionary) -> String:
         if position.size()!=3 or int(position[0])<0:return "unpacked"
     return gift_support(step,positions)
 
+# The ball can also rest on a full strip of soft packing under both gifts.
+# A bounding box with a notch in it is not a continuous layer.
+static func _gift_padded_row(frame:Rect2i, ball:Rect2i, rope:Rect2i, pad:Rect2i)->bool:
+    var pair:=frame.merge(ball)
+    var lining:=rope.merge(pad)
+    if pair.get_area()!=frame.get_area()+ball.get_area():return false
+    if lining.get_area()!=rope.get_area()+pad.get_area():return false
+    return (_packing_end_contact(pair,lining) and pair.position.x==lining.position.x and pair.size.x==lining.size.x) or \
+        (_packing_side_contact(pair,lining) and pair.position.y==lining.position.y and pair.size.y==lining.size.y)
+
 static func gift_support(step: Dictionary, positions: Dictionary) -> String:
     var layout: Dictionary = {}
     var needs_knot:=false
@@ -877,12 +887,12 @@ static func gift_support(step: Dictionary, positions: Dictionary) -> String:
     var wall_at_end := frame.position.y == 0 or frame.end.y == int(step.rows)
     if not ((ball_at_side and wall_at_end) or (ball_at_end and wall_at_side)):
         return "pivot"
-    # A soft knot stops the ball from rolling. The piece must share an
-    # edge, since touching only a corner leaves space for it to move.
-    if needs_knot and (not layout.has("knot") or not (_packing_side_contact(layout.toy,layout.knot) or _packing_end_contact(layout.toy,layout.knot))):
+    if layout.has("knot") and layout.has("pad") and _gift_padded_row(frame,layout.toy,layout.knot,layout.pad):
+        return ""
+    # Otherwise the rope must actually brace the ball. The cushion can
+    # wrap around it, but the two soft pieces must meet along an edge.
+    if needs_knot and (not layout.has("knot") or not _edge(layout.toy,layout.knot)):
         return "roll"
-    # The rope and folded pad form a continuous cradle. A diagonal gap
-    # leaves the end of the roll free, even in a visually full carton.
     if layout.has("pad"):
         if not _edge(layout.toy,layout.pad):return "pad"
         if layout.has("knot") and not _edge(layout.knot,layout.pad):return "gap"

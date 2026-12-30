@@ -259,8 +259,13 @@ func run()->void:
                     corner_ball.knot=[1,0,false]
                     corner_ball.treat=[3,3,false]
                     check(state.validate(current,{"positions":corner_ball}).is_empty() and State.gift_test(current,corner_ball).is_empty(),"repack a legacy gift with the pad")
-                    var rolling := {"bone":[0,3,false], "toy":[1,0,false], "frame":[3,0,false], "knot":[3,2,false], "treat":[3,3,false], "pad":[1,2,false]}
-                    check(state.validate(current,{"positions":rolling}).is_empty() and State.gift_test(current,rolling)=="roll","the rope must touch the ball along an edge")
+                    var lined := {"bone":[0,3,false], "toy":[1,0,false], "frame":[3,0,false], "knot":[3,2,false], "treat":[3,3,false], "pad":[1,2,false]}
+                    check(state.validate(current,{"positions":lined}).is_empty() and State.gift_test(current,lined).is_empty(),"a continuous soft row can brace both gifts")
+                    var short_row:=lined.duplicate(true)
+                    short_row.erase("pad")
+                    check(State.gift_support(current,short_row)=="roll" and State.gift_test(current,short_row)=="unpacked","a corner alone leaves the ball loose")
+                    var rolling := {"frame":[1,0,true], "toy":[3,1,false], "pad":[3,0,false], "bone":[5,0,true], "knot":[0,3,false], "treat":[3,3,false]}
+                    check(state.validate(current,{"positions":rolling}).is_empty() and State.gift_test(current,rolling)=="roll","a diagonal knot outside a complete lining cannot stop a ball")
                     var loose := {"bone":[0,3,false], "toy":[1,1,false], "frame":[3,1,false], "knot":[1,0,false], "treat":[3,3,false], "pad":[4,0,false]}
                     check(state.validate(current,{"positions":loose}).is_empty(),"a loose frame can still fit")
                     check(State.gift_test(current,loose)=="pivot","a ball without a crosswise wall leaves the frame free to turn")

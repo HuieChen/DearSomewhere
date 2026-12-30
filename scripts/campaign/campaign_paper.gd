@@ -59,7 +59,7 @@ var pieces:Dictionary={}
 var packing_guide: PackingGuide
 # A closed parcel keeps its saved contents, never a previous visit's undo stack.
 var packing_history: Array[Dictionary] = []
-var gift_trials:Dictionary={}
+var last_gift_issue:=""
 var grid_origin:=Vector2(380,95)
 var cell_size:=70.0
 
@@ -2084,6 +2084,7 @@ func _change_packing(undo: bool) -> void:
     if not _persist():
         answer.positions = previous
         return
+    last_gift_issue=""
     if undo:packing_history.pop_back()
     else:_remember_packing(previous)
     selected_item = ""
@@ -2264,7 +2265,7 @@ func _packed_mark(pack_hint:Label)->void:
 
 # Only move the loose piece, up to the first wall, lining or adjacent gift.
 # Work from resting positions so a quick second shake never drifts.
-func _gift_travel(id:String) -> Vector2:
+func _gift_travel(id:String, toward:String="") -> Vector2:
     var piece:Control=pieces[id]
     var box:=Rect2(grid_origin,Vector2(step.columns,step.rows)*cell_size)
     var rest:=Rect2(piece.get_meta("resting_position"),piece.size)
@@ -2275,7 +2276,17 @@ func _gift_travel(id:String) -> Vector2:
     for other:String in pieces:
         if other==id or int(answer.positions.get(other,[-1])[0])<0:continue
         stops.append(Rect2(pieces[other].get_meta("resting_position"),pieces[other].size))
-    for direction:Vector2 in [Vector2.RIGHT,Vector2.LEFT,Vector2.DOWN,Vector2.UP]:
+    var directions:Array[Vector2]=[Vector2.RIGHT,Vector2.LEFT,Vector2.DOWN,Vector2.UP]
+    if not toward.is_empty():
+        # Test the actual contact edge or the open seam. Each piece
+        # still stops at the first obstruction, even mid-shake.
+        var other_piece:Control=pieces[toward]
+        var target:=Rect2(other_piece.get_meta("resting_position"),other_piece.size)
+        var gap:=target.get_center()-rest.get_center()
+        var space:=gap.abs()-(rest.size+target.size)*.5
+        directions.clear()
+        directions.append(Vector2(signf(gap.x),0) if space.x>space.y else Vector2(0,signf(gap.y)))
+    for direction:Vector2 in directions:
         for travel in range(24,0,-2):
             if travel<=free.length():break
             var candidate:=Rect2(rest.position+direction*travel,rest.size)
@@ -2293,24 +2304,31 @@ func _shake_gift_box() -> bool:
         _packing_note()
         sound.play("snap",-5.0)
         return false
-    gift_trials[issue]=gift_trials.get(issue,0)+1
+    var repeat_trial:=last_gift_issue==issue
+    last_gift_issue=issue
     match issue:
         "scrape":
             notice.text=_tr("骨头碰到玻璃了。","The bone touches the glass.")
         "slide":
-            notice.text=_tr("相框在滑。","The frame slides.") if gift_trials[issue]==1 else _tr("相框在滑，用球抵住。","The frame slides. Brace it with the ball.")
+            notice.text=_tr("相框在滑。","The frame slides.") if not repeat_trial else _tr("相框在滑，用球抵住。","The frame slides. Brace it with the ball.")
         "roll":
-            notice.text=_tr("球会滚。","The ball rolls.") if gift_trials[issue]==1 else _tr("球会滚，用绳结挡住。","The ball rolls. Wedge it with the rope.")
+            notice.text=_tr("球会滚。","The ball rolls.") if not repeat_trial else _tr("球会滚，拿软的东西垫一垫。","The ball rolls. Try some padding.")
         "pad":
-            notice.text=_tr("球撞着硬边了。","The ball hits a hard edge.") if gift_trials[issue]==1 else _tr("把软垫挪到球边上。","Slide the cushion up to the ball.")
+            notice.text=_tr("软垫没挨着球。","The cushion is too far from the ball.") if not repeat_trial else _tr("把软垫和绳结挨着放，垫住球。","Fit the cushion and rope together by the ball.")
         "gap":
-            notice.text=_tr("绳结和垫子之间漏了个口。","There’s a gap between the rope and cushion.") if gift_trials[issue]==1 else _tr("让软垫挨着绳结，围住球。","Nestle the ball where the cushion meets the rope.")
+            notice.text=_tr("绳结和垫子之间漏了个口。","There’s a gap between the rope and cushion.") if not repeat_trial else _tr("让绳结和软垫接上，一起垫住球。","Join the rope and cushion to cradle the ball.")
         "pivot":
-            notice.text=_tr("相框还在转，贴紧箱壁。","The frame turns. Rest it against the box.")
+            notice.text=_tr("相框还在转。","The frame turns.") if not repeat_trial else _tr("相框还在转，贴紧箱壁。","The frame turns. Rest it against the box.")
         _:
             return false
     _packing_note()
     var moving_id:="pad" if issue in ["gap","pad"] else ("toy" if issue=="roll" else "frame")
+    _rattle_gift_piece(moving_id,issue)
+    if issue=="gap":_rattle_gift_piece("knot",issue)
+    sound.play("letter_wood" if issue == "scrape" else "paper")
+    return false
+
+func _rattle_gift_piece(moving_id:String, issue:String) -> void:
     var piece:Button=pieces[moving_id]
     if piece.has_meta("packing_motion"):
         var previous:Tween = piece.get_meta("packing_motion")
@@ -2326,23 +2344,16 @@ func _shake_gift_box() -> bool:
         motion.tween_property(piece, "rotation", -.013, .10)
         motion.tween_property(piece, "rotation", 0.0, .14)
     else:
-        var drift:=_gift_travel(moving_id)
-        if moving_id=="pad" and drift.length()<4:drift=Vector2.DOWN*3
-        if issue=="scrape":
-            var bone:=Rect2(pieces.bone.get_meta("resting_position"),pieces.bone.size)
-            var frame:=Rect2(home,piece.size)
-            # Close the actual six-pixel gap on the shared edge only.
-            if frame.end.x<=bone.position.x:drift=Vector2.RIGHT*6
-            elif bone.end.x<=frame.position.x:drift=Vector2.LEFT*6
-            elif frame.end.y<=bone.position.y:drift=Vector2.DOWN*6
-            else:drift=Vector2.UP*6
+        var toward:=""
+        if issue=="gap":toward="knot" if moving_id=="pad" else "pad"
+        elif issue=="pad":toward="toy"
+        elif issue=="scrape":toward="bone"
+        var drift:=_gift_travel(moving_id,toward)
         motion.tween_property(piece,"position",home+drift,.14)
         var angle:=drift.length()/(piece.size.x*.5)*signf(drift.x+drift.y)
         if issue=="roll":motion.parallel().tween_property(piece,"rotation",angle,.14)
         motion.tween_property(piece,"position",home,.21)
         if issue=="roll":motion.parallel().tween_property(piece,"rotation",0.0,.21)
-    sound.play("letter_wood" if issue == "scrape" else "paper")
-    return false
 
 func _steady_gift_box() -> Tween:
     notice.text=""
@@ -2802,6 +2813,7 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             if (not changed and last_save_notice.is_empty()) or _persist():
                 if not on_tray:pointer_placement=false
                 if changed:
+                    if not on_tray or int(old[0])>=0:last_gift_issue=""
                     _remember_packing(previous)
                     sound.play("letter_wood" if selected_item=="frame" else "snap")
             else:
