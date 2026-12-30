@@ -26,6 +26,8 @@ func run()->void:
     j.state.intro_seen=true
     verify(not j.available("future_self"),"first day has no future self envelope")
     advance_to("future_self:0")
+    # The state-only setup bypasses the morning conversation.
+    j.state.briefings={"1":true,"2":true,"3":true}
     if not errors.is_empty():quit(1);return
     verify("future_self" not in Desk.BATCHES[2],"no personal papers on public sorting counter")
     host.campaign._build_loft()
@@ -63,6 +65,19 @@ func run()->void:
         await key(KEY_ESCAPE)
         await settle(.45)
         verify(node("CampaignPaper")==null and j.token()=="future_self:1" and not j.state.events.future_self.done,"cancel before folding leaves the letters on the loft desk")
+    var before:Dictionary=j.state.duplicate(true)
+    if await click("OpenTasks"):
+        await settle(.36)
+        for i in 4:
+            if node("NextEvidence")!=null:break
+            if node("NextTaskPage")==null or node("NextTaskPage").disabled:break
+            await click("NextTaskPage")
+        if await click("NextEvidence"):
+            await settle(.35)
+            verify(host.modal.get_meta("clue_level",0)==1 and j.state==before,"the attic offers a first clue without putting any sheets away")
+            await shot("loft-first-clue")
+        await key(KEY_ESCAPE)
+        await settle(.35)
     await click("AtticSelfLetters")
     if not verify(node("CampaignPaper")!=null,"taking the envelope again lets Anne put the same sheets away"):quit(1);return
     for i in 3:

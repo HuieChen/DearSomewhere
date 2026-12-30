@@ -61,7 +61,7 @@ const LEAVES:={
         ["轻轻试一下，相框往哪边滑？","Test the fit. Which way does the frame slide?"],
         ["硬骨头会刮相框，找个软的抵住它。","Keep the bone away. Brace the frame with something soft."],
         ["用盒壁挡一个方向，胶球挡另一个。","Use a wall on one side and the ball on another."],
-        ["绳结贴住球。软垫和它们都要挨着边，光碰角还不够。","Brace the ball with the knot. Keep the pad against both along an edge."]],
+        ["试试沿盒边并排放相框和球，下一排紧挨着放绳结和软垫。","Try the frame and ball along the box edge. Fit the knot and pad snugly in the next row."]],
     "music_home:1":[
         ["折缝旁边是什么？","Look beside the fold."],
         ["试着听完整一遍。","Listen all the way through."],
@@ -75,7 +75,9 @@ static func page(campaign)->Array:
     var token:String=j.token()
     # Do not uncover an answer to a different task during a shop visit,
     # attic interlude or a paused delivery on another route.
-    if j.current_id().is_empty() or j.state.get("finished",false) or campaign.host.view=="postal_loft":return []
+    if j.current_id().is_empty() or j.state.get("finished",false):return []
+    if campaign.host.view=="postal_loft" and token!="future_self:1":return []
+    if token=="future_self:1" and not j.work("future_self").get("answer",{}).get("actions",[]).is_empty():return []
     # Once the borrower is known only the address can still be a question.
     if token=="rae:1" and campaign._recognised_signature():return []
     if token in ["offer:1","food_application:1"] and campaign.route_suggestion().is_empty():return []

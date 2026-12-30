@@ -34,6 +34,10 @@ var _authored_text := ""
 var _choices: Array = []
 var _showing_choices := false
 var _locked := false
+# Input stays locked through both halves of a page turn. Once the new
+# paper is in place, let the first letters appear with it.
+var _ink_fading_in := false
+var spoken_stop:Button
 var _choice_page := 0
 var _visible_choices := Vector2i.ZERO
 var choice_navigation_words := false
@@ -181,17 +185,23 @@ func _replace_ink(speaker:String, line:String, instant:bool)->void:
 func set_line(speaker:String,line:String)->void:
 	if _closing:return
 	_locked=true
+	_ink_fading_in=false
 	if is_instance_valid(_line_transition):_line_transition.kill()
 	_line_transition=create_tween()
 	_line_transition.tween_property(_spoken,"modulate:a",0.0,0.06)
-	_line_transition.tween_callback(_replace_ink.bind(speaker,line,false))
+	_line_transition.tween_callback(func():
+		_replace_ink(speaker,line,false)
+		_ink_fading_in=true)
 	_line_transition.tween_property(_spoken,"modulate:a",1.0,0.10)
-	_line_transition.tween_callback(func():_locked=false)
+	_line_transition.tween_callback(func():
+		_ink_fading_in=false
+		_locked=false)
 
 func set_line_immediately(speaker:String,line:String)->void:
 	if _closing or not is_instance_valid(_spoken):return
 	if is_instance_valid(_line_transition):_line_transition.kill()
 	_spoken.modulate.a=1.0
+	_ink_fading_in=false
 	_replace_ink(speaker,line,true)
 	_locked=false
 
@@ -559,7 +569,7 @@ func _align_paper_controls()->void:
 	var next:=get_node_or_null(advance_name) as Button
 	if next!=null:next.position=_paper_point(CONTINUE_CENTER)-next.size*.5
 
-func _focus_paper() -> void:
+func _focus_paper(keep_selection:=false) -> void:
 	var items:Array=[]
 	for child in get_children():
 		if child is Button and child.visible and not child.disabled and child.focus_mode!=Control.FOCUS_NONE:
@@ -567,6 +577,7 @@ func _focus_paper() -> void:
 	for i:int in items.size():
 		items[i].focus_next=items[i].get_path_to(items[(i+1)%items.size()])
 		items[i].focus_previous=items[i].get_path_to(items[(i-1+items.size())%items.size()])
+	if keep_selection and get_viewport().gui_get_focus_owner() in items:return
 	if _showing_choices and items.size()>1:items[1].grab_focus()
 	elif has_node(advance_name):get_node(advance_name).grab_focus()
 
@@ -628,14 +639,28 @@ func _exit_tree() -> void:
 func _process(delta:float) -> void:
 	_sync_scene_light()
 	_blend_scene_actors()
+	if is_instance_valid(spoken_stop):_sync_spoken_stop()
 	if not _pending_sound.is_empty() and not _locked and not _entering and is_instance_valid(_spoken) and _spoken.visible_characters<0:
 		_play_reaction()
-	if _entering or _showing_choices or _locked or not is_instance_valid(_spoken) or _spoken.visible_characters<0:return
+	if _entering or _closing or _showing_choices or (_locked and not _ink_fading_in) or not is_instance_valid(_spoken) or _spoken.visible_characters<0:return
 	_reveal+=delta*_text_rate
 	var visible_count := _spoken.visible_characters
 	while visible_count < _reveal_at.size() and _reveal_at[visible_count] <= _reveal:
 		visible_count += 1
 	_spoken.visible_characters = -1 if visible_count == _reveal_at.size() else visible_count
+
+# A street name may be the last words on a long page. Never print the
+# destination in the margin before that part of the line is visible.
+func _sync_spoken_stop()->void:
+	var available:=not (_closing or _entering or _locked or _showing_choices) and _spoken.visible_characters<0
+	if available and _spoken.scroll_active:
+		var bar:=_spoken.get_v_scroll_bar()
+		available=bar.value+bar.page>=bar.max_value-1.0
+	available=available and spoken_stop.get_meta("last_page",false)
+	if spoken_stop.visible==available:return
+	spoken_stop.visible=available
+	_focus_paper(true)
+
 func _sync_spoken_input(spoken:RichTextLabel,progress:=0.0) -> void:
 	if not is_inside_tree():return
 	var tree:=get_tree()

@@ -972,6 +972,14 @@ func _task_hud_completed(key:String)->void:
     if key=="step:somewhere:0":return
     # Cross off what actually happened, never a guess about whom to ask.
     var delivered:bool=key.begins_with("step:") and not journey.delivery_record(key.trim_prefix("step:")).is_empty()
+    # A conversation or a look inside the same letter changes the note in
+    # place. Reserve the pencil stroke for a receipt or a change of mail.
+    if key.begins_with("step:") and not delivered and key.get_slice(":",1)==journey.current_id():
+        var next:=_task_hud_expected_mark()
+        if next.begins_with("step:") and next!=key:
+            task_announced[next]=true
+            _refresh_task_caption()
+            return
     var completed:=task_hud_text if key==task_hud_mark and not delivered else TaskSlip.Marks.describe(self,key)
     if not completed.is_empty() and not key.begins_with("memory:") and key!="bone":
         task_hud_checks.append(completed)
@@ -1891,6 +1899,13 @@ func _resident_after_work(id: String) -> Array:
 func _after_work_story(id:String)->Array:
     var events: Dictionary = journey.state.events
     match id:
+        "community":
+            # The second joke only makes sense if Anne stayed to hear
+            # what happened to the notepad, not just the official stamp.
+            if int(journey.state.day)>=2 and "mayor:4" in heard_round_visits() and not journey.delivery_record("mayor:4").is_empty():
+                return [{"speaker":"Anne","zh":"南星踩的那张便签，你还留着吗？","en":"Did you keep that slip Star South stepped on?"},
+                    {"speaker":"cici","zh":"夹在值班簿里了。","en":"I use it to mark my place in the duty book."},
+                    {"speaker":"cici","zh":"现在一翻到那页，它就把爪子伸过来。","en":"Every time I open it there, out comes his paw."}]
         "bookseller":
             if events.maya_private.done:
                 return [{"speaker":"Maya","zh":"伸一下手。就托住最底下那本。","en":"Give me a hand? Just hold the bottom book."},
@@ -2124,6 +2139,49 @@ func _prepare_saturday_strip() -> void:
     SaturdayComic.prepare(_strip_art)
     _strip_art["pending"]=true
 
+# A hello costs no stamp. Only offer fresh conversation, and use the same
+# rule for the addressee as for anyone else on that street.
+func _unheard_hello(id:String)->Dictionary:
+    if not ACTORS.has(id):return {}
+    var person:String=ACTORS[id]
+    var turns:=_resident_after_work(id)
+    if turns.is_empty():
+        var words:=_habit_words(id)
+        if words.is_empty():words=AMBIENT.get(id,[])
+        if not words.is_empty() and not journey.state.get("heard_town_news",{}).has(_news_key(id,words[0])):
+            turns.append({"speaker":person,"zh":words[0],"en":words[1]})
+    var chat:={"speaker":person,"ambient":true,"casual":true,"turns":turns}
+    if not turns.is_empty():chat.news_key=_news_key(id,turns[0].zh)
+    elif journey.mail_small_talk(person).is_empty():return {}
+    return chat
+
+func _offer_hello(root:Control,notes:Control,person:String,body:Rect2,envelope:Rect2)->void:
+    if not body.has_area() or host.view=="post_office_room":return
+    var actor_id:Variant=ACTORS.find_key(person)
+    if actor_id==null:return
+    var chat:=_unheard_hello(str(actor_id))
+    if chat.is_empty():return
+    var extent:=Vector2(104,69)
+    var avoid:Array[Rect2]=[envelope.grow_individual(0,0,0,66)]
+    if host.view=="world" and is_instance_valid(host.walker):
+        var courier=host.walker
+        var local:=root.get_global_transform_with_canvas().affine_inverse()
+        avoid.append(local*courier.get_global_transform_with_canvas()*courier._actor_rect())
+    var position:=preload("res://scripts/rebuild/authored_dialogue_art.gd").speech_position(body,extent,Rect2(18,22,1564,848),avoid)
+    if Rect2(position,extent).intersects(avoid[0]):return
+    var label:String=host._tr("和%s聊聊","Chat with %s")%host._tr(person,EN_SPEAKERS.get(person,person))
+    var bubble:TextureButton=host._new_dialogue_bubble(label)
+    bubble.name="NeighbourHello"
+    bubble.tooltip_text=label
+    UI.place(bubble,notes,Rect2(position,extent))
+    if is_instance_valid(notes.slip):
+        notes.slip.visibility_changed.connect(func():bubble.visible=not notes.slip.visible)
+    var token:String=journey.token()
+    bubble.pressed.connect(func():
+        if host.modal!=root or host.busy or host._modal_dismissing_id!=0 or journey.token()!=token:return
+        if root.get_meta("offering",false) or not bubble.is_visible_in_tree():return
+        _start_conversation(chat))
+
 func _present_letter(current:Dictionary,other_person:String="")->void:
     var root:Control=host._overlay(false,.14,true)
     root.name="ShowCarriedLetter"
@@ -2235,6 +2293,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     if not (is_flyer and person=="周晓六"):
         sources=_presentation_sources()
     notes.setup(sources,item_rect,host.preferences.values.language=="en",inside_shop)
+    _offer_hello(root,notes,person,portrait_area,item_rect)
     notes.paper_handled.connect(func(kind:String):host.sound.play(kind,-3.0))
     var lift:=func():
         if recipient.visible or root.get_meta("offering",false):return
@@ -2476,6 +2535,15 @@ const SPOKEN_STOPS := {
     "visible:1":"community_center", "solmere:1":"community_center", "rae:1":"lookout",
     "music_home:2":"chess_stall"
 }
+
+# Only the person who actually names a place can offer a direct walk.
+# Partial leads, guesses and the changing Wednesday table stay in the notes.
+func _spoken_stop(token:String,person:String)->String:
+    if token.is_empty() or not _recognizes_letter(token,person) or person==OPEN_LEADS.get(token,""):return ""
+    # “Under the tree” lets Anne draw her own conclusion. Xianyu names the stall.
+    if person=="cici" and token in ["war_letter:2","music_home:2"]:return ""
+    var stop:String=SPOKEN_STOPS.get(token,"")
+    return "" if stop.is_empty() or _already_there(stop) else stop
 
 func pencilled_stop()->String:
     if host.view not in ["world","post_office_room"] and host.view not in host.SHOP_INTERIORS:return ""
@@ -3179,6 +3247,17 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         ask.pivot_offset=ask.size*.5
         UI.fit_action(ask,26,21)
         ask.visible=index==pages[dialogue.locale].size()-1
+    var spoken_stop:=_spoken_stop(current.get("referral_token",""),current.speaker)
+    if not spoken_stop.is_empty():
+        # A separate tap, never the default arrow or skimming, accepts the walk.
+        var walk:=UI.tool_action(dialogue,"",question_rect,func():
+            if host.modal!=dialogue or host.busy or not dialogue.spoken_stop.is_visible_in_tree():return
+            if journey.token()!=current.referral_token or not dialogue.can_leave_passage():return
+            cursor.walk=true
+            dialogue._advance())
+        walk.name="FollowSpokenStop"
+        walk.hide()
+        dialogue.spoken_stop=walk
     var previous_button:=Dialogue.paper_button(dialogue,"",Rect2(966,footer_y,114,43))
     previous_button.name="PreviousSpokenLine"
     previous_button.add_theme_font_size_override("font_size",25)
@@ -3198,6 +3277,13 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         previous_button.tooltip_text="Previous page · Page Up" if en else "上一页 · 向上翻页键"
         previous_button.accessibility_name=previous_button.tooltip_text
         update_question.call(index)
+        if not spoken_stop.is_empty():
+            var walk:Button=dialogue.spoken_stop
+            var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES[spoken_stop]
+            walk.text=("Walk to " if en else "去")+names[int(en)]
+            UI.fit_action(walk,24,19)
+            walk.set_meta("last_page",index==total-1)
+            walk.hide()
         dialogue._focus_paper()
     # Keep the source position until an actual turn of the page. The other
     # language may fit several turns on one page, or need several for one.
@@ -3322,7 +3408,14 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                     return
                 heard.append(current.speaker)
                 var key := "heard_directions" if NEW_ANONYMOUS_WITNESSES.has(current.referral_token) or journey.work(id).has("heard_directions") else "heard_referrals"
+                var walk_now:bool=cursor.get("walk",false)
+                cursor.erase("walk")
                 if journey.remember(id,key,heard):
+                    if walk_now and not spoken_stop.is_empty() and pencilled_stop()==spoken_stop:
+                        var route:String=current.referral_token
+                        dialogue.closed.connect(func():
+                            if not host.busy and not is_instance_valid(host.modal) and journey.token()==route and pencilled_stop()==spoken_stop:
+                                host._visit_map_destination(spoken_stop),CONNECT_ONE_SHOT)
                     _refresh_task_caption()
                     refresh_conversation_cues()
                     dialogue.finish()
@@ -4393,6 +4486,8 @@ func _task_summary()->String:
         var token:String=journey.token()
         var saved:Dictionary=journey.work(id).get("answer",{})
         var actions:=Paper.sequence_actions(token,current,saved)
+        if token=="future_self:1" and actions.is_empty() and not host.modal is Paper:
+            return host._tr("桌上摊着三封信。","Three letters lie open on the desk.")
         return Paper.sequence_caption(token,current,actions.size(),host.preferences.values.language=="en")
     if place=="postal_loft":
         if journey.token()=="future_self:1" and not at(place):

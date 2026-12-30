@@ -23,6 +23,7 @@ func run() -> void:
 		var sample := "看看，起风了。再走。" if language == "zh" else "Look, over there. Go."
 		panel.configure("Mossner", sample)
 		await create_timer(.4).timeout
+		while panel._entering:await process_frame
 		var ink := panel.get_node("SpokenLine") as RichTextLabel
 		panel.set_text_rate(25.0)
 		panel.set_process(false)
@@ -34,9 +35,24 @@ func run() -> void:
 		verify(ink.visible_characters == 2, language+" two letters advance at chosen speed")
 		panel._advance()
 		verify(ink.visible_characters == -1 and not panel._locked, language+" first press finishes ink without advancing the story")
+		panel.set_line("Mossner", sample)
+		var turn: Tween = panel._line_transition
+		turn.pause()
+		turn.custom_step(.075)
+		panel._process(.065)
+		verify(ink.visible_characters > 0 and ink.visible_characters < 3 and panel._locked, language+" fresh line appears while paper settles")
+		var shown := ink.visible_characters
+		panel._advance()
+		verify(panel._locked and ink.visible_characters == shown, language+" repeat click cannot skip new text")
+		turn.custom_step(.12)
+		verify(not panel._locked, language+" page turns only once")
 		panel.set_text_rate(0)
 		verify(ink.visible_characters == -1, language+" instant preference remains instant")
 		panel.set_process(true)
+		# Let the deferred reading-area sync run before rebuilding its label.
+		await process_frame
+		await process_frame
+		await process_frame
 	panel.queue_free()
 	await process_frame
 	var result := {"checks": checks, "failures": errors}

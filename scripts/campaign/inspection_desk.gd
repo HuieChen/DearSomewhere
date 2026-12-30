@@ -251,9 +251,13 @@ func _add_tool() -> void:
     dock.gui_input.connect(_dock_input)
     dock.mouse_entered.connect(_invite_loupe)
     dock.focus_entered.connect(_invite_loupe)
+    # Readers can still pick up the glass. Only an unexamined sheet
+    # calls attention to it on its own, once the sheet has settled.
     loupe_hint=create_tween()
-    loupe_hint.tween_interval(1.65)
-    loupe_hint.tween_callback(_invite_loupe)
+    loupe_hint.tween_interval(2.4)
+    loupe_hint.tween_callback(func():
+        if inspecting_evidence and not found and read_spots.is_empty() and not pencilling:
+            _invite_loupe())
     dock.focus_entered.connect(func():dock.self_modulate=Color(1.12,1.12,1.12))
     dock.focus_exited.connect(func():dock.self_modulate=Color.WHITE)
     lens = Loupe.new()

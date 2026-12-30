@@ -3997,7 +3997,7 @@ func _visit_map_destination(destination:String)->void:
 	# Stops along one panorama share the same people, sky and soundscape.
 	# Keep the map's input guard and checkpoint, but don't tear down the road.
 	if campaign.active() and view=="world" and is_instance_valid(_street_road) and _street_road.family==_street_family(location):
-		_change_scene(_move_along_street.bind(location,destination),false,"","",true)
+		_change_scene(_move_along_street.bind(location,destination),false,"","",true,true)
 		return
 	# Preserve the current leisurely map semantics: no hidden time charge.
 	_change_scene(_enter_district.bind(location,destination),false,_street_family(location),"",true)
@@ -4022,7 +4022,7 @@ func _move_along_street(location:String,destination:String)->void:
 	_street_road.world.position.x=-_street_road.camera_director.scroll
 	sound.set_location(location,int(core.state.minute),false)
 
-func _change_scene(build:Callable, overnight:=false, arrival_family:="", interior:="", save_arrival:=false)->void:
+func _change_scene(build:Callable, overnight:=false, arrival_family:="", interior:="", save_arrival:=false, same_street:=false)->void:
 	if busy or not build.is_valid():return
 	var from_street:=view=="world"
 	var leaving_shop:bool=view in SHOP_INTERIORS or (is_instance_valid(modal) and modal.name==&"FoodTruckKitchen")
@@ -4142,8 +4142,11 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 	else:
 		# The office exit and the travel map already played their own
 		# contact. A street crossfade has no second sheet of paper.
-		if not arrival_family.is_empty() and view=="world":fade.sound=null
-		await fade.uncover(false,0.0,.72 if from_credits else -1.0)
+		# A short move within the same street keeps its soundscape. Don't
+		# play another entrance or hold a long dissolve over the same view.
+		if (same_street or not arrival_family.is_empty()) and view=="world":fade.sound=null
+		var duration:=.72 if from_credits else (.18 if same_street else -1.0)
+		await fade.uncover(false,0.0,duration)
 	# Reveal the street or counter while its snapshot is verified. Do not let
 	# another input or a close request overtake an unfinished write.
 	if arrival_save!=null:
