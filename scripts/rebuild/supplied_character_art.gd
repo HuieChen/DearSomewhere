@@ -134,12 +134,26 @@ static func texture(key:String)->Texture2D:
 
 ## The world renders just the registered subject, at its original pixel size.
 ## Crop before mip generation so visiting a street again doesn't decode the whole sheet.
+# Only these two crops exceed their maximum visible footprint at 1440p,
+# even in the camera and the food-truck close-up. Keep the original on
+# larger displays, including monitors the window could move to later.
+static func street_filter(id:String)->Callable:
+	if id not in ["南星","BEETMAN"] or DisplayServer.get_name()=="headless":return Callable()
+	var sizes:=[DisplayServer.window_get_size()]
+	for screen in DisplayServer.get_screen_count():
+		sizes.append(DisplayServer.screen_get_size(screen))
+	for extent:Vector2i in sizes:
+		if extent.x>2560 and extent.y>1440:return Callable()
+	return _portrait_mip
+
 static func world_texture(path: String, region := Rect2i()) -> Texture2D:
 	var key := "%s|%s" % [path,region]
 	if cache.has(key):return cache[key]
 	var image := preload("res://scripts/rebuild/authored_bitmap.gd").take_image(path, true, region)
 	if image == null or image.is_empty():return null
 	var result := ImageTexture.create_from_image(image)
+	if region.has_area() and image.get_size()==region.size/2:
+		result.set_size_override(region.size)
 	result.set_meta("source_region",region)
 	cache[key] = result
 	return result

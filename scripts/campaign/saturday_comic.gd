@@ -21,11 +21,49 @@ const WINDOW := Rect2(490, 244, 306, 202)
 signal paper_handled(kind: String)
 var _done: Callable
 
+# The strip uses a small print of the kitchen; the walk-in room and the
+# closing reel must never take that print in place of the full painting.
+const KITCHEN_CROP := Rect2i(0, 0, 2560, 1440)
+static func _region(path:String) -> Rect2i:
+    if path == TRUCK: return STREET_CROP
+    if path == ROOM: return KITCHEN_CROP
+    return Rect2i()
+
+# The 110 px posts are the only part enlarged beyond the next mip.
+# Keep their native samples, with a border for the same linear filter.
+const POST := Rect2i(463, 292, 110, 488)
+const POST_PAD := Rect2i(432, 256, 176, 560)
+static func _kitchen_mip(page:Image) -> Image:
+    var metal := page.get_region(POST_PAD)
+    Bitmap.prepare_mipmaps(metal)
+    Bitmap.prepare_mipmaps(page)
+    page.shrink_x2()
+    page.set_meta("window_posts", metal)
+    return null
+
+static func _printed_layer(image:Image, path:String) -> Texture2D:
+    var result := ImageTexture.create_from_image(image)
+    if path == ROOM and image.get_size() == KITCHEN_CROP.size / 2:
+        result.set_size_override(KITCHEN_CROP.size)
+        result.set_meta("window_posts", ImageTexture.create_from_image(image.get_meta("window_posts")))
+    return result
+
 static func prepare(stock: Dictionary = {}) -> void:
     # Only upload the part of the panorama that contains the food truck.
     if not stock.has(TRUCK): Bitmap.prepare_image(TRUCK, true, STREET_CROP)
     for path in PANEL_ART:
-        if not stock.has(path) and not Bitmap.textures.has(path): Bitmap.prepare_image(path)
+        if stock.has(path) or Bitmap.textures.has(path): continue
+        var prepare_layer := Callable()
+        if path == ROOM and DisplayServer.get_name() != "headless":
+            # The shelf spans 269 texels for 102 printed units.
+            # Keep its native level if the window can move to a larger screen.
+            prepare_layer = _kitchen_mip
+            var extent := DisplayServer.window_get_size()
+            if extent.x > 2560 and extent.y > 1440: prepare_layer = Callable()
+            for screen in DisplayServer.get_screen_count():
+                var size := DisplayServer.screen_get_size(screen)
+                if size.x > 2560 and size.y > 1440: prepare_layer = Callable()
+        Bitmap.prepare_image(path, true, _region(path), prepare_layer)
 
 # Let the renderer take one ready layer while the player handles the flyer.
 # Never wait for a worker here. A fast reader can finish via present().
@@ -35,14 +73,14 @@ static func warm_next(stock: Dictionary) -> void:
         return
     for path in PANEL_ART + [TRUCK]:
         if stock.has(path): continue
-        var region := STREET_CROP if path == TRUCK else Rect2i()
+        var region := _region(path)
         if Bitmap.preparing(path,region): continue
         if path != TRUCK and Bitmap.textures.has(path):
             stock[path] = Bitmap.textures[path]
             continue
         var pixels := Bitmap.take_image(path,true,region)
         if pixels != null and not pixels.is_empty():
-            stock[path] = ImageTexture.create_from_image(pixels)
+            stock[path] = _printed_layer(pixels, path)
         return
     if stock.has(TRUCK) and PANEL_ART.all(func(path):return stock.has(path)):
         stock["pending"] = false
@@ -199,7 +237,9 @@ static func _serving_window(page: Control, street: Texture2D, art: Dictionary, c
     question.add_theme_constant_override("outline_size", 9)
     question.rotation = .16
     # The near side frames the chef. The empty carton rests on the outer ledge.
-    var post := _cut(room, Rect2(463, 292, 110, 488))
+    var post := _cut(room, Rect2(POST))
+    if room.has_meta("window_posts"):
+        post = _cut(room.get_meta("window_posts"), Rect2(POST.position - POST_PAD.position, POST.size))
     _place(third, "LeftPost", post, Vector2(0, 72), 82).self_modulate = Color("ffd994")
     var right := _place(third, "RightPost", post, Vector2(668, 72), 82)
     right.flip_h = true
@@ -223,12 +263,12 @@ func present(host: Control, done: Callable, ready_art: Dictionary = {}) -> void:
         if Bitmap.textures.has(path) and path != TRUCK:
             art[path] = Bitmap.textures[path]
             continue
-        var pixels := Bitmap.take_image(path, true, STREET_CROP if path == TRUCK else Rect2i())
+        var pixels := Bitmap.take_image(path, true, _region(path))
         if pixels == null or pixels.is_empty():
             push_error("Missing Saturday comic artwork: " + path)
             request_close.call_deferred()
             return
-        art[path] = ImageTexture.create_from_image(pixels)
+        art[path] = _printed_layer(pixels, path)
 
     var sheet := UI.ink_action(self, "", PAGE, request_close)
     sheet.name = "DeliveryContinue"

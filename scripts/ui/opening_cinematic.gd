@@ -371,7 +371,7 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 	if not _skip_requested:
 		await _read_at_desk(lines[LAST_SCENE])
 	if not _skip_requested:
-		await _write_anne()
+		await _write_anne(1.10)
 	if is_instance_valid(_skip_button):
 		_skip_button.hide()
 	await _reveal_and_finish(prepare_arrival)
@@ -633,7 +633,6 @@ func _read_at_desk(pages: Array) -> void:
 	dissolve.tween_property(_video, "modulate:a", 0.0, 0.85)
 	dissolve.tween_property(_end_title, "modulate:a", 1.0, 0.85).set_delay(0.25)
 	await _wait_for_motion(dissolve)
-	await _wait_or_skip(1.10)
 
 
 # After Grandma's last filmed stroke, the handwriting changes to Anne's.
@@ -675,7 +674,7 @@ func _ink_run(run:Control,copy:String,first:int,end:int,boxes:Array[Rect2],face:
 		else:run.draw_char(face,Vector2.ZERO,copy[start],pt,ink)
 	run.draw_set_transform_matrix(Transform2D.IDENTITY)
 
-func _write_anne()->void:
+func _write_anne(remaining_hold:float=0.0)->void:
 	const P=preload("res://scripts/ui/town_stationery.gd")
 	const Tools=preload("res://modules/letter_office/desk_tools.gd")
 	var table:=Control.new()
@@ -686,33 +685,37 @@ func _write_anne()->void:
 	fibre.scale=Vector2.ONE*1.105
 	fibre.position=Vector2(-52,-33)
 	var stock:=P.quiet(Control.new(),table,Rect2(145,25,1310,817))
-	stock.name="AnneLetter"
+	# Measure the same Label during the existing title hold. The pen
+	# remains inactive until that hold ends, including on Space / Enter.
+	table.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	table.modulate.a=0
 	_finish_line=false
 	_pen_down=false
 	_pen_ready=false
 	_pen_paused=false
-	_skip_button.position=Vector2(1416,12)
 	move_child(_skip_button,-1)
 	var en:=locale=="en"
 	var copy:=ANNE_EN if en else ANNE_ZH
-	_anne_ink=UI.label(stock,"",Rect2(90,64,1130,688),34,Color("50464a"))
-	_anne_ink.name="Handwriting"
-	_anne_ink.clip_text=true
-	_anne_ink.size=Vector2(1130,688)
-	_anne_ink.text=copy
+	var ink_label:=UI.label(stock,"",Rect2(90,64,1130,688),34,Color("50464a"))
+	ink_label.clip_text=true
+	ink_label.size=Vector2(1130,688)
+	ink_label.text=copy
 	var hand:=_anne_hand(en)
-	_anne_ink.add_theme_font_override("font",hand)
-	_anne_ink.add_theme_constant_override("line_spacing",6)
-	_anne_ink.visible_characters_behavior=TextServer.VC_CHARS_AFTER_SHAPING
-	_anne_ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	ink_label.add_theme_font_override("font",hand)
+	ink_label.add_theme_constant_override("line_spacing",6)
+	ink_label.visible_characters_behavior=TextServer.VC_CHARS_AFTER_SHAPING
+	ink_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	for pt in range(47,21,-1):
-		_anne_ink.add_theme_font_size_override("font_size",pt)
-		if _anne_ink.get_line_count()*(_anne_ink.get_line_height()+6)<=688:break
-	_anne_ink.self_modulate.a=0
+		ink_label.add_theme_font_size_override("font_size",pt)
+		if ink_label.get_line_count()*(ink_label.get_line_height()+6)<=688:break
+		if pt%3==0 and remaining_hold>0:
+			await get_tree().process_frame
+			if _skip_requested:return
+			remaining_hold-=get_process_delta_time()
+	ink_label.self_modulate.a=0
 	var boxes:Array[Rect2]=[]
 	var runs:Array[Control]=[]
-	var point_size:=_anne_ink.get_theme_font_size("font_size")
+	var point_size:=ink_label.get_theme_font_size("font_size")
 	var groups:=PackedInt32Array()
 	var start:=0
 	while start<copy.length():
@@ -720,14 +723,27 @@ func _write_anne()->void:
 		if en:
 			while end<copy.length() and copy[end] not in [" ","\n"]:end+=1
 		for index in range(start,end):
-			boxes.append(_anne_ink.get_character_bounds(index))
+			boxes.append(ink_label.get_character_bounds(index))
 			groups.append(runs.size())
-		var run:=P.quiet(Control.new(),stock,_anne_ink.get_rect())
+		var run:=P.quiet(Control.new(),stock,ink_label.get_rect())
 		run.name="PenRun"+str(start)
+		run.hide()
 		run.draw.connect(_ink_run.bind(run,copy,start,end,boxes,hand,point_size,en))
 		runs.append(run)
 		start=end
-	_anne_ink.visible_characters=0
+		if runs.size()%8==0 and remaining_hold>0:
+			await get_tree().process_frame
+			if _skip_requested:return
+			remaining_hold-=get_process_delta_time()
+	if remaining_hold>0:await _wait_or_skip(remaining_hold)
+	if _skip_requested:return
+	table.mouse_filter=Control.MOUSE_FILTER_STOP
+	stock.name="AnneLetter"
+	ink_label.name="Handwriting"
+	_anne_ink=ink_label
+	_skip_button.position=Vector2(1416,12)
+	ink_label.visible_characters=0
+	for run in runs:run.show()
 	var pen:=Control.new()
 	pen.name="AnneQuill"
 	P.quiet(pen,stock,Rect2(0,0,1,1))

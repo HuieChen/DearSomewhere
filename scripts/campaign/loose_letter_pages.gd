@@ -22,6 +22,7 @@ var active_document:StringName
 
 const Ink=preload("res://scripts/campaign/letter_ink.gd")
 var thin_stack:=false
+var _waiting_ink:Dictionary={}
 var tucked_edges:=false
 var resting:=Rect2(REST,PAGE)
 var folios:Array[Label]=[]
@@ -73,7 +74,14 @@ func configure(pages:Array,id:String,role:String,english:bool,index:int,document
         shadow.modulate=Color(.12,.075,.045,.18)
         var box:=bounds.grow_individual(-36,-40,-36,-83) if manuscript else bounds.grow_individual(-32,-35,-32,-69)
         if thin_stack and not english:box=bounds.grow_individual(-24,-24,-22,-56)
-        var words:=UI.body(leaf,str(pages[i]),box,25 if english or thin_stack else 26)
+        # Only the blank margins of deeper sheets are exposed. Leave
+        # the current and adjacent sheets ready even for an immediate drag.
+        var copy:=str(pages[i])
+        if thin_stack and id=="war_letter" and not english and is_inside_tree() \
+                and absi(i-clampi(index,0,pages.size()-1))>1 and copy.to_lower()==copy.to_upper():
+            _waiting_ink[i]=copy
+            copy=""
+        var words:=UI.body(leaf,copy,box,25 if english or thin_stack else 26)
         words.name="LetterText"
         words.mouse_filter=MOUSE_FILTER_IGNORE
         words.scroll_active=false
@@ -99,6 +107,18 @@ func configure(pages:Array,id:String,role:String,english:bool,index:int,document
         leaf.gui_input.connect(_handle.bind(i))
     current=clampi(index,0,leaves.size()-1)
     _arrange()
+    if not _waiting_ink.is_empty() and is_inside_tree():_print_beneath()
+
+func _print_sheet(i:int)->void:
+    if not _waiting_ink.has(i):return
+    documents[i].text=_waiting_ink[i]
+    _waiting_ink.erase(i)
+
+func _print_beneath()->void:
+    while not _waiting_ink.is_empty():
+        await get_tree().process_frame
+        if not is_inside_tree() or is_queued_for_deletion():return
+        if not _waiting_ink.is_empty():_print_sheet(_waiting_ink.keys()[0])
 
 func configure_scans(scans:Array[ScrollContainer],index:int,layout:Callable)->void:
     # Keep each original scroll container alive so it retains its own offset.
@@ -115,6 +135,8 @@ func _arrange()->void:
     if scan_layout.is_valid():
         scan_layout.call(current)
         return
+    if not _waiting_ink.is_empty():
+        for index in range(current-1,current+2):_print_sheet(index)
     var step:=minf(32.0,92.0/maxi(1,leaves.size()-1))
     for i in leaves.size():
         var leaf:=leaves[i]

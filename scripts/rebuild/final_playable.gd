@@ -4041,6 +4041,8 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 			if not is_inside_tree():return
 	elif build==Callable(campaign,"_render_loft"):
 		images=preload("res://scripts/campaign/postal_loft.gd").passage_images(campaign.journey)
+		await campaign.take_papers(images)
+		if not is_inside_tree():return
 	for path in images:
 		if not path.is_empty() and not ResourceLoader.has_cached(path) and ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
 			_passage_images.append(path)

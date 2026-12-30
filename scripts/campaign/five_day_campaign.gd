@@ -1073,6 +1073,9 @@ func _warm_mail()->void:
 func take_morning(paths:Array[String])->void:
     if int(journey.state.day)==2:
         SuppliedCast.prepare_portrait("chenyuan_portrait")
+    await take_papers(paths)
+
+func take_papers(paths:Array[String])->void:
     for path in paths:_desk_queue.erase(path)
     while _desk_request in paths and is_inside_tree():
         await get_tree().process_frame
@@ -1096,7 +1099,7 @@ func _queue_portraits()->void:
             "cast/community_portrait.png","cast/chef_portrait.png","cast/record_clerk_portrait.png"])
         2:_upcoming_portraits.assign(["cast/guitarist_portrait.png",SuppliedCast.NAONAO_PORTRAIT,"xia_portrait","cast/resident_portrait.png","cast/chef_portrait.png"])
         3:_upcoming_portraits.assign(["chenyuan_portrait","cast/bookseller_portrait.png"])
-        4:_upcoming_portraits.assign([SuppliedCast.NAONAO_PORTRAIT,"cast/lookout_portrait.png"])
+        4:_upcoming_portraits.assign([SuppliedCast.NAONAO_PORTRAIT,"cast/lookout_portrait.png","cast/grocer_portrait.png"])
         5:
             _upcoming_portraits.assign(["nanxing_smile","yu_portrait","zhou_portrait"])
             if not journey.state.events.dog_gift.done:
@@ -1415,7 +1418,12 @@ func _show_room_objects(index:int)->void:
     var pile:=host.stage.get_node_or_null("CounterMailPile") as Control
     var attic:=host.stage.get_node_or_null("AtticEntry") as Control
     if pile!=null:pile.visible=index==0
-    if attic!=null:attic.visible=index==1
+    if attic!=null:
+        attic.visible=index==1
+        # Start only after the stairs are accessible. Let the ordinary desk
+        # queue fetch one print at a time, then retire them on the day change.
+        if index==1 and journey.state.evidence.has("attic_key"):
+            _queue_papers(preload("res://scripts/campaign/postal_loft.gd").passage_images(journey))
     var letter:=host.stage.get_node_or_null("DeskMayaLetter") as Button
     if letter!=null:letter.visible=index==1
 
@@ -2234,12 +2242,26 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         if other_person.is_empty() and presented_token!="blank:1" and not at(str(current.place)):
             put_back.call()
             return
+        # Once received, a focus change must not recall the letter mid-write.
+        item.set_process_input(false)
         # These sealed handoffs advance through a single verified save.
         # A visit to another witness still leaves the envelope in the bag.
         var showing_original:=presented_token in ["blank:1","rae:1"] and other_person.is_empty()
-        if not showing_original and not journey.remember(journey.current_id(),"asked",person):
-            put_back.call()
-            host._show_save_problem(localized_error(journey.last_error));return
+        if not showing_original:
+            var mode:int=root.process_mode
+            root.process_mode=Node.PROCESS_MODE_DISABLED
+            host.busy=true
+            var recorded:bool=await journey.remember_witness(get_tree(),presented_token,person)
+            if not is_inside_tree():return
+            host.busy=false
+            if is_instance_valid(root):root.process_mode=mode
+            if not recorded:host._window_close_deferred=false
+            elif host._window_close_deferred:host._close_window_after_save.call_deferred()
+            if not is_instance_valid(root) or host.modal!=root or journey.token()!=presented_token:return
+            if not recorded:
+                put_back.call()
+                host._show_save_problem(localized_error(journey.last_error));return
+            host._clear_save_problem()
         # Keep the search intact until the actual handoff. If the player
         # closes the conversation, the same letter is still in the bag.
         if presented_token=="mayor:1" and other_person.is_empty():_refresh_task_caption()
@@ -2252,7 +2274,8 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
             _start_conversation(reply)
         elif showing_original:
             var match_id:="rae" if presented_token=="rae:1" else "chen"
-            var error:=complete(presented_token,{"choice":match_id},str(current.place))
+            var error:=await complete_filed_step(root,presented_token,{"choice":match_id},str(current.place))
+            if not is_inside_tree():return
             if not error.is_empty():
                 put_back.call()
                 host._show_save_problem(localized_error(error))
@@ -4644,14 +4667,17 @@ func _build_loft()->void:
     _render_loft()
     persist()
 
+func _queue_papers(paths:Array[String])->void:
+    for path in paths:
+        if not path.is_empty() and path!=_desk_request and not _desk_papers.has(path) and not _desk_queue.has(path):
+            _desk_queue.append(path)
+
 func _render_loft()->void:
     host._new_stage("postal_loft")
     # Reading tonight's pages gives tomorrow's envelopes a head start.
     # An immediate bedtime still uses the regular scene handoff.
     prepare_desk(int(journey.state.day))
-    for path:String in DailyDesk.morning_art(_desk_day+1):
-        if path!=_desk_request and not _desk_papers.has(path) and not _desk_queue.has(path):
-            _desk_queue.append(path)
+    _queue_papers(DailyDesk.morning_art(_desk_day+1))
     var loft:=preload("res://scripts/campaign/postal_loft.gd").new()
     UI.place(loft,host.stage,Rect2(0,0,1600,900));loft.configure(self)
     host._hud("postal_loft",false)
@@ -4759,7 +4785,7 @@ func _process(delta:float)->void:
         if (not _slip_stop.is_empty() and at(_slip_stop)!=_slip_near) or (not _invitation_stop.is_empty() and at(_invitation_stop)!=_invitation_near):
             _refresh_task_caption()
             _round_link()
-    if _paper_index<_paper_count and active() and not host.busy and host.view not in ["title","ending_still"]:
+    if _paper_index<_paper_count and active() and not host.busy and host.view not in ["title","ending_still"] and Engine.get_process_frames()>_briefing_draw_until:
         if _portrait_day==1:
             if preload("res://scripts/campaign/campaign_art.gd").prepare_layer(_paper_index):_paper_index+=1
         elif _portrait_day==5:

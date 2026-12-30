@@ -139,7 +139,19 @@ static func _prepare_materials(tree:SceneTree)->void:
 	figure.configure(null,Rect2(0,112,96,0),Vector2(48,112))
 	figure.set_process(false)
 	figure.queue_redraw()
+	# Exercise the two actual street canvas programs separately, offscreen,
+	# during the two existing pose draws. Loading a Shader alone does not
+	# create its GLES3 program. Do not add any delay to the door transition.
+	var sample:=ColorRect.new()
+	sample.size=Vector2(2,2)
+	var sky:=ShaderMaterial.new()
+	sky.shader=preload("res://scripts/rebuild/street_clouds.gdshader")
+	sample.material=sky
+	viewport.add_child(sample)
 	await RenderingServer.frame_post_draw
+	var air:=ShaderMaterial.new()
+	air.shader=preload("res://scripts/rebuild/street_atmosphere.gdshader")
+	sample.material=air
 	figure._turn_position=0.0
 	figure._pose_mix=1.0
 	figure.queue_redraw()

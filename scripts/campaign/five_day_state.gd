@@ -1278,9 +1278,10 @@ class LetterWrite:
     var error:=""
     var saved:=false
     var finished:=false
+    var observed:=false
 
     func write(script:Script)->void:
-        if operation in ["arrival","table","stash"]:
+        if operation in ["arrival","table","stash","witness"]:
             error=script._store_checked(slot,snapshot,recovered)
             saved=error.is_empty()
             return
@@ -1328,12 +1329,15 @@ func _finish_letter(job:LetterWrite)->void:
     if not job.saved:return
     recovered_backup=false
     match job.operation:
-        "table","stash":
+        "table","stash","witness":
             # A forced close can join this job before its coroutine resumes.
             # Only advance this draft, never replace unrelated live progress.
             var progress:Dictionary=state.events[job.event_id]
             if str(int(progress.step))==job.step_key and not progress.done:
                 progress.work[job.step_key]=job.snapshot.events[job.event_id].work[job.step_key]
+                if job.observed:
+                    state.heirloom=job.snapshot.heirloom
+                    slip_earned.emit("Observe")
         "draft":
             if token()=="somewhere:0":
                 state.events.somewhere.work=job.snapshot.events.somewhere.work
@@ -1365,34 +1369,56 @@ func begin_arrival(location:Dictionary)->LetterWrite:
     record_location(location)
     return _begin_snapshot("arrival")
 
-func _begin_snapshot(operation:String,id:String="",answer:Dictionary={})->LetterWrite:
+func _begin_snapshot(operation:String,id:String="",answer:Dictionary={},observation:String="")->LetterWrite:
     var job:=LetterWrite.new()
     job.operation=operation
     job.slot=path
     job.snapshot=state.duplicate(true)
     job.recovered=recovered_backup
-    if operation in ["table","stash"]:
+    if operation in ["table","stash","witness"]:
         job.event_id=id
         var progress:Dictionary=job.snapshot.events[id]
         job.step_key=str(int(progress.step))
         if not progress.work.has(job.step_key):progress.work[job.step_key]={}
-        if operation=="stash":
+        if operation in ["stash","witness"]:
             progress.work[job.step_key].merge(answer.duplicate(true),true)
         else:
             progress.work[job.step_key].answer=answer.duplicate(true)
+            # A fresh lens mark and its word are a single observation. The
+            # player must never see the slip before the answer is durable.
+            if not observation.is_empty() and 0 in answer.get("seen",[]):
+                var words:=Keepsakes.read(self)
+                if "Observe" not in words.words and int(state.day)>=2:
+                    Keepsakes._add(words,"Observe",observation,int(state.day))
+                    job.snapshot.heirloom=words
+                    job.observed=true
     _letter_write=job
     job.task=WorkerThreadPool.add_task(job.write.bind(get_script()),true,"Journey "+operation)
     return job
 
 # Wait for a verified draft without blocking the renderer or racing an arrival.
-func remember_table(tree:SceneTree,id:String,expected:String,answer:Dictionary,exterior:=false)->bool:
+func remember_table(tree:SceneTree,id:String,expected:String,answer:Dictionary,exterior:=false,examined:=false)->bool:
     while _letter_write!=null:
         await tree.process_frame
     if token(id)!=expected:return false
     if exterior:
         if waiting_exterior(id).is_empty():return false
     elif not available(id) or state.events[id].done:return false
-    return await finish_arrival(tree,_begin_snapshot("table",id,answer))
+    var observation:=""
+    if examined and not exterior:
+        match expected:
+            "tarot_damage:0": observation="tarot_carton"
+            "rae:0": observation="show_program"
+    return await finish_arrival(tree,_begin_snapshot("table",id,answer,observation))
+
+# Only record a witness once the envelope reaches the recipient. Like a
+# counter draft this updates the current work entry, never the whole journey.
+func remember_witness(tree:SceneTree,expected:String,person:String)->bool:
+    while _letter_write!=null:
+        await tree.process_frame
+    var id:=current_id()
+    if id.is_empty() or token(id)!=expected or not available(id) or state.events[id].done:return false
+    return await finish_arrival(tree,_begin_snapshot("witness",id,{"asked":person}))
 
 # The board may be a few gestures ahead of the verified slot. Keep its
 # entire layout + undo history together and never let a late move clear a win.
@@ -1428,6 +1454,12 @@ func file_pickup(tree:SceneTree,id:String,batch:Array,location:Dictionary)->bool
 # Use the normal validation and backup path on a detached journey.
 const COUNTER_WRITES:={"grandmother:2":"unfold",
     "offer:0":"flyer","returned_mayor:0":"filing",
+    "blank:1":"filing",
+    "rae:0":"filing","rae:1":"filing","solmere:0":"filing",
+    "cover_letter:3":"filing","performance:1":"filing",
+    "mayor:4":"filing","cat_letter:3":"filing",
+    "mayor:0":"filing","food_application:0":"filing","blank:0":"filing",
+    "music_found:1":"filing","music_home:1":"filing","last_letter:2":"filing",
     "old_quarrel:2":"filing","old_quarrel:5":"filing","old_quarrel:6":"seal",
     "theo:1":"filing","radio:1":"filing",
     "theo:2":"filing","radio:2":"filing", # Legacy saves already at the shelf.

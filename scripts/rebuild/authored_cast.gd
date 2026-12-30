@@ -69,7 +69,7 @@ static func queue_street_cast(family: String, visitor_id := "") -> Dictionary:
 			area = Rect2i(r[0],r[1],r[2],r[3])
 		var key := "%s|%s" % [path,area]
 		if not Supplied.cache.has(key):
-			Bitmap.prepare_image(path,true,area)
+			Bitmap.prepare_image(path,true,area,Supplied.street_filter(id))
 			jobs[id] = key
 	for id: String in RESIDENTS:
 		if RESIDENTS[id].family != family and id != visitor_id:continue

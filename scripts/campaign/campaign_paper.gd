@@ -1270,7 +1270,8 @@ func _inspection() -> void:
             notice.text=_tr("先把贺卡打开听一听。","Open the card and listen first.")
             return
         seen.append(page)
-        var saved:bool=(await _persist_table()) if _table_inspection() else _persist()
+        var observe:bool=not waiting_mail and not kept_letter and page==0 and expected_token in ["tarot_damage:0","rae:0"]
+        var saved:bool=(await _persist_table(observe)) if observe or _table_inspection() else _persist()
         var requested_face:=queued_card_face
         queued_card_face=-1
         if not is_inside_tree():return
@@ -1282,8 +1283,6 @@ func _inspection() -> void:
         if requested_face>=0 and not locked and controller.host.modal==self and is_instance_valid(desk) and desk.get_parent()==area:
             _page(requested_face-page)
             return
-        if page==0 and expected_token in ["tarot_damage:0","rae:0"]:
-            preload("res://scripts/campaign/heirloom_words.gd").earn(controller,"Observe","tarot_carton" if expected_token=="tarot_damage:0" else "show_program")
         if step.has("card_match"):_refresh_card_evidence()
         elif expected_token=="returned_mayor:0":
             _return_work()
@@ -1419,7 +1418,9 @@ func _inspection() -> void:
         desk.concert.feedback.connect(func(words:String):
             if last_save_notice.is_empty() and page not in seen:notice.text=words)
         desk.concert.feedback.emit(desk.concert.prompt())
-    desk.examined.connect(read_detail)
+    desk.examined.connect(func():
+        if table_saving and not await wait_for_pending_save():return
+        if is_inside_tree():read_detail.call())
     desk.spread_examined.connect(func(_index:int):read_detail.call())
     if expected_token=="returned_mayor:0":
         _return_work()
@@ -3511,10 +3512,10 @@ func _persist()->bool:
 
 # Only the active board changes. Keep the old display until the write is
 # confirmed so a failed transfer cannot play a success cue or lose a portion.
-func _persist_table()->bool:
+func _persist_table(examined:=false)->bool:
     locked=true
     table_saving=true
-    var success:bool=await controller.journey.remember_table(get_tree(),event_id,expected_token,answer)
+    var success:bool=await controller.journey.remember_table(get_tree(),event_id,expected_token,answer,false,examined)
     table_saving=false
     locked=false
     if not is_inside_tree():return false
@@ -3651,7 +3652,7 @@ func _submit()->void:
     if expected_token=="somewhere:0":
         error=await controller.complete_last_letter(self,submitted,str(step.place))
     elif State.COUNTER_WRITES.has(expected_token):
-        error=await controller.complete_filed_step(self,expected_token,submitted)
+        error=await controller.complete_filed_step(self,expected_token,submitted,str(step.place))
     else:
         error=controller.complete(expected_token,submitted,str(step.place))
     if not error.is_empty():
