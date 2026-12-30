@@ -2940,17 +2940,7 @@ func _cover_draft(editing:bool)->void:
                 if j==0:phrase=phrase.trim_suffix("." if en else "。")+("," if en else "，")
                 elif en:phrase=phrase.substr(0,1).to_lower()+phrase.substr(1)
                 stroke.set_wrapped_ink(phrase,en,scroll.size.x-18)
-                stroke.revised.connect(func(mark:bool):
-                    var updated:Array=answer.strikes.duplicate()
-                    if mark and j not in updated:updated.append(j)
-                    if not mark:updated.erase(j)
-                    var previous:Array=answer.strikes
-                    answer.strikes=updated
-                    if _persist():
-                        stroke.marked=mark
-                        stroke.refresh_ink()
-                        sound.play("paper")
-                    else:answer.strikes=previous)
+                stroke.revised.connect(_mark_cover.bind(j))
         else:
             if marks.is_empty():_cover_paragraph(column,body[index],en)
             elif marks.size()==1:
@@ -2962,6 +2952,50 @@ func _cover_draft(editing:bool)->void:
     else:
         finish_button.hide()
         UI.paper_action(area,_tr("放回桌上","Back to the desk"),Rect2(805,315,211,48),_toggle_cover)
+
+# A crossed-out clause can be restored before the preceding disk write
+# finishes. Keep drawing the player's latest marks while one snapshot is
+# verified. On failure return both clauses to the last verified revision.
+var _finish_cover_pending:=false
+
+func _mark_cover(mark:bool,index:int)->void:
+    if locked or close_after_table or _finish_cover_pending:return
+    var confirmed:Array=answer.strikes.duplicate()
+    if (index in confirmed)==mark:return
+    if mark:answer.strikes.append(index)
+    else:answer.strikes.erase(index)
+    _show_cover_ink()
+    if table_saving:return
+    table_saving=true
+    var success:=true
+    while confirmed!=answer.strikes:
+        var snapshot:=answer.duplicate(true)
+        success=await controller.journey.remember_table(get_tree(),event_id,expected_token,snapshot)
+        if not is_inside_tree():return
+        if not success:
+            answer.strikes=confirmed
+            _show_cover_ink()
+            break
+        confirmed=snapshot.strikes
+    table_saving=false
+    var finish:=_finish_cover_pending
+    var close:=close_after_table
+    _finish_cover_pending=false
+    close_after_table=false
+    if not _show_draft_result(success):return
+    sound.play("paper")
+    if finish:_submit()
+    elif close:_close_recorded()
+
+func _show_cover_ink()->void:
+    # The language can change while a save is in progress. Resolve the
+    # current labels instead of holding on to a discarded page.
+    for index in step.sentences.size():
+        var line=area.find_child("Sentence_"+str(index),true,false)
+        if line==null or line.marked==(index in answer.strikes):continue
+        line.cancel_stroke()
+        line.marked=index in answer.strikes
+        line.refresh_ink()
 
 func _cover_paragraph(column:VBoxContainer,words:String,en:bool)->void:
     var ink:=UI.body(column,words,Rect2(),24)
@@ -3633,9 +3667,9 @@ func checkpoint_for_quit()->bool:
         # A close queued during a rejected repair must leave the retry visible.
         case_page.repair_failed=false
         return false
-    # The insert already verified this exact position. Preserve any new
+    # The insert or cover draft already verified this exact position. Preserve any new
     # observations through the regular checkpoint path.
-    if expected_token=="offer:0" and answer.has("leaf") and answer==controller.journey.work(event_id).get("answer",{}):
+    if (expected_token=="cover_letter:1" or (expected_token=="offer:0" and answer.has("leaf"))) and answer==controller.journey.work(event_id).get("answer",{}):
         return true
     if kept_letter:return true
     var work:=find_child("SealedAddressWork",true,false)
@@ -3674,6 +3708,9 @@ func _close_recorded()->void:
         if waiting_mail and return_to_bag:controller.host._bag(event_id,false,true)
 
 func _submit()->void:
+    if expected_token=="cover_letter:1" and table_saving:
+        if not close_after_table:_finish_cover_pending=true
+        return
     if locked or (table_saving and is_instance_valid(case_page)):return
     if is_instance_valid(active_sheets) and active_sheets.lifted:return
     if expected_token=="old_quarrel:5" and not reviewing_ink and answer.get("strikes",[]).size()==step.sentences.size():

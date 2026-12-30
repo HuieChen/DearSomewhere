@@ -19,10 +19,13 @@ func run()->void:
     host.preferences.values.text_speed="instant"
     journey=host.campaign.journey
     journey.path="user://qa/ordering/campaign.json"
-    for mask:int in 4:
-        if errors.is_empty():await cover(mask)
-    for route:Array in [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]:
-        if errors.is_empty():await delivery_order(route)
+    if "--qa-cover-draft" in OS.get_cmdline_user_args():
+        await cover_revision()
+    else:
+        for mask:int in 4:
+            if errors.is_empty():await cover(mask)
+        for route:Array in [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]:
+            if errors.is_empty():await delivery_order(route)
     print("CHOICE_ORDERS ",checks," checks ",errors.size()," failures")
     host.sound.shutdown()
     host.queue_free()
@@ -107,3 +110,62 @@ func delivery_order(route:Array)->void:
         await settle(.4)
         if not verify(journey.load_journey() and journey.unsigned_remaining().size()==before.size()-1 and number not in journey.unsigned_remaining(),"exactly one signature "+token):return
     verify(journey.state.events.anonymous.done,"all three delivered in "+str(route))
+
+# Actual pointer strokes and keyboard changes on the fifth day's two clauses.
+# Operate only on this test's own save and never on the player's profile.
+func cover_revision()->void:
+    await start_route("cover_letter",1,5)
+    await visit(journey.step_place())
+    await launch(false,-1)
+    var page=host.modal
+    if not verify(node("Sentence_0")!=null,"cover letter is editable"):return
+    var line=node("Sentence_0")
+    var start:Vector2=line.global_position+Vector2(0,line.size.y*.5)
+    var span:Vector2=line.text_span()
+    var left:=start+Vector2(span.x,0)
+    var right:=start+Vector2(span.y,0)
+    await slide_on_desk(left,left.lerp(right,.5))
+    verify(not line.marked and page.answer.strikes.is_empty(),"short stroke leaves the clause alone")
+    await slide_on_desk(left,right)
+    verify(line.marked and page.answer.strikes==[0],"cross out on the original clause")
+    if not verify(await page.wait_for_pending_save(),"first stroke saved"):return
+    var retained:=FileAccess.get_file_as_bytes(journey.path)
+    # Make the temporary slot unwritable without touching either verified copy.
+    var blocked:=ProjectSettings.globalize_path(journey.path+".tmp")
+    if not verify(DirAccess.make_dir_absolute(blocked)==OK,"test owns the temporary slot"):return
+    await slide_on_desk(right,left)
+    await page.wait_for_pending_save()
+    verify(line.marked and page.answer.strikes==[0] and not page.last_save_notice.is_empty(),"failure restores the last visible reading")
+    verify(retained==FileAccess.get_file_as_bytes(journey.path),"previous draft survives failure")
+    if not verify(DirAccess.remove_absolute(blocked)==OK,"remove the empty test folder"):return
+    await slide_on_desk(right,left)
+    verify(not line.marked and page.answer.strikes.is_empty(),"the same return stroke works after retry")
+    await key(KEY_ESCAPE)
+    await settle(.75)
+    if not verify(not is_instance_valid(host.modal) and journey.load_journey() and journey.token()=="cover_letter:1","closing waits and leaves the letter unsigned"):return
+    await launch(false,-1)
+    page=host.modal
+    line=node("Sentence_0")
+    if not verify(is_instance_valid(line) and not line.marked,"saved restoration survives reopening"):return
+    line.grab_focus()
+    await key(KEY_ENTER)
+    verify(line.marked,"keyboard crossing visible")
+    await key(KEY_ENTER)
+    verify(not line.marked,"second keyboard stroke restores")
+    var other=node("Sentence_1")
+    other.grab_focus()
+    await key(KEY_ENTER)
+    verify(other.marked and not line.marked,"different clause crossed")
+    if not verify(await page.wait_for_pending_save(),"last stroke saved before rejection test"):return
+    retained=FileAccess.get_file_as_bytes(journey.path)
+    if not verify(DirAccess.make_dir_absolute(blocked)==OK,"block the temporary slot for confirmation"):return
+    await click("CampaignFinish")
+    await settle(.35)
+    var editable:bool=host.modal==page and is_instance_valid(page) and not page.locked
+    verify(editable and other.marked and not page.notice.text.is_empty(),"failed confirmation leaves the edited draft available")
+    verify(journey.token()=="cover_letter:1" and retained==FileAccess.get_file_as_bytes(journey.path),"approval waits for a verified draft")
+    if not verify(DirAccess.remove_absolute(blocked)==OK,"release the temporary slot"):return
+    await click("CampaignFinish")
+    await settle(1.0)
+    if not verify(journey.load_journey() and journey.token()=="cover_letter:2","finish after the final edit, still awaiting approval"):return
+    verify(journey.state.flags.cover_edits.map(func(n):return int(n))==[1],"confirmation keeps only the last wording")
