@@ -21,9 +21,17 @@ var _gain:=0.0
 var _next_bird:=0.0
 var _owned_buses:Array[String]=[]
 var _rng:=RandomNumberGenerator.new()
+var _covered_loops:Array[int]=[]
+var _covered_at:=0
 
 func _ready()->void:
 	_rng.randomize()
+	# On a return visit the road is built immediately after the outgoing
+	# snapshot. Keep the positional controls live, but open compressed loops
+	# after the first covered draw, before the crossfade starts. Never
+	# delay an exposed street, a first split arrival or the recorder.
+	if road.get_meta("covered_return",false):
+		_covered_at=Time.get_ticks_usec()
 	var birds:Array=preload("res://scripts/rebuild/street_bird_motion.gd").inventory(road.family,0)
 	for i in range(0,birds.size(),3):
 		var anchor:Vector4=birds[i].anchor
@@ -48,6 +56,23 @@ func _ready()->void:
 			_add("tram",Vector2(6500,520)*1.5,"tram_pass.wav",false,-24.0,1350.0,8.0)
 		"coastal":
 			_add("shore_wind",Vector2(road.world.size.x*.75,540),"wind_bed.ogg",true,-28.0,2400.0,0)
+	if not _covered_loops.is_empty():
+		RenderingServer.frame_post_draw.connect(_open_street_loops,CONNECT_ONE_SHOT)
+	else:_covered_at=0
+
+func _open_street_loops()->void:
+	if not is_inside_tree():return
+	var elapsed:=float(Time.get_ticks_usec()-_covered_at)/1000000.0
+	_covered_at=0
+	for i in _covered_loops:
+		var player:AudioStreamPlayer=sources[i].player
+		if not is_instance_valid(player) or player.stream==null:continue
+		_play_loop(player,i+1,elapsed)
+	_covered_loops.clear()
+
+static func _play_loop(player:AudioStreamPlayer,ordinal:int,elapsed:float)->void:
+	player.play(fmod(float(ordinal)*.73+elapsed,maxf(.1,player.stream.get_length())))
+
 func add_shop(place:String, entrance:Vector2, is_open:Callable)->void:
 	for voice:Array in SHOP_VOICES.get(place,[]):
 		_add(voice[0],entrance,voice[1],voice[2],voice[3],voice[4],voice[5],is_open)
@@ -100,7 +125,9 @@ func _add(id:String,at:Vector2,file:String,loop:bool,db:float,radius:float,delay
 	_owned_buses.append(bus)
 	var player:=AudioStreamPlayer.new();player.bus=bus;player.stream=stream;player.volume_db=-80;add_child(player)
 	sources.append({"id":id,"at":at,"player":player,"pan":pan,"filter":filter,"base":db,"radius":radius,"loop":loop,"next":delay,"gain":0.0,"is_open":is_open,"near":false,"wait":delay})
-	if loop and not is_open.is_valid():player.play(fmod(float(sources.size())*.73,maxf(.1,stream.get_length())))
+	if loop and not is_open.is_valid():
+		if _covered_at!=0 and id!="arthur_radio":_covered_loops.append(sources.size()-1)
+		else:_play_loop(player,sources.size(),0.0)
 func set_focus(value:bool,target:Vector2=Vector2.ZERO)->void:
 	focused=value;aim=target
 func _process(delta:float)->void:
@@ -170,6 +197,10 @@ func strongest()->Dictionary:
 		if source.player.playing and float(source.gain)>gain:gain=source.gain;best=source
 	return best
 func shutdown()->void:
+	if RenderingServer.frame_post_draw.is_connected(_open_street_loops):
+		RenderingServer.frame_post_draw.disconnect(_open_street_loops)
+	_covered_loops.clear()
+	_covered_at=0
 	set_process(false)
 	for source:Dictionary in sources:
 		var player:AudioStreamPlayer=source.player

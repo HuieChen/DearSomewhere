@@ -795,6 +795,7 @@ func _ending_still() -> void:
 	sound.play_emotional(stage)
 
 func _title() -> void:
+	_room_prints.clear()
 	campaign.prepare_desk(0)
 	_tarot_session.clear()
 	_new_stage("title")
@@ -1645,8 +1646,10 @@ func _shop_actor(place:String)->String:
 	if place=="record_store" and campaign.theo_in_shop():return "guitarist"
 	return {"bookstore":"bookseller","record_store":"record_clerk","tarot_shop":"TarotGuest"}[place]
 
-# Keep only the last shop. A change of speaker can rebuild the counter
-# without changing the painting behind it. Decode the next one on the walk.
+# These two paintings are full size in every window. Keep their original
+# uploads for return visits, including the anonymous deliveries. The
+# record shop still owns its size-dependent copy and restore path.
+var _room_prints:Dictionary={}
 var _interior_id:=""
 var _interior_texture:Texture2D
 const TAROT_COUNTER_ART:Array[String]=[
@@ -1702,7 +1705,7 @@ func _restore_record_room()->void:
 
 func _queue_interior(place:String)->void:
 	const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
-	if place!=_interior_id:
+	if place!=_interior_id and not _room_prints.has(place):
 		var prepare:=Callable()
 		if place=="bookstore":prepare=Bookshop.Cat.clear_floor
 		elif place=="record_store" and _fits_record_mip():prepare=_record_mip
@@ -1714,6 +1717,10 @@ func _queue_interior(place:String)->void:
 
 func _interior_for(place:String)->Texture2D:
 	if place==_interior_id:return _interior_texture
+	if _room_prints.has(place):
+		_interior_id=place
+		_interior_texture=_room_prints[place]
+		return _interior_texture
 	var path:=SHOP_ART+place+".webp"
 	var job:=preload("res://scripts/rebuild/authored_bitmap.gd").take_prepared(path,true,Rect2i(),Bookshop.Cat.clear_floor if place=="bookstore" else Callable())
 	if job.pixels==null:
@@ -1725,6 +1732,8 @@ func _interior_for(place:String)->Texture2D:
 	_interior_texture=ImageTexture.create_from_image(job.detail if small else job.pixels)
 	if small and not get_window().size_changed.is_connected(_restore_record_room):
 		get_window().size_changed.connect(_restore_record_room)
+	if place in ["bookstore","tarot_shop"] and _interior_texture!=null:
+		_room_prints[place]=_interior_texture
 	_interior_id=place
 	return _interior_texture
 
@@ -1991,6 +2000,8 @@ func _world(arrival:String="",split_arrival:=false) -> void:
 	road.can_walk=func():return view=="world" and not busy and (not is_instance_valid(modal) or (modal.has_method("allows_world_walk") and modal.allows_world_walk()))
 	road.can_interact=func():return view=="world" and not busy and not is_instance_valid(modal)
 	road.split_sound=split_arrival and DisplayServer.get_name()!="headless"
+	if busy and not split_arrival and _seen_roads.has(family) and DisplayServer.get_name()!="headless":
+		road.set_meta("covered_return",true)
 	_seen_roads[family]=true
 	UI.place(road,stage,Rect2(0,0,1600,900))
 	road.enable_sky(sound)
@@ -3991,6 +4002,10 @@ func _visit_map_destination(destination:String)->void:
 		"community_center","grocery","market","food_truck":location="community_center"
 		"residential","lookout","bus_stop","chess_stall":pass
 		_:location="tarot_shop"
+	# A map visit still lands outdoors. Decode while the street is being
+	# prepared. Do not enter, run a conversation or mark the shop visited.
+	if destination in ["tarot_shop","bookstore"] and campaign.active() and campaign.can_enter_shop(destination):
+		_queue_interior(destination)
 	# Stops along one panorama share the same people, sky and soundscape.
 	# Keep the map's input guard and checkpoint, but don't tear down the road.
 	if campaign.active() and view=="world" and is_instance_valid(_street_road) and _street_road.family==_street_family(location):
@@ -4126,7 +4141,7 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 		# keeps input and window-close requests guarded until that write ends.
 		await get_tree().process_frame
 		if not is_inside_tree():return
-		if campaign.active() and (view in ["world","postal_loft"] or (from_street and view=="post_office_room")):
+		if campaign.active() and (view in ["world","postal_loft"] or view in SHOP_INTERIORS or (from_street and view=="post_office_room")):
 			arrival_save=campaign.journey.begin_arrival(campaign._location_snapshot())
 		if arrival_save==null:_save()
 		else:_refresh_time_of_day()
