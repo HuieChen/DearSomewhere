@@ -3997,3 +3997,9 @@ Baseline cf775a08, four independent routes. The first PostOfficeExit was 52.554�
 - Local evidence is under DS-CIP-1228/Desk including attempts.csv, runtime-evidence.json, the paired screenshot viewer and the individual runs. The release owner runs all four uninterrupted normal-speed routes on the common revision after all pending windows finish.
 
 [无名信与实际送达顺序](docs/testing/HEARD_ROUTES_20261230.md)　核对六种顺序、换信、跨天、旧档与完成后的手记。中英分拣复验各 219 项通过。对白另验中文 791 项、英文 932 项通过。专项与整版四轮分列。
+
+## 2026-12-30　恢复原有界面
+
+用户撤回本轮界面改版。以 c230b636 为底，b23bcef4 恢复 1e28e305 的外观，保留后续交班、问路、照片与装载改动，以及手记按照实际投递方式记录结果的修复。移除明信片脚本、相关导出项与专测。对 16 个文件分别比对，结果与在原版上重放其他窗口后续补丁一致。
+
+17:35:26 至 17:38:17 使用 Godot 4.7.2、独立档、图形渲染与模拟输入，音频为 Dummy。中文 1600×900 及英文 960×540 在五个日期检查原暂停菜单、设置返回、备忘、背包、相册、地图、手记与观星，每种语言 61 项。另测两语手记各 91 项，共 304 项无失败。分场景记录在 C:/CodexDeliveries/DearSomewhere-Stationery-1230/proofRestore30-*。原版手记滚动区底端可能露出半行，星图面板后还可见镜筒关闭键。此处保持原样。终版原速五日及本机同步另验。
