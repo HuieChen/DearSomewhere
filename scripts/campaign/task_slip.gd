@@ -432,6 +432,14 @@ static func texture(kind:String)->Texture2D:
     stock[kind]=result
     return result
 
+# The map keeps the full address. On the slip, keep the time and the
+# identifying detail together on one link even at the smallest window.
+const UNSIGNED_INK := [
+    ["01　傍晚，栏杆旁。\n收件人带着望远镜。","01   Evening, by the rail.\nLook for binoculars."],
+    ["02　收摊前到取餐口。\n柜台下层有预留餐。","02   Pickup by closing.\nMeal under the counter."],
+    ["03　周三下午不在店。\n找铺蓝布的摊位。","03   Out Wed afternoon.\nStall with a blue cloth."]
+]
+
 # Use the font’s shaped line boundaries, including CJK and wrapped long words.
 static func _row_text(text:String,language:String)->Array[String]:
     var layout:=TextParagraph.new()
@@ -541,17 +549,20 @@ class MailLine extends Button:
     # An arrow has a destination. Checks are reserved for saved actions.
     var circle:Vector2
     var folding:=false
+    var backwards:=false
 
     func _draw()->void:
         if disabled:return
         var active:=is_hovered() or has_focus(true)
         var ink:=Color("21523e") if active else Color("74492e")
-        var tip:=circle+Vector2(2 if get_draw_mode()==DRAW_PRESSED else 0,0)
+        var direction:float=-1.0 if backwards else 1.0
+        if backwards:draw_circle(circle,12,Color("fff2cc"))
+        var tip:=circle+Vector2(2*direction if get_draw_mode()==DRAW_PRESSED else 0,0)
         if folding:
             draw_polyline(PackedVector2Array([tip+Vector2(-6,3),tip+Vector2(0,-3),tip+Vector2(6,3)]),ink,2.6,true)
             return
-        if active:draw_line(tip+Vector2(-7,0),tip+Vector2(6,0),ink,2.6,true)
-        draw_polyline(PackedVector2Array([tip+Vector2(0,-6),tip+Vector2(6,0),tip+Vector2(0,6)]),ink,2.6,true)
+        if active:draw_line(tip+Vector2(-7*direction,0),tip+Vector2(6*direction,0),ink,2.6,true)
+        draw_polyline(PackedVector2Array([tip+Vector2(0,-6),tip+Vector2(6*direction,0),tip+Vector2(0,6)]),ink,2.6,true)
 
 class TaskSheet extends TextureRect:
     var quote_rows:=0
@@ -707,10 +718,11 @@ static func _walk_caption(host:Control,token:String,place:String,invitation:Stri
 
 const Reasoning=preload("res://scripts/campaign/letter_clues.gd")
 
-static func _next_detail(campaign:Node,root:Control,page:int,expected:String,level:int)->void:
+static func _next_detail(campaign:Node,root:Control,page:int,expected:String,level:int,back:=false)->void:
     if campaign.host.busy or campaign.host.modal!=root or campaign.journey.token()!=expected:return
     if int(root.get_meta("clue_level",0))!=level:return
-    var next:int=[1,2,3,5,0,4][level]
+    # The last clue is a deliberate reveal. Stepping back never enters it.
+    var next:int=[0,0,1,2,5,3][level] if back else [1,2,3,5,0,4][level]
     root.set_meta("clue_level",next)
     campaign.host.sound.play("paper_touch")
     _show_page(campaign,root,page,true,"clue_level")
@@ -718,7 +730,6 @@ static func _next_detail(campaign:Node,root:Control,page:int,expected:String,lev
 static func _turn_clue(campaign:Node,root:Control,page:int,route:bool)->void:
     if campaign.host.busy or campaign.host.modal!=root:return
     var flag:="asked_route" if route else "asked_suitcase"
-    if route:root.set_meta("clue_level",0)
     if root.get_meta(flag,false):root.remove_meta(flag)
     else:root.set_meta(flag,true)
     # A fingertip on one line, not a new assignment or a whole page turn.
@@ -740,15 +751,34 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var current_slot:=-1
     var mail_ids:Array[String]=[active_id if active_id not in campaign.State.PERSONAL_LETTERS and campaign.has_current_bag_item() else ""]
     var suggestion:String=campaign.route_suggestion()
+    var stop:String=campaign.pencilled_stop() if walk.is_empty() and door.is_empty() else ""
+    var stop_row:=-1
+    if not stop.is_empty():
+        var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES[stop]
+        var guessed:bool=active_id=="anonymous" and stop==campaign.current_hunch()
+        var travel:String=host._tr("去%s碰碰运气","Try %s") if guessed else host._tr("去%s看看","Visit %s")
+        stop_row=rows.size()
+        rows.append(travel%host._tr(names[0],names[1]))
+        mail_ids.append("")
     var ask_row:=-1
     var revealed:Dictionary={}
-    if not suggestion.is_empty():
+    # A written guess can be wrong, so keep the option to ask for directions.
+    # Do not repeat a known landmark as both a hint and an invitation.
+    if not suggestion.is_empty() and (stop.is_empty() or stop==campaign.current_hunch()):
         if root.get_meta("asked_route",false):
             revealed[rows.size()]="asked_route"
             rows.append(suggestion)
         else:
             ask_row=rows.size()
             rows.append(host._tr("去哪儿问问？","Where could I ask?"))
+        mail_ids.append("")
+    # A player may want a nudge about the object without learning the address.
+    var extra_row:=-1
+    var leaf:=Reasoning.page(campaign)
+    var level:=clampi(int(root.get_meta("clue_level",0)),0,5)
+    if not leaf.is_empty():
+        extra_row=rows.size()
+        rows.append(Reasoning.line(leaf,level,host.preferences.values.language=="en"))
         mail_ids.append("")
     var investigation:Dictionary=preload("res://data/campaign/inspection_pages.json").data.get(journey.token(),{})
     # Don't describe a hidden page or ask an already settled question.
@@ -778,6 +808,12 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         # Some addresses are already the task itself. Keep the full record
         # in the journal without printing the same line twice here.
         var folded_into_question:bool=journey.token()=="offer:1" and campaign._saw_flyer_pencil() and campaign._heard_referrals("offer:1",journey.work("offer")).is_empty()
+        # When Anne recalls a resident's story, this row already carries
+        # the observation. Keep the dated field note in the journal.
+        if not facts.is_empty() and journey.mail_details.has(active_id):
+            var recall:Dictionary=campaign._heard_round_line(journey.token())
+            if recall.get("recall","")==active_id and rows[0]==host._tr(recall.zh,recall.en):
+                facts.erase(journey.mail_details[active_id].turn.field_note[int(host.preferences.values.language=="en")])
         if not folded_into_question and not facts.is_empty() and rows[0]!=str(facts.back()) and not rows[0].begins_with(str(facts.back())+" · "):
             rows.append(str(facts.back()))
             mail_ids.append("")
@@ -801,21 +837,17 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             else:
                 rows.append(host._tr("下一张磁条呢？","Where’s the next strip?"))
         mail_ids.append("")
-    # Keep existing directions, nearby interactions, pending envelope links and
-    # the suitcase on their familiar lines. Explanations unfold only on demand.
-    var extra_row:=-1
-    var leaf:=Reasoning.page(campaign)
-    var level:=clampi(int(root.get_meta("clue_level",0)),0,5)
-    if not leaf.is_empty() and (suggestion.is_empty() or root.get_meta("asked_route",false)):
-        extra_row=rows.size()
-        var detail:=Reasoning.line(leaf,level,host.preferences.values.language=="en")
-        rows.append(detail+("  ›" if level!=4 else "  ×"))
-        mail_ids.append("")
     var marks: Array = journey.state.get("task_marks",{}).get(str(int(journey.state.day)),[])
     # Saved work belongs to the daily tally, never the pending queue.
     var slots:Array[Dictionary]=[]
     for entry in rows.size():
         var text:=rows[entry]
+        if entry==0 and active_id=="anonymous":
+            var locale:=int(host.preferences.values.language=="en")
+            for n in UNSIGNED_INK.size():
+                if text==campaign.SORTING_NOTES[n][locale]:
+                    text=UNSIGNED_INK[n][locale]
+                    break
         var pieces:=_row_text(text,str(host.preferences.values.language))
         for part in pieces.size():
             slots.append({"entry":entry,"text":pieces[part],"first":part==0})
@@ -856,6 +888,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     UI.reading_scale(paper,1.22)
     var captions:Array[Label]=[]
     var changed_label:Label
+    var line_targets:Dictionary={}
     for i in visible_rows:
         var slot:=slots[first+i]
         var entry:int=slot.entry
@@ -874,12 +907,39 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         caption.text=slot.text
         # A last page may consist entirely of one hint. It still needs ink.
         captions.append(caption)
+        # Wrapped ink belongs to the same action, including its last line.
+        if not slot.first and line_targets.has(entry):
+            var link:Button=line_targets[entry]
+            link.size.y=TaskSheet.ruling(i).end.y-link.position.y
+        if entry==stop_row:
+            caption.add_theme_color_override("font_color",UI.ACTION_INK)
+            if slot.first or i==0:
+                var follow:=_link_row(paper,i,"FollowPencil",rows[entry])
+                line_targets[entry]=follow
+                follow.accessibility_name=rows[entry]
+                follow.pressed.connect(campaign.follow_pencil.bind(root,journey.token(),stop))
+            continue
         if entry==extra_row:
             if slot.first:caption.name="EvidenceHint"
             caption.add_theme_color_override("font_color",COMPLETION_INK if level in [1,2,3,4] else UI.ACTION_INK)
             if slot.first or i==0:
                 var more:=_link_row(paper,i,"NextEvidence",rows[entry])
+                line_targets[entry]=more
                 more.accessibility_name=host._tr("收起依据","Hide explanation") if level==4 else rows[entry]
+                more.folding=level==4
+                if level>0:
+                    # Keep the back arrow outside the text and its large tap area.
+                    var undo:=MailLine.new()
+                    preload("res://scripts/campaign/daily_mail_desk.gd").bare(undo)
+                    undo.name="PreviousEvidence"
+                    undo.backwards=true
+                    undo.circle=Vector2(24,28)
+                    UI.place(undo,paper,Rect2(31,center_y-28,48,56))
+                    undo.pressed.connect(_next_detail.bind(campaign,root,page_index,journey.token(),level,true))
+                    undo.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+                    undo.accessibility_name=host._tr("上一条提示","Previous hint") if level>1 else host._tr("收起提示","Hide hint")
+                    undo.tooltip_text=undo.accessibility_name
+                    _page_shortcut(undo,KEY_BACKSPACE)
                 more.tooltip_text=host._tr("收起","Fold away") if level==4 else (host._tr("显示依据和做法","Reveal the explanation") if level==5 else host._tr("下一条提示","Next hint"))
                 more.pressed.connect(_next_detail.bind(campaign,root,page_index,journey.token(),level))
                 if changed_hint=="clue_level":
@@ -898,6 +958,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             # A clue can wrap across rulings. One target per sheet is enough.
             if slot.first or i==0:
                 var ask:=_link_row(paper,i,button_name,rows[entry])
+                line_targets[entry]=ask
                 ask.folding=opened
                 ask.accessibility_name=host._tr("收起提示","Hide hint") if opened else slot.text
                 ask.pressed.connect(_turn_clue.bind(campaign,root,page_index,is_route))

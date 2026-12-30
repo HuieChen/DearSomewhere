@@ -953,6 +953,8 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
         if not lead.is_empty():
             var heard:Dictionary=resumed.state.events[token.get_slice(":",0)].choices[token.get_slice(":",1)]
             verify(heard.get("lead","")==lead.next,"resident clue survived reload "+token)
+            if lead.has("recall"):
+                verify(resumed.heard_mail_detail(lead.recall),"the earlier witness is recorded "+token)
         if token=="offer:1":
             verify(not resumed.delivery_record(token).is_empty() and resumed.token()=="portfolio:0","Saturday received the flyer before asking for help")
             verify(host.campaign.at("residential") and host._tr("晓六","Saturday") in host.campaign._task_summary(),"continue with Saturday here")
@@ -1060,7 +1062,7 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 await settle(.3)
             if has_topic:
                 verify(offered_topic,"the optional question is available "+token)
-                if token in Detour.CHATS:
+                if token in Detour.CHATS or token in Detour.SIDE_NOTES:
                     verify(Detour.asked(journey.state,token)==("--qa-ask-residents" in OS.get_cmdline_user_args()),"only a heard reply can be recalled "+token)
                 _route_log(str("DIALOGUE_ROUTE ",token," presses=",attempts," asked=","--qa-ask-residents" in OS.get_cmdline_user_args()))
                 root.size=window_before

@@ -3982,3 +3982,7 @@ Baseline cf775a08, four independent routes. The first PostOfficeExit was 52.554�
 ## 2026-12-30 | Pulling a sea letter back and reading across days
 
 [Player study](design/ux/PLAYER_STUDY_20261230.md) and [focused results and failed controls](docs/testing/SEA_HAND_20261230.md). In each language the final small window covered 100 grip, read and recovery checks and 158 shore, reply and workbench checks. Earlier-day mail stays on schedule while personal letters and real drafts remain available. This uses routed viewport input, a separate profile and dummy audio. The full merged run remains a separate check.
+
+## 2026-12-30 | Anne’s pencil marks and heard directions
+
+[五天的问路、错投与回看](docs/testing/HEARD_ROUTES_20261230.md) 记录初测问题和复验。双语跨天、提示分层分别 875/963、280/280 项通过，最后补验三封信与认领 108/110、线索记忆 279/277 项通过。隔离存档测试，合版的连续原速四轮另计。

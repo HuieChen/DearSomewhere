@@ -21,6 +21,7 @@ const LANDMARKS := {
 }
 # Independent of pagination, translated wording and the one-shot audio cues.
 const ACTING := {
+	"visit/cici_forward:2/2":"thoughtful","visit/cici_forward:2/3":"warm",
 	"music_found:2/0":"warm","music_found:2/2":"thoughtful",
 	"last_letter:0/0":"thoughtful","last_letter:0/1":"hesitant","last_letter:0/2":"warm",
 	"offer:1/6":"thoughtful","offer:1/8":"relieved","offer:1/10":"wry",
@@ -36,7 +37,8 @@ const ACTING := {
 	"maya_fracture:1/0":"question","maya_fracture:1/1":"reserved","maya_fracture:1/4":"warm",
 	"maya_truth:0/0":"thoughtful","maya_private:0/0":"hesitant","c16_0456":"playful",
 	"anonymous:2/0":"question","anonymous:3/0":"reserved",
-	"cici_forward:2/0":"surprised","cici_forward:2/2":"warm","old_quarrel:7/0":"warm",
+	"cici_forward:2/0":"surprised","cici_forward:2/2":"warm","old_quarrel:7/whole":"surprised",
+	"old_quarrel:7/mixed":"hesitant","old_quarrel:7/warm":"playful","old_quarrel:7/quiet":"thoughtful",
 	"solmere:1/0":"question","c23_0818":"thoughtful","solmere:1/4":"warm",
 	"solmere:2/0":"warm","solmere:3/0":"question","solmere:4/0":"warm",
 	"dog_gift:0/0":"hopeful","dog_gift:4/0":"warm","music_home:0/0":"question",

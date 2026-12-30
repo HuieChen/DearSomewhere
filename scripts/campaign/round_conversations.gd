@@ -41,7 +41,20 @@ static func asked(state:Dictionary,token:String)->bool:
     var bits:=token.split(":")
     return state.events.get(bits[0],{}).get("choices",{}).get(bits[1],{}).get("stayed_to_talk",false)
 
+# cici has just mentioned both Grandma's second trip and the sound
+# of rehearsals. Only Anne who uncovered the old label can follow up.
+const SIDE_NOTES={
+    "cici_forward:2":["cici 说，她一停下来，外婆就在楼下把后半句哼完了。","When cici stopped playing, Grandma hummed the rest of the phrase from the street."]
+}
+
 static func option(state:Dictionary,token:String)->Array:
+    if token=="cici_forward:2":
+        var label:Dictionary=state.events.get("cici_forward",{}).get("choices",{}).get("0",{})
+        if not label.get("case_verified",false):return []
+        return [["外婆来送信时，听过你练琴吗？","Did Grandma ever hear you practise?"],
+            ["cici","还真有一回。那阵子巷口换门牌，我在楼上练琴，老在同一个地方弹错。","Once, yes. They were changing the house numbers on our street. I was upstairs practising, getting stuck in the same place."],
+            ["cici","我一停，楼下就有人把后半句哼完了。","I stopped, and someone down below hummed the rest."],
+            ["cici","探头一看，你外婆拿着封信，在底下给我打拍子呢。","I leaned out the window. There was your grandma, keeping time with an envelope."]]
     if token=="cover_letter:2" and not asked(state,"portfolio:0"):return []
     if token=="performance:0" and not asked(state,"rae:2"):return []
     if token=="maya_private:0" and not state.flags.get("maya_letter_read",false):return []
@@ -56,14 +69,9 @@ static func conversation(token:String,source:Array)->Array:
 
 static func on_the_way(turns:Array,state:Dictionary,token:String)->void:
     match token:
-        "food_application:3":
-            turns.append({"line_id":"echo/food_application:3","speaker":"咸鱼","zh":"还有，那俩去社区中心等你了。海鸥翅膀底下夹着封信，这回可别给它包上薯条。","en":"Those two went to wait for you at the Community Center. There’s a letter under the gull’s wing. Don’t wrap any fries in it this time."})
-        "solmere:4":
-            if asked(state,"recipe:3"):
-                turns.append({"line_id":"echo/solmere:4","speaker":"咸鱼","zh":"Anne，你闭眼睛干嘛？我这回拿的是橙子。","en":"Anne, why are you shutting your eyes? It’s an orange this time."})
         "last_letter:0":
             if asked(state,"blank:2"):
                 turns.insert(2,{"line_id":"echo/last_letter:0","speaker":"Anne","zh":"我连哪条街在修路都想写给她了。","en":"I even want to write to her about the roadworks."})
         "maya_truth:0":
             if asked(state,"maya_fracture:1"):
-                turns.insert(1,{"line_id":"echo/maya_truth:0","speaker":"Maya","zh":"这儿，两个角都折过。","en":"Here. See the folds at both corners?"})
+                turns.insert(1,{"line_id":"echo/maya_truth:0","speaker":"Maya","zh":"昨天答应给你找的那一页，还夹在我这本里。","en":"That page I promised to find yesterday was still tucked inside my copy."})

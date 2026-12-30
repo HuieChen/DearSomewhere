@@ -80,6 +80,20 @@ func run()->void:
         verify(target not in targets,"unique note "+target)
         targets.append(target)
         var spoken:Array=[]
+        if line.has("recall"):
+            var source_event:Dictionary=j.state.events[source.get_slice(":",0)]
+            var source_step:String=source.get_slice(":",1)
+            source_event.choices[source_step]={"heard":true,"lead":target}
+            verify(c._add_round_line(spoken,source)=="" and spoken.is_empty() and c._heard_round_line(target).is_empty(),"an older marker cannot invent a conversation at the truck")
+            source_event.choices.erase(source_step)
+            j.state.heard_town_news={"mail/"+line.recall:true}
+            verify(c._add_round_line(spoken,source)==target and spoken.is_empty(),"let Rae finish without Anne changing the subject")
+            verify(c._heard_round_line(target).is_empty(),"no next errand while still with Rae")
+            source_event.choices[source_step]={"heard":true,"lead":target}
+            verify(c._heard_round_line(target)==line,"bring the earlier account back to mind")
+            var food_note:String=j.mail_details[line.recall].turn.field_note[int(en)]
+            verify(c._letter_history(en).count(food_note)==1,"one copy of the cook's observation")
+            continue
         var lead:String=c._add_round_line(spoken,source)
         verify(spoken.size()==1 and lead==target and spoken[0].zh==line.zh and spoken[0].en==line.en,"shared bilingual wording "+source)
         verify(c._heard_round_line(target).is_empty(),"unspoken clue stays absent "+target)
@@ -113,6 +127,7 @@ func _folded_leads(en:bool)->void:
         var line:Dictionary=c.PASSING_WORDS[source]
         var target:String=line.next
         setup_step(target.get_slice(":",0),int(target.get_slice(":",1)))
+        if line.has("recall"):j.state.heard_town_news={"mail/"+line.recall:true}
         if source.begins_with("morning:"):j.state.flags[source]=true
         else:j.state.events[source.get_slice(":",0)].choices[source.get_slice(":",1)]={"heard":true,"lead":target}
         host.core.state.location="residential"
@@ -134,6 +149,8 @@ func _folded_leads(en:bool)->void:
         await settle(.6)
         var full:=node("CurrentTask") as Label
         if verify(full!=null,"one continuous quotation "+target):
+            if line.has("recall"):
+                verify(node("PendingTask1")==null,"the radio story only appears once on the slip")
             verify(full.text==c.map_letter_note() and full.get_line_count()==full.get_visible_line_count(),"entire clue fits together "+target)
             verify(node("NextTaskPage")==null and node("FollowTask")!=null and node("FollowTask").get_rect().encloses(full.get_rect()),"one continuous link "+target)
         await shot(title+"-open")

@@ -48,9 +48,9 @@ const LEAVES:={
         ["没约录音日期，也没附歌词。","There is no studio date and no sheet of lyrics."],
         ["抬头是音乐交流的工作人员。交给社区音乐交流。","It’s addressed to the exchange staff. Choose the community music exchange."]],
     "rae:1":[
-        ["只有星期四，能认出一个人吗？","Does Thursday alone identify anyone?"],
-        ["找出晚场那一页夹的纸。","Find the slip tucked into the late programme."],
-        ["周四也有人下棋。谁签了借听单？","Chess also falls on Thursday. Who signed the listening slip?"],
+        ["周四那一栏，还写了什么？","What else is listed for Thursday?"],
+        ["看看晚场节目单里夹的那张纸。","Check the slip inside the evening programme."],
+        ["周四也有人下棋。借听单是谁签的？","Thursday is chess day too. Who signed the slip?"],
         ["借听单上签的是 Rae。到观景台让她认认。","Rae signed for the recording. Let her check at the lookout."]],
     "radio:2":[
         ["取件条上有架号，也有寄件人。","Check both shelf and sender on the slip."],
@@ -76,10 +76,12 @@ static func page(campaign)->Array:
     # Do not uncover an answer to a different task during a shop visit,
     # attic interlude or a paused delivery on another route.
     if j.current_id().is_empty() or j.state.get("finished",false) or campaign.host.view=="postal_loft":return []
+    # Once the borrower is known only the address can still be a question.
+    if token=="rae:1" and campaign._recognised_signature():return []
     if token in ["offer:1","food_application:1"] and campaign.route_suggestion().is_empty():return []
     return LEAVES.get(token,[])
 
 static func line(leaf:Array,level:int,en:bool)->String:
     if level==0:return "What can I check?" if en else "还可以核对什么？"
-    if level==5:return "Show the reasoning?" if en else "展开最后的依据和做法？"
+    if level==5:return "Show the solution?" if en else "要直接看答案吗？"
     return str(leaf[clampi(level-1,0,3)][int(en)])

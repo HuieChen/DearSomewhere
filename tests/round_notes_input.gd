@@ -43,6 +43,8 @@ func witness_cases()->void:
     var en:=int(host.preferences.values.language=="en")
     var days:Dictionary={}
     for token:String in c.LETTER_REFERRALS:
+        checkpoint(token)
+        verify(c.pencilled_stop()=="","an objective alone never offers a trip "+token)
         for person:String in c.LETTER_REFERRALS[token]:
             var tag:=token+" "+person
             checkpoint(token,[person])
@@ -53,6 +55,9 @@ func witness_cases()->void:
             verify(quote in " ".join(c.map_letter_notes()),"keep original testimony "+tag)
             verify(quote not in ink,"no long speech on the folded slip "+tag)
             verify(c.route_suggestion().is_empty()==(person!=c.OPEN_LEADS.get(token,"")),"help only while direction unresolved "+tag)
+            var partial:bool=person==c.OPEN_LEADS.get(token,"") and token!="food_application:1"
+            var destination:String="" if partial else c.journey.current_step().place
+            verify(c.pencilled_stop()==destination,"only the place heard in the conversation "+tag)
             verify(c.journey.state==before,"reading does not add evidence "+tag)
     verify(days.size()==5,"witnesses on all five days")
     for token:String in c.RETURN_VISITS:
@@ -134,6 +139,10 @@ func wednesday()->void:
     verify(host._tr("夏透明","Xia Touming") in check_ink("kitchen"),"heard at the truck")
     verify(not c.route_suggestion().is_empty(),"cooking story does not say where to go")
     progress.work["3"].read_shop_note=true
+    progress.work["3"].hypothesis="market"
+    verify(c.pencilled_stop()=="community_center","Wednesday note takes precedence over an earlier guess")
+    verify(c.current_hunch()=="market","reading never rewrites a pencil mark")
+    progress.work["3"].hypothesis="community_center"
     verify(host._tr("周三","Wed") in check_ink("Wednesday"),"read notice replaces older account")
     verify(c.route_suggestion().is_empty() and c.map_letter_notes().size()==2,"shop lead and food story both retained")
     await settle(.36)
@@ -145,11 +154,14 @@ func wednesday()->void:
     host.core.state.day=5
     j.state.briefings["5"]=true
     verify(j.token()=="anonymous:3" and j.step_place()=="tarot_shop","late visit follows the actual table")
+    verify(c.current_hunch()=="community_center" and c.pencilled_stop()=="","keep my written guess without sending me to an expired stall")
     var hint:String=c.route_suggestion()
     verify(host._tr("塔罗店","tarot shop") in hint and host._tr("便条","note") not in hint,"old notice cannot hide the new stop")
     progress.work["3"].erase("read_shop_note")
+    progress.work["3"].erase("hypothesis")
     verify(c.route_suggestion()==hint,"no phantom note even when Wednesday was skipped")
     progress.work["3"].heard_referrals=["cici"]
+    verify(c.pencilled_stop()=="tarot_shop","cici knows where she is on other days")
     verify(host._tr("塔罗店","Tarot shop") in check_ink("other days") and c.route_suggestion().is_empty(),"use the other half of cici’s testimony")
     await settle(.36)
     await shot("later")
@@ -188,7 +200,7 @@ func open_from_row(token:String,row_name:String)->void:
 func return_to_mail()->void:
     var c=host.campaign
     await switch_room(true)
-    for token:String in ["grandmother:2","grandmother:3","war_letter:1","visible:0","last_letter:1"]:
+    for token:String in ["war_letter:1","visible:0","last_letter:1"]:
         checkpoint(token)
         var ink:=check_ink(token+" right")
         verify(host._tr("左","left") in ink and c.task_room()==0,"return to the physical counter "+token)
@@ -246,6 +258,17 @@ func run()->void:
     await settle(.36)
     await shot("photo")
     await return_to_mail()
+    # Both parts of the private letter now precede the film. Even a
+    # legacy save marked "right room" resumes at the letter, not the desk.
+    for index in [2,3]:
+        host._close()
+        setup_step("grandmother",index)
+        j.state.view="post_office_room"
+        j.state.post_office_room_index=1
+        if not verify(j.save() and host.campaign.resume(),"resume private letter "+str(index)):break
+        await settle(1.18)
+        verify(host.view=="private_letter" and node("LetterBackground")!=null and node("OpenTasks")==null and host.campaign.task_room()==-1,"private letter before any directions "+str(index))
+        await shot("private-"+str(index))
     print("ROUND NOTES ",checks," errors ",errors)
     if errors.is_empty():
         # As in letter_round_wayfinding, let the game retire its own room
