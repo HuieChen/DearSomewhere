@@ -8,7 +8,6 @@ const SpeechArt = preload("res://scripts/rebuild/authored_dialogue_art.gd")
 const DraftStore = preload("res://scripts/rebuild/resolution_draft_store.gd")
 const PaperMap = preload("res://scripts/rebuild/final_paper_map.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
-const PostalFinish = preload("res://scripts/ui/postal_finish.gd")
 const PaperPresentation = preload("res://scripts/ui/paper_presentation.gd")
 const Walker = preload("res://scripts/rebuild/final_walker.gd")
 const Sound = preload("res://scripts/ui/audio_feedback.gd")
@@ -2967,13 +2966,11 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		var width:=clampf(104+mini(photos.size(),4)*250,856,1112)
 		var rows:=maxi(1,ceili(float(photos.size())/4.0))
 		var height:=300.0 if photos.is_empty() else minf(660,220+rows*188)
-		if photos.size() in [1,2]:height=488
 		var paper_size:=Vector2(width,height)
 		var paper:=UI.paper_leaf(root,Rect2(Vector2.ZERO,paper_size))
 		paper.name="BagPhotoGallery"
-		PostalFinish.album(paper)
 		preload("res://scripts/ui/bag_item_view.gd").center_surface(paper,Rect2(Vector2.ZERO,paper_size))
-		UI.paper_heading(paper,_tr("照片","Photos"),Rect2(62,27,346,54),32)
+		UI.paper_heading(paper,_tr("照片","Photos"),Rect2(48,30,720,54))
 		var previous_id := ""
 		if _bag_selected_index >= 0 and _bag_selected_index < _bag_entries.size():
 			previous_id = str(_bag_entries[_bag_selected_index].get("id", ""))
@@ -3014,8 +3011,6 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		for path:String in photos:
 			var data:=FieldCamera.photo_metadata(path)
 			if (_photo_place_filter.is_empty() or FieldCamera.Metadata.location_key(data)==_photo_place_filter) and (not _photo_favorites_only or data.get("favorite",false)):filtered.append(path)
-		PostalFinish.link(paper.get_node("BackToBag"))
-		PostalFinish.link(favorite_filter)
 		_bag_photo_grid(paper,filtered)
 		if feedback:sound.play("paper")
 		return
@@ -3466,9 +3461,6 @@ func _bag_photo_grid(paper:Control,photos:Array[String])->void:
 	var grid=preload("res://scripts/ui/photo_pocket_grid.gd").new();grid.name="PhotoGrid"
 	grid.columns=mini(4,photos.size())
 	grid.scroller=scroll
-	# One or two photographs share the space of a spread. Do not change the
-	# pitch or the saved scrolling offset of a multi-row collection.
-	var print_scale:=1.45 if photos.size()<=2 and paper.size.y>=488 else 1.0
 	grid.thumbnails=_photo_thumbnails;grid.thumbnail_order=_photo_thumbnail_order
 	grid.caption_loader=func(path:String):
 		var data:=FieldCamera.photo_metadata(path)
@@ -3479,19 +3471,18 @@ func _bag_photo_grid(paper:Control,photos:Array[String])->void:
 	center.add_child(grid)
 	for index:int in photos.size():
 		var path:String=photos[photos.size()-1-index]
-		var item:=Button.new();item.name="BagPhoto_%d"%index;item.flat=true;item.custom_minimum_size=Vector2(230,170)*print_scale
+		var item:=Button.new();item.name="BagPhoto_%d"%index;item.flat=true;item.custom_minimum_size=Vector2(230,170)
 		item.set_meta("photo_path",path)
 		item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		for state:String in ["normal","hover","pressed","focus"]:item.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 		item.add_theme_stylebox_override("focus",UI.ink_focus())
 		grid.add_child(item)
 		var photo:=FieldCamera.PhotoPaper.new();photo.name="PhotoPrint";photo.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		photo.scale=Vector2.ONE*print_scale
-		UI.place(photo,item,Rect2(5*print_scale,2,220,151))
+		UI.place(photo,item,Rect2(5,2,220,151))
 		var caption:=Label.new();caption.name="PhotoCaption"
 		caption.autowrap_mode=TextServer.AUTOWRAP_OFF
 		caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		caption.add_theme_font_size_override("font_size",19);caption.add_theme_color_override("font_color",Color("5d4938"))
+		caption.add_theme_font_size_override("font_size",18);caption.add_theme_color_override("font_color",Color("665240"))
 		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;caption.clip_text=true;caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		UI.place(caption,photo,Rect2(15,124,190,24))
 		item.pressed.connect(func():_bag_photo_album(path))
@@ -3875,7 +3866,6 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 					_map(return_to_paper,from_bag,before if campaign.current_excerpt()==excerpt else "")
 				preload("res://scripts/campaign/grandma_notebook.gd").show_book(self,resume,true))
 			book.name="BookFromMap"
-			UI.Fittings.surface(book,"ribbon",Color("ffe5b4"),Vector2(12,5))
 	var close:=UI.tool_close(root,Vector2(1484,30),_dismiss_modal.bind(true))
 	close.name="ClosePaperMap"
 	close.accessibility_name=_tr("收起地图","Fold the map")
@@ -3943,8 +3933,6 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 			map.bind_sources(field_notes,thought,turn,_tr("记录","Notes") if sorting else _tr("线索","Clues"))
 			var prior:=field_notes.find(restore_source)
 			if prior>0:map.turn_source(prior)
-			PostalFinish.link(turn,PostalFinish.RUST)
-		PostalFinish.map_note(paper)
 	if not replacing:
 		sound.play("map")
 		preload("res://scripts/ui/paper_presentation.gd").enter(map)
@@ -4313,7 +4301,6 @@ func _build_pause_sheet(root:Control,focus_on_open:bool)->Control:
 		[_tr("设置","Settings"),_settings_page],
 		[_tr("保存并回封面","Save & return to title"),_save_to_title]
 	],_dismiss_modal.bind(true),focus_on_open)
-	if campaign.active():paper.postmark(campaign.journey.state.day,preferences.values.language=="en")
 	return paper
 
 func _ending() -> void:

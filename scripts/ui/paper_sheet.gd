@@ -19,23 +19,6 @@ var _cover_style:=false
 var _action_size:=ACTION_SIZE
 var _cover_action_pending:=false
 
-func postmark(day:int,english:bool)->void:
-	# The paper is still a single focus loop. Keep the large painted stamp
-	# out of the text column, including when returning from Settings.
-	const Finish=preload("res://scripts/ui/postal_finish.gd")
-	Finish.postcard(self,day,english,UI.ACTION_FONT)
-	_heading.position.x=280
-	_heading.size.x=242
-	_heading.add_theme_color_override("font_color",Finish.INK)
-	_close_button.position.x=_width-79
-	for button in _actions:
-		button.position.x=272
-		button.size.x=316
-		button.add_theme_font_size_override("font_size",26)
-		Finish.link(button,Finish.INK,true)
-	_layout()
-
-
 func configure(title:String,copy:String,actions:Array,close_action:Callable,focus_on_open:bool=true,cover_style:bool=false,tinted_primary:bool=false)->void:
 	name="PaperSheet"
 	_cover_style=cover_style

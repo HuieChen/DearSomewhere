@@ -121,9 +121,10 @@ static func tool_action(parent:Control,text:String,rect:Rect2,callback:Callable)
 	return tab
 
 static func paper_close(parent:Node,rect:Rect2,callback:Callable)->Button:
-	# Keep the folded corner under the cross on dark scenes too. The same
-	# silhouette receives focus on keyboard and pointer, without a second hitbox.
-	return button(parent,"×",rect.grow(5),callback)
+	var action:=button(parent,"×",rect.grow(5),callback)
+	apply_button_style(action,true)
+	action.add_theme_stylebox_override("focus",ink_focus())
+	return action
 
 static func ink_action(parent:Node,text:String,rect:Rect2,callback:Callable)->Button:
 	var action:=button(parent,text,rect,callback)

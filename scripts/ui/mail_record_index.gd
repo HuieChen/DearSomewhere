@@ -1,7 +1,6 @@
 extends Control
 ## Two leaves on the same sheet. Only a written heading earns a tab.
 const UI = preload("res://scripts/ui/paper_ui.gd")
-const Finish = preload("res://scripts/ui/postal_finish.gd")
 var body:RichTextLabel
 var heading:Label
 var toggle:Button
@@ -14,7 +13,6 @@ var tabs:Array[Button]=[]
 var selected:=-1
 var ruling:MarginInk
 var original_font:Font
-var writing_height:float
 var type_key:Button
 var reader:Control
 var receipt_links:Array[Button]=[]
@@ -52,21 +50,21 @@ func mount(owner_node:Control,paper:Control,ink:RichTextLabel,marks:Dictionary,c
     mouse_filter=MOUSE_FILTER_IGNORE
     UI.place(self,paper,Rect2(0,0,paper.size.x,paper.size.y))
     paper.move_child(self,0)
-    Finish.journal(paper)
     reader=owner_node
     body=ink
-    writing_height=body.size.y
     original_font=body.get_theme_font("normal_font")
     heading=paper.get_node("MailRecordsHeading")
     heading.position=Vector2(44,33)
-    heading.add_theme_color_override("font_color",Finish.RUST)
     heading.size=Vector2(165,50)
     heading.add_theme_font_size_override("font_size",24)
     UI.contain_caption(heading)
     type_key=UI.paper_action(paper,"",Rect2(218,31,80,52),_change_type)
+    for state:String in ["normal","hover","pressed","hover_pressed","focus"]:
+        var color:Color=Color("eddaaf") if state=="normal" else Color("fff2db")
+        if state=="focus":color=Color("406c622b")
+        type_key.add_theme_stylebox_override(state,UI.label_stock(color,Vector2(5,4)))
     type_key.name="NotesType"
     type_key.add_theme_font_size_override("font_size",22)
-    Finish.link(type_key,Finish.INK)
     ruling=MarginInk.new()
     ruling.text=body
     ruling.mouse_filter=MOUSE_FILTER_IGNORE
@@ -81,7 +79,6 @@ func mount(owner_node:Control,paper:Control,ink:RichTextLabel,marks:Dictionary,c
     if not chat.is_empty():
         toggle=UI.tool_action(paper,"",Rect2(308,31,203,52),_swap)
         toggle.name="MorningChat"
-        Finish.link(toggle)
     # Changing type can signal the scrollbar while RichTextLabel is still
     # reshaping paragraphs. Read offsets after that layout pass has finished.
     body.get_v_scroll_bar().changed.connect(_update_tabs,CONNECT_DEFERRED)
@@ -97,16 +94,6 @@ func _apply_type()->void:
     type_key.accessibility_name=("Handwriting" if english else "恢复手写") if large else ("Large print" if english else "切换到大字")
     body.add_theme_font_override("normal_font",UI.ACTION_FONT if large else original_font)
     body.add_theme_font_size_override("normal_font_size",30 if large else 26)
-    # Align the lower paper edge to a whole line on entry and when switching
-    # faces. Free scrolling and the saved reading position stay continuous.
-    var height:=writing_height
-    if body.get_content_height()>writing_height:
-        for i in range(1,body.get_line_count()):
-            var top:=body.get_line_offset(i)
-            if top>writing_height:break
-            if top>0:height=top
-    body.size.y=height
-    ruling.size.y=height
     ruling.queue_redraw()
 
 func _change_type()->void:
@@ -168,18 +155,17 @@ func _show_leaf()->void:
             if key==0:words="In hand" if english else "这封信"
             if key==-2:words="Receipt" if english else "回执"
             if key==-1:words="Attic" if english else "阁楼"
-            var tab:=UI.paper_action(self,words,Rect2(600,103+tabs.size()*62,148,53),_jump.bind(marks[key]))
+            var tab:=UI.paper_action(self,words,Rect2(600,103+tabs.size()*62,130,53),_jump.bind(marks[key]))
             tab.name="RecordTab_"+str(key)
             tab.accessibility_name=heading.text+" · "+words
             tab.add_theme_font_size_override("font_size",22)
             tab.set_meta("paragraph",marks[key])
             for state in ["normal","hover","pressed","hover_pressed"]:
                 var tint:=Color("eddaaf") if state=="normal" else Color("ffedca")
-                var stock:=UI.Fittings.stock("ribbon",tint,Vector2(8,6))
+                var stock:=UI.label_stock(tint,Vector2(8,6))
                 stock.content_margin_left=32
-                stock.content_margin_right=26
                 tab.add_theme_stylebox_override(state,stock)
-            tab.add_theme_stylebox_override("focus",UI.Fittings.stock("ribbon",Color("8a5b393b"),Vector2.ZERO))
+            tab.add_theme_stylebox_override("focus",UI.label_stock(Color("8a5b393b"),Vector2.ZERO))
             tabs.append(tab)
     _restore.call_deferred(leaf)
 
@@ -218,7 +204,7 @@ func _update_tabs(_value:=0.0)->void:
     for i in tabs.size():
         var tab:=tabs[i]
         var active:=i==current
-        var target:=608.0 if active else 597.0
+        var target:=608.0 if active else 591.0
         if tab.has_meta("slide"):
             var previous:Tween=tab.get_meta("slide")
             previous.kill()
@@ -226,7 +212,7 @@ func _update_tabs(_value:=0.0)->void:
         slide.tween_property(tab,"position:x",target,.11)
         tab.set_meta("slide",slide)
         var stock:=tab.get_theme_stylebox("normal") as StyleBoxTexture
-        stock.modulate_color=Color("9ccbb8") if active else Color("edce99")
+        stock.modulate_color=Color("a6cebc") if active else Color("eddaaf")
         tab.add_theme_color_override("font_color",Color("244c42") if active else Color("6e5238"))
         tab.queue_redraw()
 

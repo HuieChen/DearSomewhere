@@ -4622,10 +4622,6 @@ func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0
     elif not has_map:task_box=Rect2(199,550,222,54)
     var tasks:=UI.tool_action(paper,host._tr("备忘","Notes"),task_box,back_to_tasks if back_to_tasks.is_valid() else show_tasks)
     tasks.name="BackToTasks"
-    const Finish=preload("res://scripts/ui/postal_finish.gd")
-    for target in ["MapFromMailRecords","BookFromMailRecords","BackToTasks","NotesUp","NotesDown"]:
-        var action:=paper.get_node_or_null(target) as Button
-        if action:Finish.link(action,Finish.INK if target.begins_with("Notes") else Finish.BLUE)
     preload("res://scripts/ui/paper_presentation.gd").enter(paper)
 
 func localized_error(message:String)->String:

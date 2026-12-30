@@ -159,19 +159,6 @@ func _build() -> void:
 	cross.add_theme_color_override("font_focus_color",Color("fff4ba"));cross.add_theme_color_override("font_hover_color",Color("fff4ba"))
 	# A consistent screen-corner close target, outside paper/artwork controls.
 	UI.place(cross,self,Rect2(1504,28,64,64));cross.pressed.connect(request_close)
-	# A round paper backing keeps the ink readable over the moving water.
-	var backing:=Panel.new()
-	backing.name="CloseBacking"
-	backing.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var disc:=StyleBoxFlat.new()
-	disc.set_corner_radius_all(32)
-	disc.bg_color=Color("fff2d2")
-	disc.shadow_offset=Vector2(0,3)
-	disc.shadow_size=2
-	disc.shadow_color=Color("34576644")
-	backing.add_theme_stylebox_override("panel",disc)
-	UI.place(backing,self,cross.get_rect())
-	move_child(backing,cross.get_index())
 	_feedback.bind_button(cross)
 	_option("language",_t("界面语言","Language"),Rect2(636,165,217,40),Rect2(864,169,159,40),["zh","en"],[_t("中文","Chinese"),_t("英文","English")])
 	_option("display_mode",_t("显示模式","Display Mode"),Rect2(526,252,297,40),Rect2(864,252,159,40),["windowed","fullscreen","borderless"],[_t("窗口","Windowed"),_t("全屏","Full Screen"),_t("无边框","Borderless")])
@@ -185,14 +172,14 @@ func _build() -> void:
 	_option("output_device",_t("声音输出","Audio output"),Rect2(526,363,output_left-537,40),Rect2(output_left,363,937-output_left,40),devices,names)
 	_session_action("ListenOutput",_t("试听","Test"),Rect2(945,357,88,44),func():preview_audio.emit("master"))
 	controls.ListenOutput.tooltip_text=_listen_hint()
-	_slider("master",_t("整体音量","Master Volume"),417,0.0,1.0)
-	_slider("music",_t("音乐音量","Music Volume"),466,0.0,1.0)
-	_slider("sfx",_t("音效音量","SFX Volume"),515,0.0,1.0)
-	_slider("ambience",_t("环境音量","Ambience Volume"),564,0.0,1.0)
-	_slider("sensitivity",_t("鼠标灵敏度","Mouse Sensitivity"),625,0.5,2.0)
+	_slider("master",_t("整体音量","Master Volume"),428,0.0,1.0)
+	_slider("music",_t("音乐音量","Music Volume"),478,0.0,1.0)
+	_slider("sfx",_t("音效音量","SFX Volume"),528,0.0,1.0)
+	_slider("ambience",_t("环境音量","Ambience Volume"),578,0.0,1.0)
+	_slider("sensitivity",_t("鼠标灵敏度","Mouse Sensitivity"),658,0.5,2.0)
 	controls.sensitivity.tooltip_text=_t("纸面缩放与平移；物件仍紧随指针。","Paper zoom and pan; held objects remain attached to the pointer.")
-	_option("text_speed",_t("文字显示速度","Text Speed"),Rect2(526,669,274,40),Rect2(804,669,161,42),["slow","normal","fast","instant"],[_t("慢","Slow"),_t("中","Normal"),_t("快","Fast"),_t("即时","Instant")])
-	_option("reduced_motion",_t("减少桌面动效","Reduce desk motion"),Rect2(526,718,274,40),Rect2(804,718,161,40),[false,true],[_t("关","Off"),_t("开","On")])
+	_option("text_speed",_t("文字显示速度","Text Speed"),Rect2(526,710,274,40),Rect2(804,707,161,42),["slow","normal","fast","instant"],[_t("慢","Slow"),_t("中","Normal"),_t("快","Fast"),_t("即时","Instant")])
+	_option("reduced_motion",_t("减少桌面动效","Reduce desk motion"),Rect2(526,759,274,40),Rect2(804,759,161,40),[false,true],[_t("关","Off"),_t("开","On")])
 	if _in_game:
 		_session_action("SettingsReturnTitle",_t("保存并回到封面","Save & return to title"),Rect2(640,803,320,54),func():return_title_requested.emit())
 	# A short system status uses the existing clear gap above the first divider,
@@ -254,7 +241,7 @@ func _label(text:String,rect:Rect2,font_size:int=29,color:Color=Color.WHITE) -> 
 func _option(key:String,label:String,label_rect:Rect2,rect:Rect2,values:Array,texts:Array) -> void:
 	_option_values[key]=values.duplicate();_option_texts[key]=texts.duplicate()
 	if preferences.values.language=="zh":
-		label_rect.position.x=526;label_rect.position.y-=9;label_rect.size=Vector2(274,46)
+		label_rect.position.x=526;label_rect.position.y-=3;label_rect.size=Vector2(274,46)
 		if key=="language":label_rect.position.x=610;label_rect.size.x=244
 	var caption:=_label(label,label_rect,40 if preferences.values.language=="zh" else 29);caption.name="SettingLabel_"+key
 	if preferences.values.language=="zh":caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -389,7 +376,7 @@ func _close_options() -> void:
 func _slider(key:String,text:String,y:float,minimum:float,maximum:float) -> void:
 	var chinese:bool=preferences.values.language=="zh"
 	if chinese and key=="sensitivity":text="操作灵敏度"
-	var caption:=_label(text,Rect2(526,y-16,274,46) if chinese else Rect2(526,y-10,271,46),40 if chinese else 29);caption.name="SettingLabel_"+key
+	var caption:=_label(text,Rect2(526,y-10,274,46) if chinese else Rect2(526,y-10,271,46),40 if chinese else 29);caption.name="SettingLabel_"+key
 	if chinese:caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var slider:=HSlider.new();slider.name="Setting_"+key
 	slider.focus_mode=Control.FOCUS_ALL
