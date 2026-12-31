@@ -173,7 +173,7 @@ func skip_film_to_anne(english:bool,inspect:bool)->bool:
         film=node("OpeningCinematic")
     if not await click("SkipOpening"):return false
     while is_instance_valid(film) and (not film._pen_ready or film._anne_ink.visible_characters<12) and Time.get_ticks_msec()<limit:await process_frame
-    if not verify(is_instance_valid(film) and film._pen_ready and is_instance_valid(node("AnneQuill")),"film skip keeps Anne’s handwriting"):return false
+    if not verify(is_instance_valid(film) and film._pen_ready and is_instance_valid(node("AnneStrokes")) and node("AnneStrokes").cursor>=12 and node("AnneQuill")==null,"film skip keeps Anne’s handwriting"):return false
     var ink:Label=film._anne_ink
     verify(ink.text==(film.ANNE_EN if english else film.ANNE_ZH.replace("想念。外婆","想念。\n外婆")),"original handwritten passage")
     if inspect:
@@ -769,7 +769,7 @@ func run()->void:
     while node("TalkToOpeningMossner")==null and node("ReadDialogue")==null and Time.get_ticks_msec()<dialogue_deadline:
         await process_frame
         if watch_opening and not saw_anne and is_instance_valid(film) and is_instance_valid(film._anne_ink) and film._anne_ink.visible_characters>=20:
-            saw_anne=film._anne_ink.is_visible_in_tree() and node("AnneQuill")!=null
+            saw_anne=film._anne_ink.is_visible_in_tree() and node("AnneStrokes")!=null and node("AnneStrokes").is_visible_in_tree() and node("AnneStrokes").cursor>=20 and node("AnneStrokes").contacts>0 and node("AnneQuill")==null
             if saw_anne:_route_log("ANNE_WRITING "+language)
         if watch_opening and Time.get_ticks_msec()>=snap:
             await shot("opening-%03d"%int((snap-before)/1000.0))
@@ -1631,6 +1631,7 @@ func observe_end()->void:
     var saw_passage:=false
     var siri_credit:Label
     var saw_siri:=false
+    var writing_name:=false
     var images:={}
     var complete:=false
     var timing:={}
@@ -1684,7 +1685,13 @@ func observe_end()->void:
                     mark="last-sky"
                 elif film.clock>5 and mark=="":mark="story-%02d"%int(film.clock/15)
             "title":
-                if film.clock>3:mark="title"
+                if film.clock>1.6 and film.clock<2.6 and film.salutation.cursor>0 and film.salutation.cursor<.91:
+                    writing_name=true
+                if film.clock>3.10:
+                    if not seen.has("title"):
+                        verify(writing_name and film.salutation.cursor>=1 and film.salutation.contacts>5 and film.salutation.is_visible_in_tree(),"lettered salutation and comma after the last shot")
+                        record.append(str("INK_SALUTATION ",film.salutation.contacts))
+                    mark="title"
             "credits":
                 if siri_credit==null and node("ClosingCredits")!=null and not saw_siri:
                     for label in node("ClosingCredits").get_children():

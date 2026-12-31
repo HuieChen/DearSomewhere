@@ -18,6 +18,7 @@ var paper: Texture2D = Seal.Art.texture("grandmother_sheet")
 enum Phase { INSIDE, FOLDED, READING }
 
 var leaf_count:=1
+var open_rect:=OPEN
 var phase: Phase
 var envelope: Control
 var progress := 0.0
@@ -243,10 +244,13 @@ func _draw() -> void:
         return
     # Keep the input from the first frame, but never display an unprinted face.
     var t := 0.0 if is_instance_valid(ink_view) and not ink_ready else progress
-    var width := lerpf(FOLDED.size.x, OPEN.size.x, smoothstep(0, 1, t))
-    var half_height := lerpf(FOLDED.size.y, OPEN.size.y * .5, t)
-    var hinge := lerpf(FOLDED.end.y, OPEN.get_center().y, t)
-    var x := (size.x - width) * .5
+    # Move the crease at the same rate as the free edge. In particular the
+    # lower edge never runs past the end of the page before settling back.
+    var opening := .5-.5*cos(PI*t)
+    var width := lerpf(FOLDED.size.x, open_rect.size.x, opening)
+    var half_height := lerpf(FOLDED.size.y, open_rect.size.y * .5, opening)
+    var hinge := lerpf(FOLDED.end.y, open_rect.get_center().y, opening)
+    var x := lerpf(FOLDED.get_center().x,open_rect.get_center().x,opening) - width*.5
     var upper:=Rect2(x, hinge - half_height, width, half_height)
     draw_texture_rect_region(paper, upper, FRONT)
     _draw_ink(upper,0)

@@ -92,8 +92,8 @@ func run()->void:
                     verify(paper.scale==Vector2.ONE*1.105 and paper.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_COVERED,"salutation framing")
                     await settle(2.2)
                     var ink:Label=intro._anne_ink
-                    verify(ink.visible_characters>0 and node("AnneQuill").visible,"animated ink")
-                    var groups:=node("AnneLetter").find_children("PenRun*","Control",false,false)
+                    verify(ink.visible_characters>0 and node("AnneQuill")==null and node("AnneStrokes").visible and node("AnneStrokes").contacts>0,"animated ink")
+                    var groups:=node("AnneStrokes").find_children("PenRun*","Control",false,false)
                     verify(groups.size()>1 and node("PenRun0")!=null and int(str(groups.back().name).trim_prefix("PenRun"))>=ink.text.length()-50,"first and final ink runs")
                     if english:
                         for run:Control in groups:

@@ -38,9 +38,9 @@ func run()->void:
         await settle(.55)
         if not await resume_from_cover():quit(1);return
         var writing_deadline:=Time.get_ticks_msec()+18000
-        while node("AnneQuill")==null and Time.get_ticks_msec()<writing_deadline:await process_frame
+        while node("AnneStrokes")==null and Time.get_ticks_msec()<writing_deadline:await process_frame
         await settle(1.4)
-        verify(node("AnneQuill")!=null and node("Handwriting")!=null and node("Handwriting").visible_characters>0 and node("FirstLetterSeal")==null,"continue returns to unfinished handwriting")
+        verify(node("AnneStrokes")!=null and node("AnneQuill")==null and node("Handwriting")!=null and node("Handwriting").visible_characters>0 and node("FirstLetterSeal")==null,"continue returns to unfinished handwriting")
         await shot("continued-writing")
         await key(KEY_ESCAPE)
         await wait_ready()
@@ -87,7 +87,9 @@ func run()->void:
     verify(bounds.size.y>570 and bounds.size.y<610 and bounds.get_center().distance_to(Vector2(800,450))<2,"centred envelope leaves desk around all four edges")
     await shot("sealed-letter")
     verify(node("UntieForMe")==null and node("LoupeDock")==null and node("CampaignClose")==null,"no bypass, lens or X")
-    if english and "--qa-regrip" not in OS.get_cmdline_user_args():
+    if "--qa-rim" in OS.get_cmdline_user_args():
+        await trace_button_edges(seal,english)
+    elif english and "--qa-regrip" not in OS.get_cmdline_user_args():
         verify(seal.has_focus(),"keyboard reaches the seal without selecting it in the test")
         await key(KEY_ENTER)
         verify(not seal.opening,"Enter takes a grip without skipping the winding")
@@ -138,12 +140,16 @@ func run()->void:
     if not verify(node("FirstLetterSheet")!=null and node("CampaignDocument")==null and journey.work("grandmother").answer.handling=="folded","drawing out leaves a closed fold"):
         quit(1);return
     await shot("drawn-paper")
+    sheet=node("FirstLetterSheet")
+    var landed:Rect2=sheet.get_global_transform()*sheet.FOLDED
+    verify(landed.size.x<=628 and landed.size.y<=406,"the fold never zooms larger than the letter")
     verify_saved_handling(journey,"folded")
     await key(KEY_ESCAPE)
     if not await resume_private("folded"):quit(1);return
     sheet=node("FirstLetterSheet")
     var fold:Vector2=sheet.get_global_transform()*Vector2(518,135)
     var fold_scale:float=sheet.get_global_transform().get_scale().y
+    verify(landed.is_equal_approx(sheet.get_global_transform()*sheet.FOLDED),"Continue keeps the loose sheet in place")
     await gesture(fold,true)
     verify(sheet.dragging,"the restored folded leaf captures the press immediately")
     await move_held(fold+Vector2(0,38*fold_scale))
@@ -151,7 +157,17 @@ func run()->void:
     await gesture(fold+Vector2(0,38*fold_scale),false)
     await settle()
     verify(is_zero_approx(float(sheet.progress)) and node("CampaignDocument")==null,"unfinished fold closes without showing text")
-    if english:
+    var projected:Rect2=sheet.get_global_transform()*(sheet.open_rect if "open_rect" in sheet else sheet.OPEN)
+    verify(Rect2(0,0,1600,900).encloses(projected),"fully opened letter stays on the desk")
+    if "--qa-rim" in OS.get_cmdline_user_args():
+        await gesture(fold,true)
+        await move_held(fold+Vector2(0,115*fold_scale))
+        await shot("unfolding")
+        await move_held(fold+Vector2(0,161*fold_scale))
+        verify(sheet.dragging and is_equal_approx(sheet.progress,1.0) and node("CampaignDocument")==null,"show the whole sheet while still held")
+        await shot("unfolded-held")
+        await gesture(fold+Vector2(0,161*fold_scale),false)
+    elif english:
         verify(node("FirstLetterSheet").has_focus(),"keyboard reaches the folded sheet without help")
         await key(KEY_ENTER)
     elif tap:
@@ -164,6 +180,9 @@ func run()->void:
     if not verify(journey.token()=="grandmother:3","opens exactly the first letter"):
         quit(1);return
     var document:=node("CampaignDocument") as RichTextLabel
+    var readable:Rect2=node("Leaf_0").get_global_rect()
+    verify(readable.position.distance_to(projected.position)<1.0 and readable.end.distance_to(projected.end)<1.0,"the first reading frame keeps both paper corners")
+    if "--qa-rim" in OS.get_cmdline_user_args():await shot("first-page")
     verify(document.text.begins_with("Dear Anne," if english else "亲爱的 Anne："),"letter opens in chosen language")
     var step:Dictionary=journey.current_step()
     var pages:Array=step.pages_en if english else step.pages
@@ -302,3 +321,63 @@ func unwind_cord(seal:Control)->void:
     verify(seal.opening and seal.Cord.fastened_path(seal.unwound).size()==1,"second lap clears the actual fastening before mouse release")
     await shot("cord-clear")
     await gesture(pos,false)
+
+func trace_button_edges(seal:Control,clockwise:bool)->void:
+    # These are actual edge positions in the source art, not the game's
+    # angle solver. Fast motion leaves one sample per quarter-circle.
+    var around:=[Vector2(835,824),Vector2(835,750),Vector2(769,684),Vector2(703,750),
+        Vector2(703,990),Vector2(769,1056),Vector2(835,990),Vector2(835,824)]
+    var fast:=[Vector2(835,824),Vector2(867,656),Vector2(769,634),Vector2(671,656),
+        Vector2(671,1084),Vector2(769,1106),Vector2(867,1084),Vector2(835,824)]
+    if clockwise:
+        around.reverse()
+        fast.reverse()
+    var batching:=Input.use_accumulated_input
+    var screen:Transform2D=seal.get_global_transform()
+    var tip:Vector2=screen*((seal.STRING_END-seal.BODY.position)/seal.BODY.size*seal.size)
+    await gesture(tip,true)
+    verify(seal.pulling and not Input.use_accumulated_input,"preserve the samples between frames during the turn")
+    # Three consecutive packets may arrive before the next drawn frame.
+    # Run there and back without a frame wait; neither direction can add
+    # winding credit after returning to the same end point.
+    for index in [0,1,2,3,2,1,0]:
+        var motion:=InputEventMouseMotion.new()
+        var pt:Vector2=around[index]
+        var local:Vector2=screen*((pt-seal.BODY.position)/seal.BODY.size*seal.size)
+        motion.position=root.get_final_transform()*local
+        motion.global_position=motion.position
+        motion.button_mask=MOUSE_BUTTON_MASK_LEFT
+        Input.parse_input_event(motion)
+        if index==3:
+            Input.flush_buffered_events()
+            verify(absf(seal.signed_angle)>1.0,"a fast turn keeps its intermediate samples")
+    await process_frame
+    await process_frame
+    verify(seal.unwound<.001 and not seal.opening,"fast out and back pays no extra cord")
+    for lap in 2:
+        var points:=around if lap==0 else fast
+        for i in points.size():
+            var pixel:Vector2=points[i]
+            tip=screen*((pixel-seal.BODY.position)/seal.BODY.size*seal.size)
+            await move_held(tip)
+            if lap==1 and i==3:
+                var start:float=seal.signed_angle
+                var across:Vector2=screen*((points[6]-seal.BODY.position)/seal.BODY.size*seal.size)
+                var beside:Vector2=screen*((points[4]-seal.BODY.position)/seal.BODY.size*seal.size)
+                await move_held(across)
+                verify(not seal.opening and is_equal_approx(seal.signed_angle,start),"a diagonal through the studs earns nothing")
+                await move_held(tip)
+                await move_held(beside)
+                verify(not seal.opening and seal.unwound-absf(start)>2.1,"a rapid sweep beside both buttons follows the hand")
+                await move_held(tip)
+                verify(is_equal_approx(seal.signed_angle,start),"a fast reversal winds the same amount back")
+            if i<points.size()-1:verify(not seal.opening,"two complete turns are required")
+        if lap==0:
+            verify(not seal.opening and absf(seal.unwound-TAU)<.001,"one lap around the rims is one turn")
+            await gesture(tip,false)
+            await settle(.2)
+            verify(Input.use_accumulated_input==batching,"release restores the input policy")
+            await gesture(tip,true)
+    verify(seal.opening and seal.armed,"two sampled turns at the paper edges undo the knot")
+    verify(Input.use_accumulated_input==batching,"the completed winding restores the input policy")
+    await gesture(tip,false)

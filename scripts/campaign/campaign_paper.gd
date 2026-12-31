@@ -8,6 +8,7 @@ const Reconciliation = preload("res://scripts/campaign/postal_reconciliation.gd"
 const LetterHandling = preload("res://scripts/campaign/letter_handling.gd")
 const LetterInk=preload("res://scripts/campaign/letter_ink.gd")
 const FirstSheet=preload("res://scripts/campaign/first_letter_sheet.gd")
+const FIRST_LETTER_DESK := Vector2(124,134)
 const PostcardRack = preload("res://scripts/rebuild/postal_postcard_rack.gd")
 const PORTFOLIO_PRINT := "res://assets/authoring/portfolio/morisot_1875.jpg"
 const LETTER_CUTOUTS := {
@@ -223,7 +224,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
     if STORY_PAPER_SIZES.has(expected_token):_configure_story_paper()
     if at_letter_desk:
         title_label.text=controller.host._tr("外婆的信","Grandma’s letter")
-        area.position=Vector2(124,134)
+        area.position=FIRST_LETTER_DESK
         area.size=Vector2(1360,685)
         notice.position=Vector2(1092,555)
         notice.size=Vector2(320,74)
@@ -1754,13 +1755,6 @@ func _first_envelope()->void:
     area.scale=Vector2.ONE*factor
     area.position=Vector2(800,450)-surface.position-frame.get_center()*factor
     if handling in ["inside","folded"]:
-        if handling=="folded":
-            var viewbox:=FirstSheet.FOLDED
-            var zoom:=minf(2.45,836.0/viewbox.size.y)
-            var rest:=Vector2(800,440)-surface.position-viewbox.get_center()*zoom
-            var settle:=area.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-            settle.tween_property(area,"position",rest,.25)
-            settle.tween_property(area,"scale",Vector2.ONE*zoom,.25)
         _handle_first_sheet(handling)
         return
     var seal:=preload("res://scripts/campaign/first_letter_seal.gd").new()
@@ -1794,6 +1788,10 @@ func _handle_first_sheet(handling:String)->void:
     sheet.handling_hint=title_label
     UI.place(sheet,area,Rect2(Vector2.ZERO,Vector2(1036,685)))
     var inside:=handling=="inside"
+    if not inside:
+        # The fold starts exactly where it left the envelope. Unfold directly
+        # into the bounds occupied by the first leaf in the reading view.
+        sheet.open_rect=area.get_transform().affine_inverse()*Rect2(FIRST_LETTER_DESK+FirstSheet.OPEN.position,FirstSheet.OPEN.size)
     sheet.configure(FirstSheet.Phase.INSIDE if inside else FirstSheet.Phase.FOLDED,controller.journey.event("grandmother").steps[3].pages.size())
     var english:bool=controller.host.preferences.values.language=="en"
     var letter:Dictionary=controller.journey.event("grandmother").steps[3]

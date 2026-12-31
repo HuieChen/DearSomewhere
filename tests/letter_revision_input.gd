@@ -262,9 +262,9 @@ func run()->void:
                 silent=true
                 snap="last"
         if film.phase=="title":
-            if film.title.modulate.a>=.5 and title_at<0:title_at=film.clock
-            if film.comma.modulate.a>=.5 and comma_at<0:comma_at=film.clock
-            if film.comma.modulate.a>=.999 and complete_at<0:complete_at=film.clock
+            if film.salutation.cursor>0.0 and title_at<0:title_at=film.clock
+            if film.salutation.cursor>=239.0/255.0 and comma_at<0:comma_at=film.clock
+            if film.salutation.cursor>=.999 and complete_at<0:complete_at=film.clock
             title_end=film.clock
         if film.phase=="credits":
             closing_age+=minf(film.get_process_delta_time(),.1)
@@ -309,8 +309,8 @@ func run()->void:
                 verify(film.caption.get_line_count()<=2 and film.caption.size.x<=1344 and film.caption.get_global_rect().end.y<=837,"caption safe "+str(film.line))
                 snap="line-%02d"%film.line
                 if film.line==0:print("Rect ",film.caption.get_global_rect())
-        elif film.phase=="title" and film.clock>3 and not seen.has("title"):
-            verify(film.title.text+film.comma.text=="Dear Somewhere," and film.comma.modulate.a==1.0,"complete salutation")
+        elif film.phase=="title" and film.clock>3.1 and not seen.has("title"):
+            verify(film.salutation.accessibility_name=="Dear Somewhere," and film.salutation.cursor==1.0 and film.salutation.contacts>=5,"complete salutation")
             seen.title=true
             snap="title"
         elif film.phase=="credits" and not seen.has("credits") and film.cards.modulate.a<.01:
@@ -339,7 +339,7 @@ func run()->void:
     verify(not host.busy and host.stage.get_meta("closing_finished",false),"single return from credits")
     verify(saved.load_journey() and saved.state.finished and not saved.state.has("flight_pending"),"completion saved")
     if normal:
-        verify(title_at>0 and comma_at-title_at>=.30 and comma_at-title_at<=.50,"comma follows the salutation")
+        verify(title_at>0 and comma_at-title_at>=1.8 and comma_at-title_at<=2.05,"comma follows the salutation")
         verify(complete_at>0 and title_end-complete_at>=3.0 and title_end-complete_at<=4.0,"complete title holds for a breath")
         print("SALUTATION delay=",comma_at-title_at," hold=",title_end-complete_at)
     if not skip:verify(not interrupted_flight,"plane visible through all cuts, title and credits")
