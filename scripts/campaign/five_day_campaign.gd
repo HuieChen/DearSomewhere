@@ -1224,7 +1224,7 @@ func _warm_mail()->void:
     var path:String=_desk_queue.pop_front()
     var resident:=ResourceLoader.get_cached_ref(path)
     if resident!=null:_desk_papers[path]=resident
-    elif ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
+    elif ResourceLoader.load_threaded_request(path,"AudioStream" if path.ends_with(".wav") else "Texture2D")==OK:
         _desk_request=path
         _desk_request_wanted=true
 
@@ -1318,6 +1318,12 @@ func mount(spread_arrival:bool=false)->void:
     if host.view=="post_office_room":
         if journey.token()=="somewhere:0" and not host.stage.has_meta("preparing_last_desk"):
             host.stage.set_meta("preparing_last_desk",true)
+            if journey.needs_last_page():
+                # Reuse the desk's one-at-a-time reads. Keep the score silent
+                # until the normal notebook surface actually opens.
+                _queue_papers(["res://assets/authoring/grandma_journal_20261205/paper_p12.png",
+                    "res://assets/authoring/grandma_journal_20261205/p12.png",
+                    "res://assets/audio/ds_v2/Peace_C.wav"])
             _queue_papers([preload("res://scripts/campaign/ending_reel.gd").LOFT])
             _prepare_print_roll(get_tree())
         # Hold only the artwork for this room. The folder still opens on

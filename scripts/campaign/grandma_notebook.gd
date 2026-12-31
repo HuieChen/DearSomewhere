@@ -559,7 +559,10 @@ func _compose_leaf(side: int, paragraphs: Array, start: int, end: int, insert: i
 	var preferred_height := target.x if feature else 0.0
 	# Keep space for the writing beside long clippings, especially the map.
 	var minimum_height := minf(target.x, 206.0 if _page == 1 else 302.0) if feature else 0.0
+	# The shopping list leaves room for 24pt on the left of the last
+	# spread in both languages. Keep the normal fitting pass below.
 	var font_size := 29 if english else 31
+	if _page == 11 and side == 0: font_size = 24
 	var gap := 11.0 if english else 14.0
 	var intervals := maxi(1, blocks.size() if feature else blocks.size() - 1)
 	var measured := 0.0
