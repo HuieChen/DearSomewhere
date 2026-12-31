@@ -192,6 +192,9 @@ func skip_film_to_anne(english:bool,inspect:bool)->bool:
 
 func greet_at_post_office(english:bool,inspect:bool)->bool:
     if not verify(host.view=="post_office_gate" and node("OpeningMossnerBubble")!=null and node("PostOfficeInterior")==null and is_instance_valid(host.walker) and not is_instance_valid(host.modal),"both figures wait outdoors before speech"):return false
+    const CourierAtGate=preload("res://scripts/rebuild/final_walker.gd")
+    var road=host._street_road
+    if not verify(CourierAtGate._walk_ready and not host._street_loading and not host._preparing_gate and road.family=="postal" and road.period_textures.size()==4 and road.fountain_background.period_textures.size()==4,"prepared postal paintings and courier before input"):return false
     if inspect and not english:
         await key(KEY_ESCAPE)
         if not verify(host.view=="title","leave doorstep for the cover"):return false

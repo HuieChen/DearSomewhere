@@ -77,6 +77,8 @@ const STREET_SCENE_SCRIPT := "res://scripts/rebuild/coastal_road.gd"
 var _street_scene_script:Script
 var _first_atmosphere:ShaderMaterial
 var _street_loading := false
+var _preparing_gate:=false
+signal gate_prepared
 var _first_office_exit:=true
 var _passage_images:Array[String]=[]
 const TRUCK_IMPL := "res://modules/restaurant/restaurant.gd"
@@ -1041,7 +1043,23 @@ func _play_arrival()->void:
 	_priming_intro=false
 	campaign.prepare_desk(1)
 	if _window_close_deferred:opening.close_for_quit()
-	await opening.start_sequence(fade,campaign.begin_arrival.bind(true),campaign.journey.state.flags.get("anne_on_resume",false))
+	elif campaign._awaiting_invitation():
+		_prepare_opening_gate()
+	await opening.start_sequence(fade,_arrive_after_film,campaign.journey.state.flags.get("anne_on_resume",false))
+
+func _prepare_opening_gate()->void:
+	_preparing_gate=true
+	# Let the first movie draw finish. No street node, audio player or
+	# checkpoint is created until the last handwritten page has faded.
+	await get_tree().process_frame
+	if is_inside_tree():await _prepare_street_arrival("postal",true)
+	_preparing_gate=false
+	gate_prepared.emit()
+
+func _arrive_after_film()->void:
+	# An early skip joins the same work under the existing covered passage.
+	if _preparing_gate:await gate_prepared
+	if is_inside_tree():await campaign.begin_arrival(true)
 
 func _finish_opening(opening:Control)->void:
 	if opening._closing_game:
@@ -1049,7 +1067,9 @@ func _finish_opening(opening:Control)->void:
 		# The letter is already put away. A failed close must leave Esc
 		# available to retry from the cover instead of a disabled scene.
 		_letter_background()
-	Walker.queue_walk()
+	# On a window close the arrival callback was deliberately skipped.
+	if _preparing_gate:await gate_prepared
+	if not is_inside_tree():return
 	if is_instance_valid(opening):remove_child(opening);opening.queue_free()
 	if is_instance_valid(_opening_passage):
 		remove_child(_opening_passage);_opening_passage.queue_free()
@@ -4128,6 +4148,27 @@ func _move_along_street(location:String,destination:String)->void:
 	_street_road.world.position.x=-_street_road.camera_director.scroll
 	sound.set_location(location,int(core.state.minute),false)
 
+# Use the same bounded panoramas, masks, poses and street ambience on
+# both visits. At the door only Anne and Mossner have entered the story.
+func _prepare_street_arrival(arrival_family:String,doorstep:=false)->void:
+	_street_loading=_street_scene_script==null and ResourceLoader.load_threaded_request(STREET_SCENE_SCRIPT,"Script")==OK
+	if arrival_family=="postal":
+		preload("res://scripts/rebuild/authored_quickbar.gd").queue_entry_sign()
+		preload("res://scripts/ui/field_soundscape.gd").prepare_postal(get_tree())
+	_prepare_atmosphere()
+	var cast_jobs:Dictionary={}
+	if not doorstep:
+		cast_jobs=AuthoredCast.queue_street_cast(arrival_family,campaign.street_guest(arrival_family))
+	await preload("res://scripts/rebuild/street_texture_cache.gd").prepare_arrival(get_tree(),arrival_family)
+	if not is_inside_tree():return
+	await AuthoredCast.finish_street_cast(get_tree(),cast_jobs)
+	if _street_loading:
+		while ResourceLoader.load_threaded_get_status(STREET_SCENE_SCRIPT)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+			if not is_inside_tree() or not _street_loading:return
+		_street_scene_script=ResourceLoader.load_threaded_get(STREET_SCENE_SCRIPT) as Script
+		_street_loading=false
+
 func _change_scene(build:Callable, overnight:=false, arrival_family:="", interior:="", save_arrival:=false, same_street:=false)->void:
 	if busy or not build.is_valid():return
 	var from_street:=view in ["world","post_office_gate"]
@@ -4197,22 +4238,11 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 			if pixels!=null and not Bitmap.textures.has(art):
 				Bitmap.textures[art]=ImageTexture.create_from_image(pixels)
 	if not arrival_family.is_empty():
-		_street_loading=_street_scene_script==null and ResourceLoader.load_threaded_request(STREET_SCENE_SCRIPT,"Script")==OK
-		if arrival_family=="postal":
-			preload("res://scripts/rebuild/authored_quickbar.gd").queue_entry_sign()
-			preload("res://scripts/ui/field_soundscape.gd").prepare_postal(get_tree())
-		_prepare_atmosphere()
-		var visiting: String = campaign.street_guest(arrival_family)
-		var cast_jobs := AuthoredCast.queue_street_cast(arrival_family,visiting)
-		await preload("res://scripts/rebuild/street_texture_cache.gd").prepare_arrival(get_tree(),arrival_family)
-		if not is_inside_tree():return
-		await AuthoredCast.finish_street_cast(get_tree(),cast_jobs)
-		if _street_loading:
-			while ResourceLoader.load_threaded_get_status(STREET_SCENE_SCRIPT)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-				await get_tree().process_frame
-				if not is_inside_tree() or not _street_loading:return
-			_street_scene_script=ResourceLoader.load_threaded_get(STREET_SCENE_SCRIPT) as Script
-			_street_loading=false
+		await _prepare_street_arrival(arrival_family)
+	elif build==_resume and campaign.active() and campaign.journey.state.get("intro_seen",false) and campaign._awaiting_invitation():
+		# A fresh process can also continue directly at the unopened door.
+		await _prepare_street_arrival("postal",true)
+	if not is_inside_tree():return
 	var preparing_resume:=_warming_arrival and build==_resume
 	# Both the completed walk and Skip already delivered a solid black frame.
 	# Raise the title under it directly, without a snapshot or a page turn.
