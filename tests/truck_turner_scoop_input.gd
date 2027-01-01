@@ -37,7 +37,9 @@ func test_rim_and_hover() -> void:
 		check(lens._keep_grip and lens._hover_carry,"inward stroke keeps the grip "+str(direct))
 		stroke(grip,"down")
 		stroke(grip,"up")
+		# No artificial motion after a deliberate put-down.
 		await create_timer(.32).timeout
+		check(not lens._hovered and not lens._hover_carry and lens._painted_head.distance_to(lens.PARK)<1.0,"stationary release parks without picking up again")
 	check(float(state.stir_work)==dry,"no stir on the empty rim")
 	# Return over the utensil in a single move, then hold still. Leaving
 	# the cloth or cancelling before the landing must clear this intention.
@@ -165,6 +167,29 @@ func test_bite() -> void:
 	hover(origin)
 	await RenderingServer.frame_post_draw
 	check(lens._lifting and dry==heat.stir_work,"hover above food without pushing")
+	# At low input rates the pointer can go straight from the bite to the
+	# bottom gutter. Compare with the same exit through empty pan.
+	var gutter:=Vector2(lens.CENTER.x,888)
+	for direct in [true,false]:
+		await create_timer(.16).timeout
+		check(lens._poised==id and lens._under.is_finite() and record.get("edge_lift",0.0)>.5,"lip supports the actual carrot before exit "+str(direct))
+		if not direct:
+			hover(lens.CENTER+Vector2(-96,-186))
+			await RenderingServer.frame_post_draw
+		var hand_before:Vector2=lens._painted_head
+		if direct: check(root.get_texture().get_image().save_png(out.path_join("aim-over-carrot.png"))==OK,"carrot supported")
+		hover(gutter)
+		await RenderingServer.frame_post_draw
+		check(lens._keep_grip and lens._hover_carry and lens._lifting and lens._painted_head.distance_to(hand_before)<1.0,"gutter holds the hand clear of the rim "+str(direct))
+		check(not lens._turner_on_pan() and not lens._under.is_finite() and lens._poised==0,"no ghost support on the first frame "+str(direct))
+		if direct: check(root.get_texture().get_image().save_png(out.path_join("aim-exit.png"))==OK,"first frame clear")
+		await create_timer(.19).timeout
+		check(is_zero_approx(float(record.get("edge_lift",0.0))) and not lens._turner_on_pan(),"edge settles without another mouse event "+str(direct))
+		check(heat.contact_face==before and heat.stir_work==dry and not food.turning,"leaving cannot push or turn the bite "+str(direct))
+		if direct: check(root.get_texture().get_image().save_png(out.path_join("aim-settled.png"))==OK,"carrot settled")
+		hover(origin)
+		await RenderingServer.frame_post_draw
+		check(lens._poised==id and lens._under.is_finite(),"re-enter without regripping "+str(direct))
 	var a:=origin+Vector2(-42,-14)
 	var b:=a+Vector2(92,0)
 	hover(a)

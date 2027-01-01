@@ -96,6 +96,8 @@ var _hover_start := 0.0
 var _pan_press := Vector2.INF
 var _from_grip := Vector2.ZERO
 var _grip_cursor := Vector2.ZERO
+# Over the controls the hand stays still, but its last bite is no longer a target.
+var _aim_cursor := Vector2.INF
 var _released_at := Vector2.INF
 var _pick_time := 0.0
 var _pick_height := 0.0
@@ -173,13 +175,14 @@ func _ready() -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 			# The free hand can turn the dial. Do not put a held spatula
 			# back on the towel, or finish the knob's drag on the same press.
-			_under = Vector2.INF
-			_poised = 0
+			_track_aim(Vector2.INF)
 			if is_instance_valid(game.service): game.service._close_rack())
 	add_child(knob)
 	heat_name = game.truck_room.object_caption(self,"",HEAT_LABEL,28)
 	hint = game.truck_room.object_caption(self,"",Rect2(150,793,298,50),26)
-	mouse_exited.connect(_set_hover.bind(false))
+	mouse_exited.connect(func():
+		_set_hover(false)
+		_track_aim(Vector2.INF))
 	set_process(false)
 
 func enter(resuming := false) -> void:
@@ -267,6 +270,7 @@ func _finish_point() -> Vector2:
 
 func stop_gesture(released := false) -> void:
 	_tap_id = 0
+	_aim_cursor = Vector2.INF
 	_poised = 0
 	_under = Vector2.INF
 	_released_at = Vector2.INF
@@ -814,15 +818,32 @@ func _lip_under_edge(at:Vector2, part:Dictionary) -> Vector2:
 	var depth := clampf(minf(part.bounds.size.x,part.bounds.size.y)*.19,12.0,27.0)
 	return _head_point(at+shaft*maxf(0.0,reach-depth))
 
+# A fast move may skip every empty point between a slice and the UI.
+# Release the lip before drawing. Only _preview_contact settles the food.
+func _track_aim(p:Vector2) -> void:
+	_aim_cursor = p if p.distance_squared_to(CENTER)<RIM*RIM else Vector2.INF
+	if not _under.is_finite(): return
+	if _aim_cursor.is_finite() and _solid_under(_aim_cursor)==_poised: return
+	# Over a bite the painted lip is at its edge, not at the pointer.
+	# Pick up at that exact point when the hand stops over the controls.
+	if not p.is_finite() and _hover_carry and _lifting:
+		_grip_cursor = _under
+		_update_carry()
+	_under = Vector2.INF
+	_poised = 0
+	_draw_hand = null
+	_blade_below_food.queue_redraw()
+	_top.queue_redraw()
+
 # The resting polygon remains the target. The edge rises over the blade
 # without moving the body, counting a stir or switching the heated face.
 func _preview_contact(dt:float) -> void:
 	_poised = 0
 	_under = Vector2.INF
-	if _hover_carry and _lifting and not knob.turning and _grip_cursor.distance_to(CENTER)<RIM:
+	if _hover_carry and _lifting and not knob.turning and _aim_cursor.is_finite():
 		var over := get_viewport().gui_get_hovered_control()
 		if over==null or over==self or not is_ancestor_of(over):
-			_poised = _solid_under(_grip_cursor)
+			_poised = _solid_under(_aim_cursor)
 	for key in pieces:
 		var part:Dictionary = pieces[key]
 		var previous := float(part.get("edge_lift",0.0))
@@ -836,8 +857,8 @@ func _preview_contact(dt:float) -> void:
 		var foot:Rect2 = part.bounds
 		var lift := minf(6.0,foot.size.y*.105)*smoothstep(0.0,1.0,rise)
 		if key==_poised:
-			part.edge_sign = clampf((_grip_cursor.x-art.position.x)/maxf(16,foot.size.x*.42),-1,1)
-			_under = _lip_under_edge(_head_point(_grip_cursor).lerp(_tap_support(_grip_cursor,part),rise*.55),part)
+			part.edge_sign = clampf((_aim_cursor.x-art.position.x)/maxf(16,foot.size.x*.42),-1,1)
+			_under = _lip_under_edge(_head_point(_aim_cursor).lerp(_tap_support(_aim_cursor,part),rise*.55),part)
 		var tilt := -lift*float(part.get("edge_sign",0.0))/maxf(28,foot.size.x)
 		var pose := art.transform
 		pose.origin.y -= lift*.69
@@ -954,6 +975,7 @@ func _gui_input(event: InputEvent) -> void:
 				# Releasing a towel pickup at the rim keeps the tool raised.
 				# Aim with the actual release even when no motion was delivered.
 				_grip_cursor = event.position
+				_track_aim(event.position)
 				_update_carry()
 				_hover_carry = true
 				_keep_grip = true
@@ -976,6 +998,7 @@ func _gui_input(event: InputEvent) -> void:
 			if resume:
 				_keep_grip = true
 				_grip_cursor = event.position
+				_track_aim(event.position)
 				_released_at = event.position
 			if event.pressed and _tool_hit(event.position):
 				_pick_up(event.position)
@@ -995,19 +1018,12 @@ func _gui_input(event: InputEvent) -> void:
 				var in_reach:bool = event.position.distance_to(CENTER) <= RIM+DRAG_SLOP
 				var by_cloth:bool = event.position.x < CENTER.x-LIP_RANGE and event.position.y < PAN_ACTIONS_AT.y
 				if not in_reach and not by_cloth:
+					_track_aim(Vector2.INF)
 					accept_event()
 					return
+				_track_aim(event.position)
 				_grip_cursor = event.position
 				if _hover_carry:
-					# Pointer events can arrive between the physics view and draw.
-					# Detach the lip immediately. Let the edge itself settle in
-					# _preview_contact without running its tilt twice in one frame.
-					if _under.is_finite() and (_grip_cursor.distance_to(CENTER)>=RIM or _solid_under(_grip_cursor)!=_poised):
-						_under = Vector2.INF
-						_poised = 0
-						_draw_hand = null
-						_blade_below_food.queue_redraw()
-						_top.queue_redraw()
 					_update_carry()
 				elif _released_at.distance_to(_grip_cursor) >= DRAG_SLOP:
 					_resume_grip()
