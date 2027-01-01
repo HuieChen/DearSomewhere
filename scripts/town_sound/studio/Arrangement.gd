@@ -13,6 +13,8 @@ var recording_directory := "user://recordings"
 var project_path := "user://projects/current.json"
 # Only the local, unfinished mix owns this label. Never store image data here.
 var sleeve_draft: Dictionary = {}
+# A failed local read must not turn into a writable empty tape on the next autosave.
+var local_read_failed := false
 
 func length() -> float:
 	var result := 0.0
@@ -190,7 +192,13 @@ func save_project() -> bool:
 		if state.current_role!=hosted_role: return false
 		state.artifacts.get_or_add("minigame_drafts",{})["sound_sampling"]={"version":1,"clips":clips.duplicate(true),"muted":muted.duplicate(),"gains":gains.duplicate(),"prompt":prompt,"seed":seed_value}
 		return root.get_node("SaveManager").save_or_report("声音工程未能保存")
+	if local_read_failed:
+		return false
+	error = ""
 	DirAccess.make_dir_recursive_absolute(project_path.get_base_dir())
+	if DirAccess.dir_exists_absolute(project_path + ".tmp"):
+		error = "工程无法写入。"
+		return false
 	var file := FileAccess.open(project_path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		error = "工程无法写入。"
@@ -217,10 +225,29 @@ func load_project() -> bool:
 		value=Engine.get_main_loop().root.get_node("GameState").artifacts.get("minigame_drafts",{}).get("sound_sampling",{}).duplicate(true)
 		if value.is_empty(): return false
 	else:
-		if not FileAccess.file_exists(project_path): return false
-		var parsed=JSON.parse_string(FileAccess.get_file_as_string(project_path))
-		if not parsed is Dictionary: error="工程损坏，保留原文件。"; return false
-		value=parsed
+		error = ""
+		local_read_failed = true
+		if DirAccess.dir_exists_absolute(project_path):
+			error = "无法读取声音工程。"
+			return false
+		var file := FileAccess.open(project_path, FileAccess.READ)
+		if file == null:
+			var missing := FileAccess.get_open_error() == ERR_FILE_NOT_FOUND
+			var folder := project_path.get_base_dir()
+			var blocked := not DirAccess.dir_exists_absolute(folder) and FileAccess.file_exists(folder)
+			if missing and not blocked and not FileAccess.file_exists(project_path):
+				local_read_failed = false
+			else:
+				error = "无法读取声音工程。"
+			return false
+		var size := file.get_length()
+		var bytes := file.get_buffer(size)
+		file.close()
+		var parser := JSON.new()
+		if bytes.is_empty() or bytes.size() != size or parser.parse(bytes.get_string_from_utf8()) != OK or not parser.data is Dictionary:
+			error = "工程损坏，保留原文件。"
+			return false
+		value = parser.data
 	if not value.get("clips") is Array or not value.get("muted") is Array or not value.get("gains") is Array:
 		error = "工程结构无效。"
 		return false
@@ -261,6 +288,7 @@ func load_project() -> bool:
 	gains = value.gains
 	prompt = str(value.get("prompt", ""))
 	seed_value = int(value.get("seed", 23817))
+	if hosted_role.is_empty(): local_read_failed = false
 	return true
 
 static func valid_number(value: Variant) -> bool:

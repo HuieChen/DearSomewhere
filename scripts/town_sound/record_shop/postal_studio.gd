@@ -45,6 +45,7 @@ var mute_button:Button
 var gain_options:OptionButton
 const LEVELS:Array[float]=[0.0,.25,.5,.75,1.0,1.25,1.5]
 var _revision:=0
+var _last_saved:Dictionary={}
 var _pending_edit:Dictionary={}
 var _playing_mix:=false
 var room_art:TextureRect
@@ -55,7 +56,7 @@ func _ready() -> void:
 	Words.locale=locale
 	model.project_path=SAVED+"/arrangement.json"
 	library.root_path=SAVED+"/records"
-	model.load_project()
+	_read_tape()
 	# Player-made recordings obey the same effects control as the field recorder.
 	player.bus="SolmereFoley" if AudioServer.get_bus_index("SolmereFoley")>=0 else "Master"
 	player.volume_db=-12.0
@@ -103,6 +104,7 @@ func _ready() -> void:
 		gain_options.add_item("%d%%"%roundi(level*100))
 		gain_options.set_item_metadata(gain_options.item_count-1,level)
 	gain_options.item_selected.connect(func(index:int):
+		if model.local_read_failed:return
 		_remember()
 		model.gains[track.selected]=float(gain_options.get_item_metadata(index))
 		edited())
@@ -138,7 +140,8 @@ func _ready() -> void:
 	status=label("",20)
 	Paper.contain_caption(status,2)
 	place(status,Rect2(110,727,1010,58))
-	if not model.error.is_empty():status.text=word(model.error)
+	if model.local_read_failed:status.text=""
+	elif not model.error.is_empty():status.text=word(model.error)
 	else:status.text=t("拖动纸带移动，拉两端裁短。","Move a strip to place it. Pull either end to trim.")
 	player.finished.connect(func():
 		_playing_mix=false
@@ -221,7 +224,27 @@ func register_sample(id:String,caption:String,duration:float,kind:String) -> voi
 	sample_items.append({"id":id,"name":caption,"duration":minf(duration,60.0),"sound_kind":kind})
 	samples.add_item(caption)
 
+func _project_snapshot()->Dictionary:
+	var state:=_snapshot()
+	# Undo shares a live label. The save comparison must keep its own copy.
+	state.sleeve_draft=model.sleeve_draft.duplicate(true)
+	state.prompt=model.prompt
+	state.seed=model.seed_value
+	return state
+
+func _read_tape()->void:
+	var loaded:bool=model.load_project()
+	if loaded or not model.local_read_failed:_last_saved=_project_snapshot()
+	if not is_instance_valid(timeline):return
+	timeline.view_seconds=clampf(ceilf(model.length()/5.0)*5.0+5.0,15.0,60.0)
+	timeline.queue_redraw()
+	status.text=t("纸带已读回。","Tape restored.") if loaded else ""
+	_sync_actions()
+
 func add_sample() -> void:
+	if model.local_read_failed:
+		_read_tape()
+		return
 	if samples.selected < 0 or mixing or timeline.playhead>=60.0:return
 	_remember()
 	var index:int=model.add_sample(sample_items[samples.selected],track.selected,timeline.playhead)
@@ -232,6 +255,7 @@ func add_sample() -> void:
 	edited()
 
 func edited() -> void:
+	if model.local_read_failed:return
 	if not _pending_edit.is_empty():
 		if _pending_edit!=_snapshot():
 			undo_stack.append(_pending_edit)
@@ -286,6 +310,11 @@ func _sync_actions()->void:
 	gain_options.disabled=mixing
 	_sync_track_controls()
 	add_button.disabled=mixing
+	add_button.text=t("重新读取","Retry loading") if model.local_read_failed else t("放上纸带","Add to tape")
+	mute_button.visible=not model.local_read_failed
+	gain_options.visible=not model.local_read_failed
+	if model.local_read_failed and not player.playing:
+		status.text=t("暂时读不到纸带，原文件未改动。","Can’t read this tape. The original file is unchanged.")
 	audition_button.disabled=mixing
 	undo_button.disabled=mixing
 	redo_button.disabled=mixing
@@ -701,9 +730,15 @@ func step_back() -> bool:
 	return false
 
 func save_game() -> bool:
-	var success:bool=model.save_project()
-	if not success and is_instance_valid(status):status.text=word(model.error)
-	return success
+	# The host uses this result to allow leaving. A protected visit needs no write.
+	if model.local_read_failed:return true
+	var current:=_project_snapshot()
+	if current==_last_saved:return true
+	if not model.save_project():
+		if is_instance_valid(status):status.text=t("纸带未能保存，请重试。","Couldn’t save this tape. Please try again.")
+		return false
+	_last_saved=current
+	return true
 
 
 func _unhandled_key_input(event:InputEvent)->void:
@@ -736,7 +771,7 @@ func _choose_tape(index:int)->void:
 	_sync_track_controls()
 
 func toggle_track_mute()->void:
-	if mixing:return
+	if mixing or model.local_read_failed:return
 	_remember()
 	model.muted[track.selected]=not model.muted[track.selected]
 	edited()
