@@ -13,7 +13,7 @@ fades before it closes. The reading copies do not change the parcel ledger.
 | Key | Printed contents per locale | Interactions |
 | --- | --- | --- |
 | fables | 12 pages, including four complete tales | Select a chapter, turn by edge or keys, inspect each plate and its credit |
-| fashion | 16 pages, including six pairs of flat lays | Inspect a garment and return. Rae's one insert is on the second spread |
+| fashion | 16 pages, including six pairs of flat lays | Compare two sleeve colours or pairs of shoes. Turn over the ribbon brooch and the violet brooch. Rae's folded pink insert is on the second spread |
 | food | 16 pages, including six recipes | Read three supplied recipe cards, the restaurant's bilingual starter and two dishes using its ingredients. The salt note stays with recipe four |
 | records | One shop register | Select a track, play, pause, lift the needle, drag, stop, or choose another side |
 
@@ -122,8 +122,14 @@ fashion captions and ingredient methods, four CC0 plate hashes, four Ogg
 sections and four label JPEG sections. The final Ogg granule divided by the
 actual sample rate matched the stored seconds within 0.01 s in every case.
 The command emits the hashes and links for the checked copies. It also
-checks all 22 reader regions against the dimensions stored in the four
-corresponding PNG headers for the clothes, covers and record sleeves.
+checks 30 reader regions against five PNG headers for the clothes, covers and
+record sleeves. This audit counts the published page art. The interactive
+checks below also compare the two brooch backs with their own atlas regions.
+
+At revision `945e6afe` the full Sharing Week atlas contains 118 regions on
+11 sheets. A separate offline bounds check read all 11 PNG headers and found
+all 118 rectangles inside their sheets. The subsequent corner on Rae's slip
+is drawn in the reader and needs no additional atlas region.
 
 Run the separate state integration check with
 `godot --headless --audio-driver Dummy --path <project> --script res://tests/sharing_flow.gd -- --qa-out=<absolute-scratch-path>`.
@@ -149,6 +155,33 @@ language argument both graphical tests exercise both locales.
   independent editing, cold reopening, wrong-ticket rejection, and remaining
   in the bag until separately packed.
 
-At handoff, the implementation checks above were offline only. The graphical
-tests, editor import, audio behaviour and full bilingual campaign acceptance
-require the coordinated engine run.
+### Focused fashion check
+
+Use the current reader including `RaeInsert/FoldCorner`. Run the following
+in the isolated graphical project with its own QA user-data directory.
+
+```text
+godot --audio-driver Dummy --path <isolated-project> --script res://tests/sharing_library.gd -- --qa-fashion-only --qa-out=<absolute-scratch-directory>
+```
+
+The command covers both locales. Add `--lang=zh` or `--lang=en` after
+`--` to run just one. Omit `--qa-out` for input checks without PNG output.
+Omit `--qa-fashion-only` for all three volumes and the shop register.
+
+The test sends mouse presses and releases through the viewport. It checks
+all 31 printed placements across six pairs and opens the right side of every
+pair. On spreads one and six, compare both directions while the accessories
+stay in place. Leave the alternate sample displayed and click the paper to
+return. Reopen the original picture and check its published colour or shoes,
+the page number and the player's bookmark. The pictures named
+`fashion-*-other-right-1.png` and `fashion-*-other-right-6.png` show those
+alternate previews. The same input checks cover the pink pin on spread two
+and the violet pin on both sides of spread five.
+
+The lower page corners accept a forward pull and a reverse tap. The folded
+corner on the pink slip belongs to the slip alone. Check the legible note
+in both languages, switch languages in place, and enlarge the print. The
+full run also checks the bilingual salt note on recipe four.
+
+These are test expectations. The offline audit does not verify graphical
+input, font layout, actual playback or the five-day campaign.

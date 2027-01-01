@@ -111,10 +111,16 @@ func _run()->void:
 	desk.setup(game,"office","")
 	await snap("day5")
 	var saved:Dictionary=letter.state.sharing_week.duplicate(true)
+	var missed:Dictionary=saved.ledger["1"].duplicate(true)
+	missed.delivered_at=0
+	check(desk._receipt_state(missed)==("Unconfirmed" if desk.english else "等候签收"),"unconfirmed is not a return")
+	for obj:Dictionary in missed.items:obj.returned=true
+	check(desk._receipt_state(missed)==("Returned" if desk.english else "退回邮局"),"every item in this batch returned")
 	for lot:Dictionary in letter.state.sharing_week.ledger.values():lot.returned=true
 	check(letter.sharing_waiting() and not letter.open_sharing_reply(),"no letter for a return")
 	desk.w=letter.state.sharing_week.duplicate(true)
-	desk._receipts()
+	desk._home()
+	check(desk.view=="receipts","missing stamps show the waybill first")
 	await snap("slips")
 	await tap("RetryDelivery")
 	check(not letter.sharing_waiting() and letter.state.sharing_week.reply.is_empty(),"handover does not read the reply")

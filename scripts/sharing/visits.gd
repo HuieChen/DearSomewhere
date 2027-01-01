@@ -485,6 +485,9 @@ static func _preview_receipt(page: Control, key: String, heading: String, lang: 
 
 static func _lines(id: String, w: Dictionary) -> Array:
 	var turns: Array = Week.Letters.data.chat[id].turns
+	if id == "N36" and w.ledger.has("2"):
+		# The pads already left in the day-two box. The destination is shared.
+		return [{"speaker":"cici", "zh":"棉条和卫生巾的标签别贴反了。到了那边，归到同一个生活用品柜就行。", "en":"Keep the tampon and pad labels straight. They can go in the same supply cupboard when they get there."}]
 	if id == "N06":
 		var last: Variant = w.seen.get("shelf")
 		var read_before := false

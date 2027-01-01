@@ -46,6 +46,7 @@ var closing := false
 var grip: Dictionary = {}
 var pending := -1
 var settling := false
+var landing := 0
 
 func setup(host: Control, english: bool, key: String, saved: Dictionary) -> void:
 	name = "SharingReader"
@@ -295,6 +296,17 @@ func _looks(panel: Control, entry: Dictionary, n: int) -> void:
 		note_parent = UI.paper_leaf(panel, Rect2(865, 569, 509, 146), Color("ffddda"))
 		note_parent.name = "RaeInsert"
 		note_parent.rotation_degrees = -2
+		# Rae folded the loose pink slip, not the printed artwork beneath it.
+		var fold := Polygon2D.new()
+		fold.name = "FoldCorner"
+		fold.polygon = PackedVector2Array([Vector2(469, 6), Vector2(502, 40), Vector2(467, 37)])
+		fold.vertex_colors = PackedColorArray([Color("fff1db"), Color("ecc6aa"), Color("faddc5")])
+		note_parent.add_child(fold)
+		var crease := Line2D.new()
+		crease.width = 1.8
+		crease.default_color = Color("9c45536d")
+		crease.points = PackedVector2Array([Vector2(469, 6), Vector2(467, 37), Vector2(502, 40)])
+		fold.add_child(crease)
 		note_at = Rect2(26, 12, 457, 122)
 	Print.ink(note_parent, _local(entry.note), note_at, 35 if large else 31, accent, true, name_ink)
 
@@ -403,7 +415,7 @@ func turn(step: int) -> void:
 		return
 	if is_instance_valid(lift):
 		if settling:
-			pending = clampi(int(lift.pending.page) + step, 0, last)
+			pending = clampi(landing + step, 0, last)
 		return
 	_jump(page + step)
 
@@ -424,6 +436,9 @@ func _settle(advance: bool) -> void:
 	if not is_instance_valid(lift) or settling:
 		return
 	settling = true
+	# A cancelled turn falls back onto the original spread. Another press
+	# during that return is relative to the page that will actually land.
+	landing = int(lift.pending.page) if advance else page
 	lift.release(advance, _settled.bind(advance))
 
 func _settled(advance: bool) -> void:
@@ -443,7 +458,7 @@ func _settled(advance: bool) -> void:
 	var next := pending
 	pending = -1
 	if next >= 0 and next != page:
-		_jump.call_deferred(next)
+		_jump(next)
 
 func _cancel_grip() -> void:
 	if not grip.is_empty():

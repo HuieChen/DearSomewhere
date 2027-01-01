@@ -11,6 +11,7 @@ var _last_read_id:=0
 var _last_read_text:=""
 var normal_text:bool="--qa-normal-text" in OS.get_cmdline_user_args()
 var follow_print:bool="--qa-letter-photo" in OS.get_cmdline_user_args()
+var _postcard_route:bool="--qa-ask-residents" in OS.get_cmdline_user_args()
 
 # A progress print can wait on both the console and the engine log. In timing
 # runs preserve every line, but keep I/O out of input, redraw and save frames.
@@ -477,6 +478,7 @@ func open_current()->bool:
             if not verify(stack.current==leaf and ink.is_visible_in_tree() and ink.get_parsed_text()==sheets[leaf],"turn the received paper "+str(leaf)):return false
             if not verify(ink.get_content_height()<=ink.size.y+1 and not ink.scroll_active,"the whole reply fits sheet "+str(leaf)):return false
         if not verify(host.modal.answer.get("reply_read",false) and host.modal.answer.get("reply_seen",[]).size()==sheets.size(),"reply reached its last sheet"):return false
+        if not await _check_postcard_reply(receipt,stack):return false
         if not await click("EnclosureBack"):return false
         await settle(.32)
         if not verify(host.modal.answer.get("reply_put_back",false) and node("InspectMark")!=null,"return to the posting slip"):return false
@@ -1052,13 +1054,48 @@ func wait_street_steps()->void:
     await settle(.28)
 
 
+func _check_postcard_reply(receipt:Dictionary,stack:Control)->bool:
+    var expected:=int(_postcard_route)
+    if not verify(receipt.parts.count("R22")==expected and receipt.attachments.count("return_card")==expected,"a return card only for Anne's posted card"):return false
+    if not _postcard_route:return true
+    var leaf:int=stack.current
+    if not await click("SharingEnclosures"):return false
+    for _turn in receipt.attachments.find("return_card"):
+        if not await click("SharingEnclosureNext"):return false
+    var picture:=node("SharingDrawing") as TextureRect
+    if not verify(is_instance_valid(picture) and picture.is_visible_in_tree(),"take the reply card out of the envelope"):return false
+    var shown:=picture.texture as AtlasTexture
+    var card:=preload("res://scripts/sharing/art.gd").texture("return_card") as AtlasTexture
+    if not verify(shown!=null and card!=null and shown.atlas!=null and shown.atlas==card.atlas and shown.region==card.region,"the actual return card is in hand"):return false
+    if not await click("SharingEnclosureBack"):return false
+    if not verify(node("SharingGallery")==null and is_instance_valid(stack) and stack.current==leaf,"putting back the card keeps the same sheet"):return false
+    _route_log("SHARING_CARD C04 acknowledged=R22 enclosure=return_card")
+    return true
+
+func _handle_postcard(tray:Control,day:int)->bool:
+    if not await click("SharingExtras"):return false
+    if not verify(tray.view=="gift" and tray.key=="C04","the office spare is the blank postcard"):return false
+    if not await click("KeepOrSendGift"):return false
+    var week:Dictionary=host.campaign.journey.state.sharing_week
+    var card:Dictionary=week.bag.get("C04",{})
+    if not verify(card.get("owner")=="Anne" and card.get("source")=="office" and card.get("instance_id")=="anne/C04","the office card belongs to Anne until dispatch"):return false
+    if not verify(week.packed==(["C04"] if day==4 else []) and not week.ledger.has(str(day)),"only reserve the card on day four"):return false
+    if not await click("KeepGift"):return false
+    _route_log("SHARING_CARD C04 collected=1" if day==1 else "SHARING_CARD C04 packed=4")
+    return verify(tray.view=="home","return from the postcard to the same tray")
+
 func post_sharing(day:int)->bool:
     var journey=host.campaign.journey
     var help_requested:bool="--qa-sharing-help" in OS.get_cmdline_user_args()
     if not await click("SharingTray"):return false
     var tray=host.modal
     if not verify(is_instance_valid(tray) and tray.name=="SharingCounter" and tray.view=="home" and tray.day==day,"today's sharing tray opens"):return false
-    for puzzle:String in preload("res://scripts/sharing/week.gd").TASKS[day]:
+    # Carry the spare through three chapter saves. Never reorder the game's task list.
+    var order:Array=preload("res://scripts/sharing/week.gd").TASKS[day].duplicate()
+    if _postcard_route:
+        order.reverse()
+        if day==1 and not await _handle_postcard(tray,day):return false
+    for puzzle:String in order:
         if not await click("Pack"+puzzle):return false
         if not verify(host.modal==tray and tray.view=="packing" and tray.key==puzzle,"open packing table "+puzzle):return false
         if help_requested:
@@ -1070,6 +1107,7 @@ func post_sharing(day:int)->bool:
         if not await click("SharingReady"):return false
         if not verify(tray.view=="home" and journey.state.sharing_week.done.has(puzzle),"packing checked "+puzzle):return false
         _route_log(str("SHARING_PACK ",day," ",puzzle," ","assisted" if help_requested else "manual"))
+    if _postcard_route and day==4 and not await _handle_postcard(tray,day):return false
     if not await click("SharingDispatch"):return false
     if not verify(tray.view=="confirm" and not journey.state.sharing_week.ledger.has(str(day)),"reviewing the parcel does not send it"):return false
     if not await click("SealSharingParcel"):return false
@@ -1077,6 +1115,11 @@ func post_sharing(day:int)->bool:
     if not await click("PutAwayReceipt"):return false
     if not verify(not is_instance_valid(host.modal),"putting away the receipt returns to the post office"):return false
     var lot:Dictionary=journey.state.sharing_week.ledger.get(str(day),{})
+    var sent_card:=_postcard_route and day==4
+    if not verify(lot.get("extra")==(["C04"] if sent_card else []) and journey.state.sharing_week.bag.has("C04")==(_postcard_route and day<4),"postcard leaves the bag exactly once on day four"):return false
+    if sent_card:
+        var cards:Array=lot.items.filter(func(item:Dictionary):return item.group=="C04")
+        if not verify(cards.size()==1 and cards[0].instance_id=="C04/art_card/0" and cards[0].donor_id=="Anne" and cards[0].delivered_at==0,"the card is in the mail, not yet received"):return false
     return verify(lot.get("delivery_id","")=="sharing/"+str(day) and lot.sent_at==day and lot.delivered_at==0 and not lot.items.is_empty(),"carrier has today's parcel but it has not arrived yet")
 
 func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:Array[int])->bool:
@@ -1135,6 +1178,10 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
             var week:Dictionary=journey.state.sharing_week
             var lot:Dictionary=week.ledger.get(str(day),{})
             if not verify(lot.get("delivered_at",0)==day and week.reply.is_empty() and journey.state.chapter_saves[str(day)].sharing_week.ledger[str(day)]==lot,"overnight mail arrives before the reply on night "+str(day)):return false
+            if _postcard_route:
+                var chapter:Dictionary=journey.state.chapter_saves[str(day)].sharing_week
+                if not verify(chapter.bag.has("C04")==(day<4) and chapter.packed.is_empty() and week.bag==chapter.bag,"the same postcard survives each night until dispatch"):return false
+                if day==4 and not verify(preload("res://scripts/sharing/week.gd").credited(week).get("C04")==1,"one delivered card before reading the reply"):return false
             _route_log(str("SHARING_RECEIVED ",day," items=",lot.items.size()))
             if day in [3,4]:
                 var pile:=host.stage.get_node_or_null("CounterMailPile") as Control

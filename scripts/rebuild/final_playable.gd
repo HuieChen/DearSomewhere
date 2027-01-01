@@ -134,6 +134,7 @@ var _bag_photo_scroll:=0
 var _bag_entries:Array[Dictionary]=[]
 var _bag_slots:Array[Button]=[]
 var _bag_selected_index:=0
+var _bag_anchor:=""
 var _bag_title_label:Label
 var _bag_note_label:Label
 var _bag_photo_texture_cache:Dictionary={}
@@ -800,6 +801,7 @@ func _ending_still() -> void:
 	sound.play_emotional(stage)
 
 func _title() -> void:
+	_bag_anchor=""
 	campaign.leave_town()
 	_room_prints.clear()
 	campaign.prepare_desk(0)
@@ -3191,7 +3193,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		thumb.set_corner_radius_all(3);thumb.content_margin_left=3;thumb.content_margin_right=3
 		rail.add_theme_stylebox_override(state,thumb)
 	var count:=_bag_entries.size()
-	if count>3:scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	# The existing paper rail shows the other rows without changing the cell sizes.
 	var list_height:=216 if count<3 else 190
 	UI.place(scroll,contents,Rect2(399,571-list_height,510,list_height))
 	var center:=CenterContainer.new();center.name="BagObjectsCenter";center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -3265,6 +3267,10 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	if count>3:scroll.bind_rows(self,grid)
 	if not _bag_entries.is_empty():
 		var focus_index:=0
+		# An item the player opened deliberately takes precedence over the last
+		# row. Resolve its stable ID after the bag changes, never a stale index.
+		if focus_letter.is_empty() and campaign_mode and SharingWeek.unlocked(campaign.journey.state):
+			focus_letter=_bag_anchor
 		if not focus_letter.is_empty():
 			for index:int in _bag_entries.size():
 				if str(_bag_entries[index].get("id",""))==focus_letter:focus_index=index;break
@@ -3509,6 +3515,8 @@ func _bag_select_entry(index:int,feedback:bool=true)->void:
 	if index<0 or index>=_bag_entries.size():return
 	_bag_selected_index=index
 	var entry:Dictionary=_bag_entries[index]
+	if campaign.active() and SharingWeek.unlocked(campaign.journey.state):
+		_bag_anchor=str(entry.get("id",""))
 	_bag_title_label.text=str(entry.get("label",_tr("物品","Item")))
 	_bag_note_label.text=str(entry.get("description",""))
 	if _bag_note_label.text==_bag_title_label.text:_bag_note_label.text=""

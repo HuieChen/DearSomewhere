@@ -239,6 +239,9 @@ func _home()->void:
 	if mode in ["book","bag"]:
 		_exit()
 		return
+	if day==5 and journey.sharing_waiting():
+		_receipts()
+		return
 	var sent:bool=w.ledger.has(str(day))
 	_surface("home",_tr("分享周    ·    第 %d 天","Sharing Week    /    Day %d")%day)
 	var stock:=UI.paper_leaf(row,Rect2(105,136,492,615))
@@ -659,6 +662,13 @@ func _heard(id:String)->void:
 	w.seen[id]=true
 	_store(_home)
 
+func _receipt_state(lot:Dictionary)->String:
+	if lot.get("returned",false):return _tr("退回邮局","Returned")
+	var everything_returned:bool=not lot.items.is_empty() and lot.items.all(func(item:Dictionary)->bool:return item.get("returned",false))
+	if everything_returned and (not lot.get("delivered_at",0) or str(lot.get("note","")).is_empty()):
+		return _tr("退回邮局","Returned")
+	return _tr("等候签收","Unconfirmed")
+
 func _receipts()->void:
 	_surface("receipts",_tr("寄件底单","Postal receipts"))
 	var slip:=UI.paper_leaf(row,Rect2(446,124,704,566))
@@ -667,7 +677,7 @@ func _receipts()->void:
 	for i in range(1,5):
 		var lot:Dictionary=w.ledger.get(str(i),{})
 		if lot.is_empty():continue
-		var status:=_tr("退回邮局","Returned") if lot.get("returned",false) else _tr("等候签收","Unconfirmed")
+		var status:=_receipt_state(lot)
 		entries.append(_tr("第 %d 天","Day %d")%i+"     ·     "+status)
 	UI.body(slip,"\n".join(entries),Rect2(71,238,565,242),25)
 	_btn("PutBackSlips",_tr("放回去","Put away"),Rect2(453,713,281,61),request_close).grab_focus()
