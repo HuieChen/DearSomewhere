@@ -695,11 +695,15 @@ func refresh_street_residents()->void:
             var passing:bool=known.has(id) and not _hosts_visit(id,appointment)
             child.set_daily_stop(resident_foot(id) if AuthoredCast.RESIDENTS.has(id) else child.foot,resident_cue(id),passing)
         if child.name=="WednesdayCardReader":
-            child.visible=_wednesday_stall() and journey.token()!="anonymous:3"
+            child.visible=_wednesday_stall()
         elif KEEPER_SHOPS.has(id):
             child.visible=keeper_location(KEEPER_SHOPS[id])=="doorstep"
         else:
             child.visible=resident_present(id)
+
+# Leave Anne one clear place between Xia and Star South, whether she walks
+# over, arrives by map or reaches for a different envelope at the table.
+const CARD_TABLE_MEETING_X:=AuthoredCast.NANXING_WORLD_FOOT.x-Arrival.PERSONAL_SPACE
 
 func mount_weekday_stall(road:Control)->void:
     # Stay a While keeps Xia in her shop and skips street schedule updates.
@@ -707,9 +711,10 @@ func mount_weekday_stall(road:Control)->void:
     var figure:=AuthoredCast.scene_figure("TarotGuest")
     figure.name="WednesdayCardReader"
     figure.set_meta("campaign_resident","TarotGuest")
+    figure.set_meta("depicted_speaker",ACTORS["TarotGuest"])
     var height:=AuthoredCast.street_height("TarotGuest")
     var dims:=figure.texture.get_size()*height/figure.texture.get_height()
-    var x:=_anchor("community_center")-375.0
+    var x:=CARD_TABLE_MEETING_X-Arrival.PERSONAL_SPACE
     UI.place(figure,road.world,Rect2(Vector2(x-dims.x*.5,850-height),dims))
     figure.z_index=1
     road.ambient_figures.append(figure)
@@ -721,9 +726,17 @@ func mount_weekday_stall(road:Control)->void:
     var still_here:=func()->bool:
         return is_instance_valid(road) and host._street_road==road and road.can_interact.call() and host.SpeechArt.painted(figure)
     talk.pressed.connect(func():
-        if still_here.call():
-            host.walker.walk_to(Vector2(x-105,872),func():
-                if still_here.call():host._supplied_conversation("TarotGuest",true)))
+        if not still_here.call():return
+        var expected:String=journey.token()
+        var delivering:=expected=="anonymous:3"
+        if delivering and supplied_actor==figure and is_instance_valid(target) and target.is_visible_in_tree():
+            target.pressed.emit()
+            return
+        # A shoulder can be in reach before the bubble clears the edge of
+        # the screen. Walk into range and recheck the letter on arrival.
+        var stop:=CARD_TABLE_MEETING_X if delivering or host.walker.foot.x>=x else x-Arrival.PERSONAL_SPACE
+        host.walker.walk_to(Vector2(stop,872),func():
+            if still_here.call() and journey.token()==expected:host._supplied_conversation("TarotGuest",true)))
 
 func street_guest(family:String)->String:
     if family=="postal":return chess_guest()
@@ -794,11 +807,11 @@ func resident_present(id:String)->bool:
     return true
 
 func _wednesday_stall()->bool:
-    if not active():return false
-    var place:String=journey.step_place()
+    if not active() or int(journey.state.day)!=3 or journey.step_place()=="tarot_shop":return false
     var minute:=int(host.core.state.minute)
-    if journey.token()=="anonymous:3" and place=="community_center":return true
-    return int(journey.state.day)==3 and minute>=720 and minute<990 and place!="tarot_shop"
+    # The optional bundle is sorted after closing. Xia stays to wipe the
+    # cards, even when Anne switches envelopes or has just handed hers over.
+    return (minute>=720 and minute<990) or int(journey.state.events.anonymous.step)>0
 
 # The post-credit cover can still be unlocked while the player is
 # replaying Day 1. Never change chapters or file a letter in that slot.
@@ -1407,7 +1420,8 @@ func mount(spread_arrival:bool=false)->void:
         if at(place):start.call()
         else:
             var x:=_anchor(place)
-            if place=="community_center":x-=160.0
+            if journey.token()=="anonymous:3":x=CARD_TABLE_MEETING_X
+            elif place=="community_center":x-=160.0
             host.walker.walk_to(Vector2(x,872),start)
     var figure_hit:bool=is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("speaker","") in ["Arthur","小浣熊"] or current.get("handoff_item","")=="bone")
     var person:=_street_speaker(current)
@@ -1676,6 +1690,9 @@ func _interaction_label(current:Dictionary)->String:
 func refresh_stage_language()->void:
     if not is_instance_valid(host.stage):return
     _refresh_task_caption()
+    if host.view=="world" and is_instance_valid(host._street_road):
+        var talk:=host._street_road.world.get_node_or_null("WednesdayCardReader/TalkAtCardTable") as Button
+        if talk:talk.accessibility_name=host._tr("和夏透明说话","Talk to Xia Touming")
     var notice:=host.stage.get_node_or_null("CardTableNote") as TextureButton
     if notice!=null:
         var title:String=host._tr("周三出摊","Wednesday stall")
@@ -1737,9 +1754,9 @@ func _mount_supplied_actor()->void:
     if visiting_xiaoliu:
         key="zhou_chibi"
         place="residential"
-    var at_card_table: bool = family == "community" and journey.token() == "anonymous:3" and place == "community_center"
-    if family=="community" and not at_card_table:
-        supplied_actor=host._street_road.world.get_node_or_null("NanxingWorld") as TextureRect
+    if family=="community":
+        var at_card_table:bool=journey.token()=="anonymous:3" and place=="community_center"
+        supplied_actor=host._street_road.world.get_node_or_null("WednesdayCardReader" if at_card_table else "NanxingWorld") as TextureRect
         return
     if speaker=="小浣熊" and place=="chess_stall" and family=="postal":
         supplied_actor=host._street_road.world.get_node_or_null("RaccoonAtChess") as TextureRect
@@ -1756,11 +1773,8 @@ func _mount_supplied_actor()->void:
         return
     var arthur_at_chess:bool=speaker=="Arthur" and place=="chess_stall"
     if arthur_at_chess:return # The chess visitor owns Arthur and his speech bubble here.
-    if (key.is_empty() and not arthur_at_chess and not at_card_table) or family!=FAMILIES.get(place,""):return
-    var scene_id: String = speaker
-    if at_card_table: scene_id = "TarotGuest"
-    elif arthur_at_chess: scene_id = "resident"
-    elif visiting_xiaoliu: scene_id = "周晓六"
+    if key.is_empty() or family!=FAMILIES.get(place,""):return
+    var scene_id: String = "周晓六" if visiting_xiaoliu else speaker
     var height:=AuthoredCast.street_height(scene_id)
     supplied_actor = AuthoredCast.scene_figure(scene_id)
     supplied_actor.set_meta("depicted_speaker","周晓六" if visiting_xiaoliu else speaker)
