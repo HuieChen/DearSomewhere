@@ -48,11 +48,21 @@ var unread_count:=0
 var writing_own:=false
 var replies:Array[int]=[]
 
+# Looking back at another page changes the bookmark, not what was sent.
+# Only copy the two headers. Paper order, artwork and addressee still matter.
+static func same_bottle_sheet(a:Dictionary,b:Dictionary)->bool:
+	if a.get("current")==b.get("current"):return a==b
+	var left:=a.duplicate()
+	var right:=b.duplicate()
+	left.erase("current")
+	right.erase("current")
+	return left==right
+
 # Use the same archived sheet check on the shore and at the writing desk.
 # Never put letter bodies or recipient names into the tide log.
 static func bottled(book:Dictionary,sheet:Dictionary)->bool:
 	for entry in book.get("archive",[]):
-		if entry.get("kind","")=="bottle" and entry.get("work",{})==sheet:return true
+		if entry.get("kind","")=="bottle" and same_bottle_sheet(entry.get("work",{}),sheet):return true
 	return false
 
 static func _started(book:Dictionary,key:String)->bool:

@@ -28,6 +28,7 @@ func run() -> void:
     for day in range(1, 6):
         journey.state.day = day
         await check_card_stall(day)
+        if "--qa-stall-only" in OS.get_cmdline_user_args():continue
         for place: String in VISITS:
             await visit(day, place, 750, day in VISITS[place])
             # Anne's fourth-day appointment with Maya remains available after hours.
@@ -35,6 +36,7 @@ func run() -> void:
             if maya_appointment:
                 verify(journey.current_step().get("place") == "bookstore", "day four has a story appointment at the bookshop")
             await visit(day, place, 1230, maya_appointment)
+    await check_late_round()
     print("DAILY_SHOP_THRESHOLDS checks=%d failures=%d" % [checks, errors.size()])
     if errors.is_empty():
         host._close_window_after_save.call_deferred()
@@ -56,6 +58,77 @@ func check_card_stall(day: int) -> void:
             var item := node(id)
             verify((item != null and item.is_visible_in_tree()) == expected,
                 "day %d at %d: %s follows the stall hours" % [day, minute, id])
+
+func check_late_round() -> void:
+    # The sorting table only unlocks after Maya's programme. By then the
+    # ordinary noon stall is closed. Keep the same street under the map.
+    var j = host.campaign.journey
+    j.state.day = 3
+    j.state.briefings = {"3": true}
+    for event: Dictionary in j.catalog.events:
+        if int(event.day) <= 3 and not event.get("optional", false):
+            j.state.events[event.id].done = true
+            j.state.events[event.id].step = event.steps.size()
+    j.state.minute = j.progress_minute()
+    if not verify(j.state.minute >= 990 and j.select("anonymous") and j.sort_unsigned(3), "sort after the regular stall closes"):return
+    host.campaign.sync_time()
+    host.core.state.location = "tarot_shop"
+    host._world("tarot_shop")
+    await wait_ready()
+    await key(KEY_E)
+    await wait_ready()
+    var note := node("CardTableNote")
+    if not verify(host.view == "tarot_shop" and note != null, "the late visitor finds the Wednesday note"):return
+    for number: int in [1, 3]:
+        if not verify(j.sort_unsigned(number), "change envelope in the empty shop"):return
+        host.campaign.mount()
+        await settle(.2)
+        verify(is_instance_valid(note) and node("CardTableNote") == note and note.is_visible_in_tree()
+            and node("ShopResident") == null, "changing letters leaves the handwritten note on the same table")
+    verify(not j.work("anonymous").get("read_shop_note", false), "passing the note does not mark it read")
+    if not await click("LeaveShop"):return
+    await wait_ready()
+    host.core.state.location = "community_center"
+    host._world("community_center")
+    await wait_ready()
+    var reader := node("WednesdayCardReader")
+    if not verify(reader != null and reader.is_visible_in_tree(), "Xia is still putting the cards away"):return
+    var feet := reader.get_rect().get_center().x
+    var space: float = host.campaign.Arrival.PERSONAL_SPACE
+    verify(absf(host.walker.foot.x - feet) >= space - .01, "map arrival leaves room for Xia")
+    for number: int in [1, 2, 3]:
+        if not verify(j.sort_unsigned(number) and j.load_journey(), "reload envelope %d" % number):return
+        host.campaign.mount()
+        await settle(.2)
+        verify(reader == node("WednesdayCardReader") and reader.is_visible_in_tree()
+            and is_equal_approx(reader.get_rect().get_center().x, feet), "one stationary reader on envelope %d" % number)
+        verify(node("SuppliedCampaignActor") == null and host.campaign.can_enter_shop("tarot_shop")
+            and host.campaign.keeper_location("tarot_shop") == "away", "empty shop and stall agree on envelope %d" % number)
+        if number != 2:await shot("stall-envelope-%d" % number)
+    if not verify(host.campaign.supplied_actor == reader and node("CommunityConversation") != null, "same reader hosts the delivery"):return
+    for trigger: String in ["TalkAtCardTable", "CampaignInteract"]:
+        if not await click(trigger):return
+        await wait_ready()
+        var recipient := node("OfferToResident")
+        if not verify(recipient != null and recipient.accessibility_name == host._tr("给夏透明看","Show to Xia Touming"), "right addressee via " + trigger):return
+        if trigger == "TalkAtCardTable":await key(KEY_ESCAPE)
+        elif not await click("ClosePresentEnvelope"):return
+        await wait_ready()
+        verify(not is_instance_valid(host.modal) and reader.is_visible_in_tree() and j.unsigned_remaining() == [1, 2, 3], "cancel keeps all three envelopes via " + trigger)
+    # Check a deferred third envelope, then return to the same Wednesday
+    # checkpoint and sign hers first. Neither path should recreate Xia.
+    for day: int in [4, 5]:
+        j.state.day = day
+        host.campaign.refresh_street_residents()
+        verify(not reader.is_visible_in_tree() and j.step_place() == "tarot_shop"
+            and host.campaign.keeper_location("tarot_shop") == "inside", "Xia is back in the shop on day %d" % day)
+    if not verify(j.load_journey() and j.state.day == 3 and j.token() == "anonymous:3", "resume the unsigned Wednesday handoff"):return
+    host.campaign.mount()
+    if not verify(j.submit("anonymous:3", {"heard": true}, "community_center") == "" and j.load_journey(), "sign Xia’s letter first and reload"):return
+    host.campaign.mount()
+    await settle(.2)
+    verify(j.unsigned_remaining() == [1, 2] and node("WednesdayCardReader") == reader and reader.is_visible_in_tree()
+        and node("CommunityConversation") == null, "Xia stays after signing and the invitation clears")
 
 func visit(day: int, place: String, minute: int, open: bool) -> void:
     var journey = host.campaign.journey

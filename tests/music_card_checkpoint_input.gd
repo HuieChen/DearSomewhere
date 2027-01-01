@@ -65,6 +65,13 @@ func check_visit(day:int,event_id:String,index:int,place:String)->void:
         "day %d opens the actual next task with input"%day)
     await shot("day-%d-visit"%day)
 
+func _turn_claim(open:bool)->bool:
+    if not await click("DayFiveMusicCardFold"):return false
+    if not await wait_for_table_write("music card hinge"):return false
+    var face:=node("Authored_music_open" if open else "Authored_music_folded")
+    return verify(is_instance_valid(face) and host.modal.unfolded_music_card==open,
+        "the saved hinge and visible face agree")
+
 func _open_claim()->Paper:
     var claim:=Paper.new()
     host.modal=claim
@@ -90,6 +97,8 @@ func run() -> void:
     var journey=host.campaign.journey
     var saved: String="user://qa/music-%d/campaign.json"%Time.get_ticks_usec()
     journey.path=saved
+    host.core.save_path=saved.get_base_dir()+"/world.json"
+    host.preferences.path=saved.get_base_dir()+"/preferences.json"
     verify(journey.new_journey(),"create isolated save")
     host.core.new_game()
     # Each unrelated street visit can run cold to keep its textures separate
@@ -104,6 +113,7 @@ func run() -> void:
         await check_visit(day,visit[0],visit[1],visit[2])
         await report("CAMPAIGN_VISIT day=%d " % day)
         return
+    journey.state.events.xanni.step=journey.event("xanni").steps.size()
     journey.state.events.xanni.done=true
     journey.state.briefings={"1":true}
     journey.state.selected="music_found"
@@ -292,6 +302,7 @@ func run() -> void:
     host._close()
     journey.state.day=5
     journey.state.briefings["5"]=true
+    journey.state.events.dog_gift.step=journey.event("dog_gift").steps.size()
     journey.state.events.dog_gift.done=true
     journey.state.selected="music_home"
     var event:Dictionary=journey.event("music_home")
@@ -306,7 +317,9 @@ func run() -> void:
     verify(node("Authored_music_folded")!=null and not claim.card_player.playing,"day five starts with the same closed card")
     verify(not claim.answer.has("card_listened") and not claim.answer.has("card_match"),
         "an unfinished match from the previous recording requires listening again")
-    await click("DayFiveMusicCardFold")
+    if not await _turn_claim(true):
+        await report("MUSICAL_CARD ")
+        return
     await settle(.68)
     verify(node("Authored_music_open")!=null and claim.card_player.stream==host.campaign.MUSIC_CARD_TRACK and claim.card_player.playing,
         "day five manually unfolds the same card and plays the same sound")
@@ -315,25 +328,39 @@ func run() -> void:
     verify(0 in claim.answer.seen and claim.finish_button.disabled,"reading the waveform is not a match")
     verify(not node("EvidenceDesk").lens.visible,"the glass clears the notes after the inspection")
     await wait_for_card_cue("EchoHole0")
-    await click("DayFiveMusicCardFold")
-    await settle(.3)
+    if not await _turn_claim(false):
+        await report("MUSICAL_CARD ")
+        return
     verify(node("EchoHole0")==null and claim.finish_button.disabled,"closing an inspected card leaves the match open")
-    await click("DayFiveMusicCardFold")
+    if not await _turn_claim(true):
+        await report("MUSICAL_CARD ")
+        return
     await settle(.76)
     await wait_for_card_cue("EchoHole0")
     var hint:String=claim.notice.text
     verify(("hole" if english else "小孔") in hint and ("wave" if english else "声纹") in hint,
         "a returning player can find the holes from the print even without sound")
-    verify(not node("EchoHole0").disabled and claim.finish_button.disabled,"reopening gives the action, not the answer")
+    var hole:=node("EchoHole0") as Button
+    if not verify(is_instance_valid(hole) and not hole.disabled and claim.finish_button.disabled,"reopening gives the action, not the answer"):
+        await report("MUSICAL_CARD ")
+        return
     claim.request_close()
     await settle(.3)
     if not verify(not is_instance_valid(claim),"leave the table mid-comparison"):
         await report("MUSICAL_CARD ")
         return
+    if not verify(journey.load_journey() and not journey.recovered_backup and journey.token()=="music_home:1",
+            "resume the same unfinished card from the primary save"):
+        await report("MUSICAL_CARD ")
+        return
     claim=_open_claim()
     await settle(.4)
-    verify(claim.notice.text==hint and 0 in claim.answer.seen and not node("EchoHole0").disabled,
-        "opening the saved card keeps the clue and the next playable action")
+    hole=node("EchoHole0") as Button
+    if not verify(claim.notice.text==hint and 0 in claim.answer.seen and is_instance_valid(hole)
+            and not hole.disabled and claim.finish_button.disabled,
+            "opening the saved card keeps the clue and the next playable action"):
+        await report("MUSICAL_CARD ")
+        return
     await shot("unmatched-card")
     var audio_save: String=FileAccess.get_sha256(saved)
     verify(node("CardMatch_single_roar")==null and node("CardMatch_roars_with_pauses")==null,
@@ -372,6 +399,7 @@ func run() -> void:
     journey.path=saved.get_base_dir()+"/block/campaign.json"
     await click("EchoHole0")
     await click("EchoHole3")
+    await wait_for_table_write("rejected card match")
     verify(claim.finish_button.disabled and not claim.answer.has("card_match") and not claim.notice.text.is_empty()
         and not node("EchoHole0").disabled and FileAccess.get_sha256(saved)==audio_save,
         "a failed save leaves the holes playable without writing a match")
@@ -385,16 +413,22 @@ func run() -> void:
     verify(echo.first==0,"the heard interval is spatial and has no time limit")
     node("EchoHole3").grab_focus()
     await key(KEY_ENTER)
+    await wait_for_table_write("keyboard card match")
     claim.card_player.volume_db=previous_gain
     verify(claim.answer.get("card_match")=="roars_with_pauses" and not claim.finish_button.disabled
         and journey.work("music_home").answer.get("card_match")=="roars_with_pauses",
         "keyboard-only replay survives a long pause, with the card silent")
-    await click("DayFiveMusicCardFold")
+    if not await _turn_claim(false):
+        await report("MUSICAL_CARD ")
+        return
     verify(node("EchoHole0")==null and not claim.card_player.playing and not claim.finish_button.disabled,
         "folding removes every hole and keeps the match")
-    await click("DayFiveMusicCardFold")
+    if not await _turn_claim(true):
+        await report("MUSICAL_CARD ")
+        return
     await settle(.76)
-    verify(node("EchoHole0").disabled and not claim.finish_button.disabled,
+    hole=node("EchoHole0") as Button
+    verify(is_instance_valid(hole) and hole.disabled and not claim.finish_button.disabled,
         "reopening keeps the player's echo without requiring another performance")
     await shot("day-five-card")
     claim.request_close()

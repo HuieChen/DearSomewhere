@@ -43,17 +43,20 @@ func _letter(code:Key,character:String)->void:
 		root.push_input(event,true)
 		await process_frame
 
+func _left(point:Vector2,down:bool,second:=false)->void:
+	var event:=InputEventMouseButton.new()
+	event.position=point
+	event.global_position=point
+	event.button_index=MOUSE_BUTTON_LEFT
+	event.double_click=second and down
+	event.pressed=down
+	root.push_input(event,true)
+	await process_frame
+
 func _row_click(list:ItemList,index:int,second:bool)->void:
 	var point:=list.get_global_transform_with_canvas()*list.get_item_rect(index,true).get_center()
-	for down:bool in [true,false]:
-		var event:=InputEventMouseButton.new()
-		event.position=point
-		event.global_position=point
-		event.button_index=MOUSE_BUTTON_LEFT
-		event.double_click=second and down
-		event.pressed=down
-		root.push_input(event,true)
-		await process_frame
+	await _left(point,true,second)
+	await _left(point,false)
 
 func _verify_tape(label:String,path:String)->void:
 	var recorder=game.modal
@@ -105,6 +108,11 @@ func _at_counter(locale:String)->void:
 		check(recorder.library.get_item_text(0)=="Z2 · 1s",locale+" renamed tape keeps a clean caption")
 		check(not recorder.open_library(older+".missing") and recorder.selected_path.is_empty() and recorder._selected_seconds==0.0,locale+" no substitute or previous duration for a missing tape")
 		check(not recorder.title_edit.editable,locale+" a missing recording cannot accept a lost name")
+		await process_frame
+		await key(KEY_ESCAPE)
+		check(not recorder.library.get_parent().visible and recorder.library_button.is_visible_in_tree() and not recorder.play_button.visible,locale+" after a missing take only the library remains available")
+		await click(recorder.library_button)
+		check(recorder.library.get_parent().visible and recorder.selected_path.is_empty() and recorder.paths.size()==2,locale+" reopen the list without silently selecting a replacement")
 		check(recorder.open_library(newer) and recorder.title_edit.editable and recorder.status.text.is_empty(),locale+" reopen the saved tape after a missing file")
 		recorder.title_edit.text="Pier"
 		await key(KEY_DOWN)
@@ -176,6 +184,20 @@ func _upstairs(locale:String,day:int)->void:
 			await _letter(KEY_H,"h")
 			check(field.text=="Aprh" and not game.modal.playback.playing and not game.modal.recording,label+" shortcut letters are ordinary text while renaming")
 			field.text="A"
+		elif day==5:
+			var play:Button=game.modal.play_button
+			await click(play)
+			await create_timer(.16).timeout
+			check(game.modal.playback.playing,label+" Play starts the selected tape by pointer")
+			await _shot(locale+"-loft-"+str(day))
+			var stop_at:=play.get_global_transform_with_canvas()*(play.size*.5)
+			await _left(stop_at,true)
+			await create_timer(1.05).timeout
+			check(not game.modal.playback.playing and not game.sound.recorder_playback,label+" tape ends while Stop is held")
+			await _left(stop_at,false)
+			check(not game.modal.playback.playing and not game.modal._replay_preparing,label+" releasing Stop cannot restart the finished tape")
+			await click(play)
+			check(game.modal.playback.playing,label+" a fresh click can replay the finished tape")
 		else:
 			await key(KEY_P)
 			await create_timer(.32).timeout

@@ -34,7 +34,10 @@ func run() -> void:
         verify(host.campaign.has_mail_to_present(), "envelope in hand at both stops")
         if not await open_current(): break
         if stop[0] == "夏透明":
-            verify(is_instance_valid(host.campaign.supplied_actor) and host.campaign.supplied_actor.texture != null and host.campaign.supplied_actor.name == "SuppliedCampaignActor","the card reader appears at her Wednesday stall")
+            var reader := node("WednesdayCardReader") as TextureRect
+            verify(is_instance_valid(reader) and reader.texture != null and host.campaign.supplied_actor == reader
+                and reader.get_meta("depicted_speaker") == stop[0] and node("SuppliedCampaignActor") == null,
+                "the handoff uses the original Wednesday stall keeper")
         for turn in 30:
             if journey.token() != token:break
             if not verify(node("AdvanceDialogue") != null, "recipient opened her own conversation"):break

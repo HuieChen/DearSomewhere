@@ -794,9 +794,10 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         and (not step.has("pull_sheet") or journey.may_extract(journey.token()))
     var here:bool=campaign.can_inspect_here() or (host.view in host.SHOP_INTERIORS and host.view==step.get("place",""))
     if here and not investigation.is_empty() and not campaign._awaiting_pickup() and journey.token()!="war_letter:0":
-        var seen:Array=journey.work(active_id).get("answer",{}).get("seen",[])
-        var question:String=investigation.question[int(host.preferences.values.language=="en")]
-        if (seen.is_empty() or seen.size()<step.get("pages",[]).size()) and question not in rows:
+        var inspection_work:Dictionary=journey.work(active_id).get("answer",{})
+        var seen:Array=inspection_work.get("seen",[])
+        var question:String=campaign.Paper.source_question(journey.token(),investigation,inspection_work,host.preferences.values.language=="en")
+        if not question.is_empty() and (seen.is_empty() or seen.size()<step.get("pages",[]).size()) and question not in rows:
             rows.append(question)
             mail_ids.append("")
     for item:Dictionary in journey.catalog.events:

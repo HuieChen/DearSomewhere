@@ -134,7 +134,7 @@ func _input(event:InputEvent) -> void:
 		# before it can keep dispensing at the last position inside the pan.
 		var counter = kitchen.service
 		if is_instance_valid(counter) and counter.phase=="pan" and not kitchen.modal.visible:
-			if not counter.pours.keyboard_tap and counter.pours.cancel():
+			if counter.pours.release_at_margin():
 				get_viewport().set_input_as_handled()
 				return
 		if kitchen.release_pointer_gesture(true):

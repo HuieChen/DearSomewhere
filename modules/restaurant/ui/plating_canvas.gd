@@ -465,13 +465,18 @@ func take_jar(at: Vector2, rest: Rect2) -> void:
 func carrying_jar() -> bool:
 	return _travelling or _return_left > 0.0
 
+func at_stroke_limit() -> bool:
+	return game.session.presentation.get("strokes", []).size() >= MAX_STROKES
+
 func _begin_sauce(from_shelf: bool) -> void:
 	if _return_left > 0.0: stop_gesture()
 	var bottle: RigidBody2D = game._plating_bottle(sauce_id)
 	if bottle == null or float(bottle.get_meta("remaining_ml", 0.0)) <= 0.001:
 		status.emit("先从调料架取一种调料。")
 		return
-	if game.session.presentation.get("strokes", []).size() >= MAX_STROKES:
+	# A jar on the shelf can still be selected or put back. Check the
+	# limit when it reaches the plate, before spending any seasoning.
+	if not from_shelf and at_stroke_limit():
 		status.emit("成品最多保留 24 笔酱汁，可清除后重淋。")
 		return
 	drawing = true
@@ -735,7 +740,7 @@ func _apply_seasoning(requested: float, spice: String) -> bool:
 			join = [points[-1], previous_stroke.deposits[-1] * .5]
 		_stroke = {}
 		points = []
-	if _stroke.is_empty() and game.session.presentation.get("strokes", []).size() >= MAX_STROKES:
+	if _stroke.is_empty() and at_stroke_limit():
 		stop_gesture()
 		status.emit("成品最多保留 24 笔调味，可擦掉后重来。")
 		return false
@@ -809,6 +814,7 @@ func undo_seasoning() -> void:
 	stop_gesture()
 	var strokes: Array = game.session.presentation.get("strokes", [])
 	if strokes.is_empty(): return
+	var was_full := at_stroke_limit()
 	var id := str(strokes.back().id)
 	var amount := 0.0
 	while not strokes.is_empty() and strokes.back().id == id:
@@ -818,17 +824,20 @@ func undo_seasoning() -> void:
 	if strokes.is_empty(): game.session.presentation.erase("strokes")
 	game.session.wipe_garnish(id,amount)
 	game.world.audio.play_effect("wipe",.45)
+	if was_full: status.emit("")
 	changed.emit()
 	queue_redraw()
 
 func clear_sauce() -> void :
 	stop_gesture()
+	var was_full := at_stroke_limit()
 	if not game.session.presentation.get("strokes",[]).is_empty():
 		game.world.audio.play_effect("wipe",.58)
 	for garnish in game.session.garnishes:
 		game.session.plating_waste_ml += maxf(0.0, float(garnish.get("amount_ml", 0.0)))
 	game.session.garnishes.clear()
 	game.session.presentation.erase("strokes")
+	if was_full: status.emit("")
 	changed.emit()
 	queue_redraw()
 

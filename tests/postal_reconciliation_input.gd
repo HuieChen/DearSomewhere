@@ -113,6 +113,9 @@ func run() -> void:
     await shot("cici-route")
     host._close()
     await settle(.25)
+    # The inventory fixture sets the day back to Tuesday. Keep the actual
+    # Wednesday save intact for the return-trip check below.
+    j.path=folder+"inventory.json"
     await open_job("tarot_damage")
     if not is_instance_valid(node("CardSlot_7")):
         verify(false,"inventory opens")
@@ -182,7 +185,62 @@ func run() -> void:
     restored.path = j.path
     if not verify(restored.load_journey(),"journey reopens from disk"):quit(1);return
     verify(restored.state.events.tarot_damage.choices["1"].gap == 1,"missing rank restored from disk")
+    if "--cici-return" in OS.get_cmdline_user_args():
+        await wait_ready()
+        j.path=unopened
+        if verify(j.load_journey() and int(j.state.day)==3 and j.token()=="cici_forward:2","reopen the Wednesday slot"):
+            await check_cici_return()
     print("POSTAL_RECONCILIATION checks=",checks," failures=",errors)
     host.sound.shutdown()
     quit(0 if errors.is_empty() else 1)
 
+
+func check_cici_return()->void:
+    var j=host.campaign.journey
+    var round_controller=host.campaign
+    await wait_ready()
+    host.preferences.values.text_speed="instant"
+    host._post_office_room(0)
+    await wait_ready()
+    if not await travel("community_center"):return
+    round_controller.open_current(false,true)
+    if not await click("PresentEnvelope"):return
+    if not await click("ClosePresentEnvelope"):return
+    await wait_ready()
+    if not verify(j.load_journey() and round_controller.has_mail_to_present(),"withdrawing the envelope still requires a handoff"):return
+    round_controller.open_current(false,true)
+    if not await click("PresentEnvelope") or not await click("OfferToResident"):return
+    await wait_ready()
+    if not verify(node("CampaignConversation")!=null,"cici answers the letter"):return
+    await key(KEY_PAGEDOWN)
+    await settle(.3)
+    var panel:=node("CampaignConversation")
+    if not verify(panel!=null and int(panel.get_meta("campaign_page"))>0,"leave the opening line"):return
+    var stopped:String=node("SpokenLine").get_parsed_text()
+    var speaker:String=node("Speaker").text
+    await shot("cici-paused")
+    if not await click("CloseDialogue"):return
+    await wait_ready()
+    if not verify(j.load_journey() and j.token()=="cici_forward:2" and not j.state.events.cici_forward.choices.has("2"),"pause is not a receipt"):return
+    verify(not round_controller.has_mail_to_present() and round_controller.route_suggestion().is_empty(),"stop asking witnesses once cici has answered")
+    verify("cici" in round_controller._task_summary() and "cici" in round_controller.map_letter_note(),"task and map remember whom to return to")
+    await shot("cici-continue")
+    round_controller.open_current()
+    await wait_ready()
+    if not verify(node("PresentEnvelope")==null and node("CampaignConversation")!=null,"resume directly from the task"):return
+    verify(node("SpokenLine").get_parsed_text()==stopped and node("Speaker").text==speaker,"same passage on direct return")
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    if not verify(j.collect_mail("war_letter",["war_letter","cici_forward","blank"]) and j.load_journey() and j.current_id()=="war_letter","switch envelopes and reload"):return
+    round_controller.mount()
+    if not verify(round_controller.resume_visit("community"),"return via the waiting resident"):return
+    await wait_ready()
+    if not verify(j.token()=="cici_forward:2" and node("PresentEnvelope")==null and node("CampaignConversation")!=null,"no repeat handoff after switching"):return
+    verify(node("SpokenLine").get_parsed_text()==stopped and node("Speaker").text==speaker,"original passage after switching")
+    await shot("cici-resumed")
+    for i in 24:
+        if node("CampaignConversation")==null or j.token()!="cici_forward:2":break
+        if not await click("AdvanceDialogue"):return
+        await settle(.2)
+    await wait_ready()
+    verify(j.load_journey() and j.state.events.cici_forward.done and j.state.events.cici_forward.choices.has("2"),"finish and persist the delivery only at the last line")

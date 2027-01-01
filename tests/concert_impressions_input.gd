@@ -71,6 +71,16 @@ func inspect_evening_stamp(paper:Paper,via_glass:bool)->void:
     await click_at(ink.end-Vector2(3,3))
     verify(not desk.found and paper.answer.seen.is_empty(),"the blank corner beside the circle is not evidence")
     if desk.lens.visible:await key(KEY_ESCAPE)
+    if paper.event_id=="rae":
+        var book:=node("GrandmaNote")
+        verify(paper.notice.text.is_empty(),"one miss leaves the reader time to look")
+        await click("LoupeDock")
+        await click_at(book.get_global_rect().get_center())
+        if desk.lens.visible:await key(KEY_ESCAPE)
+        var hint:String=paper.notice.text
+        verify(not desk.found and paper.answer.seen.is_empty(),"looking at the notebook alone cannot identify a show")
+        verify(host._tr("索引","index") in hint and host._tr("借听","loan") not in hint,"the hint points to the visible index, not the register")
+        await shot("index-hint")
     if via_glass:await click("LoupeDock")
     await click_at(centre)
     if paper.table_saving:await wait_for_table_write("evening impression")
@@ -98,10 +108,20 @@ func old_programme()->void:
     await shot("bookshop")
     await inspect_evening_stamp(paper,host.preferences.values.language=="en")
     await click("PageNext")
+    if not await wait_for_table_write("turn to transcript"):return
     verify(node("IndexStamp")==null,"stamp stays on the programme")
     var original:Dictionary=event.steps[0]
     verify(node("DocumentInk").text==str((original.pages_en if host.preferences.values.language=="en" else original.pages)[1]).split("\n\n",true,1)[1],"unabridged original interview")
     await shot("interview")
+    var desk:=node("EvidenceDesk")
+    for x in [105,490]:
+        await click("LoupeDock")
+        await click_at(desk.get_global_transform()*Vector2(x,62))
+        if desk.lens.visible:await key(KEY_ESCAPE)
+    var hint:String=paper.notice.text
+    verify(host._tr("访谈","interview") in hint and host._tr("节目单","programme") not in hint and paper.answer.seen==[0],
+        "two misses on the transcript never point back to the programme or reveal a finding")
+    await shot("interview-hint")
     await inspect_detail()
     verify(not paper.finish_button.disabled,"plain two-page reading retained")
     paper.request_close()
@@ -242,6 +262,19 @@ func kept_print(en:bool)->void:
     host._close()
     await settle(.35)
 
+func check_source_prompts(en:bool)->void:
+    for id:String in ["maya_fracture","rae"]:
+        var token:=id+":0"
+        var entry:Dictionary=Paper.InspectionPages.data[token]
+        if id=="rae":
+            verify(Paper.source_question(token,entry,{},en).is_empty(),"never mention the index before the enclosure is put back")
+        for face in 2:
+            var draft:={"enclosure_returned":true,"page":face,"seen":[float(face)]}
+            verify(Paper.source_question(token,entry,draft,en).is_empty(),"do not repeat a settled question "+token+str(face))
+            draft.page=1-face
+            var hint:=Paper.source_question(token,entry,draft,en)
+            verify(not hint.is_empty(),"the other sheet still has a hint "+token+str(face))
+
 func run()->void:
     var en:bool="--english" in OS.get_cmdline_user_args()
     var small:bool="--small" in OS.get_cmdline_user_args()
@@ -266,6 +299,7 @@ func run()->void:
         await kept_print(en)
         await finish_suite()
         return
+    check_source_prompts(en)
     for id:String in ["xanni","rae"]:
         var later:=id=="rae"
         if later:await old_programme()
@@ -291,6 +325,9 @@ func run()->void:
         if not verify(j.token()==id+":"+str(step),"ready for "+id):break
         var paper:=await mount()
         if later:
+            for brief in [true,false]:
+                var missing:String=host.campaign._resume_inspection("rae:0",{"seen":[1.0],"page":1,"enclosure_returned":true},brief)
+                verify(host._tr("演出索引","concert index") in missing,"when the register is read first, resume at the index")
             await inspect_evening_stamp(paper,not en)
             await click("PageNext")
             await settle(.32)
@@ -376,7 +413,7 @@ func run()->void:
         verify(paper.answer.seen.count(page)==1,"the join records a single discovery")
         paper.request_close()
         await settle(.2)
-        verify(j.load_journey(),"load matching objects")
+        if not verify(j.load_journey() and not j.recovered_backup and j.token()==id+":"+str(step),"load matching objects from the primary save"):break
         paper=await mount()
         stage=node("ConcertImpressions") as Concert
         if not verify(stage!=null and stage.prepared and node("DocumentInk").visible,"saved match "+id):break

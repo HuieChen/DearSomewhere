@@ -218,6 +218,22 @@ static func _pixels(i:int)->Image:
 func _key()->String:
 	return table.cover_source+str(table.source_art_id)+table.source_photo_id
 
+func current_choice()->Dictionary:
+	var choice:Dictionary=table._source_data()
+	choice.title=table.title_input.text
+	choice.pixels=table.pending_photo
+	choice.index=_selected
+	choice.page=page
+	return choice
+
+func restore_choice(choice:Dictionary)->void:
+	if page!=choice.page:_show_page(choice.page)
+	_set_source(choice.pixels,choice.cover_source,choice.source_photo_id,choice.source_art_id,choice.index,choice.crop_position)
+	whole_art=choice.whole_art
+	slider.value=choice.crop_position
+	title_line.text=choice.title
+	refresh()
+
 func restore_printed_art(jacket:Image,record:Dictionary)->void:
 	_set_source(jacket.get_region(Rect2i(Album.PANEL)),str(record.get("cover_source","visual")),
 		str(record.get("source_photo_id","")),int(record.get("source_art_id",0)),-1,.5)
@@ -238,6 +254,7 @@ func use_photo(pixels:Image,id:String)->void:
 	_set_source(pixels,"photo",id,0,-1,.5)
 
 func _set_source(pixels:Image,kind:String,photo_id:String,art_id:int,index:int,initial:float)->void:
+	cancel_drag()
 	if proof.picture!=null:
 		_memo[_key()]=slider.value
 		if _selected>=0:_whole[_key()]=whole_art
@@ -304,13 +321,25 @@ func cancel_drag()->void:
 
 func _drag(event:InputEvent)->void:
 	if table.locked or not slider.visible:return
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-		positioning=event.pressed and Album.PANEL.has_point(event.position)
-		_down=event.position
-		_before=slider.value
+	if event is InputEventMouseButton:
+		if positioning and (event.canceled or (event.pressed and event.button_index==MOUSE_BUTTON_RIGHT)):
+			cancel_drag()
+		elif event.button_index!=MOUSE_BUTTON_LEFT:return
+		elif event.pressed and Album.PANEL.has_point(event.position):
+			positioning=true
+			_down=event.position
+			_before=slider.value
+		elif positioning and not event.pressed:
+			_frame_at(event.position)
+			positioning=false
+		else:return
 		proof.accept_event()
 	elif event is InputEventMouseMotion and positioning:
-		var travel:Vector2=(proof.picture.get_size()-proof.crop.size)*Album.PANEL.size/proof.crop.size
-		var delta:Vector2=event.position-_down
-		slider.value=_before-(delta.x/travel.x if travel.x>travel.y else delta.y/travel.y)
+		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:_frame_at(event.position)
+		else:cancel_drag()
 		proof.accept_event()
+
+func _frame_at(at:Vector2)->void:
+	var travel:Vector2=(proof.picture.get_size()-proof.crop.size)*Album.PANEL.size/proof.crop.size
+	var delta:=at-_down
+	slider.value=_before-(delta.x/travel.x if travel.x>travel.y else delta.y/travel.y)

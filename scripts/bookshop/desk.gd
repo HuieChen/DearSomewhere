@@ -90,6 +90,7 @@ func cancel_drag()->void:
 	finish_lift()
 	finish_turn()
 	if drag.has("spine") and is_instance_valid(drag.spine):release_stack(drag.spine,true)
+	if drag.has("rail"):show_progress(route.p)
 	drag.clear()
 	if is_instance_valid(sketch):sketch.cancel()
 
@@ -104,6 +105,16 @@ func _input(event:InputEvent)->void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		request_close()
+		return
+	if drag.has("rail") and (event is InputEventMouse or event is InputEventKey):
+		get_viewport().set_input_as_handled()
+		if event is InputEventMouseMotion:
+			show_progress(progress_at(event.position))
+		elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+			var destination:=progress_at(event.position)
+			cancel_drag()
+			if not event.canceled and destination>=0 and destination!=route.p:
+				jump(route.pages[destination].anchor)
 		return
 	if drag.has("side") and event is InputEventMouseMotion:
 		var pull:Vector2=get_global_transform().affine_inverse()*event.position-drag.start
@@ -136,11 +147,12 @@ func _input(event:InputEvent)->void:
 			get_viewport().set_input_as_handled()
 	if drag.has("spine") and event is InputEventMouseMotion:
 		var pull:Vector2=get_global_transform().affine_inverse()*event.position-drag.start
+		if pull.length()>=14.:drag.moved=true
 		var offset:Vector2=drag.offset+pull
 		# Follow the hand, with resistance beyond the edge of the open register.
 		var left:float=maxf(-142.,106.-drag.spine.rest.x)
 		drag.spine.extract(Vector2(clampf(offset.x,left,145.),clampf(offset.y,-12.,88.)),true)
-		pull_prompt(pull)
+		pull_prompt(pull,drag.moved)
 		if not lib.data.settings.get("reduce",false):
 			var drop:=minf(drag.spine.size.y-2.,maxf(0.,offset.y-10.)*.74)
 			for copy in canvas.get_children():
@@ -159,7 +171,7 @@ func _input(event:InputEvent)->void:
 		if d.has("side"):
 			if (not d.moved and delta.length()<14) or delta.x*d.edge < -210:turn(d.side)
 			else:return_leaf()
-		elif delta.length()<14 or pulled_clear(delta):
+		elif (not d.moved and delta.length()<14) or pulled_clear(delta):
 			inspect(d.id)
 		else:release_stack(d.spine)
 
@@ -394,14 +406,14 @@ func counter()->void:
 	for j in 6:
 		var k:String=["personal.shelf","personal.notes","personal.bookmarks","personal.works","loan.history","shop.101"][j]
 		var table:String=["loans","marks","bookmarks","works","history","101"][j]
-		row("My"+str(j),w(k),238+56*j,personal.bind(table),true)
-	row("ReadingList",L("想读","Reading list"),575,go.bind("index",{"group":"wishes"}),true)
-	var level:float=lib.data.settings.get("cat",.7)
-	row("CatVolume",L("猫咪音量","Cat volume")+"   %d%%"%roundi(level*100),675,func():
-		if ok(lib.store("settings","cat",0.0 if level>=1 else minf(1,level+.25))):draw_page())
+		row("My"+str(j),w(k),238+55*j,personal.bind(table),true)
+	row("ReadingList",L("想读","Reading list"),568,go.bind("index",{"group":"wishes"}),true)
 	var recent:=lib.last_for("en" if en else "zh")
 	if BOOKS.has(recent) and can_read(recent) and not saved_place(recent).is_empty():
-		row("Resume",w("book.resume")+"   ·   "+volume(recent).title,644,read_book.bind(recent),true)
+		row("Resume",w("book.resume")+"   ·   "+volume(recent).title,623,read_book.bind(recent),true)
+	var level:float=lib.data.settings.get("cat",.7)
+	row("CatVolume",L("猫咪音量","Cat volume")+"   %d%%"%roundi(level*100),678 if canvas.has_node("Resume") else 623,func():
+		if ok(lib.store("settings","cat",0.0 if level>=1 else minf(1,level+.25))):draw_page())
 
 func byline(book:Dictionary)->String:
 	return book.get("author_en",book.author) if en else book.author
@@ -624,7 +636,7 @@ func spines()->void:
 		spine.gui_input.connect(func(e:InputEvent):
 			if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 				press_sample(id)
-				drag={"id":id,"start":spine.get_transform()*e.position,"spine":spine,"offset":spine.position-spine.rest}
+				drag={"id":id,"moved":false,"start":spine.get_transform()*e.position,"spine":spine,"offset":spine.position-spine.rest}
 				spine.accept_event())
 	var index:=row("Catalogue",w("shop.index"),614,go.bind("index"),true)
 	row("OpenGuide",L("书店导览","Shop guide"),676,go.bind("guide",{"topic":8}),true)
@@ -635,13 +647,14 @@ func spines()->void:
 func pulled_clear(delta:Vector2)->bool:
 	return (delta.y>35 and absf(delta.x)<150) or (absf(delta.x)>42 and absf(delta.y)<90)
 
-func pull_prompt(delta:Vector2)->void:
+func pull_prompt(delta:Vector2,moved:=false)->void:
 	var tip:=canvas.get_node_or_null("PullHint") as Label
 	if not tip:return
 	var text:=w("hint.pull")
 	var clear:=pulled_clear(delta)
 	if clear:text=L("松手，看看封面。","Let go to see the cover.")
 	elif delta.length()>=14:text=L("再往下拉一点。","Pull down a little farther.")
+	elif moved:text=L("松手放回去。","Let go to put it back.")
 	if tip.text==text:return
 	tip.text=text
 	tip.add_theme_color_override("font_color",RUST if clear else INK)
@@ -1123,6 +1136,22 @@ func section_name(id:String,section:Array,index:int)->String:
 		return L("第 %s 首","Poem %s")%number
 	return section[0]
 
+# The pointer can leave the line to cancel. Do not move the saved anchor
+# (including an exact search hit on this spread) until a different page is chosen.
+func progress_at(point:Vector2)->int:
+	var rail:Button=drag.rail
+	var local:=rail.get_global_transform().affine_inverse()*point
+	if not Rect2(Vector2.ZERO,rail.size).has_point(local):return -1
+	# Each printed position ends at (p + 1) / count, including the first spread.
+	var fraction:=clampf((local.x-3)/298.,0.,1.)
+	return maxi(0,roundi(fraction*route.pages.size())-1)
+
+func show_progress(index:int)->void:
+	var p:int=route.p if index<0 else index
+	var count:int=route.pages.size()
+	drag.number.text="%d   /   %d"%[p+1,count]
+	drag.fill.size.x=298.*(p+1)/count
+
 func reader()->void:
 	var id:String=route.id
 	var settings:Dictionary=lib.data.settings
@@ -1249,17 +1278,19 @@ func reader()->void:
 	if p>0:turn_target("Prev", -1)
 	if p+1<pages.size():turn_target("Next",1)
 	var progress:=Rect2(324,742,298,42)
-	caption("%d   /   %d"%[p+1,pages.size()],progress,19,binding_art.ink)
+	var number_label:=caption("%d   /   %d"%[p+1,pages.size()],progress,19,binding_art.ink)
+	number_label.name="ReadPageNumber"
 	var rail:=action("ReadProgress","",Rect2(321,775,304,25),reader_tools)
-	rail.tooltip_text=L("点击跳页","Click to turn to a page")
-	rail.accessibility_name=rail.tooltip_text
+	rail.button_mask=0 # Pointer input below. Keyboard activation still opens the page field.
+	rail.tooltip_text=L("按住选页，松手跳转。移开可取消。","Hold to choose a page. Move off the line to cancel.")
+	rail.accessibility_name=w("read.page")
 	Print.card(rail,Rect2(3,9,298,3),Color(accent,.2))
-	Print.card(rail,Rect2(3,9,298.0*(p+1)/pages.size(),3),accent)
+	var fill:=Print.card(rail,Rect2(3,9,298.0*(p+1)/pages.size(),3),accent)
 	rail.gui_input.connect(func(e:InputEvent):
 		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and not e.canceled:
-			var index:=roundi(clampf((e.position.x-3)/298.0,0,1)*(pages.size()-1))
 			rail.accept_event()
-			jump(pages[index].anchor))
+			drag={"rail":rail,"number":number_label,"fill":fill}
+			show_progress(progress_at(rail.get_global_transform()*e.position)))
 	var keys:=["ReadTools","ReadBookmark","ReadLoan"]
 	var names:=[L("笔记与设置","Tools"),w("personal.bookmarks"),w("loan.return" if lib.data.loans.has(id) else "loan.borrow")]
 	var callbacks:=[reader_tools,go.bind("box",{"id":id,"anchor":pages[p].anchor}),borrow.bind(id)]

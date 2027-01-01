@@ -43,6 +43,9 @@ var _selected_seconds:=0.0
 var record_button:Button
 var record_hint:Label
 var _retry_displayed:=false
+var _recording_on_press:=false
+var _retry_on_press:=false
+var _listening_on_press:=false
 var play_button:Button
 var clock_label:Label
 var status:Label
@@ -79,7 +82,11 @@ func _ready()->void:
 	clock_label=label("00:00",Rect2(770,69,72,30),20)
 	mode_label=label(t("监听","MONITOR"),Rect2(665,69,99,30),18)
 	status=ToolUI.label(_page,"",Rect2(1030,794,450,38),18);status.clip_text=true;status.tooltip_text=""
-	record_button=button("",RECORD_TRIGGER,toggle_recording);record_button.name="RecordToggle";record_button.tooltip_text=t("R · 开始 / 停止录音","R · Start / stop recording");record_button.accessibility_name=t("录音 / 停止","Record / stop")
+	record_button=button("",RECORD_TRIGGER,_record_click);record_button.name="RecordToggle";record_button.tooltip_text=t("R · 开始 / 停止录音","R · Start / stop recording");record_button.accessibility_name=t("录音 / 停止","Record / stop")
+	record_button.button_down.connect(func():
+		_recording_on_press=recording
+		# Leaving the name field can save notes before the click is released.
+		_retry_on_press=_retry_displayed or _save_waiting())
 	record_button.draw.connect(func():
 		if recording:
 			var stop:=StyleBoxFlat.new();stop.bg_color=UI.ACTION_PAPER;stop.set_corner_radius_all(4);record_button.draw_style_box(stop,Rect2(31,31,26,26))
@@ -88,7 +95,8 @@ func _ready()->void:
 			record_button.draw_colored_polygon(PackedVector2Array([Vector2(31,53),Vector2(23,53),Vector2(29,62)]),UI.ACTION_PAPER)
 		else:record_button.draw_circle(Vector2(44,44),16,UI.ACTION_PAPER))
 	record_hint=ToolUI.label(_page,"R",RECORD_HINT,18,HORIZONTAL_ALIGNMENT_CENTER)
-	play_button=button(t("P  回听","P  Play"),ToolUI.FIRST_ACTION,toggle_playback);play_button.name="PlaybackToggle"
+	play_button=button(t("P  回听","P  Play"),ToolUI.FIRST_ACTION,_play_click);play_button.name="PlaybackToggle"
+	play_button.button_down.connect(func():_listening_on_press=playback.playing or _replay_preparing)
 	library_button=button(t("录音簿","Recordings"),ToolUI.SECOND_ACTION,_toggle_library);library_button.name="RecordingLibrary"
 	var close:=button("×",ToolUI.CLOSE,request_close);close.name="CloseRecorder";close.add_theme_font_size_override("font_size",30);close.tooltip_text=t("关闭录音机","Close recorder")
 	visual_hint=Button.new()
@@ -237,7 +245,8 @@ func _process(delta:float)->void:
 	var seconds:=elapsed if recording else (pending_audio.get_length() if pending_audio!=null else (_replay_seconds() if playback.playing else _selected_seconds))
 	clock_label.text="%02d:%02d"%[int(seconds)/60,int(seconds)%60]
 	var has_recording:=not selected_path.is_empty() or not last_path.is_empty()
-	library_button.visible=has_recording and not library_only
+	# A missing bag entry clears the selection, not the other saved takes.
+	library_button.visible=not paths.is_empty() and not library_only
 	play_button.visible=has_recording
 	library_button.disabled=recording or pending_audio!=null
 	play_button.disabled=recording or pending_audio!=null or not has_recording
@@ -294,8 +303,14 @@ func _set_library_visible(visible:bool)->bool:
 	elif library_button.is_visible_in_tree():library_button.grab_focus()
 	elif record_button.is_visible_in_tree():record_button.grab_focus()
 	return true
+# If a clip ends or the two-minute limit is reached under a held Stop,
+# releasing the same press must not start the next recording or replay.
+func _record_click()->void:
+	if _recording_on_press==recording and _retry_on_press==_save_waiting():toggle_recording()
+func _play_click()->void:
+	if _listening_on_press==(playback.playing or _replay_preparing):toggle_playback()
 func toggle_recording()->void:
-	if library_only:return
+	if library_only or _closing:return
 	if recording:stop_recording();return
 	# A retry completes the stopped take. Starting another take is a new press.
 	if pending_audio!=null:

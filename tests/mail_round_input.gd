@@ -348,6 +348,17 @@ func run()->void:
     var figure:Control=host.campaign.supplied_actor
     verify(node("Speaker").text==("Saturday" if english else "周晓六"),"her first reply introduces her by name")
     verify(is_instance_valid(figure) and figure.self_modulate.a<.01,"the small figure fades behind Saturday's close-up")
+    var introduction:String=node("SpokenLine").get_parsed_text()
+    await key(KEY_ESCAPE)
+    await settle(.48)
+    if not verify(host.modal==null and j.load_journey() and host.campaign._flyer_reply_paused(),"closing the reply keeps the handoff bookmark"):quit(1);return
+    verify(j.delivery_record("offer:1").is_empty() and j.token()=="offer:1","an introduction is not a receipt")
+    verify(host.campaign.route_suggestion().is_empty() and host._tr("周晓六","Saturday") in host.campaign._task_summary(),"resume the conversation without another witness")
+    verify(host.campaign.map_letter_note()==host.campaign._task_summary(),"the map remembers the unfinished visit")
+    await key(KEY_E)
+    await settle(.68)
+    if not verify(node("PresentEnvelope")==null and node("ReadDialogue")!=null,"resume in person without offering the flyer again"):quit(1);return
+    verify(node("SpokenLine").get_parsed_text()==introduction and handling.count("letter_slide")==1,"same page, just one handoff")
     # The restored scene includes Anne asking to see the portfolio. Pagination
     # depends on both the font and viewport, so follow the fitted dialogue.
     var written:Array=host.campaign._dialogue_pages(j.current_step().turns,"en" if english else "zh")

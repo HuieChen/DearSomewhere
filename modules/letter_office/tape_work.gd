@@ -5,6 +5,8 @@ var strokes:=PackedVector2Array()
 var office
 var path:=PackedVector2Array()
 var holding:=""
+# Only a mouse drag requires the left button to stay down. Keyboard pickup
+# arms the tool without claiming the next mouse movement as a held gesture.
 var drawing:=false
 var tip:=Vector2.ZERO
 var at:=Vector2.ZERO
@@ -45,7 +47,7 @@ func start_strip()->void:
 	if anchored:return
 	if is_instance_valid(rewind):rewind.kill()
 	remnant.clear()
-	holding="tape";drawing=true;at=roll_tip();path.clear();strokes.clear()
+	holding="tape";drawing=false;at=roll_tip();path.clear();strokes.clear()
 	tape_hint=true
 	set_hint("沿信纸拖动，往回拉可以收短。","Pull across the paper. Pull back to shorten.")
 	queue_redraw()
@@ -53,7 +55,7 @@ func start_strip()->void:
 func take_knife()->void:
 	clear_tape_hint()
 	office.queue_redraw()
-	holding="knife";sliced=false;at=Tools.AREAS.knife.get_center();tip=at
+	holding="knife";drawing=false;sliced=false;at=Tools.AREAS.knife.get_center();tip=at
 	if anchored:
 		tape_hint=true
 		set_hint("用刀尖划过胶带。","Draw the blade across the tape.")
@@ -84,10 +86,14 @@ func path_length()->float:
 	for i in range(1,path.size()):length+=path[i].distance_to(path[i-1])
 	return length
 
+func hint_loose_end()->void:
+	tape_hint=true
+	set_hint("捏住悬空的胶带横拉撕断，或用刻刀划开。","Tug the taut end sideways to tear it, or slice it with the knife.")
+
 func rest_strip()->void:
 	if path.size()>=2 and path_length()>5:
 		anchored=true
-		set_hint("捏住悬空的胶带横拉撕断，或用刻刀划开。","Tug the taut end sideways to tear it, or slice it with the knife.")
+		hint_loose_end()
 	else:path.clear()
 	holding="";drawing=false;persist();queue_redraw()
 
@@ -177,13 +183,15 @@ func cancel()->bool:
 	if holding.is_empty() and not tape_hint and not anchored:return false
 	if holding=="tape" or (anchored and holding.is_empty()):
 		path.clear();strokes.clear();anchored=false;persist()
-	clear_tape_hint()
+	if anchored:hint_loose_end()
+	else:clear_tape_hint()
 	holding="";drawing=false;queue_redraw();office.queue_redraw()
 	return true
 
 func _input(event:InputEvent)->void:
 	if not enabled():return
 	if event is InputEventKey and event.pressed and event.keycode==KEY_ENTER and not holding.is_empty():
+		drawing=false
 		if holding=="tape":
 			var start:Vector2=office.composer.get_global_transform()*(office.composer.PAGE.position+Vector2(54,88))
 			push_point(start);push_point(start+Vector2(75,-4));rest_strip()
@@ -192,7 +200,16 @@ func _input(event:InputEvent)->void:
 		get_viewport().set_input_as_handled();return
 	if not event is InputEventMouse:return
 	var p:Vector2=event.position
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and event.pressed and not holding.is_empty():
+		cancel()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseMotion:
+		# A missed release must not turn a later hover into a tear or a cut.
+		if drawing and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			cancel()
+			get_viewport().set_input_as_handled()
+			return
 		if holding=="tape":push_point(p)
 		elif holding=="tear":tug(p)
 		elif holding=="knife":
@@ -211,14 +228,14 @@ func _input(event:InputEvent)->void:
 			if not Tools.AREAS.tape.has_point(p) and not anchored:clear_tape_hint()
 			if holding=="knife":drawing=true;tip=p
 			elif over_tail(p):
-				holding="tear";pinch=p;at=p
-			elif Tools.AREAS.tape.has_point(p) and not anchored:start_strip()
+				holding="tear";drawing=true;pinch=p;at=p
+			elif Tools.AREAS.tape.has_point(p) and not anchored:start_strip();drawing=true
 			elif Tools.AREAS.knife.grow(8).has_point(p):take_knife();tip=p;drawing=true
 			else:return
 		elif holding=="tape":push_point(p);rest_strip()
 		elif holding=="tear":
 			tug(p)
-			holding="";queue_redraw()
+			holding="";drawing=false;queue_redraw()
 		elif holding=="knife":
 			if not sliced:sliced=cross_tape(tip,p)
 			drawing=false

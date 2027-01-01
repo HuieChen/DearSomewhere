@@ -43,6 +43,7 @@ func interrupt(b,end:Vector2,how:String)->void:
 func check_mail(desk)->void:
     await desk_click("DeskSeaMail")
     await settle(.35)
+    verify(not desk.coast.writing_own,"turning a page did not recreate the sent draft")
     if not await desk_click("Drift0"):return
     await settle(.48)
     var shore=desk.coast
@@ -167,6 +168,15 @@ func run()->void:
         if is_instance_valid(desk.bottle) and node("ShoreDone")!=null:
             await desk_click("ShoreDone")
             await settle(.42)
+            var mailed:Dictionary=desk.state.archive.back()
+            var before_page:int=desk.page_index()
+            if await desk_click("PreviousPage"):
+                verify(before_page==1 and desk.page_index()==0,"look at the first sheet again")
+                verify(desk.keep("bottle",mailed.meta.duplicate()) and desk.state.archive.size()==1,"viewing the first page cannot duplicate the bottle")
+                verify(mailed.work.current==1 and desk.draft().current==0,"comparison does not change either page")
+                var revised:Dictionary=desk.draft().duplicate(true)
+                revised.pages[1].text+="!"
+                verify(not preload("res://modules/letter_office/atelier/shore_mail.gd").bottled(desk.state,revised),"a real edit still counts")
             await check_mail(desk)
     await retire_fixture()
     print("SEA CANCEL ",root.size," checks=",checks," errors=",errors)

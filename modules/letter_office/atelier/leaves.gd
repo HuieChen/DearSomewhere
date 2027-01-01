@@ -377,10 +377,23 @@ func reset_page()->void:
 	if cutting():tool="move"
 	mouse_default_cursor_shape=CURSOR_ARROW
 
-func change(op:String)->void:
+# A no-op must not take an undo slot or clear the player's redo stack.
+func can_change(op:String)->bool:
 	var d:=item()
-	if not loose.is_empty() or d.is_empty() or (d.get("locked",false) and op!="lock"):return
-	if d.has("ink") and (op=="reset" or (op=="opacity" and not is_tape(d))):return
+	if not loose.is_empty() or d.is_empty() or (d.get("locked",false) and op!="lock"):return false
+	if d.has("ink") and (op=="reset" or (op=="opacity" and not is_tape(d))):return false
+	match op:
+		"up":return selected<layers().size()-1
+		"down":return selected>0
+		"group":return selected>0 or d.get("group",0)!=0
+		"larger":return d.zoom<3.0
+		"smaller":return d.zoom>.24
+		"reset":return not d.get("masks",[]).is_empty()
+	return true
+
+func change(op:String)->void:
+	if not can_change(op):return
+	var d:=item()
 	office.record()
 	match op:
 		"larger","smaller":d.zoom=clampf(d.zoom*(1.15 if op=="larger" else .87),.24,3.0)

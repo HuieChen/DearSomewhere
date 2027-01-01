@@ -278,7 +278,8 @@ func _gui_input(event: InputEvent) -> void:
             down_at = event.position
             furthest = 0.0
             # Regrabbing a returning insert keeps the point under the finger.
-            grip_rise = progress*_stroke_distance() if opened else minf(fold_position,1.0)*62.0 + progress*110.0
+            grip_rise = progress*_stroke_distance()
+            if not opened:grip_rise+=minf(fold_position,1.0)*62.0
             dragging = true
             grab_focus()
             if not opened:_pose(maxf(fold_position,.045))
@@ -307,7 +308,11 @@ func _gui_input(event: InputEvent) -> void:
             paper_contact.emit("paper_touch")
         furthest = maxf(furthest,travel)
         var rise := maxf(grip_rise+down_at.y-event.position.y,0)
-        var value := 1.0+rise/_stroke_distance() if opened else minf(rise/62.0,1.0)+maxf(rise-62.0,0)/110.0
+        # Beyond the hinge, the insert follows the same physical distance
+        # whether the flap lifted on this stroke or on the preceding tap.
+        var hinge:=1.0 if opened else minf(rise/62.0,1.0)
+        var paper_travel:=rise if opened else maxf(rise-62.0,0.0)
+        var value:=hinge+paper_travel/_stroke_distance()
         _pose(clampf(value,0.0,2.0))
         accept_event()
 

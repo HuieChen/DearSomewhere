@@ -164,7 +164,9 @@ func has_mail_to_present(id:String="")->bool:
     if index<1 or index>=item.steps.size():return false
     if item.id == "anonymous": return item.steps[index].kind == "talk"
     if item.id == "cici_forward" and index == 2:
-        return true
+        # Only cici's own interrupted reply leaves a bookmark on this step.
+        # A cancelled lift or a witness conversation still needs the handoff.
+        return not _visit_paused(id)
     return item.steps[index].kind in ["talk","sort"] and item.steps[index].place!="post_office" and item.steps[index-1].kind in ["inspect","read"] and item.steps[index-1].place=="post_office"
 
 func remember_map_guess(destination:String)->bool:
@@ -639,7 +641,7 @@ func resident_cue(id:String)->String:
     if id=="bookseller" and not _pending_maya_visit().is_empty():return "news"
     var current:Dictionary=journey.current_step()
     var speaker:String=ACTORS.get(id,"")
-    if has_mail_to_present() and not speaker.is_empty():
+    if has_mail_to_present() and not speaker.is_empty() and not _flyer_reply_paused():
         # An unresolved address should never put a delivery marker over the
         # answer. Witnesses and the receiving resident offer the same cue.
         var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
@@ -695,11 +697,15 @@ func refresh_street_residents()->void:
             var passing:bool=known.has(id) and not _hosts_visit(id,appointment)
             child.set_daily_stop(resident_foot(id) if AuthoredCast.RESIDENTS.has(id) else child.foot,resident_cue(id),passing)
         if child.name=="WednesdayCardReader":
-            child.visible=_wednesday_stall() and journey.token()!="anonymous:3"
+            child.visible=_wednesday_stall()
         elif KEEPER_SHOPS.has(id):
             child.visible=keeper_location(KEEPER_SHOPS[id])=="doorstep"
         else:
             child.visible=resident_present(id)
+
+# Leave Anne one clear place between Xia and Star South, whether she walks
+# over, arrives by map or reaches for a different envelope at the table.
+const CARD_TABLE_MEETING_X:=AuthoredCast.NANXING_WORLD_FOOT.x-Arrival.PERSONAL_SPACE
 
 func mount_weekday_stall(road:Control)->void:
     # Stay a While keeps Xia in her shop and skips street schedule updates.
@@ -707,9 +713,10 @@ func mount_weekday_stall(road:Control)->void:
     var figure:=AuthoredCast.scene_figure("TarotGuest")
     figure.name="WednesdayCardReader"
     figure.set_meta("campaign_resident","TarotGuest")
+    figure.set_meta("depicted_speaker",ACTORS["TarotGuest"])
     var height:=AuthoredCast.street_height("TarotGuest")
     var dims:=figure.texture.get_size()*height/figure.texture.get_height()
-    var x:=_anchor("community_center")-375.0
+    var x:=CARD_TABLE_MEETING_X-Arrival.PERSONAL_SPACE
     UI.place(figure,road.world,Rect2(Vector2(x-dims.x*.5,850-height),dims))
     figure.z_index=1
     road.ambient_figures.append(figure)
@@ -721,9 +728,17 @@ func mount_weekday_stall(road:Control)->void:
     var still_here:=func()->bool:
         return is_instance_valid(road) and host._street_road==road and road.can_interact.call() and host.SpeechArt.painted(figure)
     talk.pressed.connect(func():
-        if still_here.call():
-            host.walker.walk_to(Vector2(x-105,872),func():
-                if still_here.call():host._supplied_conversation("TarotGuest",true)))
+        if not still_here.call():return
+        var expected:String=journey.token()
+        var delivering:=expected=="anonymous:3"
+        if delivering and supplied_actor==figure and is_instance_valid(target) and target.is_visible_in_tree():
+            target.pressed.emit()
+            return
+        # A shoulder can be in reach before the bubble clears the edge of
+        # the screen. Walk into range and recheck the letter on arrival.
+        var stop:=CARD_TABLE_MEETING_X if delivering or host.walker.foot.x>=x else x-Arrival.PERSONAL_SPACE
+        host.walker.walk_to(Vector2(stop,872),func():
+            if still_here.call() and journey.token()==expected:host._supplied_conversation("TarotGuest",true)))
 
 func street_guest(family:String)->String:
     if family=="postal":return chess_guest()
@@ -794,11 +809,11 @@ func resident_present(id:String)->bool:
     return true
 
 func _wednesday_stall()->bool:
-    if not active():return false
-    var place:String=journey.step_place()
+    if not active() or int(journey.state.day)!=3 or journey.step_place()=="tarot_shop":return false
     var minute:=int(host.core.state.minute)
-    if journey.token()=="anonymous:3" and place=="community_center":return true
-    return int(journey.state.day)==3 and minute>=720 and minute<990 and place!="tarot_shop"
+    # The optional bundle is sorted after closing. Xia stays to wipe the
+    # cards, even when Anne switches envelopes or has just handed hers over.
+    return (minute>=720 and minute<990) or int(journey.state.events.anonymous.step)>0
 
 # The post-credit cover can still be unlocked while the player is
 # replaying Day 1. Never change chapters or file a letter in that slot.
@@ -1020,8 +1035,15 @@ func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
         trace.configure(mark,true,face,host.preferences.values.language=="en")
     return face
 
+func _cici_return_note(brief:=false)->String:
+    var place:=host._tr("社区中心","Community center")
+    var action:=host._tr("和 cici 接着聊","Talk to cici")
+    return place+("\n" if brief else " · ")+action
+
 func mailbag_note(id:String="")->String:
     if id.is_empty():id=journey.current_id()
+    if id=="cici_forward" and journey.token(id)=="cici_forward:2" and _visit_paused(id):
+        return _cici_return_note()
     if not has_mail_to_present(id):return ""
     var notes:=PackedStringArray()
     var facts:=carried_observations(id)
@@ -1407,7 +1429,8 @@ func mount(spread_arrival:bool=false)->void:
         if at(place):start.call()
         else:
             var x:=_anchor(place)
-            if place=="community_center":x-=160.0
+            if journey.token()=="anonymous:3":x=CARD_TABLE_MEETING_X
+            elif place=="community_center":x-=160.0
             host.walker.walk_to(Vector2(x,872),start)
     var figure_hit:bool=is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("speaker","") in ["Arthur","小浣熊"] or current.get("handoff_item","")=="bone")
     var person:=_street_speaker(current)
@@ -1651,7 +1674,9 @@ func _interaction_label(current:Dictionary)->String:
         "cat_letter:1":return host._tr("把信交给闹闹","Give Naonao the letter")
         "cat_letter:3":return host._tr("帮闹闹读信","Read with Naonao")
         "cat_letter:5":return host._tr("告诉闹闹","Tell Naonao")
-    if journey.token()=="offer:1":return host._tr("出示广告单","Show the flyer")
+    if journey.token()=="offer:1":
+        if _flyer_reply_paused():return _artist_prompt()
+        return host._tr("出示广告单","Show the flyer")
     match journey.token():
         "food_application:2":
             if _needs_food_stash():return host._tr("看看棋摊前的红色薯条盒","Check the red fry carton by the chess table")
@@ -1676,6 +1701,9 @@ func _interaction_label(current:Dictionary)->String:
 func refresh_stage_language()->void:
     if not is_instance_valid(host.stage):return
     _refresh_task_caption()
+    if host.view=="world" and is_instance_valid(host._street_road):
+        var talk:=host._street_road.world.get_node_or_null("WednesdayCardReader/TalkAtCardTable") as Button
+        if talk:talk.accessibility_name=host._tr("和夏透明说话","Talk to Xia Touming")
     var notice:=host.stage.get_node_or_null("CardTableNote") as TextureButton
     if notice!=null:
         var title:String=host._tr("周三出摊","Wednesday stall")
@@ -1737,9 +1765,9 @@ func _mount_supplied_actor()->void:
     if visiting_xiaoliu:
         key="zhou_chibi"
         place="residential"
-    var at_card_table: bool = family == "community" and journey.token() == "anonymous:3" and place == "community_center"
-    if family=="community" and not at_card_table:
-        supplied_actor=host._street_road.world.get_node_or_null("NanxingWorld") as TextureRect
+    if family=="community":
+        var at_card_table:bool=journey.token()=="anonymous:3" and place=="community_center"
+        supplied_actor=host._street_road.world.get_node_or_null("WednesdayCardReader" if at_card_table else "NanxingWorld") as TextureRect
         return
     if speaker=="小浣熊" and place=="chess_stall" and family=="postal":
         supplied_actor=host._street_road.world.get_node_or_null("RaccoonAtChess") as TextureRect
@@ -1756,11 +1784,8 @@ func _mount_supplied_actor()->void:
         return
     var arthur_at_chess:bool=speaker=="Arthur" and place=="chess_stall"
     if arthur_at_chess:return # The chess visitor owns Arthur and his speech bubble here.
-    if (key.is_empty() and not arthur_at_chess and not at_card_table) or family!=FAMILIES.get(place,""):return
-    var scene_id: String = speaker
-    if at_card_table: scene_id = "TarotGuest"
-    elif arthur_at_chess: scene_id = "resident"
-    elif visiting_xiaoliu: scene_id = "周晓六"
+    if key.is_empty() or family!=FAMILIES.get(place,""):return
+    var scene_id: String = "周晓六" if visiting_xiaoliu else speaker
     var height:=AuthoredCast.street_height(scene_id)
     supplied_actor = AuthoredCast.scene_figure(scene_id)
     supplied_actor.set_meta("depicted_speaker","周晓六" if visiting_xiaoliu else speaker)
@@ -1812,6 +1837,16 @@ func _artist_name()->String:
 
 func _artist_prompt()->String:
     return host._tr("和%s说话","Talk to %s")%_artist_name()
+
+# A witness or an early street chat only saves a visit. Only the actual
+# handoff leaves a dialogue bookmark on the flyer itself.
+func _flyer_reply_paused()->bool:
+    if int(journey.state.get("day",0))!=1:return false
+    return journey.token()=="offer:1" and _visit_paused("offer")
+
+func _flyer_return_note()->String:
+    if at("residential"):return host._tr("和周晓六接着聊。","Finish talking to Saturday.")
+    return host._tr("回海阶居民楼下，和周晓六接着聊。","Go back to Sea Steps to finish talking to Saturday.")
 
 func _add_xiaoliu_bubble(hit:Button)->void:
     var cue:TextureButton=_street_bubble(_artist_prompt())
@@ -1868,7 +1903,7 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             else:host._show_save_problem(localized_error(journey.last_error))
             return true
     if resume_visit(id,from_dialogue_cue):return true
-    if active() and has_mail_to_present() and ACTORS.has(id):
+    if active() and has_mail_to_present() and ACTORS.has(id) and not _flyer_reply_paused():
         var current:Dictionary=journey.current_step()
         var person: String = ACTORS[id]
         var heard: Array = _heard_referrals(journey.token(),journey.work(journey.current_id()))
@@ -2184,7 +2219,7 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false, open_in
         return
     # The recipient opens her own mail. Witnesses elsewhere can still
     # identify the exterior without starting the delivery.
-    if journey.token() in ["cat_letter:1","cat_letter:5","theo:0","theo:3","theo:4","theo:5"]:
+    if _flyer_reply_paused() or journey.token() in ["cat_letter:1","cat_letter:5","theo:0","theo:3","theo:4","theo:5"]:
         _start_conversation(current)
         return
     # The loan slip established who can recognise the handwriting. Let
@@ -2197,8 +2232,9 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false, open_in
         _present_letter(current)
         return
     if current.kind=="talk":
-        if from_dialogue_cue: _start_conversation(current)
-        else: _talk(current)
+        # The first presentation returned above. Resume at the saved sentence.
+        if from_dialogue_cue or journey.token()=="cici_forward:2":_start_conversation(current)
+        else:_talk(current)
         return
     if current.kind=="purchase" or (current.get("handoff_item","")=="bone" and not journey.bone_given()):
         var root:Control = host._overlay(false,0.10)
@@ -2512,6 +2548,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     notes.paper_handled.connect(func(kind:String):host.sound.play(kind,-3.0))
     var lift:=func():
         if recipient.visible or root.get_meta("offering",false):return
+        item.lift_id+=1
         item.comparing=is_instance_valid(notes.slip) and notes.slip.is_visible_in_tree()
         item.set_process_input(true)
         notes.hide()
@@ -2602,9 +2639,10 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
             else:
                 _start_conversation(journey.current_step())
         else:_start_conversation(current)
-    var offer:=func():
+    var offer:=func(held:int):
         if host.modal!=root or journey.token()!=presented_token or root.get_meta("offering",false):return
-        if not recipient.visible:return
+        # A queued drop belongs only to the lift that produced it.
+        if not recipient.visible or held!=item.lift_id:return
         root.set_meta("offering",true)
         if item.lift_motion!=null:item.lift_motion.kill()
         recipient.hide()
@@ -2617,10 +2655,10 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         handoff.tween_property(face,"rotation",hand_tilt,time)
         item.lift_motion=handoff
         handoff.finished.connect(delivered,CONNECT_ONE_SHOT)
-    recipient.pressed.connect(offer)
+    recipient.pressed.connect(func():offer.call(item.lift_id))
     recipient.received.connect(func(source):
-        face.position=item.get_local_mouse_position()-source.grip
-        offer.call_deferred())
+        face.position=item.release_at-source.grip
+        offer.call_deferred(item.lift_id))
     var dismiss:=func():
         if item.lift_motion!=null:item.lift_motion.kill()
         item.set_process_input(false)
@@ -2860,6 +2898,7 @@ func route_suggestion()->String:
     var token:String=journey.token()
     var leads:Array=ROUND_LEADS.get(token,[])
     if leads.size()<4 or not _morning_seen() or not has_mail_to_present() or _awaiting_pickup():return ""
+    if _flyer_reply_paused():return ""
     if token=="cat_letter:1" and at("residential"):return ""
     if _recognised_signature() and at("lookout"):return ""
     var work:Dictionary=journey.work(journey.current_id())
@@ -3049,6 +3088,7 @@ func _cook_memory(english:bool)->String:
 func _heard_letter_notes()->Array[String]:
     var notes:Array[String]=[]
     var token:String=journey.token()
+    if _flyer_reply_paused():notes.append(_flyer_return_note())
     var work:Dictionary=journey.work(journey.current_id())
     if token=="anonymous:3" and journey.current_step().place=="community_center" and work.get("read_shop_note",false):
         notes.append(host._tr("塔罗店的便条：「%s」","Tarot shop note: “%s”") % round_question())
@@ -3146,6 +3186,8 @@ func map_letter_note()->String:
         return ""
     # These directions are only known after finishing the preceding conversation.
     match journey.token():
+        "cici_forward:2":
+            if _visit_paused("cici_forward"):return _cici_return_note()
         "war_letter:1":
             if not at("post_office"):return host._tr("回邮局读艾琳的信。","Read Irene’s letter at the post office.")
             var reading:Dictionary=journey.work("war_letter").get("answer",{})
@@ -3578,6 +3620,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             host._show_save_problem(localized_error(journey.last_error))
         var invited:bool=current.get("doorstep",false) and not dialogue.get_meta("interrupted",false)
         host._close()
+        if expected=="offer:1" and _flyer_reply_paused():refresh_stage_language()
         if invited:host.enter_after_greeting())
     if current.get("ambient",false) and current.speaker=="Rae" and _deferred_photo() and not is_instance_valid(ask):
         var take:=UI.tool_action(dialogue,host._tr("拿回照片","Take the photo"),Rect2(365,footer_y,234,43),func():
@@ -3590,6 +3633,10 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             dialogue.request_close())
         take.name="TakeDeferredPhoto"
         UI.fit_action(take,26,21)
+    if expected=="cici_forward:2":
+        # Wait until the close handler has saved the passage and put the paper away.
+        dialogue.closed.connect(func():
+            if _visit_paused("cici_forward"):refresh_stage_language(),CONNECT_ONE_SHOT)
     dialogue.advanced.connect(func():
         var index:int=int(dialogue.get_meta("campaign_page"))+1
         var localized:Array=pages[dialogue.locale]
@@ -4313,7 +4360,9 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
         if token=="music_found:1":
             return host._tr("合上贺卡看外页","Check the outside") if first else host._tr("打开贺卡看内页","Look inside the card")
         if token=="rae:0":
-            return host._tr("核对借听登记","Check the register") if first else host._tr("核对外婆的手记","Check the notebook")
+            return host._tr("核对借听登记","Check the register") if first else host._tr("核对演出索引","Check the concert index")
+        if token=="maya_fracture:0":
+            return host._tr("看访谈原稿","Read the interview") if first else host._tr("看旧节目单","Check the programme")
         return host._tr("查看另一面","Check the other side") if page==int(second) else ""
     if sheets>0 and seen.size()>=sheets:
         if token=="rae:0":return host._tr("记下查到的事","Keep these notes")
@@ -4507,6 +4556,9 @@ func _short_task(full:String)->String:
             return host._tr("拆开艾琳的信","Open Irene’s letter")
     if token=="mayor:3" and journey.knows_flyer() and not host.modal is Paper:
         return host._tr("餐车买骨头\n红单在邮袋里","Food truck · bone\nFlyer in bag")
+    if _flyer_reply_paused():
+        if at("residential"):return host._tr("和周晓六接着聊","Talk to Saturday")
+        return host._tr("海阶楼下\n找周晓六","Sea Steps\nSee Saturday")
     if token=="mayor:1" and at("community_center") and journey.work("mayor").get("asked","")=="cici":
         return host._tr("给 cici 看公函","Show cici the letter")
     # The folded slip keeps an observation. Opening it still gives the
@@ -4593,6 +4645,7 @@ func _short_task(full:String)->String:
         if not next.is_empty():return next
         return host._tr("对照两份文字","Compare both texts") if journey.current_step().get("folio","")=="comparison" else host._tr("用放大镜细看","Inspect with the lens")
     if token=="theo:2" and at("post_office"):return host._tr("核对后交给 Theo","Check and give\nto Theo")
+    if token=="cici_forward:2" and _visit_paused("cici_forward"):return _cici_return_note(true)
     if token in RETURN_VISITS:
         var returning:=_return_visit(journey.current_step(),true)
         if not returning.is_empty():return returning
@@ -4690,6 +4743,7 @@ func _task_summary()->String:
         return host._tr("和柜台后的 Mossner 聊聊。","Talk to Mossner at the counter.")
     if journey.token()=="mayor:3" and journey.knows_flyer() and not host.modal is Paper:
         return host._tr("去餐车给南星买根骨头。红单还在邮袋里。","Food truck for Star South’s bone. Red flyer in my bag.")
+    if _flyer_reply_paused():return _flyer_return_note()
     if journey.token()=="offer:1" and at("residential") and has_mail_to_present():
         return _flyer_on_steps(false)
     if journey.token()=="music_home:0":return map_letter_note()

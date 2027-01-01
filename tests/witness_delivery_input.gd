@@ -77,8 +77,24 @@ func _handoff_case(slot:String,id:String)->void:
             return
         var face:=item.get_node("Face") as Control
         verify(root.gui_get_focus_owner()==item and node("LetterAction").is_visible_in_tree() and is_equal_approx(face.modulate.a,1.0) and face.scale==Vector2.ONE,id+" "+action+" restores the original ready to lift again")
+    # The following events are deliberately in one frame. A quick second
+    # grip must neither reuse the old point nor accept a cancelled drop.
+    var middle:=item.get_global_rect().get_center()
+    var edge:=middle+item.size*Vector2(.22,-.15)
+    var label:=hand.get_global_rect().get_center()
+    await click_at(middle)
+    _stroke_now(edge,label)
+    verify(accepted[0]==1 and item.get_node("Face").position.distance_to(label-edge)<1.0,id+" the second grip follows its own release point")
+    _stroke_now(label,label,MOUSE_BUTTON_RIGHT)
+    verify(not hand.visible,id+" the quick stroke was withdrawn")
+    _stroke_now(middle,middle)
+    await settle(.45)
     host.sound.cue_played.disconnect(listen)
     verify(not signals.has("letter_slide"),id+" no handoff sound for withdrawn mail")
+    if not verify(is_instance_valid(hand) and hand.visible and node("CampaignConversation")==null,id+" lifting again cannot revive the old offer"):return
+    verify(j.state.events[id]==previous and FileAccess.get_file_as_bytes(slot)==before and FileAccess.get_file_as_bytes(slot+".bak")==old_backup,id+" reopening the grip writes nothing")
+    await click_at(middle)
+    verify(not hand.visible,id+" a normal tap puts the re-gripped paper down")
     if "--qa-handoff-images" in OS.get_cmdline_user_args():await shot(id+"-returned")
     if not await click("PresentEnvelope"):return
     if not verify(hand!=null and hand.is_visible_in_tree(),id+" offer target"):return
@@ -182,3 +198,17 @@ func _withdraw(item:Control,hand:Control,action:String)->void:
         # Last motion over the resident, then a single up event back at the letter.
         await _mouse_at(start if action=="retract" else finish,MOUSE_BUTTON_LEFT,false,action=="cancel")
     await settle(.45)
+
+func _stroke_now(start:Vector2,finish:Vector2,button:MouseButton=MOUSE_BUTTON_LEFT)->void:
+    var motion:=InputEventMouseMotion.new()
+    motion.position=start
+    motion.global_position=start
+    root.push_input(motion,true)
+    for down:bool in [true,false]:
+        var pointer:=InputEventMouseButton.new()
+        pointer.button_index=button
+        pointer.position=start if down else finish
+        pointer.global_position=pointer.position
+        pointer.pressed=down
+        if down:pointer.button_mask=MOUSE_BUTTON_MASK_LEFT if button==MOUSE_BUTTON_LEFT else MOUSE_BUTTON_MASK_RIGHT
+        root.push_input(pointer,true)
