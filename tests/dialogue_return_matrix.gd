@@ -40,12 +40,16 @@ func run()->void:
     if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
     else:quit(1)
 
-func launch(morning:bool,memory:int)->void:
+const SINGLE_HANDOFF := ["mayor:1","returned_mayor:1","food_application:1","war_letter:2","old_quarrel:1","solmere:1","music_home:2"]
+
+func launch(morning:bool,memory:int,check_handoff:bool=false)->void:
     if morning:host.campaign.open_desk()
     elif memory>=0:host.campaign.intercept_actor("lookout",true)
     else:
         host.campaign.open_current(false,true)
-        if node("PresentEnvelope")!=null:await show_carried_letter()
+        if check_handoff and journey.token() in SINGLE_HANDOFF:
+            if not verify(node("PresentEnvelope")==null and node("CampaignConversation")!=null,journey.token()+" resume without a second handoff"):return
+        elif node("PresentEnvelope")!=null:await show_carried_letter()
     await settle(.42)
 
 func check_scene(event:Dictionary,n:int,variant:=false,memory:=-1,morning:=false,find_text:="")->void:
@@ -82,6 +86,8 @@ func check_scene(event:Dictionary,n:int,variant:=false,memory:=-1,morning:=false
     await wait_ready()
     index_in_suite+=1
     var initial_errors:=errors.size()
+    if not morning and memory<0 and token in SINGLE_HANDOFF:
+        verify(host.campaign.has_mail_to_present(),token+" initial visit still requires showing the letter")
     await launch(morning,memory)
     var panel=node("CampaignConversation")
     if not verify(panel!=null,label+" starts in "+host.view+" got "+(host.modal.name if is_instance_valid(host.modal) else "-")):return
@@ -114,7 +120,13 @@ func check_scene(event:Dictionary,n:int,variant:=false,memory:=-1,morning:=false
     verify(journey.token()==token and choices==journey.state.events[id].choices and flags==journey.state.flags,label+" no receipt or choice on close")
     if label in ["counter-1","counter-2","counter-3","counter-4","counter-5","mayor:1","offer:1","xanni:0","war_letter:2","radio:3","performance:0"]:
         verify(journey.load_journey() and journey.token()==token,label+" reload")
-    await launch(morning,memory)
+    if not morning and memory<0 and token in SINGLE_HANDOFF:
+        var campaign=host.campaign
+        var note:String=campaign.mailbag_note(id)
+        verify(not campaign.has_mail_to_present(id) and campaign.route_suggestion().is_empty(),label+" no witness search after the reply began")
+        verify(not note.is_empty() and note==campaign.map_letter_note() and note==campaign._task_summary(),label+" bag, task and map return to the same person")
+        verify(not campaign.map_letter_notes().is_empty() and campaign.map_letter_notes()[0]==note,label+" the current stop precedes older witnesses")
+    await launch(morning,memory,true)
     panel=node("CampaignConversation")
     if not verify(panel!=null,label+" reopens"):return
     row.after=node("SpokenLine").get_parsed_text()
@@ -167,15 +179,29 @@ func check_round_trip(row:Dictionary,morning:bool,memory:int,token:String)->void
                 # Re-enter through the waiting person, while a different
                 # envelope is selected. The following return uses the satchel.
                 var actor:String=host.campaign.ACTORS.find_key(journey.current_step(id).speaker)
+                if token in SINGLE_HANDOFF:
+                    var slot:String=journey.path
+                    var prior:=FileAccess.get_file_as_bytes(slot)
+                    var backup:=FileAccess.get_file_as_bytes(slot+".bak")
+                    var snapshot:Dictionary=journey.state.events[id].duplicate(true)
+                    # An existing save file cannot also be the parent directory.
+                    journey.path=slot.path_join("blocked.json")
+                    var handled:bool=host.campaign.resume_visit(actor)
+                    journey.path=slot
+                    if not verify(handled and node("SaveFailureNotice")!=null and not is_instance_valid(host.modal),label+" a failed switch cannot start the reply"):return
+                    verify(journey.current_id()==alternative and journey.state.events[id]==snapshot,label+" keep the other letter and the original bookmark")
+                    verify(FileAccess.get_file_as_bytes(slot)==prior and FileAccess.get_file_as_bytes(slot+".bak")==backup,label+" a failed switch leaves both saves intact")
                 if not verify(host.campaign.resume_visit(actor),label+" resident resumes their own errand"):return
-                if node("PresentEnvelope")!=null:await show_carried_letter()
+                if token in SINGLE_HANDOFF:
+                    if not verify(node("PresentEnvelope")==null and node("SaveFailureNotice")==null,label+" retry clears the notice and resumes without another handoff"):return
+                elif node("PresentEnvelope")!=null:await show_carried_letter()
                 await settle(.45)
             else:
                 if not verify(journey.select(id),label+" reselect original envelope"):return
                 host.campaign.mount()
-                await launch(morning,memory)
+                await launch(morning,memory,true)
         else:
-            await launch(morning,memory)
+            await launch(morning,memory,true)
         if not verify(journey.token()==token,label+" original task is pending"):return
         panel=node("CampaignConversation")
         if not verify(panel!=null,label+" returns in "+language):return

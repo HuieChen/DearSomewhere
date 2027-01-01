@@ -162,6 +162,7 @@ func has_mail_to_present(id:String="")->bool:
     if item.is_empty():return false
     var index:int=int(journey.state.events[item.id].step)
     if index<1 or index>=item.steps.size():return false
+    if _handoff_paused(id):return false
     if item.id == "anonymous": return item.steps[index].kind == "talk"
     if item.id == "cici_forward" and index == 2:
         return true
@@ -567,6 +568,27 @@ func _visit_paused(id:String)->bool:
     var work:Dictionary=progress.work.get(str(int(progress.step)),{})
     return work.has("bookmark") and work.bookmark.get("token","")==journey.token(id) and journey.available(id)
 
+# These visits begin with one physical handoff. A witness, a withdrawn grip
+# and a failed write cannot create the recipient's conversation bookmark.
+# The unsigned letters have a separate rule at each stop.
+const HANDOFF_REPLIES := {
+    "mayor":1, "returned_mayor":1, "food_application":1, "war_letter":2,
+    "old_quarrel":1, "solmere":1, "music_home":2
+}
+
+func _handoff_paused(id:String="")->bool:
+    if id.is_empty():id=journey.current_id()
+    return id in HANDOFF_REPLIES and int(journey.state.events[id].step)==HANDOFF_REPLIES[id] and _visit_paused(id)
+
+func _handoff_note(id:String="",brief:=false)->String:
+    if id.is_empty():id=journey.current_id()
+    var step:Dictionary=journey.event(id).steps[HANDOFF_REPLIES[id]]
+    var who:String="Siri" if step.speaker=="小浣熊" else step.speaker
+    var action:String=host._tr("和%s接着聊"%who,"Talk to %s"%EN_SPEAKERS.get(who,who))
+    if at(step.place):return action
+    var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES[step.place]
+    return host._tr(names[0],names[1])+("\n" if brief else " · ")+action
+
 # A delayed unsigned letter can still be in conversation when Anne
 # changes envelopes. Only an actual, paused handoff extends the appointment.
 func paused_delivery_at(place:String)->bool:
@@ -596,6 +618,7 @@ func resume_visit(id:String,from_cue:=true)->bool:
     var paused:=_paused_visit_for(id,carried)
     if not paused.is_empty():
         if journey.select(paused):
+            host._clear_save_problem()
             # Returning through a street door can switch the active envelope.
             # Rebind the invitation before opening the paper, so cancelling
             # a second time still leaves the right person available.
@@ -1019,6 +1042,7 @@ func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
     return face
 
 func mailbag_note(id:String="")->String:
+    if _handoff_paused(id):return _handoff_note(id)
     if id.is_empty():id=journey.current_id()
     if not has_mail_to_present(id):return ""
     var notes:=PackedStringArray()
@@ -1645,6 +1669,7 @@ func _fit_shop_action()->void:
     target.pivot_offset=target.size*.5
 
 func _interaction_label(current:Dictionary)->String:
+    if _handoff_paused():return _handoff_note()
     match journey.token():
         "cat_letter:1":return host._tr("把信交给闹闹","Give Naonao the letter")
         "cat_letter:3":return host._tr("帮闹闹读信","Read with Naonao")
@@ -2164,6 +2189,9 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false, open_in
         board.name="StashBoard"
         UI.place(board,overlay,Rect2(0,0,1600,900))
         board.configure(self)
+        return
+    if _handoff_paused():
+        _start_conversation(current)
         return
     # The recipient opens her own mail. Witnesses elsewhere can still
     # identify the exterior without starting the delivery.
@@ -3003,6 +3031,10 @@ func map_letter_notes()->Array[String]:
             if closing!=lead:
                 notes.append(_map_quote(closing.speaker,host._tr(closing.zh,closing.en)))
         return notes
+    if _handoff_paused():
+        notes=_heard_letter_notes()
+        notes.push_front(_handoff_note())
+        return notes
     if has_mail_to_present():
         notes=_heard_letter_notes()
         if notes.is_empty():notes.append(round_question())
@@ -3100,6 +3132,7 @@ func _return_visit(step:Dictionary,brief:bool)->String:
 
 func map_letter_note()->String:
     if in_town_visit():return ""
+    if _handoff_paused():return _handoff_note()
     if journey.needs_case() and not at("post_office") and not at("postal_loft"):
         var thought:=_heard_round_line(journey.token())
         if not thought.is_empty():return _map_quote(thought.speaker,host._tr(thought.zh,thought.en))+"\n"+_before_writing(true)
@@ -3561,6 +3594,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         var invited:bool=current.get("doorstep",false) and not dialogue.get_meta("interrupted",false)
         host._close()
         if invited:host.enter_after_greeting())
+    if letter in HANDOFF_REPLIES:
+        dialogue.closed.connect(func():
+            if journey.token()==expected and _handoff_paused(letter):refresh_stage_language(),CONNECT_ONE_SHOT)
     if current.get("ambient",false) and current.speaker=="Rae" and _deferred_photo() and not is_instance_valid(ask):
         var take:=UI.tool_action(dialogue,host._tr("拿回照片","Take the photo"),Rect2(365,footer_y,234,43),func():
             if host.modal!=dialogue or dialogue._closing or not _deferred_photo():return
@@ -3955,6 +3991,7 @@ func _satchel_action(current:Dictionary)->String:
     if journey.token()=="somewhere:0" and at("post_office"):return last_tab()
     if field_mail():return host._tr("取出旧信","Take out the letter") if journey.token()=="old_quarrel:2" else host._tr("取出看看","Take a look")
     if not at(current.place):return host._tr("看地图","Open map")
+    if _handoff_paused():return _handoff_note()
     if journey.current_id()=="cat_letter" and current.place=="residential":return _interaction_label(current)
     if current.get("handoff_item","")=="bone" and not journey.bone_given():
         return host._tr("把骨头交给南星","Give Star South a bone")
@@ -4443,6 +4480,7 @@ func _upstairs_note(brief:bool)->String:
 
 func _short_task(full:String)->String:
     if in_town_visit():return ""
+    if _handoff_paused():return _handoff_note("",true)
     if journey.needs_case() or journey.needs_last_page():return _before_writing(true)
     if Doubao.reminder(self):return Doubao.caption(self,true)
     var night:int=int(journey.state.day)
@@ -4630,6 +4668,7 @@ func _short_task(full:String)->String:
 
 func _task_summary()->String:
     if in_town_visit():return ""
+    if _handoff_paused():return _handoff_note()
     if journey.needs_case() or journey.needs_last_page():return _before_writing(false)
     if Doubao.reminder(self):return Doubao.caption(self,false)
     if journey.state.get("finished",false) and journey.current_id().is_empty():
