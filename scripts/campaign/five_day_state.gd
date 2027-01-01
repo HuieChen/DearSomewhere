@@ -1573,14 +1573,14 @@ func write_last_letter(tree:SceneTree,operation:String,message:Dictionary={},che
     _finish_letter(job)
     return job.saved
 
-# A booking at the counter still writes, reads back and parses the complete
+# Each action still writes, reads back and parses the complete
 # slot. Only reuse the JSON of unchanged past chapters. The binary key also
 # picks up edits inside nested arrays and on returning to an earlier day.
 var _chapter_bytes:=PackedByteArray()
 var _chapter_json:=""
 func _past_chapters()->String:
     var slots:Variant=state.get("chapter_saves")
-    if state.size()<2 or not slots is Dictionary or slots.size()<2 or state.keys().back()!="chapter_saves":return ""
+    if not slots is Dictionary or slots.size()<2:return ""
     if OS.get_thread_caller_id()!=OS.get_main_thread_id():return ""
     var key:=var_to_bytes(slots)
     if key.is_empty():return ""
@@ -1617,10 +1617,21 @@ static func _store_checked(slot:String,contents:Dictionary,keep_backup:bool,hist
     if history.is_empty():
         payload=JSON.stringify(contents,"",false).to_utf8_buffer()
     else:
-        var live:=contents.duplicate()
-        live.erase("chapter_saves")
-        var head:=JSON.stringify(live,"",false)
-        payload=(head.left(-1)+',"chapter_saves":'+history+"}").to_utf8_buffer()
+        # Photographs or a saved board can first appear after chapter_saves.
+        # Preserve the same top-level key order as an ordinary full write.
+        var earlier:Dictionary={}
+        var later:Dictionary={}
+        var part:=earlier
+        for key in contents:
+            if key=="chapter_saves":
+                part=later
+            else:
+                part[key]=contents[key]
+        var fields:=PackedStringArray()
+        if not earlier.is_empty():fields.append(JSON.stringify(earlier,"",false).substr(1).left(-1))
+        fields.append('"chapter_saves":'+history)
+        if not later.is_empty():fields.append(JSON.stringify(later,"",false).substr(1).left(-1))
+        payload=("{"+",".join(fields)+"}").to_utf8_buffer()
     file.store_buffer(payload)
     file.flush()
     var write_error:=file.get_error();file.close()

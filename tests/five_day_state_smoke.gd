@@ -105,6 +105,15 @@ func check_suspended_mail(stamp:String)->void:
     street.evidence.war_identity="obsolete"
     street.events.blank.work["1"]={"hypothesis":"food_truck"}
     game.state.chapter_saves={"2":kitchen,"3":street}
+    check(game.save(),"store both chapters before the first photograph")
+    game.state.closing_photos=["海风-1.png"]
+    var photo_slot:=JSON.stringify(game.state,"",false).to_utf8_buffer()
+    check(game.save() and FileAccess.get_file_as_bytes(game.path)==photo_slot,"preserve a photo added after archived days and retain key order")
+    street.events.blank.work["1"].observations=["Pier"]
+    var updated:=JSON.stringify(game.state,"",false).to_utf8_buffer()
+    check(game.save() and FileAccess.get_file_as_bytes(game.path)==updated,"include nested changes to a past day")
+    check(FileAccess.get_file_as_bytes(game.path+".bak")==photo_slot,"previous photo slot is recoverable")
+    check(game.load_journey() and game.state.closing_photos==["海风-1.png"] and game.state.chapter_saves["3"].events.blank.work["1"].observations==["Pier"],"read both live and dormant data back")
     check(game.save() and game.load_journey(),"load the first day with suspended work")
     check(game.select_chapter(2) and game.token()=="recipe:3" and game.current_step().kind=="talk","old chapter returns to Xianyu’s photo conversation")
     var restored:Dictionary=game.state.events.recipe
