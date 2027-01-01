@@ -68,6 +68,13 @@ func run():
     check(not recorder.recording and recorder.pending_audio!=null and recorder.pending_audio.data==exact,"save failure retains exact stopped recording")
     check(recorder.clock_label.text=="00:03","failed recording keeps its own duration on the display")
     check(recorder.play_button.disabled,"unsaved recording cannot pretend to replay the prior clip")
+    var replay:=InputEventKey.new()
+    replay.keycode=KEY_P;replay.physical_keycode=KEY_P;replay.pressed=true;replay.unicode=112
+    root.push_input(replay,true)
+    check(not recorder._replay_preparing and not recorder.playback.playing and recorder._replay_job==null,"P cannot bypass the disabled playback button and play the previous take")
+    replay.pressed=false;replay.unicode=0;root.push_input(replay,true)
+    check(recorder.status.text=="Not saved. Retry.","a blocked playback leaves the unsaved warning intact")
+    recorder.stop_playback()
     check(recorder.record_hint.text=="R · Retry" and recorder.mode_label.text=="UNSAVED","retained take visibly offers retry instead of new recording")
     recorder.location_caption="Food truck";recorder.visited_locations=["Food truck"]
     recorder.directory=good;recorder.toggle_recording();await process_frame
@@ -83,9 +90,13 @@ func run():
     DirAccess.make_dir_recursive_absolute(saved+".json.tmp")
     recorder.toggle_recording()
     check(not recorder.recording and not recorder._pending_metadata_path.is_empty(),"blocked details stay pending")
+    recorder.title_edit.text="Station steps"
+    check(not recorder._save_name(),"title stays in the editor when the sidecar is blocked")
     DirAccess.rename_absolute(saved+".json.tmp",saved+".blocked")
     recorder.toggle_recording();await process_frame
     check(not recorder.recording and recorder._pending_metadata_path.is_empty(),"details retry does not silently start recording")
+    check(recorder.title_edit.text=="Station steps" and Metadata.read(saved+".json").get("name","")=="Station steps","retry keeps a name typed while notes could not be saved")
+    check(Metadata.read(saved+".json").get("location","")=="邮局" and AudioStreamWAV.load_from_file(saved).data==exact,"retry preserves the original place and audio")
     check(recorder.paths.size()==before,"details retry never creates another WAV")
     if recorder.recording:recorder.stop_recording()
     var paper:Control=recorder.library.get_parent()
