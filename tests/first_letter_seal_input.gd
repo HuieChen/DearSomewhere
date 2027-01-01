@@ -76,6 +76,8 @@ func run()->void:
     await move_held(fastener+Vector2(55,0))
     verify(seal.end_point.distance_to(seal.WINDING_CENTER)<=seal.STRING_END.distance_to(seal.WINDING_CENTER)+1 and not seal.armed,"pulling farther cannot stretch or unlock the actual cord")
     await gesture(fastener+Vector2(55,0),false)
+    if "--qa-cancel-sheet" in OS.get_cmdline_user_args():
+        await check_cord_handoff(seal)
     await key(KEY_ESCAPE)
     if not await resume_private("partial"):quit(1);return
     verify(journey.token()=="grandmother:2" and node("FirstLetterSeal")!=null,"Esc and reentry leave an unfinished winding sealed")
@@ -167,10 +169,11 @@ func run()->void:
         await gesture(fold,true)
         await move_held(fold+Vector2(0,115*fold_scale))
         await shot("unfolding")
+        await move_held(fold+Vector2(0,83*fold_scale))
         await move_held(fold+Vector2(0,161*fold_scale))
         verify(sheet.dragging and is_equal_approx(sheet.progress,1.0) and node("CampaignDocument")==null,"show the whole sheet while still held")
         await shot("unfolded-held")
-        await gesture(fold+Vector2(0,161*fold_scale),false)
+        await gesture(fold+Vector2(0,155*fold_scale),false)
     elif english:
         verify(node("FirstLetterSheet").has_focus(),"keyboard reaches the folded sheet without help")
         await key(KEY_ENTER)
@@ -273,6 +276,30 @@ func gesture(point:Vector2,down:bool)->void:
     input.button_index=MOUSE_BUTTON_LEFT;input.pressed=down
     Input.parse_input_event(input);await process_frame;await process_frame
 
+func check_cord_handoff(seal:Control)->void:
+    var batching:=Input.use_accumulated_input
+    var to_desk:Transform2D=seal.get_global_transform()
+    var mid:Vector2=to_desk*((seal.Cord.original[4]-seal.BODY.position)/seal.BODY.size*seal.size)
+    await settle(.2)
+    await gesture(mid,true)
+    verify(seal.pulling and not seal.beyond_grip.is_empty(),"catch the twine partway along the original tail")
+    await key(KEY_LEFT)
+    verify(not seal.pulling and seal.beyond_grip.is_empty() and Input.use_accumulated_input==batching,"keys release the reserved tip and input mode")
+    await gesture(mid,false)
+    var angle:float=seal.signed_angle
+    var tip:Vector2=to_desk*((seal.end_point-seal.BODY.position)/seal.BODY.size*seal.size)
+    var pixel:Vector2=seal._rim(seal.start_phase+angle+.08,250.0)
+    var next:Vector2=to_desk*((pixel-seal.BODY.position)/seal.BODY.size*seal.size)
+    await gesture(tip,true)
+    await move_held(next)
+    verify(seal.pulling and absf(seal.signed_angle-angle-.08)<.002,"switching back to the mouse uses the loose length paid by the key")
+    seal.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+    var left:float=seal.signed_angle
+    verify(not seal.pulling and Input.use_accumulated_input==batching,"switching apps releases the mouse and input mode")
+    await move_held(tip)
+    await gesture(tip,false)
+    verify(is_equal_approx(left,seal.signed_angle) and not seal.opening,"a late button release cannot turn the thread")
+
 func check_interrupted_sheet(sheet:Control,grip:Vector2,direction:float)->void:
     # Lose mouse-up while drawing the sheet. Hover far enough to cross
     # the old commit threshold, then deliver the original release late.
@@ -289,11 +316,23 @@ func check_interrupted_sheet(sheet:Control,grip:Vector2,direction:float)->void:
     await gesture(far,false)
     await settle(.23)
     if not verify(is_instance_valid(sheet) and node("FirstLetterSheet")==sheet and not sheet.completing and is_zero_approx(sheet.progress),"a delayed release does not turn into a pull"):return
+    # Pull past the threshold, then push paper back without crossing it.
+    # A sparse last motion may appear only on mouse-up.
+    for motion_on_return in [false,true]:
+        await gesture(grip,true)
+        await move_held(far)
+        var back:=grip+Vector2(0,direction*108)
+        if motion_on_return:await move_held(back)
+        await gesture(back,false)
+        await settle(.21)
+        if not verify(is_instance_valid(sheet) and node("FirstLetterSheet")==sheet and is_zero_approx(sheet.progress) and not sheet.completing,"pushing the paper back cancels even above the threshold"):return
     # Within one frame, interrupt a full gesture and press the paper back.
     # The sheet has not yet had time to settle in its original position.
     await gesture(grip,true)
     await move_held(far)
     verify(sheet.dragging and sheet.progress>.88,"a deep pull is visible before cancelling")
+    if direction>0:
+        verify(sheet._has_point(Vector2(265,200)) and sheet._has_point(Vector2(480,445)) and not sheet._has_point(Vector2(700,200)),"the exposed edge and bottom can be caught but the old blank corner cannot")
     var anchor:=sheet.get_global_transform()*Vector2(518,135)
     var reverse:=anchor-Vector2(0,direction*22)
     for i in 3:
@@ -309,7 +348,24 @@ func check_interrupted_sheet(sheet:Control,grip:Vector2,direction:float)->void:
         if i==1:verify(sheet.dragging and sheet.grip_progress>.88,"recapture the visible sheet before its return")
     verify(not sheet.dragging and not sheet.completing,"reversing the new pull does not advance the old one")
     await settle(.25)
-    verify(is_instance_valid(sheet) and node("FirstLetterSheet")==sheet and is_zero_approx(sheet.progress),"after a reversal the same sheet can still be taken")
+    if not verify(is_instance_valid(sheet) and node("FirstLetterSheet")==sheet and is_zero_approx(sheet.progress),"after a reversal the same sheet can still be taken"):return
+    await gesture(grip,true)
+    await move_held(far)
+    sheet.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+    verify(not sheet.dragging and not sheet.completing,"switching apps drops a pulled sheet")
+    for i in 5:
+        var evt:=InputEventMouseButton.new()
+        evt.position=root.get_final_transform()*[far,anchor,anchor,anchor,anchor+Vector2(absf(direction)*120,direction*7)][i]
+        evt.global_position=evt.position
+        evt.button_index=MOUSE_BUTTON_LEFT
+        evt.pressed=i in [1,3]
+        Input.parse_input_event(evt)
+        Input.flush_buffered_events()
+        if i in [1,3]:verify(sheet.dragging and sheet.grip_progress>.88,"catch the sheet returning from focus loss")
+        if i==2:verify(not sheet.completing,"a new hold without travel does not open a returning sheet")
+    verify(not sheet.dragging and not sheet.completing,"a mostly sideways gesture cannot spend a previous pull")
+    await settle(.25)
+    verify(is_instance_valid(sheet) and node("FirstLetterSheet")==sheet and is_zero_approx(sheet.progress),"the original page remains available")
 
 func move_held(point:Vector2)->void:
     var input:=InputEventMouseMotion.new()
@@ -401,6 +457,19 @@ func trace_button_edges(seal:Control,clockwise:bool)->void:
         for i in points.size():
             var pixel:Vector2=points[i]
             tip=screen*((pixel-seal.BODY.position)/seal.BODY.size*seal.size)
+            if lap==1 and i==points.size()-1:
+                # Leave about four source pixels on the final straight.
+                # A shortcut through the cap and a horizontal pull beyond
+                # the finish line must not open the envelope.
+                var side:=1.0 if clockwise else -1.0
+                var before:=Vector2(901,824-side*4.0)
+                var past:=Vector2(901,824+side)
+                await move_held(screen*((before-seal.BODY.position)/seal.BODY.size*seal.size))
+                var left:float=seal.unwound
+                verify(left>TAU*2.0-.04 and not seal.opening,"a few pixels remain before completing the second turn")
+                for point:Vector2 in [seal.WINDING_CENTER,past,past+Vector2(22,0),before]:
+                    await move_held(screen*((point-seal.BODY.position)/seal.BODY.size*seal.size))
+                    verify(is_equal_approx(left,seal.unwound) and not seal.opening,"no final credit for crossing the cap then sliding sideways")
             await move_held(tip)
             if lap==1 and i==3:
                 var start:float=seal.signed_angle

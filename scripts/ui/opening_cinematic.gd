@@ -274,14 +274,22 @@ func _attach_bed()->void:
 var _anne_ink:Label
 var _finish_line:=false
 var _pen_down:=false
-var _pen_time:=0.0
+var _press_started_ms:=0
+var _press_origin:=Vector2.ZERO
 var _pen_travel:=0.0
+var _pen_applied:=0.0
 var _pen_ready:=false
 var _pen_paused:=false
 
+func _put_down_pen()->void:
+	if not _pen_down:return
+	_pen_down=false
+	_pen_paused=_pen_ready
+	if is_instance_valid(_scripted_ink):_scripted_ink.rest()
+
 func _notification(what:int)->void:
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
-		_pen_down=false
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		_put_down_pen()
 
 
 func _input(event:InputEvent) -> void:
@@ -291,7 +299,11 @@ func _input(event:InputEvent) -> void:
 		return
 	# The passage can consume GUI events before the paper button sees release.
 	# Test the visible button in its own coordinates, including letterboxing.
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not event.canceled:
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.canceled:
+		_put_down_pen()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
 		if is_instance_valid(_skip_button) and _skip_button.is_visible_in_tree() and _skip_button.modulate.a>0.01:
 			var point:Vector2=_skip_button.get_global_transform_with_canvas().affine_inverse()*event.position
 			if Rect2(Vector2.ZERO,_skip_button.size).has_point(point):
@@ -300,25 +312,36 @@ func _input(event:InputEvent) -> void:
 				return
 		if is_instance_valid(_anne_ink):
 			_pen_down=_pen_ready
-			_pen_time=0.0
+			_press_started_ms=Time.get_ticks_msec()
+			_press_origin=event.position
 			_pen_travel=0.0
+			_pen_applied=0.0
 			_pen_paused=false
 			get_viewport().set_input_as_handled()
 		return
 	if is_instance_valid(_anne_ink):
 		if event is InputEventMouseMotion and _pen_down:
-			_pen_travel+=event.relative.length()
+			if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+				_pen_travel+=event.relative.length()
+			else:
+				_put_down_pen()
 			get_viewport().set_input_as_handled()
 			return
-		if event is InputEventMouseButton and event.button_index==1 and not event.pressed:
-			if _pen_down and not event.canceled:
-				if _pen_time<.24 and _pen_travel<8:_finish_line=true
-				elif _pen_ready:_pen_paused=true
-			_pen_down=false
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+			# A whole drag can occur between two frames. Use both ends and
+			# the actual hold time before treating a release as a quick read.
+			var tapped:=_pen_travel<8 and _press_origin.distance_to(event.position)<8
+			if _pen_down and tapped and Time.get_ticks_msec()-_press_started_ms<240:
+				_pen_down=false
+				_finish_line=true
+			else:
+				_put_down_pen()
 			get_viewport().set_input_as_handled()
 			return
 		if event is InputEventKey and event.keycode==KEY_SPACE:
-			if _skip_button.visible and event.pressed and not event.echo:_pen_paused=not _pen_paused
+			if _skip_button.visible and event.pressed and not event.echo:
+				if _pen_down:_put_down_pen()
+				else:_pen_paused=not _pen_paused
 			get_viewport().set_input_as_handled()
 			return
 	if is_instance_valid(_anne_ink) and event.is_action_pressed("ui_accept",false):
@@ -743,7 +766,6 @@ func _write_anne(remaining_hold:float=0.0)->void:
 	_skip_button.show()
 	var speed:=float({"slow":.67,"normal":1.0,"fast":1.58,"instant":2.05}.get(text_speed,1.0))
 	var pen_hint:="Hold to write   ·   Click to reveal   ·   Space to pause" if en else "按住落笔　·　轻点读完　·　空格停笔"
-	var reached:=0.0
 	var age:=0.0
 	while not _skip_requested and not _finish_line and traced and _scripted_ink.cursor<copy.length():
 		await get_tree().process_frame
@@ -754,9 +776,8 @@ func _write_anne(remaining_hold:float=0.0)->void:
 			_scripted_ink.rest()
 			continue
 		age+=dt
-		if _pen_down:_pen_time+=dt
-		var distance:=clampf(_pen_travel-reached,0,64) if _pen_down else 0.0
-		reached=_pen_travel if _pen_down else 0.0
+		var distance:=clampf(_pen_travel-_pen_applied,0,64) if _pen_down else 0.0
+		_pen_applied=_pen_travel
 		_scripted_ink.advance(dt,speed*(1.48 if _pen_down else 1.0),distance/19.0)
 		var shown:=int(_scripted_ink.cursor)
 		if shown!=_anne_ink.visible_characters:_anne_ink.visible_characters=shown

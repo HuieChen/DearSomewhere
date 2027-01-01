@@ -188,7 +188,7 @@ func _input(event:InputEvent)->void:
         # The captured grip ends on button-up, cancellation, or window focus loss.
         _track(get_global_transform_with_canvas().affine_inverse()*event.position)
         get_viewport().set_input_as_handled()
-    elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+    elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and (event.canceled or not event.pressed):
         if not event.canceled:_track(get_global_transform_with_canvas().affine_inverse()*event.position)
         _release_grip()
         get_viewport().set_input_as_handled()
@@ -208,6 +208,9 @@ func _gui_input(event:InputEvent)->void:
         _stop_motion()
         _end_capture()
         moving_strand.clear()
+        # The keys pay out from the end. A previous mid-fibre pinch no
+        # longer reserves the dangling tip when the mouse picks it up again.
+        beyond_grip.clear()
         seated.clear()
         interrupted=false
         transfer_left=0.0
@@ -225,7 +228,7 @@ func _gui_input(event:InputEvent)->void:
         accept_event()
     elif event.is_action_pressed("ui_accept"):
         accept_event()
-    elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+    elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not event.canceled:
         _stop_motion()
         var pixel:Vector2=BODY.position+event.position/size*BODY.size
         var resting:=loose_grip_path()
@@ -363,7 +366,11 @@ func _trace(a:Vector2,b:Vector2)->void:
             return
     # Never sum disconnected arcs. Even a re-grip on another part of
     # the thread must pick up the old bearing before paying out more.
-    if absf(back)>.035 and (back*step<0.0 or absf(back)>absf(step)):
+    # A lateral pull along the bridge has no angular travel. After a
+    # shortcut it must not spend the re-grip tolerance on the final knot.
+    if absf(step)<.000001:return
+    var tolerance:=.00001 if interrupted else .035
+    if absf(back)>tolerance and (back*step<0.0 or absf(back)>absf(step)+.000001):
         interrupted=true
         return
     interrupted=false
@@ -445,7 +452,7 @@ func _rest()->void:
     queue_redraw()
 
 func _notification(what:int)->void:
-    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and pulling:
+    if pulling and what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT]:
         _release_grip()
 
 func _stop_motion()->void:
