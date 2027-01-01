@@ -49,6 +49,10 @@ func visit(day:int,place:String,minute:int)->void:
 	await board_swipe(view,[at+Vector2(0,-300),at,at+Vector2(0,300)])
 	await create_timer(.21).timeout
 	verify(not board._armed and board.faces.size()==2,"no pickup from bare wood")
+	if "--switch-food" in OS.get_cmdline_user_args() and day in [1,3,5]:
+		await switch_food(view,board,day,at,mass)
+		await finish_board(view,game)
+		return
 	if day==2 and "--pause-on-wood" in OS.get_cmdline_user_args():
 		await pause_on_wood(view,board,mass)
 		await finish_board(view,game)
@@ -134,6 +138,84 @@ func visit(day:int,place:String,minute:int)->void:
 		if f.body.get_meta("id")=="carrot":carrot+=1
 	verify(carrot==1 and absf(after-mass)<.00001,"neighbour intact and mass conserved")
 	await finish_board(view,game)
+
+func switch_food(view:Control,board:Control,day:int,tomato:Vector2,mass:float)->void:
+	var carrot:=Vector2.INF
+	var wood:=Vector2(320,146)
+	for face in board.faces.values():
+		if face.body.get_meta("id")=="carrot":carrot=board.project(face.body.position,face.body)
+	if not verify(carrot.is_finite() and board._food_hit(carrot) and board._food_hit(tomato) and not board._food_hit(wood),"switch targets on food and bare wood"):return
+	# Interrupt an approach and a queued press. The physical up arrives after the key.
+	if day==1:
+		for cancel_key in [KEY_SPACE,KEY_ESCAPE]:
+			turner_pointer(view,tomato,"down")
+			turner_pointer(view,tomato,"up")
+			turner_pointer(view,carrot,"down")
+			key(KEY_R)
+			verify(board._next_held and board._turning,"turn while the second press is held")
+			key(cancel_key)
+			turner_pointer(view,carrot,"up")
+			await create_timer(.32).timeout
+			verify(not board._armed and not board._next_tap.is_finite() and not board._next_held and board.faces.size()==2 and not view.kitchen.modal.visible,"key cancellation wins over late mouse up")
+	# The next click starts at the first point and moves to the other food.
+	# Day 1 loses the motion sample. Day 3 supplies it. Day 5 backs out onto wood.
+	var start:=carrot if day==5 else tomato
+	var end:=wood if day==5 else carrot
+	turner_pointer(view,tomato,"down")
+	turner_pointer(view,tomato,"up")
+	turner_pointer(view,start,"down")
+	if day==3:pull(view,end)
+	turner_pointer(view,end,"up")
+	turner_pointer(view,wood,"hover")
+	verify(board._next_tap.distance_to(end)<1 and not board._next_held,"keep the release point and ignore later hover")
+	await create_timer(.63).timeout
+	var pieces:={"tomato":0,"carrot":0}
+	var after:=0.0
+	for face in board.faces.values():
+		pieces[face.body.get_meta("id")]+=1
+		after+=face.body.mass
+	print("SECOND_RELEASE ",tag," start=",start," end=",end," pieces=",pieces)
+	verify(pieces.tomato==2 and pieces.carrot==(1 if day==5 else 2) and absf(after-mass)<.00001,"only the intended ingredient is cut, with no loss")
+	key(KEY_SPACE)
+	await snap("switch")
+	if day!=5 or pieces.carrot!=1:return
+	# Let a held chop run out of wide pieces. Returning through the basket
+	# must preserve the actual fragments without carrying the old gesture.
+	turner_pointer(view,carrot,"down")
+	await create_timer(2.6).timeout
+	var n:int=board.faces.size()
+	await create_timer(.54).timeout
+	verify(n>3 and board.faces.size()==n and not board._next_piece(carrot,board._held_batch,true).is_finite(),"last wide piece is finished")
+	turner_pointer(view,carrot,"up")
+	var half:=Vector2.INF
+	for face in board.faces.values():
+		if face.body.get_meta("id")=="tomato":
+			var center:Vector2=board.project(face.body.position,face.body)
+			if board._food_hit(center):half=center
+	if not verify(half.is_finite(),"a tomato half remains available after the last carrot slice"):return
+	turner_pointer(view,half,"hover")
+	turner_pointer(view,half,"down")
+	key(KEY_SPACE)
+	turner_pointer(view,half,"up")
+	await create_timer(.32).timeout
+	verify(not board._armed and board.faces.size()==n,"cancel a switch before contact, preserving earlier cuts")
+	await click_at(half,view)
+	await create_timer(.42).timeout
+	verify(board.faces.size()==n+1 and view.kitchen.world.audio.last_cut_profile.get("ingredient")=="tomato","a new mouse tap cuts only the tomato")
+	await click(board.get_node("BoardStock"),view)
+	var service=view.kitchen.service
+	if not await wait_stage(service,"basket"):return
+	verify(not board._armed and not board._stroke and not board._next_tap.is_finite() and service.basket.saved,"returning to the basket parks the knife")
+	await click(service.basket.next,view)
+	if not await wait_stage(service,"board"):return
+	await create_timer(.47).timeout
+	after=0.0
+	var tomatoes:=0
+	for face in board.faces.values():
+		after+=face.body.mass
+		if face.body.get_meta("id")=="tomato":tomatoes+=1
+	verify(board.faces.size()==n+1 and tomatoes==3 and not board._armed and absf(after-mass)<.00001,"basket round trip preserves every cut without a repeat")
+	await snap("after-basket")
 
 func pause_on_wood(view:Control,board:Control,mass:float)->void:
 	# Draw up through a tomato, stopping on the wood just above it.

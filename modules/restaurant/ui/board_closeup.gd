@@ -154,6 +154,7 @@ func enter() -> void:
 func stop_gesture() -> void:
 	_armed = false
 	_next_tap = Vector2.INF
+	_next_held = false
 	_repeat_left = 0.0
 	_step_over = Vector2.ZERO
 	_carry_from = Vector2.INF
@@ -954,6 +955,9 @@ func _gui_input(event: InputEvent) -> void:
 				_rest_knife()
 		elif _armed:
 			if _next_tap.is_finite():
+				# A quick correction can arrive as just down and up while the
+				# first chop lands. Follow the release once, just like a drag.
+				if _next_held: _next_tap = event.position
 				_next_held = false
 				accept_event()
 				return
