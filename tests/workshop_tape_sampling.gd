@@ -46,6 +46,9 @@ func cut_again(d)->void:
     await drag(tile,d.PAGE.get_center())
     if not verify(d.front.item().get("id","")=="aic_25825","placed album print"):return
     var print_at:Vector2=d.front.vec(d.front.item().at)
+    await press("layers")
+    verify(node("group").disabled and node("down").disabled and node("up").disabled,"a single print has no layer neighbour")
+    await press("ExitLayer")
     await press("Deselect")
     retained=await lay_bend(d,2)
     if retained.is_empty():return
@@ -64,6 +67,15 @@ func cut_again(d)->void:
     await press("Undo")
     await press("Undo")
     verify(same_path(retained,mounted_path(d,1)) and d.front.vec(d.leaf().layers[0].at).distance_to(print_at)<.04,"undo move and pairing without drift")
+    await tap(grip)
+    await press("layers")
+    var before:int=d.history.size()
+    await press("up")
+    verify(node("up").disabled and d.history.size()==before and d.future.size()==2,"top layer cannot discard redo")
+    await press("ExitLayer")
+    await press("Redo")
+    verify(d.leaf().layers[1].get("group",0)!=0,"redo still pairs tape and print")
+    await press("Undo")
     await tap(grip)
     await press("larger")
     await press("right")
@@ -93,11 +105,6 @@ func cut_again(d)->void:
 
 func try_saved_cut(d,day:int)->void:
     if not verify(d.leaf().layers.size()==2 and same_path(retained,mounted_path(d,1)),"same path after re-entry on day "+str(day)):return
-    if day==2:
-        await press("ResidentLetters")
-        await settle(.24)
-        await press("TakeLetter")
-        if not verify(d.is_story_job(),"resident on the shared desk"):return
     var n:int=d.leaf().layers.size()
     var step:int=[0,0,1,4,8,12][day]
     var trial:=await lay_bend(d,step)
@@ -122,5 +129,81 @@ func try_saved_cut(d,day:int)->void:
         verify(d.front.pick(Vector2(62,74))!=n,"middle of the loop stays clear")
         await shot("slow-loop")
         await press("Undo")
-    if day==2:await press("PersonalLetter")
-    verify(d.leaf().layers.size()==2 and same_path(retained,mounted_path(d,1)),"private draft preserved")
+    if day==2:await commission_roll(d)
+    verify(not d.is_story_job() and d.leaf().layers.size()==2 and same_path(retained,mounted_path(d,1)),"private draft preserved")
+
+func roll_pointer(at:Vector2,down:bool,button:MouseButton=MOUSE_BUTTON_NONE)->void:
+    var event:InputEventMouse
+    if button==MOUSE_BUTTON_NONE:event=InputEventMouseMotion.new()
+    else:
+        event=InputEventMouseButton.new()
+        event.button_index=button
+        event.pressed=down
+    event.position=root.get_final_transform()*(at*1600.0/1440.0)
+    event.global_position=event.position
+    event.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
+    if button==MOUSE_BUTTON_RIGHT and down:event.button_mask|=MOUSE_BUTTON_MASK_RIGHT
+    Input.parse_input_event(event)
+    await process_frame
+
+func enter_job(d)->bool:
+    await press("ResidentLetters")
+    await settle(.24)
+    await press("TakeLetter")
+    return verify(d.is_story_job() and is_instance_valid(d.tape_work),"commission uses its own tape roll")
+
+func commission_roll(d)->void:
+    if not await enter_job(d):return
+    var roll=d.tape_work
+    var start:Vector2=roll.Tools.AREAS.tape.get_center()
+    var contact:Vector2=d.PAGE.position+Vector2(118,182)
+    var count:int=d.composer.fragments.size()
+    await roll_pointer(start,true,MOUSE_BUTTON_LEFT)
+    await roll_pointer(contact,true)
+    await roll_pointer(contact+Vector2(75,0),true)
+    if not verify(roll.holding=="tape" and roll.path.size()>1,"drawing from the actual roll"):return
+    await roll_pointer(contact+Vector2(92,0),true,MOUSE_BUTTON_RIGHT)
+    await roll_pointer(contact,false,MOUSE_BUTTON_RIGHT)
+    await roll_pointer(contact,false,MOUSE_BUTTON_LEFT)
+    verify(roll.holding=="" and not roll.anchored and roll.path.is_empty(),"right click cancels before release")
+
+    await press("SaveDraft")
+    var path:Array[Vector2]=[start]
+    for x in range(0,129,2):path.append(contact+Vector2(x,0))
+    for y in range(2,93,2):path.append(contact+Vector2(128,y))
+    await outline(path)
+    if not verify(roll.anchored and roll.path.size()>6,"slow turn sticks but remains on the roll"):return
+    var stuck:PackedVector2Array=roll.path.duplicate()
+    var hint:String=d.status.text
+    await settle(3.3)
+    verify(not hint.is_empty() and d.status.is_visible_in_tree() and d.status.text==hint,"old save timer cannot hide the tear hint")
+    var grip:Vector2=roll.loose_path()[16]
+    var side:Vector2=roll.roll_tip().direction_to(stuck[0]).orthogonal()
+    await roll_pointer(grip,true,MOUSE_BUTTON_LEFT)
+    if not verify(roll.holding=="tear","pinch the middle of the loose span"):return
+    await roll_pointer(grip+side*44,false)
+    await roll_pointer(grip+side*44,false,MOUSE_BUTTON_LEFT)
+    verify(roll.holding=="" and roll.anchored and same_path(stuck,roll.path) and d.composer.fragments.size()==count,"lost button cannot tear tape")
+    var blade:Vector2=roll.Tools.AREAS.knife.get_center()
+    await roll_pointer(blade,true,MOUSE_BUTTON_LEFT)
+    if not verify(roll.holding=="knife" and roll.drawing,"knife picked up for the loose end"):return
+    await roll_pointer(grip,false)
+    await roll_pointer(grip,false,MOUSE_BUTTON_LEFT)
+    verify(roll.holding=="" and roll.anchored and same_path(stuck,roll.path) and d.status.text==hint,"a hover cannot cut the span or leave a knife prompt")
+    await press("PersonalLetter")
+    if not verify(not d.is_story_job() and same_path(retained,mounted_path(d,1)),"private letter has its original strip"):return
+    if not await enter_job(d):return
+    roll=d.tape_work
+    if not verify(roll.anchored and same_path(stuck,roll.path),"re-opened roll keeps its contact points"):return
+    grip=roll.loose_path()[16]
+    await roll_pointer(grip,true,MOUSE_BUTTON_LEFT)
+    await roll_pointer(grip+side*21,true)
+    verify(roll.loose_path()[16].distance_to(grip+side*21)<2,"loose span follows the pinch")
+    await shot("resident-pinch")
+    await roll_pointer(grip+side*43,false,MOUSE_BUTTON_LEFT)
+    await settle(.24)
+    if not verify(not roll.anchored and d.composer.fragments.size()==count+1,"one hand tear mounts one strip"):return
+    var piece=d.composer.fragments[-1]
+    verify(same_path(stuck,piece.get_global_transform()*piece.tape_line),"tear leaves every contact in place")
+    await press("SaveDraft")
+    await press("PersonalLetter")

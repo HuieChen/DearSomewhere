@@ -316,7 +316,11 @@ func message(value:String)->void:
 	var ticket:=timer_notice
 	await get_tree().create_timer(3.2).timeout
 	if is_inside_tree() and is_instance_valid(status) and ticket==timer_notice:
-		status.text="";status.hide()
+		# On a commission the roll and the knife reuse this label. A previous
+		# save notice must not erase a newer hint or hide the next one.
+		if status.text==value:
+			status.text=""
+			if not is_story_job():status.hide()
 		if is_instance_valid(hint):hint.show()
 
 func record()->void:
@@ -526,6 +530,8 @@ func row(items:Array,y:float,x:float,w:float,backing_height:=57)->void:
 	for i in items.size():
 		var item:Array=items[i]
 		var b:=action(item[0],t(item[1],item[2]),Rect2(x+i*w,y,w,45),item[3],false)
+		if item[0] in ["up","down","group","back","opacity","copy","lock","smaller","larger","left","right","delete","reset"]:
+			b.disabled=not front.can_change(item[0])
 		if item[0]==front.tool or item[0]==menu:
 			b.add_theme_color_override("font_color",Color("844227"))
 			b.draw.connect(func():
