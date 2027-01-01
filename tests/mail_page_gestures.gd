@@ -1,7 +1,7 @@
 extends "res://tests/five_day_playthrough.gd"
 ## Pointer routes and printed text on real letter controls. Each day is staged.
 const Paper = preload("res://scripts/campaign/campaign_paper.gd")
-const CASES := {"grandmother":3,"food_application":0,"war_letter":1,"visible":0,"last_letter":1}
+const CASES := {"grandmother":3,"cat_letter":3,"food_application":0,"war_letter":1,"visible":0,"last_letter":1}
 var english := false
 var compare := false
 var actions:Array[String]=[]
@@ -45,7 +45,8 @@ func stage_mail(id:String,open:bool)->Control:
     entry.done=false
     entry.collected=true
     entry.step=CASES[id]
-    entry.work[str(entry.step)]={"answer":{"extracted":true}} if open else {}
+    if id=="cat_letter":j.state.flags.cat_open="naonao"
+    entry.work[str(entry.step)]={"answer":{"extracted":true}} if open and item.steps[entry.step].has("pull_sheet") else {}
     var paper:=Paper.new()
     host.modal=paper
     host.add_child(paper)
@@ -69,6 +70,14 @@ func pocket()->void:
     if not compare:
         verify(not pull.opened and not paper.answer.get("flap_open",false),"return to sender position cancels")
         verify("letter_fold" not in actions and "paper" not in actions,"no false opening sound")
+        await grab(point)
+        await mouse(point-Vector2(0,28),"move")
+        await mouse(point-Vector2(0,30),"hover")
+        verify(not pull.dragging,"missing release lets go of the seal")
+        await mouse(point-Vector2(0,70),"up")
+        await settle(.36)
+        if not verify(not pull.opened and not paper.answer.get("flap_open",false) and not actions.has("letter_fold"),
+                "late button-up cannot break the seal"):return
     if not pull.opened:await click_at(point)
     await settle(.38)
     verify(pull.opened and pull.sheet.visible,"tap lifts seal")
@@ -86,38 +95,91 @@ func pocket()->void:
     verify(pull.bounds.size.y>=285 and pull.flap.uv==pull.inside_uv and pull.inside_uv!=pull.outside_uv,"the lifted flap shows the inside of the enlarged pocket")
     await frame("02-rest")
     var up:=point-Vector2(0,64)
+    var contacts:Array[String]=[]
+    pull.paper_contact.connect(func(cue:String):contacts.append(cue))
+    await grab(point)
+    await mouse(up,"move")
+    await mouse(up,"up")
+    await settle(.36)
+    verify(contacts==["paper_touch","paper_stop"] and pull.opened and is_zero_approx(pull.progress),
+        "a partial pull above flap height lands once in the open pocket")
+    await grab(point)
+    await mouse(point-Vector2(0,122),"move")
+    pull.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+    await mouse(point-Vector2(0,122),"up")
+    await settle(.40)
+    if not verify(is_instance_valid(pull) and not pull.dragging and pull.opened and is_zero_approx(pull.progress)
+            and not paper.answer.get("extracted",false),"switching applications keeps only the saved open flap"):return
+    await grab(point)
+    var high:=point-Vector2(0,192)
+    await mouse(high,"move")
+    await mouse(high,"cancel")
+    await mouse(point,"down")
+    verify(pull.dragging and pull.grip_rise>104,"catch the returning paper above extraction height")
+    await mouse(point+Vector2(0,12),"up")
+    await settle(.4)
+    if not verify(is_instance_valid(pull) and is_zero_approx(pull.progress) and not paper.answer.get("extracted",false)
+            and not actions.has("paper"),"pushing a caught insert down cannot extract it"):return
+    contacts.clear()
     await grab(point)
     await mouse(up,"move")
     await frame("02-insert")
     await mouse(up,"up")
     await mouse(point,"down")
-    var pose:float=pull.fold_position
+    var y:float=pull.sheet.position.y
     await mouse(point-Vector2(0,8),"move")
-    verify(pull.dragging and absf(pull.fold_position-pose-8.0/144.0)<.035,"regrab follows the point on the returning sheet")
+    verify(pull.dragging and absf(pull.sheet.position.y-y+8.0)<1,"regrab follows the point on the returning sheet")
     await mouse(point-Vector2(0,130),"up")
     await settle(.52)
     verify(paper.answer.get("extracted",false) and node("DrawOutLetter")==null,"fast release extracts exactly once")
     verify(actions.count("paper")==1,"one rustle for successful extraction")
+    verify(not contacts.has("paper_stop"),"catching the insert interrupts its landing sound")
+
+func push_back(paper:Control,leaf:Control,side:int,id:String)->bool:
+    var home:=leaf.position
+    var center:=leaf.get_global_rect().get_center()
+    var page:int=paper.page
+    var seen:Array=paper.answer.seen.duplicate()
+    var turns:=actions.count("sheet_turn")
+    var out:=Vector2(side,0)
+    await grab(center)
+    await mouse(center+out*224,"move")
+    await mouse(center+out*224,"cancel")
+    await mouse(center+out*80,"down")
+    verify((leaf.position.x-home.x)*side>100 and leaf.get_parent().held==leaf,id+" caught while returning")
+    await mouse(center+out*62,"move")
+    await mouse(center+out*62,"up")
+    await settle(.36)
+    return verify(paper.page==page and leaf.position.is_equal_approx(home) and paper.answer.seen==seen
+            and actions.count("sheet_turn")==turns,id+" pushing back cannot turn or mark a sheet read")
 
 func sheets(id:String)->void:
     var paper:=await stage_mail(id,true)
     var scan:=id=="war_letter" and english
+    if id=="cat_letter":
+        verify(node("DrawOutLetter")==null and host.campaign.journey.state.flags.cat_open=="naonao","read the sheets already opened by Naonao")
     var first:Control=node("WarFacsimileScroll" if scan else "Leaf_0")
     if not verify(first!=null,id+" mounted"):return
     var home:=first.position
     var center:=first.get_global_rect().get_center()
     var page_step:=Vector2(166,5)
     var scroll_y:=0
-    if not english and not compare and id in ["grandmother","visible","last_letter"]:
+    if not compare and not scan:
         for document:RichTextLabel in paper.reading_stack.documents:
             var source:=document.get_parsed_text()
-            verify(document.get_content_height()<=document.size.y,id+" all lines fit on the sheet")
+            verify(not source.is_empty() and document.get_content_height()<=document.size.y,id+" all lines fit on the sheet")
+            var split_words:Array[String]=[]
             for item:RegExMatch in RegEx.create_from_string("[A-Za-z]{2,}").search_all(source):
                 var line:=document.get_character_line(item.get_start())
-                verify(line>=0 and line==document.get_character_line(item.get_end()-1),id+" whole name "+item.get_string())
-                if id=="grandmother" and item.get_string()=="Solmere":
+                if line<0 or line!=document.get_character_line(item.get_end()-1):split_words.append(item.get_string())
+                if not english and line>=0 and id=="grandmother" and item.get_string()=="Solmere":
                     var span:=document.get_line_range(line)
                     verify(source.substr(span.x,span.y-span.x).strip_edges()!="Solmere","the town name stays with its sentence")
+            verify(split_words.is_empty(),id+" whole words and names "+str(split_words))
+    if not compare:
+        # Try this before any navigation. A false turn would permanently
+        # record page two even if the next gesture returned to page one.
+        if not await push_back(paper,first,-1,id):return
     if not compare and not scan and paper.reading_stack.leaves.size()>1:
         await roll_paper(center,1)
         await settle(.4)
@@ -240,6 +302,7 @@ func sheets(id:String)->void:
     if not verify(paper.page==1 and actions.count("sheet_turn")==1,id+" turns once"):return
     var second:Control=node("WarFacsimileScroll" if scan else "Leaf_1")
     if not verify(is_instance_valid(second) and second!=first,id+" second sheet is separate"):return
+    if not compare and not await push_back(paper,second,1,id):return
     center=second.get_global_rect().get_center()
     await grab(center)
     await mouse(center+page_step,"move")
