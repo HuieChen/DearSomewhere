@@ -58,8 +58,29 @@ func _handoff_case(slot:String,id:String)->void:
     var before:=FileAccess.get_file_as_bytes(slot)
     var old_backup:=FileAccess.get_file_as_bytes(slot+".bak")
     var previous:Dictionary=entry.duplicate(true)
-    if not await click("PresentEnvelope"):return
     var hand:=node("OfferToResident")
+    var item:=node("PresentEnvelope")
+    if not verify(hand!=null and item!=null,id+" handoff is mounted"):return
+    var accepted:=[0]
+    hand.received.connect(func(_letter):accepted[0]+=1)
+    var signals:Array[String]=[]
+    var listen:=func(kind:String,_take:String):signals.append(kind)
+    host.sound.cue_played.connect(listen)
+    for action in ["right","escape","right_move","retract","cancel","focus","target"]:
+        await _withdraw(item,hand,action)
+        var restored:bool=is_instance_valid(item) and is_instance_valid(hand) and not hand.visible \
+            and not root.gui_is_dragging() and is_instance_valid(host.modal) and not host.modal.get_meta("offering",false)
+        verify(restored and accepted[0]==0 and node("CampaignConversation")==null,id+" "+action+" does not hand over the letter")
+        verify(j.token()==start_token and j.state.events[id]==previous and FileAccess.get_file_as_bytes(slot)==before and FileAccess.get_file_as_bytes(slot+".bak")==old_backup,id+" "+action+" preserves the previous witness and both save files")
+        if not restored:
+            host.sound.cue_played.disconnect(listen)
+            return
+        var face:=item.get_node("Face") as Control
+        verify(root.gui_get_focus_owner()==item and node("LetterAction").is_visible_in_tree() and is_equal_approx(face.modulate.a,1.0) and face.scale==Vector2.ONE,id+" "+action+" restores the original ready to lift again")
+    host.sound.cue_played.disconnect(listen)
+    verify(not signals.has("letter_slide"),id+" no handoff sound for withdrawn mail")
+    if "--qa-handoff-images" in OS.get_cmdline_user_args():await shot(id+"-returned")
+    if not await click("PresentEnvelope"):return
     if not verify(hand!=null and hand.is_visible_in_tree(),id+" offer target"):return
     var target:=hand.get_global_rect().get_center()
     await interrupt_flight(target,null,true)
@@ -101,3 +122,63 @@ func _handoff_case(slot:String,id:String)->void:
     var final_bytes:=FileAccess.get_file_as_bytes(slot)
     verify(not await j.remember_witness(self,id+":0","Maya"),id+" stale completion rejected")
     verify(FileAccess.get_file_as_bytes(slot)==final_bytes and FileAccess.get_file_as_bytes(slot+".bak")==before,id+" stale callback wrote nothing")
+
+# Send native viewport input, including the physical left release after
+# cancelling with the other button. A cancelled drag can end on the label.
+func _mouse_at(point:Vector2,button:MouseButton,down:bool,cancelled:=false)->void:
+    var event:=InputEventMouseButton.new()
+    event.position=root.get_final_transform()*point
+    event.global_position=event.position
+    event.button_index=button
+    event.pressed=down
+    event.canceled=cancelled
+    if button==MOUSE_BUTTON_RIGHT:
+        event.button_mask=MOUSE_BUTTON_MASK_LEFT | (MOUSE_BUTTON_MASK_RIGHT if down else 0)
+    elif down:event.button_mask=MOUSE_BUTTON_MASK_LEFT
+    Input.parse_input_event(event)
+    await process_frame
+
+func _withdraw(item:Control,hand:Control,action:String)->void:
+    var start:=item.get_global_rect().get_center()
+    var finish:=hand.get_global_rect().get_center()
+    var hover:=InputEventMouseMotion.new()
+    hover.position=root.get_final_transform()*start
+    hover.global_position=hover.position
+    Input.parse_input_event(hover)
+    await process_frame
+    if action=="target":
+        await click_at(start)
+        var point:=InputEventMouseMotion.new()
+        point.position=root.get_final_transform()*finish
+        point.global_position=point.position
+        Input.parse_input_event(point)
+        await process_frame
+        verify(hand.visible and root.gui_get_hovered_control()==hand,"the second click reaches the recipient")
+        await _mouse_at(finish,MOUSE_BUTTON_LEFT,true)
+        await _mouse_at(finish,MOUSE_BUTTON_LEFT,false,true)
+        await settle(.45)
+        return
+    await _mouse_at(start,MOUSE_BUTTON_LEFT,true)
+    if action.begins_with("right"):
+        await _mouse_at(start,MOUSE_BUTTON_RIGHT,true)
+        await _mouse_at(start,MOUSE_BUTTON_RIGHT,false)
+    elif action=="escape":await key(KEY_ESCAPE)
+    if action in ["right","escape"]:
+        await _mouse_at(start,MOUSE_BUTTON_LEFT,false)
+    else:
+        for i in range(1,5):
+            var motion:=InputEventMouseMotion.new()
+            motion.position=root.get_final_transform()*start.lerp(finish,i*.25)
+            motion.global_position=motion.position
+            motion.relative=root.get_final_transform().basis_xform((finish-start)*.25)
+            motion.button_mask=MOUSE_BUTTON_MASK_LEFT
+            Input.parse_input_event(motion)
+            await process_frame
+        if action=="right_move":
+            verify(not root.gui_is_dragging(),"moving a cancelled grip does not lift it again")
+        else:
+            verify(root.gui_is_dragging() and root.gui_get_drag_data()==item and root.gui_get_hovered_control()==hand,"drag is over the receiving hand before "+action)
+        if action=="focus":host.modal.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+        # Last motion over the resident, then a single up event back at the letter.
+        await _mouse_at(start if action=="retract" else finish,MOUSE_BUTTON_LEFT,false,action=="cancel")
+    await settle(.45)

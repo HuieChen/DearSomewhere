@@ -11,7 +11,10 @@ var opening:=false
 var tween:Tween
 var progress:=0.0
 var image:Texture2D
-var dragging:=false
+var dragging:=false:
+	set(held):
+		dragging=held
+		set_process_input(held)
 var down:=Vector2.ZERO
 # A pull that returns to its start is still a pull. Only a stationary tap assists.
 const TAP_SLOP:=6.0
@@ -22,6 +25,7 @@ const SCROLL_INSIDE:=693.0-225.0
 const SCROLL_OUTSIDE:=478.0+392.0
 var tap_candidate:=false
 var tray:Control
+var hint:Label
 const Coast=preload("tide.gd")
 var water:TextureRect
 const StockUI=preload("res://scripts/ui/paper_ui.gd")
@@ -39,10 +43,28 @@ func _ready()->void:
 	phase=3 if opening else 0
 	progress=phase
 	cork_seated=opening
+	set_process_input(false)
 	set_process(false)
 	office.audio.bank["cork_pop"]=Coast.cork("out")
 	if not opening:office.audio.bank["cork_close"]=Coast.cork("in")
 	update_tray()
+
+func show_hint(caption:String,area:Rect2,point:int)->void:
+	hint=office.label(tray,caption,area,point,Color("573b29"))
+	hint.name="ShoreHint" if at_sea else "BottleHint"
+	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	hint.add_theme_stylebox_override("normal",StockUI.Fittings.stock("paper",StockUI.STOCK_TINT,Vector2(9,3)))
+
+func roll_hint()->String:
+	if pages>LIMIT[0]:return office.t("瓶里最多装三页，可以返回改信。","A bottle holds three pages at most. Go back to edit.")
+	if pages>LIMIT[kind]:return office.t("纸卷太宽了，换个大些的瓶子吧。","The roll is too wide. Try a bigger bottle.")
+	return office.t("从下往上卷起信纸","Roll up from the bottom edge")
+
+func choose_glass(index:int)->void:
+	kind=index
+	hint.text=roll_hint()
+	queue_redraw()
 
 func update_tray()->void:
 	mouse_default_cursor_shape=CURSOR_ARROW
@@ -57,7 +79,7 @@ func update_tray()->void:
 		return
 	if phase==0 and not opening:
 		for i in 4:
-			var b=office.button(tray,"",Rect2(276+i*105,541,98,99),func():kind=i;queue_redraw(),true)
+			var b=office.button(tray,"",Rect2(276+i*105,541,98,99),choose_glass.bind(i),true)
 			b.name="Glass"+str(i)
 			b.accessibility_name=office.t("瓶型","Bottle")+" "+str(i+1)
 			b.draw.connect(func():
@@ -70,12 +92,9 @@ func update_tray()->void:
 				if kind==i:b.draw_line(Vector2(22,94),Vector2(76,94),Color("ffebb9"),3,true))
 	if not opening and phase in [1,2,3]:
 		office.button(tray,office.t("系上 / 取下纸签","Toggle tag"),Rect2(485,526,238,55),func():tag=not tag;queue_redraw())
-	var hints:=[office.t("从下往上卷起信纸","Roll up from the bottom edge"),office.t("向左把纸卷送进瓶口","Slide the roll left into the bottle"),office.t("将木塞向上推至瓶口","Lift the cork to the mouth"),office.t("瓶口封好了，去海边放流吧。","Corked and ready for the shore.")]
+	var hints:=[roll_hint(),office.t("向左把纸卷送进瓶口","Slide the roll left into the bottle"),office.t("将木塞向上推至瓶口","Lift the cork to the mouth"),office.t("瓶口封好了，去海边放流吧。","Corked and ready for the shore.")]
 	if opening:hints=[office.t("展开的信","Your letter"),office.t("向下展开信纸","Unroll the paper downwards"),office.t("向右抽出纸卷","Pull the scroll to the right"),office.t("向右拔出木塞","Pull the cork to the right")]
-	var hint=office.label(tray,hints[phase],Rect2(394,39,652,52),22,Color("573b29"))
-	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	hint.add_theme_stylebox_override("normal",StockUI.Fittings.stock("paper",StockUI.STOCK_TINT,Vector2(9,3)))
+	show_hint(hints[phase],Rect2(394,39,652,52),22)
 	var captions:=[office.t("卷起","Roll"),office.t("装入","Insert"),office.t("塞上木塞","Cork"),office.t("留给自己","Keep locally")]
 	if opening:captions=[office.t("阅读","Read"),office.t("展开","Unroll"),office.t("取出","Draw out"),office.t("拔塞","Uncork")]
 	var ready_for_sea:=not opening and phase==3
@@ -101,10 +120,7 @@ func shore_tray()->void:
 	if released and distance<1:return
 	var msg:String=office.t("向上推瓶子，或点「放入海中」","Push the bottle up or tap Set adrift")
 	if released:msg=office.t("已放流。私人信箱里留了一份副本。","Adrift. A copy remains in your mailbox.")
-	var hint=office.label(tray,msg,Rect2(383,52,674,55),21,Color("573b29"))
-	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	hint.add_theme_stylebox_override("normal",StockUI.Fittings.stock("paper",StockUI.STOCK_TINT,Vector2(9,3)))
+	show_hint(msg,Rect2(383,52,674,55),21)
 	var n:=Coast.list_mail(Coast.arrived(office.day),false,office.day).size()
 	var incoming_tab:Button=office.button(tray,office.t("海上来信  %d","Sea mail (%d)")%n,Rect2(49,47,264,66),office.open_coast)
 	incoming_tab.name="ShoreLetters"
@@ -125,10 +141,10 @@ func leave_shore()->void:
 	update_tray();queue_redraw()
 
 func release_bottle()->void:
-	if not at_sea or released:return
+	if not at_sea or released or dragging:return
 	if not office.keep("bottle",{"kind":kind,"tag":tag,"adrift":true}):
 		distance=0
-		office.label(tray,office.t("信还没有存好，请重试。","Could not save. Please try again."),Rect2(548,146,436,48),20)
+		hint.text=office.t("没能保存。瓶子还在岸边，请再试一次。","Couldn’t save. The bottle is still here. Try again.")
 		return
 	launch_distance=distance
 	released=true;dragging=false;update_tray()
@@ -152,7 +168,7 @@ func sea_hit(at:Vector2)->bool:
 func sea_input(e:InputEvent)->void:
 	if released:return
 	if e is InputEventMouseButton and e.canceled:
-		dragging=false;distance=0;return
+		cancel_drag();return
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			down=e.position
@@ -176,8 +192,7 @@ func advance()->void:
 	if (tween and tween.is_running()) or dragging:return
 	if not opening and pages>LIMIT[kind]:
 		set_progress(float(phase))
-		var line=office.label(tray,office.t("纸卷太宽了，换大瓶或减少页数。","Too many sheets. Try a bigger bottle."),Rect2(453,131,650,44),22,Color("fff1cf"))
-		get_tree().create_timer(2).timeout.connect(line.queue_free)
+		hint.text=roll_hint()
 		return
 	if opening and phase==0:office.close_bottle();return
 	if not opening and phase==3:
@@ -192,7 +207,7 @@ func animate(to:int)->void:
 	if incoming:tray.hide()
 	var time:=.85 if mini(phase,to)==0 else .62
 	if incoming:time=.76 if mini(phase,to)==0 else .43
-	tween.tween_method(set_progress,progress,float(to),maxf(.12,time*absf(to-progress))).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_method(set_progress.bind(to!=phase),progress,float(to),maxf(.12,time*absf(to-progress))).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func():
 		if incoming and phase==to:
 			tray.show()
@@ -201,11 +216,11 @@ func animate(to:int)->void:
 		phase=to
 		update_tray())
 
-func set_progress(value:float)->void:
-	if value>=2.87 and not cork_seated:
+func set_progress(value:float,committed:=false)->void:
+	# A drag can be reversed. Only a change of step makes the cork pop or seat.
+	if committed and value>=2.87 and not cork_seated:
 		office.audio.play("CORK_CLOSE",1.0);cork_seated=true
-	# Preview pulls can still reverse. Sound the pop only as the cork comes free.
-	elif cork_seated and not (incoming and dragging) and value<=(CORK_RELEASE if incoming else 2.72):
+	elif committed and cork_seated and value<=(CORK_RELEASE if incoming else 2.72):
 		office.audio.play("CORK_OPEN",1.0);cork_seated=false
 	progress=value
 	if incoming and phase==1:
@@ -216,6 +231,10 @@ func set_progress(value:float)->void:
 
 func _gui_input(e:InputEvent)->void:
 	if tween and tween.is_running():return
+	# The window can miss the release. Hovering afterwards must not finish a push.
+	if dragging and e is InputEventMouseMotion and not (e.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		cancel_drag()
+		return
 	if e is InputEventMouse:mouse_default_cursor_shape=cursor_for(e.position)
 	if at_sea:sea_input(e);return
 	if incoming and (phase==0 or not tray.visible):return
@@ -223,8 +242,7 @@ func _gui_input(e:InputEvent)->void:
 	var step:=phase-1 if opening else phase
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 		if e.canceled:
-			dragging=false;set_progress(phase)
-			if incoming:mouse_default_cursor_shape=CURSOR_ARROW
+			cancel_drag()
 			return
 		if e.pressed:
 			down=e.position
@@ -278,11 +296,24 @@ func track(at:Vector2,step:int)->void:
 		if opening:amt=-amt if step!=2 else motion.x/107
 	set_progress(phase+clampf(amt,0,1)*(-1 if opening else 1))
 
+func cancel_drag()->void:
+	if not dragging:return
+	dragging=false
+	tap_candidate=false
+	mouse_default_cursor_shape=CURSOR_ARROW
+	if at_sea:distance=0
+	else:set_progress(phase)
+
+func _input(event:InputEvent)->void:
+	# While holding a part, cancel the grip before the desk handles Back.
+	if not dragging or not is_visible_in_tree():return
+	if event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT):
+		cancel_drag()
+		get_viewport().set_input_as_handled()
+
 func _notification(what:int)->void:
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and dragging:
-		dragging=false;set_progress(phase)
-		if incoming:mouse_default_cursor_shape=CURSOR_ARROW
-		if at_sea and not released:distance=0
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		cancel_drag()
 
 func bottle_center(slide:float)->Vector2:
 	return Vector2(478+215*smoothstep(.55,1.0,slide),338)

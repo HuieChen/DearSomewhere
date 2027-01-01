@@ -318,12 +318,13 @@ func _input(event:InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event is InputEventKey and event.keycode==KEY_SPACE:
-			if event.pressed and not event.echo:_pen_paused=not _pen_paused
+			if _skip_button.visible and event.pressed and not event.echo:_pen_paused=not _pen_paused
 			get_viewport().set_input_as_handled()
 			return
 	if is_instance_valid(_anne_ink) and event.is_action_pressed("ui_accept",false):
-		_pen_paused=false
-		_finish_line=true
+		if _pen_ready:
+			_pen_paused=false
+			_finish_line=true
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.is_action("ui_cancel"):
@@ -655,31 +656,11 @@ func _anne_hand(english:bool)->Font:
 	face.fallbacks=[ANNE_HAND.MARKER]
 	return face
 
-# The original label owns wrapping and pen positions. Keep a word on the
-# same canvas item so a ligature (e.g. the ffi in office) is shaped only once.
-# Finished groups stay cached for the remainder of the shot.
-func _ink_run(run:Control,copy:String,first:int,end:int,boxes:Array[Rect2],face:Font,pt:int,en:bool)->void:
-	var baseline:=face.get_ascent(pt)
-	var ink:=Color(str(ANNE_HAND.profile("Anne")[2]))
-	var limit:=mini(end,_anne_ink.visible_characters if _anne_ink else copy.length())
-	var i:=first
-	while i<limit:
-		var start:=i
-		var box:=boxes[start]
-		i+=1
-		if not box.has_area() or copy[start] in [" ","\n"]:continue
-		if en:
-			while i<limit and copy[i] not in [" ","\n"]:i+=1
-		# Pressure changes the ink gently along the line. Keep the letter
-		# forms and baseline intact while the moving nib supplies the gesture.
-		var nib:=box.position+Vector2(0,baseline)
-		ink.a=.982+.018*sin(box.position.x*.009+box.position.y*.032)
-		if en:run.draw_string(face,nib,copy.substr(start,i-start),HORIZONTAL_ALIGNMENT_LEFT,-1,pt,ink)
-		else:run.draw_char(face,nib,copy[start],pt,ink)
+const Ink=preload("res://scripts/ui/anne_ink.gd")
+var _scripted_ink:Ink
 
 func _write_anne(remaining_hold:float=0.0)->void:
 	const P=preload("res://scripts/ui/town_stationery.gd")
-	const Tools=preload("res://modules/letter_office/desk_tools.gd")
 	var table:=Control.new()
 	UI.place(table,self,Rect2(0,0,1600,900))
 	# The same cut of the same sheet, at the salutation's own magnification.
@@ -688,8 +669,7 @@ func _write_anne(remaining_hold:float=0.0)->void:
 	fibre.scale=Vector2.ONE*1.105
 	fibre.position=Vector2(-52,-33)
 	var stock:=P.quiet(Control.new(),table,Rect2(145,25,1310,817))
-	# Measure the same Label during the existing title hold. The pen
-	# remains inactive until that hold ends, including on Space / Enter.
+	# Count character advances once, including spaces and explicit line breaks.
 	table.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	table.modulate.a=0
 	_finish_line=false
@@ -700,10 +680,10 @@ func _write_anne(remaining_hold:float=0.0)->void:
 	var en:=locale=="en"
 	# Both languages turn from missing Grandma to her post office here.
 	# The extra Chinese line break is layout only. Keep the original text
-	# as the clock for the quill, including its punctuation pauses.
+	# as the reference copy, including its punctuation pauses.
 	var letter:=ANNE_EN if en else ANNE_ZH
 	var copy:=letter if en else letter.replace("想念。外婆","想念。\n外婆")
-	var layout_break:=-1 if en else copy.find("\n")
+
 	var column:=1190 if en else 1130
 	var page:=Rect2((stock.size.x-column)*.5,56,column,704)
 	var ink_label:=UI.label(stock,"",page,34,Color("50464a"))
@@ -726,47 +706,30 @@ func _write_anne(remaining_hold:float=0.0)->void:
 			remaining_hold-=get_process_delta_time()
 	ink_label.self_modulate.a=0
 	var boxes:Array[Rect2]=[]
-	var runs:Array[Control]=[]
-	var point_size:=ink_label.get_theme_font_size("font_size")
-	var groups:=PackedInt32Array()
-	var start:=0
-	while start<copy.length():
-		var end:=mini(start+32,copy.length())
-		if en:
-			while end<copy.length() and copy[end] not in [" ","\n"]:end+=1
-		for index in range(start,end):
-			boxes.append(ink_label.get_character_bounds(index))
-			groups.append(runs.size())
-		var run:=P.quiet(Control.new(),stock,ink_label.get_rect())
-		run.name="PenRun"+str(start)
-		run.hide()
-		run.draw.connect(_ink_run.bind(run,copy,start,end,boxes,hand,point_size,en))
-		runs.append(run)
-		start=end
-		if runs.size()%2==0 and remaining_hold>0:
-			await get_tree().process_frame
-			if _skip_requested:return
-			remaining_hold-=get_process_delta_time()
+	for i in copy.length():boxes.append(ink_label.get_character_bounds(i))
+	_scripted_ink=Ink.new()
+	_scripted_ink.name="AnneStrokes"
+	P.quiet(_scripted_ink,stock,ink_label.get_rect())
+	var traced:=_scripted_ink.prepare(false) and _scripted_ink.layout(ink_label,boxes,en)
+	if not traced:
+		# A missing asset or a later change to the manuscript must never
+		# make the passage unreadable.
+		push_error("Anne's manuscript is missing one or more strokes.")
+		_scripted_ink.hide()
+		ink_label.self_modulate.a=1
 	if remaining_hold>0:await _wait_or_skip(remaining_hold)
 	if _skip_requested:return
 	table.mouse_filter=Control.MOUSE_FILTER_STOP
 	stock.name="AnneLetter"
 	ink_label.name="Handwriting"
 	_anne_ink=ink_label
+	_skip_button.hide()
 	_skip_button.text="Skip · Esc" if en else "跳过 · Esc"
 	_skip_button.size=Vector2(160,52)
 	_skip_button.position=Vector2(1416,12)
 	ink_label.visible_characters=0
-	for run in runs:run.show()
-	var pen:=Control.new()
-	pen.name="AnneQuill"
-	P.quiet(pen,stock,Rect2(0,0,1,1))
-	pen.scale=Vector2.ONE*.74
-	pen.rotation=.46
-	pen.draw.connect(Tools.pen.bind(pen,-Tools.NIB))
 	var guide:=P.text(table,"",Rect2(174,818,1252,54),27,Color("725844"),true,hand)
 	guide.name="WritingPace"
-	pen.hide()
 	_scene_cut=create_tween().set_parallel(true)
 	_scene_cut.tween_property(_end_title,"modulate:a",0.0,.45)
 	_scene_cut.tween_property(table,"modulate:a",1.0,.6).set_delay(.12)
@@ -778,49 +741,32 @@ func _write_anne(remaining_hold:float=0.0)->void:
 	_skip_button.accessibility_name="Skip Anne’s letter (Escape)" if en else "跳过 Anne 的手写信（Esc）"
 	_skip_button.modulate.a=1.0
 	_skip_button.show()
-	var rate:=float({"slow":9,"normal":14,"fast":24,"instant":32}.get(text_speed,14))
-	if en:rate*=2.55
-	var count:=0.0
+	var speed:=float({"slow":.67,"normal":1.0,"fast":1.58,"instant":2.05}.get(text_speed,1.0))
 	var pen_hint:="Hold to write   ·   Click to reveal   ·   Space to pause" if en else "按住落笔　·　轻点读完　·　空格停笔"
-	var last:=Vector2.ZERO
 	var reached:=0.0
-	while not _skip_requested and not _finish_line and count<letter.length():
+	var age:=0.0
+	while not _skip_requested and not _finish_line and traced and _scripted_ink.cursor<copy.length():
 		await get_tree().process_frame
+		if _skip_requested or _finish_line:break
 		var dt:=minf(.08,get_process_delta_time())
-		guide.text=("Hold to write   ·   Space for auto" if en else "按住接着写　·　空格自动落笔") if _pen_paused else (pen_hint if count<rate*5 else "")
-		if _pen_paused:continue
+		guide.text=("Hold to write   ·   Space for auto" if en else "按住接着写　·　空格自动落笔") if _pen_paused else (pen_hint if age<5.0 else "")
+		if _pen_paused:
+			_scripted_ink.rest()
+			continue
+		age+=dt
 		if _pen_down:_pen_time+=dt
-		# Movement brings the next strokes forward. Letting go never erases a word.
-		var distance:=minf(64,_pen_travel-reached)
+		var distance:=clampf(_pen_travel-reached,0,64) if _pen_down else 0.0
 		reached=_pen_travel if _pen_down else 0.0
-		var before:=_anne_ink.visible_characters
-		var cadence:=1.03+.112*sin(count*.47)
-		if letter[int(count)] in ["，","。","？","！",".",",","?","!","\n"]:cadence=.48 if en else .67
-		count+=dt*rate*cadence*(1.48 if _pen_down else 1.0)
-		if _pen_down:count+=clampf(distance,0,64)/19.0
-		var shown:=int(count)
-		if layout_break>=0 and shown>layout_break:shown+=1
-		_anne_ink.visible_characters=mini(copy.length(),shown)
-		var at:=maxi(_anne_ink.visible_characters-1,0)
-		if _anne_ink.visible_characters!=before:
-			for i in range(groups[before],groups[at]+1):runs[i].queue_redraw()
-		var glyph:=boxes[at]
-		if reduce_desk_motion or not glyph.has_area():continue
-		pen.show()
-		var target:=_anne_ink.position+glyph.position+Vector2(glyph.size.x*(.82+.51*fmod(count,1.0)),glyph.size.y*.76+sin(count*3.5)*2.7)
-		if last==Vector2.ZERO or absf(last.y-target.y)>20 or last.distance_to(target)>64:pen.position=target
-		else:pen.position=pen.position.lerp(target,1.0-exp(-dt*81))
-		last=target
-		pen.rotation=.46+.028*cos(count*2.3)
+		_scripted_ink.advance(dt,speed*(1.48 if _pen_down else 1.0),distance/19.0)
+		var shown:=int(_scripted_ink.cursor)
+		if shown!=_anne_ink.visible_characters:_anne_ink.visible_characters=shown
+	_scripted_ink.rest()
 	if _skip_requested:return
 	_pen_down=false
 	_pen_ready=false
 	_anne_ink.visible_characters=copy.length()
-	for run in runs:run.queue_redraw()
+	if traced:_scripted_ink.show_ink(copy.length())
 	guide.text=""
-	var rest:=pen.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-	rest.tween_property(pen,"position",Vector2(1345,705),.4)
-	rest.tween_property(pen,"rotation",-.08,.4)
 	var left:=7.0 if text_speed=="slow" else 4.5
 	while not _skip_requested and left>0:
 		await get_tree().process_frame
@@ -847,9 +793,10 @@ func close_for_quit()->void:
 
 func _request_skip() -> void:
 	if _skip_requested or _revealed:return
-	# One click skips one part. Don't forward a double press into the quill.
+	# One click skips one part. Don't forward a double press into the manuscript.
 	if _writing_anne and not _closing_game and not _skip_button.visible:return
 	_skip_requested = true
+	if is_instance_valid(_scripted_ink):_scripted_ink.rest()
 	_video.paused=true
 	for motion:Tween in [_page_ink,_loft_blend,_scene_cut]:
 		if motion:motion.kill()

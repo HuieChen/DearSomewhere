@@ -486,11 +486,94 @@ func run():
             verify(not tag.get_global_rect().intersects(change_button.get_global_rect()) and tag.get_global_rect().end.y<712,"name clears the edit action and the player")
         await shot("08-shelf-"+str(i+1))
         studio.close_drawer()
+    await check_later_sleeve(reload[0],chosen)
     studio.library.root_path=shelf_root
     studio.close_drawer()
     FileAccess.open(out+"/result.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors,"language":locale},"  "))
     print("RECORD_CRAFT checks=",checks," errors=",errors)
     studio.queue_free();await process_frame;quit(0 if errors.is_empty() else 1)
+
+func returned_sleeve(title:String)->Button:
+    if not is_instance_valid(studio.drawer):return null
+    var scroll:=studio.drawer.get_node("BrowseSleeves") as ScrollContainer
+    var grid:=scroll.get_child(0)
+    if grid.get_child_count()!=4:return null
+    var cell:=grid.get_child(3) as Control
+    var tag:=cell.find_child("SleeveTitle",true,false) as Label
+    if tag==null or tag.text!=title:return null
+    var revise:=cell.get_node("ReviseSleeve") as Button
+    verify(revise.has_focus(),"focus returns to the edited sleeve")
+    verify(scroll.scroll_vertical>0 and scroll.get_global_rect().grow(1).encloses(cell.get_global_rect()),"the complete second-row jacket and edit action are visible")
+    return revise
+
+func check_later_sleeve(source:Dictionary,after:String):
+    # Both titles also occur on the first row. The photo only survives on the printed jacket.
+    var before:=str(source.title)
+    var meta:=source.duplicate(true)
+    meta.erase("cover_file")
+    meta.title=before
+    meta.source_photo_id="missing-camera-print.png"
+    var original:=Image.load_from_file(source.cover_path)
+    var record:Dictionary=studio.library.save_record(meta,AudioStreamWAV.load_from_file(source.final_audio_path),original)
+    if record.is_empty():verify(false,"create a second row in the isolated library");return
+    var file:String=record.cover_path.get_base_dir().path_join("record.json")
+    var first_hash:=FileAccess.get_sha256(file)
+    var money:int=studio.library.money()
+    studio.open_shelf()
+    await wait()
+    var scroll:=studio.drawer.get_node("BrowseSleeves") as ScrollContainer
+    scroll.scroll_vertical=int(scroll.get_v_scroll_bar().max_value)
+    await wait()
+    var change:=scroll.get_child(0).get_child(3).get_node("ReviseSleeve") as Button
+    await click(change.get_global_rect().get_center())
+    if not is_instance_valid(studio.press):verify(false,"open the lower row");return
+    var picker=studio.press.picker
+    verify(picker.title_line.text==before and not picker.slider.visible and picker.caption.text.is_empty(),"a printed-only sleeve does not promise a draggable photograph")
+    await write_title(picker.title_line,after)
+    await click(picker._tiles[0].get_global_rect().get_center())
+    studio.step_back()
+    await wait()
+    change=returned_sleeve(before)
+    verify(FileAccess.get_sha256(file)==first_hash,"cancel discards both the typed title and the temporary artwork")
+    if change==null:verify(false,"return to the original after cancelling");return
+    await click(change.get_global_rect().get_center())
+    await click(studio.press.next_button.get_global_rect().get_center())
+    await wait()
+    change=returned_sleeve(before)
+    verify(FileAccess.get_sha256(file)==first_hash,"save with no changes does not replace the sleeve file")
+    if change==null:verify(false,"return to the same jacket without changes");return
+    await click(change.get_global_rect().get_center())
+    await write_title(studio.press.picker.title_line,after)
+    await click(studio.press.next_button.get_global_rect().get_center())
+    await wait()
+    change=returned_sleeve(after)
+    if change==null:verify(false,"return to the renamed jacket");return
+    var updated:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(file))
+    var image:=Image.load_from_file(updated.cover_path)
+    var panel:=Rect2i(0,0,512,418)
+    verify(updated.record_id==record.record_id and updated.title==after and updated.spine_title==after and studio.library.money()==money,"the right record was renamed once")
+    verify(image.get_region(panel).get_data()==original.get_region(panel).get_data(),"renaming after losing a photo keeps the original art")
+    verify(image.get_data()!=original.get_data(),"the new title is printed below the preserved image")
+    await shot("09-lower-row-return")
+    # A live sound picture and its saved still share source IDs. Picking it anew must reprint.
+    await click(change.get_global_rect().get_center())
+    await click(studio.press.picker.choices.get_child(1).get_global_rect().get_center())
+    studio.step_back()
+    await wait()
+    verify(studio.press.picker.title_line.text==after and studio.press.source_photo_id==meta.source_photo_id,"putting away the photo album keeps the edited jacket")
+    await click(studio.press.picker.choices.get_child(0).get_global_rect().get_center())
+    await click(studio.press.next_button.get_global_rect().get_center())
+    await wait()
+    change=returned_sleeve(after)
+    if change==null:verify(false,"find the sound-image jacket");return
+    var visual:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(file))
+    await click(change.get_global_rect().get_center())
+    verify(visual.cover_source=="visual" and studio.press.pending_photo!=null,"reopening the sound image starts from its printed frame")
+    await click(studio.press.picker.choices.get_child(0).get_global_rect().get_center())
+    await click(studio.press.next_button.get_global_rect().get_center())
+    await wait()
+    var refreshed:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(file))
+    verify(refreshed.title==after and refreshed.cover_file!=visual.cover_file,"explicitly choosing a new sound frame commits even with identical source IDs")
 
 func same_clips(left:Array,right:Array)->bool:
     if left.size()!=right.size():return false

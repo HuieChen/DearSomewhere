@@ -72,7 +72,7 @@ func _ready() -> void:
 	focus_mode=FOCUS_ALL
 	get_window().focus_exited.connect(cancel_gesture)
 	library.root_path = room.studio.library.root_path
-	serial = int(editing.get("serial",library.list_records().size() + 1))
+	serial = int(editing.serial) if editing.has("serial") else library.list_records().size() + 1
 	instructions = room.studio.label("", 23)
 	instructions.name = "PressInstruction"
 	Paper.contain_caption(instructions,2)
@@ -207,7 +207,14 @@ func advance() -> void:
 			_original_frame=_source_data()
 	elif step == 1:
 		if not _accept_title(picker.title_line):return
+		var details:=_source_data()
+		# A reselected sound image is a new live frame, even when its source IDs match.
+		var same_art:=not editing.is_empty() and pending_photo!=null and details==_original_frame
+		if same_art and title_input.text==editing.title:
+			room.studio.finish_sleeve_edit()
+			return
 		locked=true
+		picker.slider.editable=false
 		picker.title_line.editable=false
 		next_button.disabled=true
 		await RenderingServer.frame_post_draw
@@ -217,18 +224,17 @@ func advance() -> void:
 		locked=false
 		next_button.disabled=false
 		picker.title_line.editable=true
+		picker.slider.editable=true
 		if not editing.is_empty():
-			var details:=_source_data()
 			# Preserve the exact original image, even if the photograph is no longer in the album.
-			if details==_original_frame and title_input.text!=editing.title and FileAccess.file_exists(editing.cover_path):
+			if same_art and FileAccess.file_exists(editing.cover_path):
 				var prior:=Image.load_from_file(editing.cover_path)
 				if prior!=null and prior.get_size()==cover.get_size():
 					prior.convert(cover.get_format())
 					cover.blit_rect(prior,Rect2i(0,0,512,418),Vector2i.ZERO)
 			details.title=title_input.text
 			if library.replace_cover(editing,cover,details):
-				room.studio.return_to_mixer()
-				room.studio.open_shelf()
+				room.studio.finish_sleeve_edit()
 			else:picker.caption.text=room.studio.t("封面未保存，可以重试。","Could not save the cover. Try again.")
 			return
 		texture=ImageTexture.create_from_image(cover)

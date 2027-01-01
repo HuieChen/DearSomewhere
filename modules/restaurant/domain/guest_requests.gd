@@ -97,13 +97,13 @@ static func conversation(guest: Dictionary, turn: int) -> String:
 		return ("The one called ‘%s’. You can change it." if en else "就是《%s》那道。换个做法也行。") % guest.ordered_recipe.get("title", "")
 	var lines := {
 		"pungent": ["洋葱和奶酪都要。要是有蓝纹奶酪，单吃那个也行。","Onion and cheese together. Or just blue cheese, if you have some."],
-		"surprise": ["不必照菜谱。反正我真会吃一口。", "No need for a recipe. I really will try a bite."],
+		"surprise": ["先别告诉我放了什么，我尝尝。", "Let me taste it before you tell me what's in it."],
 		"palette": ["颜色、形状都行，我想看看你怎么摆。", "Colours, shapes—I'd like to see how you arrange it."],
 		"contrast": ["分开放就好，我自己挑着吃。", "Keep them separate. I'll pick what to try."],
 		"comfort": ["不着急，做熟了趁热端来。有热汤也好。", "Take your time. Bring it while it is still warm. Soup would be nice too."],
 		"fresh": ["调料别全盖上去，留点食材的味道。", "Go easy on the sauce. Leave me something to taste."],
 		"sweet": ["有自然的甜味就够了，酱少一点。", "Something naturally sweet will do. Go easy on the sauce."],
-		"free": ["不用再问我了，端来我尝。", "No need to ask me again. Bring it over and I'll try it."]}
+		"free": ["你挑吧，我等着尝。", "You pick. I'm looking forward to it."]}
 	return lines.get(kind, lines.free)[1 if en else 0]
 
 ## Look at the finished plate: two groups of bites, or sauce that reaches
@@ -214,8 +214,8 @@ static func _problem_line(reason: String, foods: Array, catalog: Dictionary, who
 		if reason == "burnt" and Thermal.is_scorched(item):
 			match id:
 				"onion": return ["洋葱有点糊了，吃着发苦。", "The onion's burnt. It's gone bitter."]
-				"potato": return ["这块土豆有点糊。", "This potato's burnt on the bottom."]
-				"egg": return ["鸡蛋这面煎糊了。", "This side of the egg's burnt."]
+				"potato": return ["这块土豆有点糊。", "This bit of potato's burnt."]
+				"egg": return ["鸡蛋有点煎糊了。", "The egg's a little burnt."]
 	if reason == "raw":
 		return ["这块还没熟，我先搁旁边了。", "This bit's still raw. I'll leave it."] if who == "chenyuan" else ["咦，里头还是生的。", "Oh, it's still raw inside."]
 	match who:
@@ -273,7 +273,8 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 		physical = "raw"
 	if physical in ["raw", "burnt", "seasoning"]:
 		result.reason = physical
-		result.feedback = _problem_line(physical, snapshot.get("ingredients", []), catalog, str(guest.get("id", "")))[int(en)]
+		result.feedback_pair = _problem_line(physical, snapshot.get("ingredients", []), catalog, str(guest.get("id", "")))
+		result.feedback = result.feedback_pair[int(en)]
 		result.detail = ""
 		return false
 	var ids: Dictionary = {}
@@ -329,7 +330,10 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 		if who == "beetman" and unusual:
 			matched = true
 			words = ["真做成罐头，我得给自己留两罐。", "If I do tin this, I'm keeping a couple for myself."]
-		elif ids.size() >= 2:
+		elif ids.size() > 2:
+			matched = true
+			words = ["我还以为这么多样放一起会串味儿。挺好吃的。", "I thought all those flavours would clash. This is good."]
+		elif ids.size() == 2:
 			matched = true
 			match who:
 				"beetman": words = ["你别说，这俩还挺搭。", "Those two go together surprisingly well."]
@@ -394,7 +398,8 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 		words = _free_words(who, float(snapshot.get("quality", 0)) >= .65, ids)
 	if matched and set_egg and kind=="comfort" and float(snapshot.get("water_ml",0.0)) < SOUP_TASTE_ML:
 		words = ["面包蘸着蛋黄，正好。", "That bread was perfect for the yolk."] if ids.has("bread") else ["我特意把蛋黄留到最后了。", "I saved the yolk for last."]
-	result.feedback = words[1 if en else 0]
+	result.feedback_pair = words
+	result.feedback = words[int(en)]
 	result.detail = ""
 	if not dry_edge and (not unusual or curious): result.reason = "guest_request"
 	return matched

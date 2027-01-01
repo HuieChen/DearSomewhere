@@ -1,5 +1,6 @@
 extends "res://tests/resident_detours.gd"
 ## Rendered, routed input from the second-day checkpoint. Use --food-stash.
+## Add --qa-grip-exit for a short pull (zh) or diagonal pull (en) at the gap.
 ## No direct moves or injected solutions. The old-build probe logs the same gestures.
 
 var ordinary_pages:Array=[]
@@ -15,8 +16,8 @@ func click(id:String)->bool:
     var language:="en" if english else "zh"
     var step:Dictionary=journey.current_step()
     if ordinary_pages.is_empty():
-        var expected:Array=[]
-        for i in [0,1,3,4,7,8,9,10,11,15,16,17]:expected.append(step.turns[i])
+        var expected:Array=step.turns.duplicate()
+        expected.remove_at(14) # Only Arthur's answer to the optional question is held back.
         ordinary_pages=host.campaign._dialogue_pages(expected,language)
         followup_pages=host.campaign._dialogue_pages([step.turns[14]],language)
     var pages:Array=followup_pages if asked else ordinary_pages
@@ -220,10 +221,24 @@ func play_stash()->void:
     check_note(board)
     verify(board.landing.is_empty(),"blocked bag offers no false destination")
     await shot("blocked")
+    await slide_on_desk(node("StashPiece0").get_global_rect().get_center(),board.GAP.get_center())
+    verify(not board.finished and board.positions==board.START and board.history.is_empty(),"a blocked bag cannot jump to the gap")
     await tap(vacancy)
     verify(board.positions==board.START,"empty cell cannot pull a blocked bag through the boxes")
     await slide_on_desk(center,center-Vector2(8,5))
     verify(board.positions==board.START and board.history.is_empty(),"a small shake never commits a move")
+    await slide_on_desk(center,center+Vector2.RIGHT*board.CELL)
+    verify(board.positions==board.START and board.history.is_empty() and board.selected==6 and Vector2i.LEFT in board.landing.values(),"blocked drag keeps the legal retry visible")
+    var blocked:String=board.hint.text
+    check_note(board)
+    await quick_key(KEY_RIGHT)
+    verify(board.hint.text==blocked and not blocked.is_empty() and board.history.is_empty(),"blocked arrow keeps the same feedback")
+    await shot("blocked-direction")
+    await tap(vacancy)
+    if not verify(board.positions[6]==12 and board.history.size()==1,"retry without selecting the carton again"):return
+    await quick_key(KEY_Z,true)
+    if not await wait_for_stash(board):return
+    verify(board.positions==board.START and board.history.is_empty(),"one undo removes only the retry")
     var path:String=journey.path
     var before:Dictionary=journey.work("food_application")
     # Occupy the temporary file path with an isolated directory. The real
@@ -241,6 +256,7 @@ func play_stash()->void:
     await quick_key(KEY_Z,true)
     await settle(.22)
     if not verify(not host.busy and host.modal==null and journey._letter_write==null,"cross ignores undo while the tray fades"):return
+    if not revisit_chapter(false):return
     if not verify(journey.load_journey(),"reopen the saved puzzle"):return
     if not await open_stash_carton():return
     board=node("StashBoard")
@@ -271,12 +287,28 @@ func play_stash()->void:
     verify(board.positions==board.START,"reloaded undo chain ends at the original arrangement")
     await complete_by_click(board)
 
+func wait_for_stash(board)->bool:
+    var limit:=Time.get_ticks_msec()+5000
+    while board.writing and Time.get_ticks_msec()<limit:await process_frame
+    return verify(not board.writing,"the last puzzle change reached disk")
+
+# Use the real chapter snapshots on the fixture's own save. The second reload
+# checks that returning from day one does not depend on in-memory state.
+func revisit_chapter(recovered:bool)->bool:
+    var visit=journey.get_script().new()
+    visit.path=journey.path
+    if not verify(visit.load_journey() and visit.token()=="food_application:2","resume at the tree"):return false
+    var saved:Dictionary=visit.work("food_application")
+    if not verify(saved.get("stash_recovered",false)==recovered and not saved.get("stash_layout",[]).is_empty(),"correct progress before leaving chapter two"):return false
+    if not verify(visit.select_chapter(1) and visit.load_journey() and visit.state.day==1,"reopen day one from disk"):return false
+    if not verify(not visit.work("food_application").has("stash_layout"),"day one has no active puzzle"):return false
+    if not verify(visit.select_chapter(2) and visit.load_journey() and visit.token()=="food_application:2","return to the same step on day two"):return false
+    return verify(visit.work("food_application")==saved,"the layout, undo history and recovery flag stay together")
+
 # Hold an actual arrival at its acknowledgement boundary for several frames.
 # This exercises a slow writer without relying on the host disk being slow.
 func check_overlapping_moves(board)->bool:
-    var limit:=Time.get_ticks_msec()+5000
-    while board.writing and Time.get_ticks_msec()<limit:await process_frame
-    if not verify(not board.writing,"previous undo finished"):return false
+    if not await wait_for_stash(board):return false
     var file:String=journey.path
     var gate=journey.begin_arrival(host.campaign._location_snapshot())
     if not verify(gate!=null,"single writer is available"):return false
@@ -293,7 +325,7 @@ func check_overlapping_moves(board)->bool:
     verify(board.close_pending and node("StashBoard")==board and host.busy,"dismissal waits for the latest position")
     if DisplayServer.get_name()!="headless":verify(Engine.get_frames_drawn()>frame,"drawing continues during pending save")
     verify(await journey.finish_arrival(self,gate),"arrival finished before the latest board")
-    limit=Time.get_ticks_msec()+5000
+    var limit:=Time.get_ticks_msec()+5000
     while node("StashBoard")!=null and Time.get_ticks_msec()<limit:await process_frame
     if not verify(not host.busy and host.modal==null and journey._letter_write==null,"close drains queued moves before leaving"):return false
     var loaded=journey.get_script().new()
@@ -301,6 +333,39 @@ func check_overlapping_moves(board)->bool:
     if not verify(loaded.load_journey(),"deferred save is readable on disk"):return false
     var checkpoint:Dictionary=loaded.work("food_application")
     return verify(checkpoint.stash_layout[6]==8 and checkpoint.stash_undo.size()==2,"last position and undo are on disk together")
+
+func drag_from_hem(board)->bool:
+    if not await wait_for_stash(board):return false
+    var layout:Array=board.positions.duplicate()
+    var stack:Array=board.history.duplicate(true)
+    var gap:Vector2=board.GAP.get_center()-Vector2(0,board.GAP.size.y*.5)
+    var side:float=-1.0 if english else 1.0
+    var bag:Control=node("StashPiece0")
+    var seat:=bag.get_global_rect()
+    var art:=bag.get_node("ObjectArt") as TextureRect
+    var rest:=art.get_global_rect()
+    var rim:=gap+Vector2(side*(seat.size.x*.5+22),18)
+    await slide_on_desk(seat.get_center()+Vector2(side*86,5),rim)
+    if not verify(is_instance_valid(board) and not board.finished and bag.get_global_rect()==seat and art.get_global_rect().is_equal_approx(rest),"wood beside the opening returns the bag and its hitbox"):return false
+    await slide_on_desk(gap-Vector2(0,4),gap+Vector2(0,2))
+    if not verify(is_instance_valid(board) and not board.finished and not board.writing and board.positions==layout and board.history==stack,"a shake on the seam writes no move"):return false
+    verify(board.selected==0 and board.landing.has(board.GAP),"the opening stays available after a miss")
+    check_note(board)
+    await shot("rim-return")
+    # One pull ends inside the opening before the usual drag threshold.
+    # The other approaches it diagonally with more sideways than downward travel.
+    var start:=gap-Vector2(62 if english else 0,17)
+    var end:=gap+Vector2(0,10 if english else 4)
+    # The same blocked temporary path as before, this time at the exit.
+    var file:String=journey.path
+    journey.path=file+".blocked"
+    await slide_on_desk(start,end)
+    if is_instance_valid(board):await wait_for_stash(board)
+    journey.path=file
+    if not verify(is_instance_valid(board) and not board.finished and board.positions==layout and board.history==stack and bag.get_global_rect()==seat,"an unsaved exit returns the bag and preserves undo"):return false
+    verify(board.goal.text!=board.goal_text and not journey.work("food_application").get("stash_recovered",false) and node("ReadDialogue")==null,"no reward or dialogue before a successful write")
+    await slide_on_desk(start,end)
+    return verify(board.finished,"diagonal pull through the gap" if english else "short pull through the gap")
 
 func complete_by_click(board)->void:
     # Piece ID, then the target grid cell on the newly exposed leading edge.
@@ -318,14 +383,17 @@ func complete_by_click(board)->void:
         if step==[7,12] or step==[0,20]:
             await shot("exit" if step[1]==20 else "two-choices")
             check_note(board)
-        await tap(target)
+        if cell==20 and "--qa-grip-exit" in OS.get_cmdline_user_args():
+            if not await drag_from_hem(board):return
+        else:await tap(target)
         if not verify(board.finished or board.positions[step[0]]!=old,"click move %s, target %s"%[step,target]):return
         if not board.finished:verify(board.valid_layout(board.positions),"no overlap after "+str(step))
     await quick_key(KEY_ESCAPE)
     await settle(.65)
     verify(node("ReadDialogue")!=null and journey.work("food_application").get("stash_recovered",false),"rapid Escape at the exit still reaches Arthur once")
     await shot("arthur")
-    if "--other-choice" in OS.get_cmdline_user_args():
+    if not revisit_chapter(true):return
+    if "--other-choice" in OS.get_cmdline_user_args() or "--qa-grip-exit" in OS.get_cmdline_user_args():
         await settle(.35)
         if await finish_speech():check_conversation()
 

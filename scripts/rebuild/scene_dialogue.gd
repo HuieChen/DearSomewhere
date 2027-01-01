@@ -47,6 +47,8 @@ var locale := "zh"
 var refresh_language:Callable
 var save_passage:Callable
 var speaker_portraits:Dictionary={}
+# Keep the actor's voice, portrait and handwriting when the name is still unknown.
+var speaker_captions:Dictionary={}
 var siri_holder:CanvasItem
 var siri_leaves:=false
 var _siri_exit:Tween
@@ -84,6 +86,7 @@ func _sync_siri_holder(closeup:bool)->void:
 		_holder_hidden=false
 
 func _speaker_caption()->String:
+	if speaker_captions.has(_speaker):return speaker_captions[_speaker]
 	if _speaker=="小浣熊" and speaker_portraits.get(_speaker)=="team_siri":return _speaker
 	return "Siri" if _speaker in ["小浣熊","Raccoon"] else _speaker
 

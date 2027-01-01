@@ -183,7 +183,7 @@ func stash_route()->void:
         if node("ReadDialogue")==null:break
         var speaker:Label=node("Speaker")
         var spoken:RichTextLabel=node("SpokenLine")
-        if speaker.text==("Raccoon" if english else "小浣熊"):
+        if speaker.text=="Siri":
             var words:=spoken.get_parsed_text()
             if not words in raccoon_lines:
                 raccoon_lines.append(words)

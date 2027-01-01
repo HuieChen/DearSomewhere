@@ -9,24 +9,28 @@ static func feed(track:PackedVector2Array,p:Vector2)->void:
 	if track.is_empty():
 		track.append(p)
 		return
-	if track[-1].distance_squared_to(p)<1.0:return
 	# Pulling back along the last fold takes tape up. A genuine corner or
 	# a loop that approaches the start from another direction stays put.
 	while track.size()>1:
 		var end:=track[-1]
 		var before:=track[-2]
-		var back:=(before-end).normalized()
 		var travel:=p-end
-		if travel.dot(back)<travel.length()*.65 or absf(travel.cross(back))>5.0:break
-		if travel.dot(back)<end.distance_to(before)-1.0:
+		var distance:=travel.length()
+		if distance<1.0:return
+		var back:=(before-end).normalized()
+		var along:=travel.dot(back)
+		var threshold:=distance*.65
+		# Merge small forward steps only while the tip is near its anchor.
+		# A turn needs its own point, even at a slow mouse speed.
+		if distance<3.0 and end.distance_squared_to(before)<9.0 and along < -threshold:
+			track[-1]=p
+			return
+		if along<threshold or absf(travel.cross(back))>5.0:break
+		if along<end.distance_to(before)-1.0:
 			track[-1]=p
 			return
 		track.remove_at(track.size()-1)
-	if p.distance_to(track[-1])<1.0:return
-	if track.size()>1 and p.distance_to(track[-1])<3.0:
-		track[-1]=p
-	else:
-		track.append(p)
+	if p.distance_squared_to(track[-1])>=1.0:track.append(p)
 
 static func _corners(points:PackedVector2Array)->PackedVector2Array:
 	if points.size()<3:return points

@@ -27,6 +27,7 @@ func run() -> void:
     journey.state.intro_seen = true
     for day in range(1, 6):
         journey.state.day = day
+        await check_card_stall(day)
         for place: String in VISITS:
             await visit(day, place, 750, day in VISITS[place])
             # Anne's fourth-day appointment with Maya remains available after hours.
@@ -39,6 +40,22 @@ func run() -> void:
         host._close_window_after_save.call_deferred()
     else:
         quit(1)
+
+func check_card_stall(day: int) -> void:
+    host.core.state.location = "community_center"
+    host.campaign.journey.state.minute = 719
+    host.campaign.sync_time()
+    host._world("community_center")
+    await wait_ready()
+    for minute: int in [719, 720, 989, 990]:
+        host.campaign.journey.state.minute = minute
+        host.campaign.sync_time()
+        host.campaign.refresh_street_residents()
+        var expected := day == 3 and minute >= 720 and minute < 990
+        for id: String in ["WednesdayCardReader", "TalkAtCardTable"]:
+            var item := node(id)
+            verify((item != null and item.is_visible_in_tree()) == expected,
+                "day %d at %d: %s follows the stall hours" % [day, minute, id])
 
 func visit(day: int, place: String, minute: int, open: bool) -> void:
     var journey = host.campaign.journey

@@ -116,10 +116,10 @@ func configure(owner_paper:Control,ledger:Control=null)->void:
         # CampaignPaper moves the tool rest into place after configure().
         _extend_glass.call_deferred()
         register.pencil_mode_changed.connect(_pencil_mode)
-        var saved_no:String=str(paper.answer.get("receipt",""))
-        for i in tabs.size():
-            if Book.CELLS[paper.event_id][i][0][0]==saved_no:active_tag=i
-        if envelopes and not paper.answer.has("receipt") and Book.complete("theo",paper.answer.get("ties",[])):active_tag=2
+        register.pencil_changed.connect(_save_strike)
+        active_tag=Book.marked_row(paper.event_id,paper.answer)
+        if envelopes and not paper.answer.has("receipt") and Book.complete("theo",paper.answer.get("ties",[])) and 2 not in register.crossed_rows:
+            active_tag=2
     _refresh()
 
 func _align_bag()->void:
@@ -238,16 +238,43 @@ func _read(i:int)->void:
     if paper.locked:return
     _stow_tools()
     var next:=-1 if i==active_tag else i
-    var previous:Dictionary=paper.answer.duplicate(true)
+    if _save_rows(next):paper.sound.play("paper",-5)
+
+func _save_strike()->void:
+    if paper.locked:
+        register.crossed_rows=_saved_strikes()
+        return
+    var next:=-1 if active_tag in register.crossed_rows else active_tag
+    var cue:="note_write" if register.crossed_rows.size()>_saved_strikes().size() else "brush_pass"
+    if _save_rows(next):paper.sound.play(cue,-1.0)
+
+func _saved_strikes()->Array:
+    return paper.Desk._row_indices(paper.answer.get("pencil_rows",{}).get("0",[]),tabs.size())
+
+# Selecting a crossed row explicitly, or taking the parcel directly, restores it.
+func _set_row(next:int)->void:
+    var strikes:Array=register.crossed_rows.duplicate()
+    strikes.erase(next)
+    var marks:Dictionary=paper.answer.get("pencil_rows",{}).duplicate(true)
+    if strikes.is_empty():marks.erase("0")
+    else:marks["0"]=strikes.duplicate()
+    paper.answer.pencil_rows=marks
     paper.answer.receipt=Book.CELLS[paper.event_id][next][0][0] if next>=0 else ""
-    if not paper._persist():
+
+func _save_rows(next:int)->bool:
+    var previous:Dictionary=paper.answer.duplicate(true)
+    _set_row(next)
+    var saved:bool=paper._persist()
+    if saved:
+        active_tag=next
+        _refresh()
+    else:
         paper.answer=previous
         caption.text=paper.notice.text
         paper.notice.text=""
-        return
-    active_tag=next
-    _refresh()
-    paper.sound.play("paper",-5)
+    register.crossed_rows=_saved_strikes()
+    for row in register.ledger_hits:row.queue_redraw()
+    return saved
 
 func _item(i:int)->void:
     var id:String=order.options[i].id
@@ -346,8 +373,14 @@ func _refresh()->void:
         caption.text=paper._tr("在签收单上点选姑妈寄的那一行。","Select the row for Theo’s aunt in the log.")
     elif chosen!=null:
         var id:String=chosen.get_meta("claim")
-        var detail:String=Book.LINES[paper.event_id][Book.RETURNED[id]][locale]
-        caption.text=detail if not envelopes else paper._tr("把这封信交给 Theo。","Hand this letter to Theo.")
+        var row:int=Book.RETURNED[id]
+        if register==null:
+            caption.text=chosen.accessibility_name
+        elif envelopes:
+            var fact:String=Book.NOTES.theo[row][locale]
+            caption.text=fact if not fact.is_empty() else paper._tr("把这封信交给 Theo。","Hand this letter to Theo.")
+        else:
+            caption.text=Book.LINES.radio[row][locale]
     elif active_tag>=0:
         caption.text=paper._tr("找同件号的信封。","Find the envelope with that number.") if envelopes else paper._tr("核对寄件方，找同件号的包裹。","Check the sender and match the parcel number.")
     elif envelopes:
@@ -381,7 +414,7 @@ func _put_away(item:Transfer.Source)->void:
         return
     var before:Dictionary=paper.answer.duplicate(true)
     if register!=null:
-        paper.answer.receipt=Book.TICKETS[id]
+        _set_row(Book.RETURNED[id])
         paper.answer.claim_piece=id
         paper.answer.seen=[0]
         paper.answer.ties=[Book.TICKETS[id],id]

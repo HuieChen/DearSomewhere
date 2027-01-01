@@ -54,6 +54,7 @@ var lift_preview:=0.0:
         queue_redraw()
 var mark := Rect2()
 var raised_print := Rect2()
+var round_impression := false
 var finding := ""
 var found := false
 var carrying := false
@@ -401,6 +402,9 @@ func _nearby_ink(point:Vector2)->void:
             if spread.is_empty() and found and (search_regions[i]==mark or search_regions[i]==raised_print):continue
             var region:=search_regions[i]
             var direction:=point.clamp(region.position,region.end)-point
+            if round_impression and region==raised_print:
+                var centre:=region.get_center()
+                direction=centre+(point-centre).limit_length(region.size.x*.5)-point
             if direction.length()<distance:
                 closest=direction
                 distance=direction.length()
@@ -513,7 +517,7 @@ func _paper(record: Dictionary) -> void:
         # The bookshop copy already lies open. Carry the shop stamp across
         # to the later register without adding a search or a film here.
         if kind=="programme" and not record.get("transcript",false):
-            Concert.stamp(sheet,Vector2(585,78),Concert.EVENING,0,43)
+            _show_stamp(sheet,Vector2(585,78),43)
         if record.get("direct_lookup",false):
             heading.position.y=31
             heading.size=Vector2(407,39)
@@ -620,6 +624,21 @@ func _draw_cancellation(stamp:Control)->void:
     for y:float in [12.0,18.0]:
         stamp.draw_polyline(PackedVector2Array([Vector2(4,y),Vector2(27,y-4),Vector2(60,y+1),Vector2(84,y-3),Vector2(108,y)]),ink,2,true)
 
+# The programme and index carry the same impression as the photo. Inspecting
+# either the stamp or the wording records the same observation once.
+func _show_stamp(stock:Control,at:Vector2,radius:float)->void:
+    Concert.stamp(stock,at,Concert.EVENING,0,radius)
+    var centre:=get_global_transform().affine_inverse()*(stock.get_global_transform()*at)
+    var extent:=Vector2.ONE*(radius+2.0)
+    raised_print=Rect2(centre-extent,extent*2.0)
+    round_impression=true
+
+func _on_print(point:Vector2)->bool:
+    if mark.has_point(point):return true
+    if round_impression:
+        return point.distance_to(raised_print.get_center())<=raised_print.size.x*.5
+    return raised_print.has_point(point)
+
 # These are ruled entries. Establish their width before setting text so a
 # first-frame autowrap at zero width cannot displace the lens target.
 func _archive_ink(parent:Control,words:String,box:Rect2,px:int,tint:Color,handwritten:=false)->Label:
@@ -653,7 +672,7 @@ func _listening_archive(sheet:Control,record:Dictionary,ink:String)->void:
         UI.place(rule,slip,Rect2(26,y,288,1.6))
     var show:String=lines[1].split(" · ")[0].split("　")[0]
     var focus:=_archive_ink(slip,show.replace(" · ","\n"),Rect2(26,79,292,64),22 if english else 26,Color("254d47"),english)
-    Concert.stamp(slip,Vector2(274,156),Concert.EVENING,0,26)
+    _show_stamp(slip,Vector2(274,156),26)
     focus.name="DocumentInk"
     var font:=focus.get_theme_font("font")
     var px:=focus.get_theme_font_size("font_size")
@@ -1012,7 +1031,7 @@ func _readable_detail(point: Vector2) -> int:
             return i if not spread[i].get("raking",false) or trace.ready_to_read else -1
     for i in other_rows.size():
         if other_rows[i].rect.has_point(point):return spread.size()+i
-    if (mark.has_point(point) or raised_print.has_point(point)) and (trace==null or trace.ready_to_read):
+    if _on_print(point) and (trace==null or trace.ready_to_read):
         return spread.size()+other_rows.size()
     return -1
 
@@ -1097,7 +1116,7 @@ func _observe_at(point: Vector2) -> void:
             last_comparison = row.note
             _refresh_note()
             return
-    if mark.has_point(point) or raised_print.has_point(point):
+    if _on_print(point):
         if trace != null and not trace.ready_to_read:
             _return_lens()
             if is_instance_valid(trace.handle): trace.handle.grab_focus()

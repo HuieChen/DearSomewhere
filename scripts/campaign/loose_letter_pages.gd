@@ -323,7 +323,9 @@ func _handle(event:InputEvent,index:int)->void:
             var card:=held
             held=null
             var horizontal:=absf(gesture.x)>maxf(4.0,absf(gesture.y))
-            if not event.canceled and horizontal and direction!=0 and absf(delta.x)>77:
+            # A new grip keeps the paper's offset, not the previous turn's intent.
+            var pulling_out:=gesture.x*delta.x>0.0
+            if not event.canceled and horizontal and pulling_out and direction!=0 and absf(delta.x)>77:
                 _turn_sheet(direction,card)
             elif not lifted:
                 return

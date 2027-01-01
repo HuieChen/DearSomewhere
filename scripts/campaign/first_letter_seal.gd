@@ -77,6 +77,7 @@ var pending_fibre:=PackedVector2Array()
 var pending_split:=-1
 var pending_pinch:=Vector2.ZERO
 var interrupted:=false
+var restore_motion_batching:=false
 var resistance_felt:=false
 var pinch_at:=Vector2.ZERO
 var guide_phase:=0.0:
@@ -192,11 +193,20 @@ func _input(event:InputEvent)->void:
         _release_grip()
         get_viewport().set_input_as_handled()
 
+func _end_capture()->void:
+    pulling=false
+    if restore_motion_batching:
+        Input.use_accumulated_input=true
+        restore_motion_batching=false
+
+func _exit_tree()->void:
+    _end_capture()
+
 func _gui_input(event:InputEvent)->void:
     if opening:return
     if event.is_action_pressed("ui_left",true) or event.is_action_pressed("ui_right",true):
         _stop_motion()
-        pulling=false
+        _end_capture()
         moving_strand.clear()
         seated.clear()
         interrupted=false
@@ -267,6 +277,12 @@ func _gui_input(event:InputEvent)->void:
             var offset:=wrapf(_phase(pinch)-start_phase-signed_angle,-PI,PI)
             if absf(offset)<=.42:grip_phase=offset
         pulling=true
+        # Keep the bend around a button even if the whole bend happens
+        # between two rendered frames. Restore the user's input policy on
+        # release, opening, changing input method or leaving the scene.
+        if Input.use_accumulated_input:
+            restore_motion_batching=true
+            Input.use_accumulated_input=false
         resistance_felt=false
         pinch_at=pixel
         cue.emit("paper_touch")
@@ -307,11 +323,24 @@ static func _rim(phase:float,radius:float)->Vector2:
 static func _distance(point:Vector2)->float:
     return point.distance_to(Geometry2D.get_closest_point_to_segment(point,WINDING_CENTER,LOWER_BUTTON))
 
-func _trace(a:Vector2,b:Vector2)->void:
-    # A chord through a disc or through the gap must not count as going
-    # around the far side. Keep the last contact until the hand comes back.
+static func _clears_winding(a:Vector2,b:Vector2)->bool:
     var pair:=Geometry2D.get_closest_points_between_segments(a,b,WINDING_CENTER,LOWER_BUTTON)
-    if pair[0].distance_squared_to(pair[1])<INNER*INNER:
+    var clearance:=pair[0].distance_squared_to(pair[1])
+    if clearance>=INNER*INNER:return true
+    # Two sparse samples around the outside of a cap can graze the grab
+    # margin, e.g. a quarter-circle at radius 66 has a chord only 46.7 px
+    # from the stud. The chord must still clear the actual outer thread.
+    if clearance<Cord.OUTSIDE*Cord.OUTSIDE:return false
+    if _distance(a)<INNER or _distance(b)<INNER:return false
+    var top:=maxf(a.y,b.y)<=WINDING_CENTER.y+.5
+    var bottom:=minf(a.y,b.y)>=LOWER_BUTTON.y-.5
+    if not top and not bottom:return false
+    var stud:=WINDING_CENTER if top else LOWER_BUTTON
+    return absf((a-stud).angle_to(b-stud))<=PI*.51
+
+func _trace(a:Vector2,b:Vector2)->void:
+    # Never credit a pass through either button or the gap between them.
+    if not _clears_winding(a,b):
         interrupted=true
         return
     var from:=_phase(a)
@@ -324,8 +353,14 @@ func _trace(a:Vector2,b:Vector2)->void:
         interrupted=true
         return
     if absf(step)>PI*.62:
-        interrupted=true
-        return
+        # A quick sweep beside both buttons can include two tangents and
+        # the entire straight run in one packet. The phase is monotone here,
+        # less than half a turn, and the entire segment is on the same side.
+        var left:=maxf(a.x,b.x)<=WINDING_CENTER.x-INNER
+        var right:=minf(a.x,b.x)>=WINDING_CENTER.x+INNER
+        if not (left or right) or minf(a.y,b.y)>WINDING_CENTER.y or maxf(a.y,b.y)<LOWER_BUTTON.y:
+            interrupted=true
+            return
     # Never sum disconnected arcs. Even a re-grip on another part of
     # the thread must pick up the old bearing before paying out more.
     if absf(back)>.035 and (back*step<0.0 or absf(back)>absf(step)):
@@ -384,7 +419,7 @@ func _turn(angle:float)->void:
     if armed:open_seal()
 
 func _release_grip()->void:
-    pulling=false
+    _end_capture()
     if opening or moving_strand.is_empty():return
     _stop_motion()
     var tip:=moving_strand[Cord.SAMPLES]
@@ -423,7 +458,7 @@ func open_seal()->void:
 func _lift_flap()->void:
     if opening:return
     opening=true
-    pulling=false
+    _end_capture()
     if grip_feedback:grip_feedback.kill()
     _stop_motion()
     motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

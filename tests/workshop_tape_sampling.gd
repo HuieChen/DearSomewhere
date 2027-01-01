@@ -1,0 +1,126 @@
+extends "res://tests/cut_paper_edge.gd"
+## Reuse the five-day chair route and real pointer delivery through both viewports.
+## Exercise the shared two-page desk, including the resident's letter on day two.
+var retained:=PackedVector2Array()
+
+func run()->void:
+    if not OS.get_user_data_dir().contains("letter-office-qa") or FileAccess.file_exists("user://postal_writing_desk.json"):
+        push_error("A fresh letter-office-qa profile is required")
+        quit(2)
+        return
+    await super.run()
+
+func mounted_path(d,index:int)->PackedVector2Array:
+    var layer:Dictionary=d.leaf().layers[index]
+    return d.front.pose(layer)*d.front.centerline(layer)
+
+func same_path(a:PackedVector2Array,b:PackedVector2Array)->bool:
+    if a.size()!=b.size():return false
+    for i in a.size():
+        if a[i].distance_to(b[i])>.04:return false
+    return true
+
+func lay_bend(d,step:int)->PackedVector2Array:
+    var n:int=d.leaf().layers.size()
+    var start:Vector2=d.PAGE.position+Vector2(114,237)
+    var path:Array[Vector2]=[]
+    for x in range(0,145,step):path.append(start+Vector2(x,0))
+    for y in range(step,121,step):path.append(start+Vector2(144,y))
+    await press("tape")
+    await outline(path)
+    if not verify(d.leaf().layers.size()==n+1 and d.front.is_tape(d.leaf().layers[n]),"release once, mount once"):return PackedVector2Array()
+    var line:=mounted_path(d,n)
+    if not verify(line.size()>6,"a slow elbow does not collapse to a diagonal"):return PackedVector2Array()
+    verify(line[0].distance_to(Vector2(114,237))<1.5 and line[-1].distance_to(Vector2(258,357))<1.5,"both contacts stay under the pointer")
+    verify(d.front.pick(Vector2(162,237))==n and d.front.pick(Vector2(258,314))==n,"both arms remain pickable")
+    verify(d.front.pick(Vector2(186,297))!=n,"no invisible adhesive across empty space")
+    return line
+
+func cut_again(d)->void:
+    if d.folio.closed:
+        await tap(Vector2(268,355))
+        await settle(.33)
+    await tap(Vector2(506,246))
+    var tile:=await print_center(d.folio,"aic_25825")
+    if tile==Vector2.INF:return
+    await drag(tile,d.PAGE.get_center())
+    if not verify(d.front.item().get("id","")=="aic_25825","placed album print"):return
+    var print_at:Vector2=d.front.vec(d.front.item().at)
+    await press("Deselect")
+    retained=await lay_bend(d,2)
+    if retained.is_empty():return
+    await shot("slow-bend")
+    await press("move")
+    var grip:Vector2=d.PAGE.position+Vector2(162,237)
+    await tap(grip)
+    if not verify(d.front.selected==1,"pick the tape over the print"):return
+    await press("layers")
+    await press("group")
+    await press("ExitLayer")
+    var delta:=Vector2(38,25)
+    await drag(grip,grip+delta)
+    verify(d.front.vec(d.leaf().layers[0].at).distance_to(print_at+delta)<1.5,"paired print follows the hand")
+    verify(mounted_path(d,1)[0].distance_to(retained[0]+delta)<1.5,"paired tape moves by the same amount")
+    await press("Undo")
+    await press("Undo")
+    verify(same_path(retained,mounted_path(d,1)) and d.front.vec(d.leaf().layers[0].at).distance_to(print_at)<.04,"undo move and pairing without drift")
+    await tap(grip)
+    await press("larger")
+    await press("right")
+    var whole:=mounted_path(d,1)
+    var seam:=whole[0].lerp(whole[1],.58)
+    var across:=whole[0].direction_to(whole[1]).orthogonal()*32
+    await press("cut")
+    await drag(d.PAGE.position+seam-across,d.PAGE.position+seam+across)
+    if not verify(d.leaf().layers.size()==3,"one cut makes two pieces"):return
+    var a:=mounted_path(d,1)
+    var b:=mounted_path(d,2)
+    verify(a[0].distance_to(whole[0])<.04 and b[-1].distance_to(whole[-1])<.04,"outer ends fixed")
+    verify(a[-1].distance_to(seam)<1.5 and b[0].distance_to(a[-1])<.04,"both edges meet under scissors")
+    verify(d.front.tool=="move" and d.front.mouse_default_cursor_shape==Control.CURSOR_ARROW,"tear returns to the move cursor")
+    var handle:Vector2=d.PAGE.position+b[-1]
+    await drag(handle,handle+delta)
+    verify(same_path(a,mounted_path(d,1)) and mounted_path(d,2)[-1].distance_to(b[-1]+delta)<1.5,"move just the torn half")
+    await shot("one-half-lifted")
+    await press("Undo")
+    await press("Undo")
+    if not verify(d.leaf().layers.size()==2 and same_path(whole,mounted_path(d,1)),"undo restores transformed strip"):return
+    await press("Redo")
+    verify(d.leaf().layers.size()==3 and same_path(a,mounted_path(d,1)) and same_path(b,mounted_path(d,2)),"redo restores the cut at the same spot")
+    for i in 3:await press("Undo")
+    verify(same_path(retained,mounted_path(d,1)),"restore the original elbow")
+    await press("SaveDraft")
+
+func try_saved_cut(d,day:int)->void:
+    if not verify(d.leaf().layers.size()==2 and same_path(retained,mounted_path(d,1)),"same path after re-entry on day "+str(day)):return
+    if day==2:
+        await press("ResidentLetters")
+        await settle(.24)
+        await press("TakeLetter")
+        if not verify(d.is_story_job(),"resident on the shared desk"):return
+    var n:int=d.leaf().layers.size()
+    var step:int=[0,0,1,4,8,12][day]
+    var trial:=await lay_bend(d,step)
+    if trial.is_empty():return
+    verify(trial.size()==retained.size(),"smooth turn at spacing "+str(step))
+    await press("Undo")
+    var p:Vector2=d.PAGE.position+Vector2(62,74)
+    await press("tape")
+    await outline([p,p+Vector2(96,0),p+Vector2(96,72),p+Vector2(96,0),p])
+    verify(d.leaf().layers.size()==n,"full rewind leaves no ghost")
+    await press("Redo")
+    verify(d.leaf().layers.size()==n+1 and same_path(trial,mounted_path(d,n)),"rewind preserves redo")
+    await press("Undo")
+    if day==4:
+        var ring:Array[Vector2]=[]
+        for i in 145:ring.append(p+Vector2.from_angle(TAU*i/144.0)*42)
+        await press("tape")
+        await outline(ring)
+        if not verify(d.leaf().layers.size()==n+1,"slow loop is not mistaken for rewinding"):return
+        var loop:=mounted_path(d,n)
+        verify(loop.size()>8 and loop[0].distance_to(loop[-1])<.04,"loop stays closed")
+        verify(d.front.pick(Vector2(62,74))!=n,"middle of the loop stays clear")
+        await shot("slow-loop")
+        await press("Undo")
+    if day==2:await press("PersonalLetter")
+    verify(d.leaf().layers.size()==2 and same_path(retained,mounted_path(d,1)),"private draft preserved")

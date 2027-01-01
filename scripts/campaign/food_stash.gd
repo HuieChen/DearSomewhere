@@ -262,7 +262,7 @@ func _select(index:int,keyboard:=false) -> void:
     elif keyboard:
         hint.text = campaign.host._tr("Tab 换物件 · 方向键移动 · Ctrl+Z 撤销","Tab to choose · Arrows to slide · Ctrl+Z to undo")
     elif landing.has(GAP):
-        hint.text = campaign.host._tr("路通了！","The way is clear!")
+        hint.text = campaign.host._tr("往下滑，或点一下缺口。","Slide down or tap the gap.")
     else:
         hint.text = campaign.host._tr("可以挪到圆点处。","Click a dot to move.")
 
@@ -323,8 +323,9 @@ func _piece_input(event:InputEvent,index:int) -> void:
     if event is InputEventKey and event.pressed and ARROWS.has(event.keycode):
         pieces[index].accept_event()
         if held < 0:
+            var before:int = positions[index]
             _move(index,ARROWS[event.keycode],1)
-            if not finished:_select(index,true)
+            if not finished and positions[index]!=before:_select(index,true)
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
         pieces[index].accept_event()
         if event.canceled:
@@ -336,25 +337,35 @@ func _piece_input(event:InputEvent,index:int) -> void:
             pieces[index].grab_focus(true)
             _select(index)
         elif held == index:
-            var point:Vector2 = pieces[index].position + event.position
-            var distance:Vector2 = point-press_position
-            held = -1
-            var through_gap := index == 0 and landing.has(GAP) and point.y >= GAP.position.y and absf(point.x-GAP.get_center().x) <= CELL
-            if not TRAY.grow(36).has_point(point) and not through_gap:
-                _cancel_grip(index)
-                return
-            var dir := _axis(distance)
-            var travel := absf(distance.dot(Vector2(dir)))
-            if travel < CELL*.22:
-                pieces[index].position = _position(index)
-                _select(index)
-            else:
-                _move(index,dir,maxi(1,roundi(travel/CELL)))
+            _drag_piece(index,pieces[index].position+event.position,true)
     elif event is InputEventMouseMotion and held == index:
-        var distance:Vector2 = (pieces[index].position + event.position)-press_position
-        var dir := _axis(distance)
+        _drag_piece(index,pieces[index].position+event.position,false)
+
+func _drag_piece(index:int,point:Vector2,release:bool) -> void:
+    var distance := point-press_position
+    # A grip at the hem may reach the opening with a short or diagonal pull.
+    # Only the actual opening can finish a drop on the wooden rim.
+    var at_rim := index==0 and landing.has(GAP) and point.y>=GAP.position.y
+    var through := at_rim and distance.y>=8.0 and absf(point.x-GAP.get_center().x)<=GAP.size.x*.5
+    var dir := Vector2i.DOWN if through else _axis(distance)
+    var travel := absf(distance.dot(Vector2(dir)))
+    if not release:
         var limit := _travel(index,dir,5)
-        pieces[index].position = _position(index)+Vector2(dir)*minf(absf(distance.dot(Vector2(dir))),limit*CELL)
+        pieces[index].position = _position(index)+Vector2(dir)*minf(travel,limit*CELL)
+        return
+    held = -1
+    if through:
+        var exit_step:Vector2i = landing[GAP]
+        pieces[index].position.x = _position(index).x
+        _move(index,Vector2i.DOWN,exit_step.y)
+    elif not TRAY.grow(36).has_point(point):
+        _cancel_grip(index)
+    elif at_rim or travel < CELL*.22:
+        if at_rim:_slide_art_to_cell(index)
+        pieces[index].position = _position(index)
+        _select(index)
+    else:
+        _move(index,dir,maxi(1,roundi(travel/CELL)))
 
 func _cancel_grip(index:int=-1) -> void:
     if index < 0:index = held
@@ -386,6 +397,8 @@ func _move(index:int,dir:Vector2i,requested:int) -> void:
     if amount == 0:
         pieces[index].position = _position(index)
         _select(index)
+        if not landing.is_empty() and not landing.has(GAP):
+            hint.text = campaign.host._tr("这边过不去，往圆点那边挪。","That way’s blocked. Move toward a dot.")
         return
     var dest := cell_at(int(positions[index]))+dir*amount
     if index==0 and dest==Vector2i(1,4):
@@ -407,6 +420,15 @@ func _settle_art() -> void:
         moving_art.position = art_rest
         motion = null
 
+func _slide_art_to_cell(index:int) -> void:
+    var offset := pieces[index].position-_position(index)
+    if offset.is_zero_approx():return
+    moving_art = pieces[index].get_node("ObjectArt") as TextureRect
+    art_rest = moving_art.position
+    moving_art.position += offset
+    motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    motion.tween_property(moving_art,"position",art_rest,.11)
+
 func _commit(next:Array,rewind:=false) -> bool:
     var stack := history.duplicate()
     if rewind:stack.pop_back()
@@ -420,13 +442,7 @@ func _commit(next:Array,rewind:=false) -> bool:
     var moved:Array[int] = []
     for i in pieces.size():
         if pieces[i].position != _position(i):moved.append(i)
-    if moved.size() == 1:
-        var index := moved[0]
-        moving_art = pieces[index].get_node("ObjectArt") as TextureRect
-        art_rest = moving_art.position
-        moving_art.position += pieces[index].position-_position(index)
-        motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-        motion.tween_property(moving_art,"position",art_rest,.11)
+    if moved.size() == 1:_slide_art_to_cell(moved[0])
     for i in moved:pieces[i].position = _position(i)
     _refresh()
     _queue_save({"stash_layout":positions,"stash_undo":history})

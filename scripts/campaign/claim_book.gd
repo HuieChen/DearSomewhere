@@ -40,6 +40,19 @@ static func _lines()->Dictionary:
             table[id].append(bilingual)
     return table
 
+# Both shelf ledgers are single sheets. On old saves a struck row could
+# still be selected. Do not ask the player to fetch a number they ruled out.
+static func marked_row(id:String,work:Dictionary)->int:
+    var number:=str(work.get("receipt",""))
+    var ruled_out:Variant=work.get("pencil_rows",{}).get("0",[])
+    for i in CELLS[id].size():
+        if CELLS[id][i][0][0]!=number:continue
+        if ruled_out is Array:
+            for index:Variant in ruled_out:
+                if (index is int or index is float) and index==i:return -1
+        return i
+    return -1
+
 static func complete(id:String,data:Variant)->bool:
     if not data is Array:return false
     if id=="theo":return data==["6165","a"] or data==["c","a","b"]

@@ -5,7 +5,7 @@ const Closing=preload("res://scripts/campaign/closing_memories.gd")
 const StreetCache=preload("res://scripts/rebuild/street_texture_cache.gd")
 const Flight=preload("res://scripts/campaign/ending_flight.gd")
 const Timeline=preload("res://scripts/campaign/ending_timeline.gd")
-const Hand=preload("res://scripts/rebuild/character_handwriting.gd")
+const Ink=preload("res://scripts/ui/anne_ink.gd")
 const ROOT:="res://assets/authoring/"
 const FILM:=ROOT+"ending_20261212/"
 const LOFT:=ROOT+"postal_loft_20261205/loft.png"
@@ -56,8 +56,8 @@ var cover:TextureRect
 var controls:Control
 var pace:Button
 var proceed:Button
-var title:Label
-var comma:Label
+var salutation:Ink
+var plain_title:Label
 var prepared:Dictionary={}
 var marks:Array=[]
 var primed_credits:=false
@@ -143,7 +143,7 @@ func _process(_delta:float)->void:
     if phase=="credits" and not skipped and is_instance_valid(flight):
         var dt:=reading_delta()
         flight.advance(dt)
-        if cover.visible:cover.position.x=maxf(-155.0,cover.position.x-13.2*dt)
+        # Hold both the ink and its paper still through the short dissolve.
         return
     if opening_stills.is_empty():
         set_process(false)
@@ -573,15 +573,17 @@ func _titles()->void:
     cover=Closing.photo(self,stock)
     move_child(cover,flight.get_index())
     cover.modulate.a=0
-    title=Closing.ink(cards,"Salutation","Dear Somewhere",Rect2(0,355,1600,180),114)
-    comma=Closing.ink(cards,"Comma",",",Rect2(0,355,70,180),114)
-    for item:Label in [title,comma]:
-        item.add_theme_font_override("font",Hand.LATIN)
-        item.add_theme_color_override("font_color",Color("594338"))
-        item.add_theme_color_override("font_shadow_color",Color.TRANSPARENT)
-    comma.position.x=800+Hand.LATIN.get_string_size(title.text,HORIZONTAL_ALIGNMENT_LEFT,-1,114).x*.5-25
-    title.modulate.a=0
-    comma.modulate.a=0
+    salutation=Ink.new()
+    salutation.name="Salutation"
+    salutation.accessibility_name="Dear Somewhere,"
+    UI.place(salutation,cards,Rect2(360,375,880,140))
+    if salutation.prepare(true):
+        salutation.signature()
+    else:
+        push_error("Missing pen traces for the last line.")
+        plain_title=Closing.ink(cards,"SalutationText","Dear Somewhere,",Rect2(0,355,1600,180),114)
+        plain_title.add_theme_color_override("font_color",Color("594338"))
+        plain_title.visible_characters=0
 
 func _subtitle(t:float)->void:
     if line+1<words.size() and t>=words[line+1][1]:
@@ -644,6 +646,7 @@ func _pace()->void:
 
 func _pause(value:bool)->void:
     paused=value
+    if value and is_instance_valid(salutation):salutation.rest()
     controls.visible=paused
     if paused:
         # Keep the lowest button above Anne's hat on the promenade.
@@ -660,6 +663,7 @@ func _notification(what:int)->void:
     if not is_instance_valid(controls):return
     if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT or what==NOTIFICATION_WM_WINDOW_FOCUS_IN:
         away=what==NOTIFICATION_WM_WINDOW_FOCUS_OUT
+        if away and is_instance_valid(salutation):salutation.rest()
         game.sound.hold_ending(paused or away)
 
 func accept_input(e:InputEvent)->bool:
@@ -909,11 +913,15 @@ func play(owner_node,letter:Control)->void:
             if clock<SALUTATION_DISSOLVE:_image(duration+clock)
             else:scenery.hide()
             cover.scale=Vector2.ONE*1.105
-            cover.position=Vector2(-18.0-13.2*clock,-33.0)
+            # Settle the paper under the handwriting before the first downstroke.
+            cover.position=Vector2(lerpf(-18.0,-53.0,smoothstep(0,.98,clock)),-33.0)
             cover.modulate.a=smoothstep(0,SALUTATION_DISSOLVE,clock)
-            title.modulate.a=smoothstep(1.15,2.07,clock)
-            comma.modulate.a=smoothstep(1.56,2.48,clock)
+            if plain_title:
+                plain_title.visible_ratio=clampf((clock-1.03)/2.015,0,1)
+            elif dt>0:
+                salutation.write_name(clock)
             game.stage.set_meta("score_gain",.84*smoothstep(.5,5.8,clock))
+    salutation.rest()
     phase="credits"
     if skipped:
         game.prepare_title_return()

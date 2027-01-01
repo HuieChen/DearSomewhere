@@ -129,9 +129,15 @@ func _input(event:InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		var pointer: Vector2 = container.get_global_transform_with_canvas().affine_inverse() * event.position
-		if not Rect2(Vector2.ZERO, container.size).has_point(pointer) and kitchen.release_pointer_gesture(true):
-			# The window margin is outside the worktop. End an active grip
-			# without treating that pointer position as another worktop action.
+		if Rect2(Vector2.ZERO, container.size).has_point(pointer): return
+		# The kitchen won't receive this release. Cancel the pointer's pour
+		# before it can keep dispensing at the last position inside the pan.
+		var counter = kitchen.service
+		if is_instance_valid(counter) and counter.phase=="pan" and not kitchen.modal.visible:
+			if not counter.pours.keyboard_tap and counter.pours.cancel():
+				get_viewport().set_input_as_handled()
+				return
+		if kitchen.release_pointer_gesture(true):
 			get_viewport().set_input_as_handled()
 
 func _fit() -> void:

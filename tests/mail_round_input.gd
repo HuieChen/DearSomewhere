@@ -284,7 +284,8 @@ func run()->void:
     host.sound.cue_played.connect(heard)
     var held_at:=envelope_button.get_global_rect().get_center()
     var hand_label:=node("ReceiveLabel")
-    verify((hand_label as Label).text==("Show to Saturday" if english else "给周晓六看"),"asking the recipient does not give away the answer")
+    verify((hand_label as Label).text==("Show to the artist" if english else "给画画的姑娘看"),"identify the person by her drawing before she introduces herself")
+    verify(hand_label.text==node("OfferToResident").accessibility_name,"the visible and spoken handoff target agree")
     await click("PresentEnvelope")
     verify(hand_label.is_visible_in_tree() and hand_target.encloses(hand_label.get_global_rect()),"the receiving caption is fully clickable")
     verify(node("LetterAction").text==("Put down" if english else "放回"),"a second click can put the letter back")
@@ -345,6 +346,7 @@ func run()->void:
     verify(handling.count("letter_slide")==1,"only the completed handoff sounds like a slide")
     await settle(.40)
     var figure:Control=host.campaign.supplied_actor
+    verify(node("Speaker").text==("Saturday" if english else "周晓六"),"her first reply introduces her by name")
     verify(is_instance_valid(figure) and figure.self_modulate.a<.01,"the small figure fades behind Saturday's close-up")
     # The restored scene includes Anne asking to see the portfolio. Pagination
     # depends on both the font and viewport, so follow the fitted dialogue.

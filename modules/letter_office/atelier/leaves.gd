@@ -89,10 +89,7 @@ func separate()->bool:
 		layers()[selected]=tape_piece(first,d)
 		layers().insert(selected+1,tape_piece(second,d))
 		selected=-1
-		office.menu="main"
-		tool="move"
-		office.status.hide()
-		office.refresh()
+		office.pick_tool("move")
 		office.audio.play("PAPER_CUT")
 		office.edited()
 		return true

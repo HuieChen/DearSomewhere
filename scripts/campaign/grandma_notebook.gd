@@ -52,6 +52,8 @@ var _window: Control
 var _inside: Control
 var _turning_left: Control
 var _reading := false
+var _pending_read := -1
+var _spread_exposed := false
 var _close_button: Button
 var _previous: Button
 var _next: Button
@@ -247,10 +249,6 @@ func _finish_opening() -> void:
 	_close_button.position = Vector2(1356, 62)
 	_set_navigation_visible(true)
 	_remember_page()
-	if _farewell or _page==COUNTS.back()-1:
-		# A cancelled cover animation is not a read. Wait for the visible sheet.
-		get_tree().process_frame.connect(_seen_page,CONNECT_ONE_SHOT)
-	else:_seen_page()
 	if not _next.disabled:
 		_next.grab_focus()
 	else:
@@ -260,6 +258,17 @@ func _unlocked_count() -> int:
 	return COUNTS[clampi(int(_host.campaign.journey.state.get("day", 1)), 1, COUNTS.size()) - 1]
 
 func _process(_delta: float) -> void:
+	# A language change or another pull can replace the tween. Only credit
+	# the committed spread after it has remained uncovered across a frame.
+	if _pending_read >= 0:
+		var settled := _pending_read == _page and _sheet == null and _corner == 0
+		if not settled or not _window.is_visible_in_tree() or _host._modal_dismissing_id != 0:
+			_spread_exposed = false
+		elif _spread_exposed:
+			_pending_read = -1
+			_seen_page()
+		else:
+			_spread_exposed = true
 	var count := _unlocked_count()
 	if count == _count: return
 	_cancel_pull()
@@ -316,6 +325,8 @@ func _stationary_page(spread: Control, right: bool) -> Control:
 	return face
 
 func _remember_page() -> void:
+	_pending_read = _page
+	_spread_exposed = false
 	var journey = _host.campaign.journey
 	journey.set_meta(PLACE, {"flags": journey.state.flags, "day": journey.state.day, "page": _page})
 
@@ -356,7 +367,6 @@ func _commit_turn(index: int, start: float) -> void:
 	_turn_motion.set_ease(Tween.EASE_IN_OUT if start < .08 else Tween.EASE_OUT)
 	_turn_motion.tween_method(_sheet.bend, start, 1.0, .08 + .32 * (1.0 - start))
 	_turn_motion.finished.connect(_clear_turn)
-	_turn_motion.finished.connect(_seen_page)
 	_host.sound.play("book_flip")
 
 func _cancel_pull() -> void:

@@ -65,6 +65,14 @@ func check_visit(day:int,event_id:String,index:int,place:String)->void:
         "day %d opens the actual next task with input"%day)
     await shot("day-%d-visit"%day)
 
+func _open_claim()->Paper:
+    var claim:=Paper.new()
+    host.modal=claim
+    host.add_child(claim)
+    claim.size=Vector2(1600,900)
+    claim.configure(host.campaign,host.campaign.journey.current_step())
+    return claim
+
 func run() -> void:
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
@@ -294,11 +302,7 @@ func run() -> void:
     journey.state.events.music_home.step=1
     verify(journey.remember("music_home", "answer", {"card_listened":true,"card_match":"horns_then_roar"}),
         "set up a pending match from the previous recording")
-    var claim:=Paper.new()
-    host.modal=claim
-    host.add_child(claim)
-    claim.size=Vector2(1600,900)
-    claim.configure(host.campaign,journey.current_step())
+    var claim:=_open_claim()
     verify(node("Authored_music_folded")!=null and not claim.card_player.playing,"day five starts with the same closed card")
     verify(not claim.answer.has("card_listened") and not claim.answer.has("card_match"),
         "an unfinished match from the previous recording requires listening again")
@@ -311,6 +315,26 @@ func run() -> void:
     verify(0 in claim.answer.seen and claim.finish_button.disabled,"reading the waveform is not a match")
     verify(not node("EvidenceDesk").lens.visible,"the glass clears the notes after the inspection")
     await wait_for_card_cue("EchoHole0")
+    await click("DayFiveMusicCardFold")
+    await settle(.3)
+    verify(node("EchoHole0")==null and claim.finish_button.disabled,"closing an inspected card leaves the match open")
+    await click("DayFiveMusicCardFold")
+    await settle(.76)
+    await wait_for_card_cue("EchoHole0")
+    var hint:String=claim.notice.text
+    verify(("hole" if english else "小孔") in hint and ("wave" if english else "声纹") in hint,
+        "a returning player can find the holes from the print even without sound")
+    verify(not node("EchoHole0").disabled and claim.finish_button.disabled,"reopening gives the action, not the answer")
+    claim.request_close()
+    await settle(.3)
+    if not verify(not is_instance_valid(claim),"leave the table mid-comparison"):
+        await report("MUSICAL_CARD ")
+        return
+    claim=_open_claim()
+    await settle(.4)
+    verify(claim.notice.text==hint and 0 in claim.answer.seen and not node("EchoHole0").disabled,
+        "opening the saved card keeps the clue and the next playable action")
+    await shot("unmatched-card")
     var audio_save: String=FileAccess.get_sha256(saved)
     verify(node("CardMatch_single_roar")==null and node("CardMatch_roars_with_pauses")==null,
         "no written answers remain on the desk")
@@ -319,6 +343,9 @@ func run() -> void:
             "the original two onsets line up with the five holes"):
         await report("MUSICAL_CARD ")
         return
+    for call_index in echo.CALLS.size():
+        var onset:float=echo.CALLS[call_index].x * echo.holes.size() / echo.cue - .5
+        verify(absf(onset-echo.starts[call_index])<.5,"the hole nearest each printed onset is also the playable answer")
     var attempts:Array[String]=[]
     echo.retry.connect(func(reason:String):attempts.append(reason))
     for i in echo.holes.size():
@@ -335,6 +362,7 @@ func run() -> void:
     verify(echo.first==-1,"a deliberate replay clears the kept note")
     await click("EchoHole2")
     await click("EchoHole3")
+    verify(("wave" if english else "声纹") in claim.notice.text,"retry can be understood with the sound off")
     verify(echo.first==-1 and claim.finish_button.disabled and FileAccess.get_sha256(saved)==audio_save,
         "the second onset alone cannot solve the card")
     await click("EchoHole0")

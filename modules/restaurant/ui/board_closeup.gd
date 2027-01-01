@@ -100,6 +100,7 @@ var _press_at := Vector2.INF
 var _dwell := 0.0
 var _hits := 0
 var _held_batch := ""
+var _chop_at := Vector2.INF
 var _last_contact := Vector2.INF
 const HOLD_TIME := .235
 const CUT_SPACING := 48.0
@@ -541,7 +542,10 @@ func _press_cut(p: Vector2, continuous := false) -> void:
 			note("换个位置再切。","Try a wider slice.")
 		else:
 			_follow_cut(axis)
+			var before := _hits
 			_split(body,line,axis,true)
+			if _hits>before and _stroke and p.distance_to(_aim+_step_over)<PICKUP_SLOP:
+				_chop_at = _aim
 			if _hits==1 and _stroke and _press_at.distance_to(_aim)<PICKUP_SLOP:
 				_repeat_at = _press_at
 				_repeat_batch = _held_batch
@@ -574,6 +578,7 @@ func _drop_edge_cut(pose:Transform2D, rise := Vector2.ZERO) -> void:
 
 func _try_cut(p: Vector2) -> void:
 	if not _armed or not _origin.is_finite() or not _stroke: return
+	if p.distance_to(_chop_at)>=PICKUP_SLOP: _chop_at = Vector2.INF
 	if p.distance_to(_aim)>5.0:
 		_dwell = 0.0
 		_aim = p
@@ -618,7 +623,8 @@ func _try_cut(p: Vector2) -> void:
 		# reaching the middle can finish a slice before the pointer exits.
 		# Require contact with paint and coverage all the way to the far
 		# edge. Touching the near contour or an empty gap stays harmless.
-		if (p-last).dot(delta)<0:
+		var ends_on_food := (p-last).dot(delta)<0
+		if ends_on_food:
 			if (p-first.lerp(last,.5)).dot(delta)<-.001: continue
 			if p.distance_to(last)>EDGE_CENTRE.distance_to(EDGE_TIP)*KNIFE_SCALE: continue
 			if not Geometry2D.is_point_in_polygon(p,record.outline) or not _art_hit(record,p): continue
@@ -626,7 +632,9 @@ func _try_cut(p: Vector2) -> void:
 			_press_cut((first+last)*.5)
 		else:
 			_follow_cut(delta)
+			var prior_hits := _hits
 			_split(body,line,delta.normalized())
+			if ends_on_food and _hits>prior_hits: _chop_at = p
 	# Continue from the far end of this sweep. The next sweep can start
 	# without a mouse release. Never replay the distance already travelled.
 	if _hits!=before:
@@ -742,6 +750,11 @@ func _hold_cut(dt:float) -> void:
 		_press_cut(_aim,true)
 		return
 	if _aim.distance_to(_last_contact)>156.0: return
+	# A stationary press can keep chopping as the halves move apart.
+	# After a draw, parking on wood must not pull the knife back to a piece.
+	if not _chop_at.is_finite():
+		if not _food_hit(_aim,_held_batch): return
+		_chop_at = _aim
 	var next := _next_piece(_aim,_held_batch)
 	if next.is_finite(): _press_cut(next,true)
 
@@ -810,10 +823,11 @@ func _handle_hit(p:Vector2) -> bool:
 	if Geometry2D.is_point_in_polygon(_knife_pose().affine_inverse()*p,polygon): return true
 	return _hover_height>0.0 and Geometry2D.is_point_in_polygon(_knife_pose(true).affine_inverse()*p,polygon)
 
-func _food_hit(p:Vector2) -> bool:
+func _food_hit(p:Vector2,batch := "") -> bool:
 	for record in faces.values():
 		var body:RigidBody2D=record.body
 		if not game.prep.available(body) or not Geometry2D.is_point_in_polygon(p,record.outline):continue
+		if not batch.is_empty() and body.get_meta("batch_uid","")!=batch:continue
 		if _art_hit(record,p):return true
 	return false
 
@@ -861,6 +875,7 @@ func _end_stroke() -> void:
 	_dwell = 0
 	_hits = 0
 	_held_batch = ""
+	_chop_at = Vector2.INF
 	_last_contact = Vector2.INF
 	_stroke = false
 	_origin = Vector2.INF

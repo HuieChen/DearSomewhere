@@ -32,6 +32,29 @@ func _shot(label:String)->void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(out.path_join(label+".png"))
 
+func _letter(code:Key,character:String)->void:
+	# ItemList searches by unicode. A keycode alone misses that input path.
+	for down:bool in [true,false]:
+		var event:=InputEventKey.new()
+		event.keycode=code
+		event.physical_keycode=code
+		event.unicode=character.unicode_at(0) if down else 0
+		event.pressed=down
+		root.push_input(event,true)
+		await process_frame
+
+func _row_click(list:ItemList,index:int,second:bool)->void:
+	var point:=list.get_global_transform_with_canvas()*list.get_item_rect(index,true).get_center()
+	for down:bool in [true,false]:
+		var event:=InputEventMouseButton.new()
+		event.position=point
+		event.global_position=point
+		event.button_index=MOUSE_BUTTON_LEFT
+		event.double_click=second and down
+		event.pressed=down
+		root.push_input(event,true)
+		await process_frame
+
 func _verify_tape(label:String,path:String)->void:
 	var recorder=game.modal
 	check(recorder.selected_path==path,label+" opened the requested file")
@@ -81,7 +104,17 @@ func _at_counter(locale:String)->void:
 		await key(KEY_ESCAPE)
 		check(recorder.library.get_item_text(0)=="Z2 · 1s",locale+" renamed tape keeps a clean caption")
 		check(not recorder.open_library(older+".missing") and recorder.selected_path.is_empty() and recorder._selected_seconds==0.0,locale+" no substitute or previous duration for a missing tape")
-		check(recorder.open_library(newer) and recorder.status.text.is_empty(),locale+" reopen the saved tape after a missing file")
+		check(not recorder.title_edit.editable,locale+" a missing recording cannot accept a lost name")
+		check(recorder.open_library(newer) and recorder.title_edit.editable and recorder.status.text.is_empty(),locale+" reopen the saved tape after a missing file")
+		recorder.title_edit.text="Pier"
+		await key(KEY_DOWN)
+		check(recorder.selected_path==older and recorder.library.has_focus(),locale+" select the other tape before pressing P")
+		await _letter(KEY_P,"p")
+		await create_timer(.16).timeout
+		check(recorder.playback.playing and recorder.selected_path==older,locale+" P plays the selected tape without jumping to Pier")
+		await _letter(KEY_P,"p")
+		check(not recorder.playback.playing and not recorder._replay_preparing and recorder.selected_path==older,locale+" P stops without changing rows")
+		check(recorder.open_library(newer),locale+" return to the renamed tape")
 		recorder.title_edit.text="Z"
 		await key(KEY_ESCAPE)
 		check(_is("FieldRecorder") and not game.modal.library.get_parent().visible,locale+" field recorder still folds its list first")
@@ -119,7 +152,31 @@ func _upstairs(locale:String,day:int)->void:
 		check(not game.stage.find_child("LoftDownstairs",true,false).is_visible_in_tree(),label+" no inactive stairs behind playback")
 		await key(KEY_R)
 		check(not game.modal.recording and game.modal.library.get_parent().visible,label+" R cannot record upstairs")
-		if day in [1,5]:
+		if day==2:
+			await key(KEY_ENTER)
+			await create_timer(.16).timeout
+			check(game.modal.playback.playing and game.modal.selected_path==older,label+" Enter plays the focused row")
+			await key(KEY_ENTER)
+			check(not game.modal.playback.playing and not game.sound.recorder_playback,label+" Enter stops playback and restores ambience")
+		elif day==3:
+			var row:int=game.modal.paths.find(newer)
+			await _row_click(game.modal.library,row,false)
+			check(game.modal.selected_path==newer and not game.modal.playback.playing and not game.modal._replay_preparing,label+" one click selects quietly")
+			await _row_click(game.modal.library,row,true)
+			await create_timer(.16).timeout
+			check(game.modal.playback.playing and game.modal.selected_path==newer,label+" double click plays the new row")
+			await key(KEY_DOWN)
+			check(game.modal.selected_path==older and not game.modal.playback.playing,label+" changing rows stops the previous sound")
+		elif day==4:
+			var field:LineEdit=game.modal.title_edit
+			await click(field)
+			field.caret_column=field.text.length()
+			await _letter(KEY_P,"p")
+			await _letter(KEY_R,"r")
+			await _letter(KEY_H,"h")
+			check(field.text=="Aprh" and not game.modal.playback.playing and not game.modal.recording,label+" shortcut letters are ordinary text while renaming")
+			field.text="A"
+		else:
 			await key(KEY_P)
 			await create_timer(.32).timeout
 			check(game.modal.playback.playing,label+" plays the selected tape")

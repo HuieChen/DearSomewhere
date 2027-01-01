@@ -111,6 +111,13 @@ func store(table:String,key:String,value:Variant)->bool:
 	else:next[table][key]=value
 	return commit(next)
 
+# Old profiles have one last title. Only the desk knows whether its
+# place still belongs to the edition on display.
+func last_for(language:String)->String:
+	var recent:Variant=data.get("last_by_language")
+	if recent is Dictionary:return str(recent.get(language,""))
+	return str(data.get("last",""))
+
 func remember(id:String,anchor:Dictionary,turned:=false)->bool:
 	if not readable(id):return false
 	var next:=data.duplicate(true)
@@ -121,6 +128,12 @@ func remember(id:String,anchor:Dictionary,turned:=false)->bool:
 	# the anchor. Only an actual page turn teaches the corner control.
 	if turned:next.seen.turn=true
 	next.anchors[key]=anchor
+	var language:String=anchor.get("language","")
+	if language in ["zh","en"]:
+		# Carry over an old place before a first visit in the other language.
+		if not next.get("last_by_language") is Dictionary:
+			next.last_by_language={"zh":last_for("zh"),"en":last_for("en")}
+		next.last_by_language[language]=id
 	next.last=id
 	return commit(next)
 

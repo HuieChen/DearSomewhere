@@ -271,7 +271,9 @@ func _gui_input(event: InputEvent) -> void:
         if not dragging:_settle(true,opened)
         accept_event()
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-        if event.pressed:
+        if event.canceled:
+            _cancel_drag()
+        elif event.pressed:
             if motion:motion.kill()
             down_at = event.position
             furthest = 0.0
@@ -285,14 +287,21 @@ func _gui_input(event: InputEvent) -> void:
             # A drag back to the start is a cancellation, never a tap.
             # A fast swipe can arrive as a down/up pair with no motion.
             var tap := maxf(furthest,down_at.distance_to(event.position))<6
-            var rise: float = grip_rise + down_at.y-event.position.y
-            var take_out: bool = opened if tap else rise>=92
-            var lift: bool = take_out or tap or rise>=48
-            _settle(lift and not event.canceled,take_out and not event.canceled)
-            if not lift and not event.canceled and furthest >= 9 and absf(fold_position-float(opened)) > .04:
+            # A caught insert can already be above the threshold. Pushing it
+            # back must not count as a new upward pull.
+            var travel_y: float = down_at.y-event.position.y
+            var rise := grip_rise+travel_y
+            var take_out := opened if tap else travel_y>=6 and rise>=92
+            var lift := not opened and (tap or (travel_y>=6 and rise>=48))
+            _settle(lift,take_out)
+            if not lift and not take_out and furthest >= 9 and absf(fold_position-float(opened)) > .04:
                 motion.tween_callback(func():paper_contact.emit("paper_stop"))
         accept_event()
     elif event is InputEventMouseMotion and dragging:
+        if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+            _cancel_drag()
+            accept_event()
+            return
         var travel := down_at.distance_to(event.position)
         if furthest < 9.0 and travel >= 9.0 and (progress > 0 or down_at.y > event.position.y):
             paper_contact.emit("paper_touch")
@@ -324,7 +333,11 @@ func _settle(lift: bool, take_out: bool) -> void:
         finishing = false
         if take_out:extracted.emit())
 
+func _cancel_drag() -> void:
+    if not dragging:return
+    dragging = false
+    _settle(false,false)
+
 func _notification(what: int) -> void:
-    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and dragging:
-        dragging = false
-        _settle(false,false)
+    if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT]:
+        _cancel_drag()

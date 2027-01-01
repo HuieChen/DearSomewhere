@@ -11,7 +11,7 @@ const LEAVES:={
         ["看红纸右下角，先别管颜色。","Look at the lower right corner, past the red ink."],
         ["小图案是一件画画用的工具。","The little drawing is an artist’s tool."],
         ["带着铅笔图案问问认识画画人的街坊。","Show the pencil to someone who knows the artist."],
-        ["海阶楼下常有人画画。拿给周晓六认认。","Saturday draws by the Sea Steps flats. Let her check."]],
+        ["去海阶居民楼下找画画的姑娘，把红单给她看。","Show the flyer to the artist at Sea Steps."]],
     "portfolio:1":[
         ["盒底有哪些地方已经被占住了？","Where is the lining already taking up space?"],
         ["先试最大的一件。名字别折进去。","Try the biggest piece first. Keep the name flat."],

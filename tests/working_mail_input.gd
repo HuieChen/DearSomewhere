@@ -55,6 +55,37 @@ func _at_counter(id:String,step:int)->void:
     host._close()
     verify(j.save(),"checkpoint for "+id)
 
+func _rule_out(station:Control,id:String,index:int)->Control:
+    var desk:=node("EvidenceDesk")
+    var path:String=j.path
+    var before:Dictionary=host.modal.answer.duplicate(true)
+    var saved:=FileAccess.get_file_as_bytes(path)
+    await click("LedgerPencil")
+    j.path=path+"/fail"
+    await click("PencilRow%d"%index)
+    j.path=path
+    verify(station.active_tag==index and index not in desk.crossed_rows and host.modal.answer==before,
+        "a failed pencil save restores both the mark and selection")
+    verify(FileAccess.get_file_as_bytes(path)==saved and not station.caption.text.is_empty(),"failed correction is visible and leaves disk alone")
+    await click("PencilRow%d"%index)
+    verify(station.active_tag<0 and index in desk.crossed_rows and host.modal.answer.receipt=="","a ruled-out row cannot block a different parcel")
+    var work:Dictionary=j.work(id).answer
+    verify(work.receipt=="" and index in work.pencil_rows["0"],"one write clears the conflicting selection")
+    await shot(id+"-ruled-out")
+    await key(KEY_ESCAPE)
+    await click("CampaignClose")
+    verify(j.load_journey(),"reload a crossed receipt")
+    host.campaign.open_current()
+    await settle(.4)
+    station=node("ClaimPickup")
+    desk=node("EvidenceDesk")
+    if not verify(station!=null and desk!=null,"a crossed receipt can be reopened"):return null
+    verify(station.active_tag<0 and index in desk.crossed_rows,"reload keeps the strike without a hidden selection")
+    await click("LedgerMatch%d"%index)
+    verify(station.active_tag==index and index not in desk.crossed_rows and Claims.marked_row(id,j.work(id).answer)==index,
+        "explicitly restoring a row removes its strike")
+    return station
+
 func _claims(id:String)->void:
     await _at_counter(id,1)
     var token:String=j.token()
@@ -99,6 +130,11 @@ func _claims(id:String)->void:
         await click("LedgerMatch0")
         verify(station.caption.text==Claims.NOTES.theo[0][int(english)],"a signed receipt never sends the player looking for absent 6138")
         verify(station.caption.get_line_count()*station.caption.get_line_height()<=station.caption.size.y,"signed receipt feedback fits the margin")
+        for brief in [true,false]:
+            var reminder:String=host.campaign._resume_inspection(token,host.modal.answer,brief)
+            verify("6138" in reminder and ("signed" if english else "签收") in reminder and "6165" not in reminder,"resume describes only the signature")
+            var old:={"receipt":"6138","pencil_rows":{"0":[0.0]}}
+            verify("6138" not in host.campaign._resume_inspection(token,old,brief) and Claims.marked_row(id,old)<0,"a crossed row stays excluded on old saves")
         await shot("theo-signed")
         await click(right)
         verify(station.caption.text==Claims.NOTES.theo[0][int(english)],"lifting a letter does not hide the signature warning")
@@ -106,8 +142,14 @@ func _claims(id:String)->void:
         verify(j.token()==token and station.caption.text==Claims.NOTES.theo[0][int(english)],"same origin and name, but already signed for")
         await click("LedgerMatch1")
         await click("Choice_c")
+        verify(station.caption.text==Claims.NOTES.theo[1][int(english)],"shop mail never suggests handing it to Theo")
         await click("PickupBag")
         verify(j.token()==token and station.caption.text==Claims.NOTES.theo[1][int(english)],"matching stock number, wrong addressee")
+        await click("LedgerMatch3")
+        await click("Choice_b")
+        verify(station.caption.text==Claims.NOTES.theo[3][int(english)],"returned mail does not invite delivery")
+        await click("PickupBag")
+        verify(j.token()==token and station.active_tag==3,"no pickup of a return")
     else:
         await click("LedgerMatch0")
         await click("CampaignClose")
@@ -131,6 +173,8 @@ func _claims(id:String)->void:
         await click("LedgerMatch2")
         await slide_on_desk(node(right).get_global_rect().get_center(),node("PickupBag").get_global_rect().get_center())
         if not verify(j.token()==token and station.active_tag==2,"dragging cannot bypass a conflicting waybill"):return
+    station=await _rule_out(station,id,3 if id=="theo" else 2)
+    if not is_instance_valid(station):return
     await click("LedgerMatch2" if id=="theo" else "LedgerMatch1")
     await click("CampaignClose")
     verify(j.load_journey(),"reload an unfinished lookup")
@@ -153,6 +197,10 @@ func _claims(id:String)->void:
     if id=="radio" and english:
         await click("LedgerMatch1")
         verify(station.active_tag<0,"a cleared register still permits direct parcel pickup")
+        await click("LedgerPencil")
+        await click("PencilRow1")
+        await click("LedgerPencil")
+        verify(1 in station.register.crossed_rows,"pencil marks are provisional")
     var path:String=j.path
     original=FileAccess.get_file_as_bytes(path)
     j.path=path+"/fail"
@@ -173,6 +221,7 @@ func _claims(id:String)->void:
     verify(j.load_journey() and j.token()==id+":3","one handoff, no second answer screen")
     var answers:Dictionary=j.state.events[id].choices
     verify(answers.get("1",{}).get("seen",[]).size()==1 and answers.get("2",{}).get("choice")==j.event(id).steps[2].correct,"both snapshots persisted")
+    verify(Claims.marked_row(id,answers["1"])==(2 if id=="theo" else 1),"filed receipt is never crossed out")
     var ticket:String=Claims.TICKETS[j.event(id).steps[2].correct]
     verify(answers["1"].get("receipt")==ticket and answers["1"].get("ties",[])==[ticket,answers["2"].choice],"saved receipt, comparison and item agree")
 

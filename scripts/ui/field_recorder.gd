@@ -102,6 +102,7 @@ func _ready()->void:
 	list_panel.name="RecordingPaper";list_panel.hide()
 	UI.place(visual_hint,list_panel,Rect2(34,488,442,32))
 	library=ItemList.new();library.add_theme_font_override("font",FONT);library.add_theme_font_size_override("font_size",21);UI.place(library,list_panel,Rect2(34,66,442,344));library.item_selected.connect(_select)
+	library.item_activated.connect(_activate_take)
 	library.focus_entered.connect(_release_movement)
 	empty_library=UI.label(list_panel,t("还没有录音","No recordings yet"),Rect2(36,170,438,60),22,Color("776f61"));empty_library.name="EmptyRecordingLibrary";empty_library.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;empty_library.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	title_edit=LineEdit.new();title_edit.placeholder_text=t("名称","Name");title_edit.max_length=60;title_edit.add_theme_font_override("font",FONT);title_edit.add_theme_font_size_override("font_size",21);UI.place(title_edit,list_panel,Rect2(34,428,442,46));title_edit.text_submitted.connect(func(_v:String):_save_name());title_edit.focus_exited.connect(_save_name)
@@ -160,7 +161,19 @@ func _input(event:InputEvent)->void:
 		else:_set_library_visible(false)
 		return
 	var focus:=get_viewport().gui_get_focus_owner()
-	if focus==title_edit or focus==library or event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
+	if _closing or focus==title_edit or event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
+	# A printable P otherwise reaches ItemList's name search before playback.
+	# Leave normal typing in the name editor and all list navigation intact.
+	if event.pressed and key in [KEY_P,KEY_R,KEY_H]:
+		get_viewport().set_input_as_handled()
+		if event.echo:return
+		match key:
+			KEY_P:toggle_playback()
+			KEY_R:toggle_recording()
+			KEY_H:
+				if visual_hint.visible:visual_hint.button_pressed=not visual_hint.button_pressed
+		return
+	if focus==library:return
 	# Only a new press can start a walk. Echoes may outlive a shortcut,
 	# a title edit or a trip to another window. Key-up was handled above.
 	if key in MOVEMENT_KEYS and event.pressed and not event.echo and allows_world_walk() and is_instance_valid(road.courier):
@@ -170,15 +183,9 @@ func _input(event:InputEvent)->void:
 func _unhandled_key_input(event:InputEvent)->void:
 	if not event is InputEventKey or event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
 	var key:int=event.physical_keycode if event.physical_keycode else event.keycode
-	if get_viewport().gui_get_focus_owner()==title_edit and key!=KEY_ESCAPE:return
-	if event.pressed and not event.echo:
-		if key==KEY_ESCAPE:
-			get_viewport().set_input_as_handled()
-			if library.get_parent().visible:_toggle_library()
-			else:request_close()
-		elif key==KEY_R:toggle_recording();get_viewport().set_input_as_handled()
-		elif key==KEY_P:toggle_playback();get_viewport().set_input_as_handled()
-		elif key==KEY_H and not library_only:visual_hint.button_pressed=not visual_hint.button_pressed;get_viewport().set_input_as_handled()
+	if key==KEY_ESCAPE and event.pressed and not event.echo:
+		get_viewport().set_input_as_handled()
+		request_close()
 func _replay_seconds()->float:
 	return maxf(0.0,playback.get_playback_position()+AudioServer.get_time_since_last_mix()-_replay_latency)
 
@@ -261,7 +268,7 @@ func open_library(path:String="")->bool:
 	_refresh_library()
 	var index:=paths.find(path)
 	if index<0:
-		stop_playback();selected_path="";last_path="";title_edit.text="";_selected_seconds=0.0;library.deselect_all()
+		stop_playback();selected_path="";last_path="";title_edit.text="";title_edit.editable=false;_selected_seconds=0.0;library.deselect_all()
 		status.text=t("无法打开录音","Recording unavailable");return false
 	_select(index)
 	if selected_path==path:
@@ -291,8 +298,13 @@ func toggle_recording()->void:
 	if library_only:return
 	if recording:stop_recording();return
 	# A retry completes the stopped take. Starting another take is a new press.
-	if _save_waiting():
-		if _persist_pending():_refresh_library()
+	if pending_audio!=null:
+		_persist_pending()
+		return
+	if not _pending_metadata_path.is_empty():
+		# A failed rename is still only in the editor. Save it before retrying
+		# the notes, without resetting the list or dropping the current row.
+		if _save_name():_persist_metadata()
 		return
 	if effect==null or AudioServer.get_bus_index(BUS)<0:return
 	if not _save_name():return
@@ -362,9 +374,14 @@ func _select(index:int)->void:
 		return
 	if index<0 or index>=paths.size():return
 	status.text=""
+	title_edit.editable=true
 	stop_playback();selected_path=paths[index];title_edit.text=str(_metadata(selected_path).get("name",""));_selected_seconds=float(_metadata(selected_path).get("seconds",0.0))
+func _activate_take(index:int)->void:
+	# A failed rename can move selection back. Never play a different row.
+	if index<0 or index>=paths.size() or paths[index]!=selected_path:return
+	if library.is_visible_in_tree() and library.is_selected(index):toggle_playback()
 func toggle_playback()->void:
-	if recording or _closing:return
+	if recording or pending_audio!=null or _closing:return
 	if playback.playing or _replay_preparing:stop_playback();return
 	var path:=selected_path if not selected_path.is_empty() else last_path
 	if path.is_empty():return

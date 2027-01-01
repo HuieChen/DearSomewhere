@@ -804,6 +804,7 @@ func _title() -> void:
 	_room_prints.clear()
 	campaign.prepare_desk(0)
 	_tarot_session.clear()
+	_listening_session.clear()
 	_new_stage("title")
 	sound.set_location("title",540,false)
 	PhysicalArt.reload_manifest()
@@ -1049,8 +1050,10 @@ func _play_arrival()->void:
 
 func _prepare_opening_gate()->void:
 	_preparing_gate=true
-	# Let the first movie draw finish. No street node, audio player or
-	# checkpoint is created until the last handwritten page has faded.
+	# The decoder advances after process_frame. Give it the first update
+	# before the street and courier jobs start. Skip still joins this job.
+	await get_tree().process_frame
+	if not is_inside_tree():return
 	await get_tree().process_frame
 	if is_inside_tree():await _prepare_street_arrival("postal",true)
 	_preparing_gate=false
@@ -1416,6 +1419,7 @@ const ShopHours := preload("res://scripts/campaign/shop_hours.gd")
 const Foreground := preload("res://scripts/rebuild/scene_foreground.gd")
 const TarotTable := preload("res://scripts/tarot/reading_table.gd")
 var _tarot_session:Dictionary={}
+var _listening_session:Dictionary={}
 const SHOP_DOOR_REACH := 235.0
 const TRUCK_DOOR_X := 12475.0
 const SHOP_KEEPERS := {"food_truck": "chef", "record_store": "record_clerk", "tarot_shop": "TarotGuest", "bookstore": "bookseller"}
@@ -1809,17 +1813,29 @@ func _restore_record_room()->void:
 		front.uv=uv
 	print_art.set_image(source)
 
+# Expand opaque RGB prints on their decode job
+# so the first upload does not have to pack millions of pixels during input.
+static func _shop_print(pixels:Image)->Image:
+	if pixels.get_format()==Image.FORMAT_RGB8:pixels.convert(Image.FORMAT_RGBA8)
+	return null
+
+static func _bookshop_print(pixels:Image)->Image:
+	var shadow:=Bookshop.Cat.clear_floor(pixels)
+	_shop_print(pixels)
+	return shadow
+
 func _queue_interior(place:String)->void:
 	const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
 	if place!=_interior_id and not _room_prints.has(place):
 		var prepare:=Callable()
-		if place=="bookstore":prepare=Bookshop.Cat.clear_floor
+		if place=="bookstore":prepare=_bookshop_print
+		elif place=="tarot_shop":prepare=_shop_print
 		elif place=="record_store" and _fits_record_mip():prepare=_record_mip
 		Bitmap.prepare_image(SHOP_ART+place+".webp",true,Rect2i(),prepare)
 	if place=="tarot_shop":
 		# Decode the two prints alongside the interior, before the shop mounts.
 		for art in TAROT_COUNTER_ART:
-			if not Bitmap.textures.has(art):Bitmap.prepare_image(art)
+			if not Bitmap.textures.has(art):Bitmap.prepare_image(art,true,Rect2i(),_shop_print)
 
 func _interior_for(place:String)->Texture2D:
 	if place==_interior_id:return _interior_texture
@@ -1978,6 +1994,10 @@ func _record_turntable()->void:
 func _listen_in_shop()->void:
 	if busy or view!="record_store" or is_instance_valid(modal) or not campaign.shop_open(view):return
 	var desk:=preload("res://scripts/town_sound/record_shop/ListeningDesk.gd").new()
+	var day:=int(campaign.journey.state.get("day",1))
+	if _listening_session.get("day")!=day or _listening_session.get("visit")!=campaign.in_town_visit():
+		_listening_session={"day":day,"visit":campaign.in_town_visit()}
+	desk.session=_listening_session
 	desk.locale=preferences.values.language
 	desk.sound=sound
 	desk.deck.sky_print=_recent_sky_print()
