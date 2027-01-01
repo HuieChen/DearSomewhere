@@ -399,8 +399,9 @@ func counter()->void:
 	var level:float=lib.data.settings.get("cat",.7)
 	row("CatVolume",L("猫咪音量","Cat volume")+"   %d%%"%roundi(level*100),675,func():
 		if ok(lib.store("settings","cat",0.0 if level>=1 else minf(1,level+.25))):draw_page())
-	if can_read(lib.data.last):
-		row("Resume",w("book.resume")+"   ·   "+volume(lib.data.last).title,644,read_book.bind(lib.data.last),true)
+	var recent:=lib.last_for("en" if en else "zh")
+	if BOOKS.has(recent) and can_read(recent) and not saved_place(recent).is_empty():
+		row("Resume",w("book.resume")+"   ·   "+volume(recent).title,644,read_book.bind(recent),true)
 
 func byline(book:Dictionary)->String:
 	return book.get("author_en",book.author) if en else book.author
@@ -454,8 +455,10 @@ func browse()->void:
 	var groups:Array=GROUPS[route.screen]
 	var category:String=route.get("group",groups[0])
 	var names:={"available":L("现在就能读","Available to read"),"all":w("shop.index"),"orders":w("shop.orders"),"wishes":L("想读","Reading list"),"read":L("翻过的书","Previously opened"),"loans":w("personal.shelf"),"unread":L("还没翻过","Unopened")}
+	names["shelf"]=L("这排书架上的书","On this shelf")
+	var query:String=route.get("q","")
 	head(w("shop.title"),names.get(category,w("cat."+category) if not names.has(category) else ""))
-	var q:=input("Query",Rect2(246,199,469,55),route.get("q",""),w("book.search"))
+	var q:=input("Query",Rect2(246,199,469,55),query,w("book.search"))
 	var field_style:=StyleBoxFlat.new()
 	field_style.bg_color=Color("fff5db8a")
 	field_style.content_margin_left=51
@@ -472,7 +475,7 @@ func browse()->void:
 	Print.icon(q,"search",Rect2(11,13,29,29),GREEN)
 	q.text_submitted.connect(search)
 	action("Search",L("查找","Search"),Rect2(252,259,190,50),func():search(q.text))
-	action("Reset",w("book.clear"),Rect2(451,259,260,50),search.bind(""))
+	action("Reset",w("book.clear"),Rect2(451,259,260,50),clear_filters)
 	for j in groups.size():
 		var k:String=groups[j]
 		var title:String=names[k] if names.has(k) else w("cat."+k)
@@ -481,7 +484,10 @@ func browse()->void:
 			category_button.add_theme_color_override("font_color",RUST)
 			Print.card(category_button,Rect2(-18,4,5,36),RUST,1)
 	if route.screen!="index":
-		row("ToIndex",w("shop.index"),560,go.bind("index"))
+		if query.is_empty():
+			row("ToIndex",w("shop.index"),560,go.bind("index"))
+		else:
+			row("ToIndex",L("在索引册里找","Search all books"),560,go.bind("index",{"q":query}))
 		row("ToPress",w("shop.indie"),616,go.bind("indie"))
 	var ids:Array=[]
 	for id:String in BOOKS:
@@ -489,15 +495,30 @@ func browse()->void:
 		var is_open:=can_read(id)
 		var matches:bool=category==book.category or category=="all"
 		match category:
+			"shelf":matches=book.category in groups
 			"available":matches=is_open
 			"orders":matches=not is_open
-			"read":matches=is_open and lib.data.anchors.has(edition_key(id))
-			"unread":matches=is_open and not lib.data.anchors.has(edition_key(id))
+			"read":matches=is_open and not saved_place(id).is_empty()
+			"unread":matches=is_open and saved_place(id).is_empty()
 			"loans","wishes":matches=lib.data[category].has(id)
+		if not matches:continue
+		if query.is_empty():
+			ids.append(id)
+			continue
 		var terms:String=" ".join([id,BOOKS[id].title,BOOKS[id].author,labels[id].title,labels[id].author,book.title,book.author,book.get("alias",""),w("cat."+book.category),language_line(id) if is_open else ""])
-		if matches and (route.get("q","")=="" or terms.containsn(route.q)):ids.append(id)
-	if category=="all" and route.get("q","")=="":ids=ids.slice(172)+ids.slice(0,172)
-	if ids.is_empty():label(w("book.no_results") if route.has("q") else w("common.empty"),Rect2(885,240,446,150))
+		if terms.containsn(query):ids.append(id)
+	if category=="all" and query.is_empty():ids=ids.slice(172)+ids.slice(0,172)
+	if ids.is_empty():
+		var message:=w("common.empty")
+		if not query.is_empty():
+			if category=="all":
+				message=w("book.no_results")
+			elif route.screen=="index":
+				message=L("这份书单里没找到。","No matches in this list.")
+				row("SearchAll",L("查全部书目","Search all books"),397,switch_group.bind("all"),true)
+			else:
+				message=L("这里没找到。试试左页的索引册。","No matches here. Try searching the whole shop.")
+		label(message,Rect2(885,240,446,150))
 	var start:=paginate(ids.size(),6)
 	for j in mini(6,ids.size()-start):
 		var id:String=ids[start+j]
@@ -552,8 +573,22 @@ func switch_group(k:String)->void:
 	route.p=0
 	draw_page()
 
+func clear_filters()->void:
+	route.erase("q")
+	route.erase("group")
+	route.p=0
+	draw_page()
+
 func search(s:String)->void:
-	route.q=s.strip_edges()
+	var term:=s.strip_edges()
+	if term.begins_with("《") and term.ends_with("》"):
+		term=term.substr(1,term.length()-2).strip_edges()
+	route.q=term
+	# A shelf opens on its first category. Typing a title should search
+	# the entire shelf. The index keeps explicit filters such as On loan.
+	if route.screen!="index":
+		if term.is_empty():route.erase("group")
+		else:route.group="shelf"
 	route.p=0
 	draw_page()
 
@@ -705,7 +740,7 @@ func inspect_page()->void:
 			var cover:Control=canvas.get_node("EditionJacket")
 			open.position=cover.position+cover.pivot_offset*(Vector2.ONE-cover.scale)
 			open.size=cover.size*cover.scale
-		open.tooltip_text=w("book.resume" if lib.data.anchors.has(edition_key(id)) else "book.open")
+		open.tooltip_text=w("book.open" if saved_place(id).is_empty() else "book.resume")
 		open.accessibility_name=open.tooltip_text
 		tabs.append(["ReadTab",open.tooltip_text,"book",read_book.bind(id)])
 		tabs.append(["Borrow",w("loan.return" if lib.data.loans.has(id) else "loan.borrow"),"id",borrow.bind(id)])
@@ -903,15 +938,26 @@ func unwrap(id:String,step:int)->void:
 		else:draw_page()
 
 
+func place_matches(place:Dictionary,first:Dictionary)->bool:
+	return place.has("paragraph") and place.get("edition")==first.edition and place.get("language",first.language)==first.language
+
+func saved_place(id:String)->Dictionary:
+	var place:Variant=lib.data.anchors.get(edition_key(id))
+	if place is Dictionary and place_matches(place,anchor_at(id,0)):return place
+	return {}
+
 func read_book(id:String,target:Dictionary={})->void:
 	var binding:=edition_key(id)
 	if not can_read(id):return
 	if not id.begins_with("S") and not Editions.open(binding):
 		notice(w("book.catalog_only"))
 		return
-	var first:=anchor_at(id,0) if id.begins_with("S") else Editions.anchor(binding,0)
-	var anchor:Dictionary=lib.data.anchors.get(binding,first) if target.is_empty() else target
-	if anchor.get("edition")!=first.edition:anchor=first
+	var first:=anchor_at(id,0)
+	if not target.is_empty() and not place_matches(target,first):
+		notice(L("这条笔记对应的是另一个版本。","This note belongs to a different edition."))
+		return
+	var anchor:=saved_place(id) if target.is_empty() else target
+	if anchor.is_empty():anchor=first
 	if not ok(lib.remember(id,anchor),"journal_cover"):return
 	go("reader",{"id":id,"anchor":anchor})
 
