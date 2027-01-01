@@ -10,11 +10,14 @@ func run()->void:
     host.allow_display_changes=false
     root.add_child(host)
     host.size=Vector2(1600,900)
+    var folder:="user://qa/early-round-%d/"%Time.get_ticks_usec()
+    var j=host.campaign.journey
+    host.core.save_path=folder+"world.json"
+    host.preferences.path=folder+"prefs.json"
+    j.path=folder+"story.json"
     host.preferences.values.language="en" if en else "zh"
     host.preferences.values.text_speed="instant"
     host.core.new_game()
-    var j=host.campaign.journey
-    j.path="user://qa/early28.json"
     j.new_journey()
     j.state.intro_seen=true
     fresh=j.state.duplicate(true)
@@ -30,6 +33,13 @@ func run()->void:
     await arrive("residential")
     verify(j.token()=="mayor:3" and not j.state.events.offer.done and not j.state.events.mayor.done,"detour cannot buy a bone or deliver either letter")
     verify(host._tr("红单","flyer") in c._task_summary(),"two letters distinguishable")
+    var artist:String=host._tr("画画的姑娘","The artist")
+    var talk_to_artist:String=host._tr("和画画的姑娘说话","Talk to the artist")
+    for language in ["zh","en",("en" if en else "zh")]:
+        host.preferences.values.language=language
+        c.refresh_stage_language()
+        verify(node("XiaoliuAtWork").accessibility_name==host._tr("画画的姑娘","the artist"),"only her drawing is known before the introduction "+language)
+        verify(node("XiaoliuConversation").accessibility_name==host._tr("和画画的姑娘说话","Talk to the artist"),"refresh the artist cue without revealing her name "+language)
     await shot("early-residence")
     await note_shot("two-letters")
     if await click("XiaoliuConversation"):
@@ -37,16 +47,29 @@ func run()->void:
             if is_instance_valid(node("AdvanceDialogue")):break
             await process_frame
         var promised:=false
+        var met_artist:=false
         for page in 8:
             await settle(.45)
             if not is_instance_valid(node("AdvanceDialogue")):break
             await shot("early-talk-"+str(page))
             var text:String=node("SpokenLine").text
+            var caption:String=node("Speaker").text
+            verify(caption in ["Anne",artist],"the early chat never names Saturday")
+            if caption==artist:met_artist=true
             if host._tr("红单","red flyer") in text:promised=true
             print("EARLY_LINE ",text)
             await click("AdvanceDialogue")
         await settle(.55)
-        verify(promised and host.modal==null and j.token()=="mayor:3" and not j.state.events.offer.done,"early meeting is not a signature")
+        verify(met_artist and promised and host.modal==null and j.token()=="mayor:3" and not j.state.events.offer.done,"early meeting is not a signature")
+    var solution:String=preload("res://scripts/campaign/letter_clues.gd").LEAVES["offer:1"].back()[int(en)]
+    verify(host._tr("海阶","Sea Steps") in solution and artist.to_lower() in solution.to_lower() and host._tr("晓六","Saturday") not in solution,"the last hint offers an action without a name")
+    setup_step("offer",1)
+    j.state.events.offer.work["1"]={"bookmark":{"token":"offer:1","group":1}}
+    verify(c._artist_name()==host._tr("周晓六","Saturday") and j.delivery_record("offer:1").is_empty(),"a paused introduction gives a name but no receipt")
+    for visit in ["portfolio","cover_letter"]:
+        setup_step(visit,0)
+        await arrive("residential")
+        verify(node("XiaoliuConversation").accessibility_name==host._tr("和周晓六说话","Talk to Saturday"),"her name stays on the cue after the introduction "+visit)
     # An old save with no pencil mark should still allow a local question.
     for stop in ["residential","food_truck"]:
         setup_step("offer",1)
@@ -66,6 +89,7 @@ func run()->void:
         setup_step("offer",1)
         j.state.events.offer.work["1"]={"heard_directions":[person]}
         await arrive("residential")
+        verify(node("XiaoliuConversation").accessibility_name==talk_to_artist,"even a known address leaves the introduction to her "+person)
         verify(c.route_suggestion().is_empty(),"no new errand on the steps "+person)
         var knows_ducks:bool=host._tr("鸭","duck") in c._task_summary().to_lower()
         verify(knows_ducks==(person!="咸鱼"),"only recall the duck clue if heard "+person)

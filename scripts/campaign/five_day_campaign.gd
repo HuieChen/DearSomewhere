@@ -1691,8 +1691,8 @@ func refresh_stage_language()->void:
         var hit:BaseButton=supplied_actor.get_node_or_null("XiaoliuAtWork")
         if hit==null:hit=target
         if is_instance_valid(hit) and hit.has_node("XiaoliuConversation"):
-            hit.get_node("XiaoliuConversation").accessibility_name=host._tr("和周晓六说话","Talk to Saturday")
-            if hit.name=="XiaoliuAtWork":hit.accessibility_name=host._tr("周晓六","Saturday")
+            hit.get_node("XiaoliuConversation").accessibility_name=_artist_prompt()
+            if hit.name=="XiaoliuAtWork":hit.accessibility_name=_artist_name()
     if is_instance_valid(target) and active():
         var step:Dictionary=journey.current_step()
         if not step.is_empty():
@@ -1772,7 +1772,7 @@ func _mount_supplied_actor()->void:
     if visiting_xiaoliu:
         var talk := DailyDesk.bare(Button.new())
         talk.name="XiaoliuAtWork"
-        talk.accessibility_name=host._tr("周晓六","Saturday")
+        talk.accessibility_name=_artist_name()
         talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
         UI.place(talk,supplied_actor,Rect2(Vector2.ZERO,supplied_actor.size))
         _add_xiaoliu_bubble(talk)
@@ -1796,8 +1796,23 @@ func _mount_supplied_actor()->void:
                             {"speaker":"周晓六","zh":"行啊。我还差半床花没画呢。","en":"Sure. I’ve still got half a sheet of flowers to draw."}])
                 _start_conversation({"speaker":"周晓六","ambient":true,"turns":turns})))
 
+# Her first flyer reply is her introduction. The earlier street chat,
+# including a visit before buying the bone, is just about her drawing.
+func _artist_unknown()->bool:
+    if int(journey.state.day)!=1 or journey.state.events.offer.done:return false
+    # A paused reply already showed her name, even without a signed receipt.
+    var reply:Dictionary=journey.state.events.offer.work.get("1",{}).get("bookmark",{})
+    return reply.get("token","")!="offer:1"
+
+func _artist_name()->String:
+    if _artist_unknown():return host._tr("画画的姑娘","the artist")
+    return host._tr("周晓六","Saturday")
+
+func _artist_prompt()->String:
+    return host._tr("和%s说话","Talk to %s")%_artist_name()
+
 func _add_xiaoliu_bubble(hit:Button)->void:
-    var cue:TextureButton=_street_bubble(host._tr("和周晓六说话","Talk to Saturday"))
+    var cue:TextureButton=_street_bubble(_artist_prompt())
     cue.name="XiaoliuConversation"
     UI.place(cue,hit,Rect2(hit.size.x*.62,0,104,69))
     cue.position.y=-cue.size.y-12.0
@@ -2445,6 +2460,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     recipient.set_meta("owns_interaction_feedback",true)
     recipient.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     var addressee:String=host._tr(person,EN_SPEAKERS.get(person,person))
+    if person=="周晓六":addressee=_artist_name()
     # A witness and the eventual recipient have the same affordance. Only
     # their reply tells Anne whether this letter belongs here.
     recipient.accessibility_name=host._tr("给%s看","Show to %s")%addressee
@@ -3319,6 +3335,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         host.sound.play_emotional(dialogue)
     var portraits:Dictionary=preload("res://scripts/campaign/campaign_art.gd").get_binding("portraits",{})
     dialogue.speaker_portraits=portraits.duplicate()
+    if current.speaker=="周晓六" and current.get("ambient",false) and _artist_unknown():
+        dialogue.speaker_captions={"周晓六":"画画的姑娘","Saturday":"The artist"}
     for speaker:String in portraits:
         dialogue.speaker_portraits[EN_SPEAKERS.get(speaker,speaker)]=portraits[speaker]
     if current.speaker=="Siri":
