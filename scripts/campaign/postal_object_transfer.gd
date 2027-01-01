@@ -64,7 +64,7 @@ class OfferedLetter extends Source:
     var _down:=Vector2.ZERO
 
     func _gui_input(event:InputEvent)->void:
-        if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+        if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not event.canceled:
             released_outside=false
             _pressed_here=true
             _released_here=false
@@ -92,43 +92,60 @@ class OfferedLetter extends Source:
             _pressed_here=false
             _released_here=false
         if what not in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT]:return
+        if is_inside_tree() and is_processing_input() and not in_transit:
+            _withdraw()
+
+    func _withdraw()->void:
+        # Before the drag threshold the Button still owns the original click.
+        # Clear that press too, or releasing the same finger lifts the letter again.
+        if _pressed_here and not in_transit:
+            disabled=true
+            disabled=false
         _pressed_here=false
         _released_here=false
-        if is_inside_tree() and is_processing_input() and not in_transit:
-            returned.emit()
+        var viewport:=get_viewport()
+        if in_transit and viewport.gui_is_dragging() and viewport.gui_get_drag_data()==self:
+            viewport.gui_cancel_drag() # DRAG_END returns the paper once.
+        else:returned.emit()
 
     func _ready()->void:
         set_process_input(false)
 
     func _input(event:InputEvent)->void:
-        if _pressed_here and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+        var left:bool=event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT
+        if left and event.canceled:
+            # A cancelled button-up over the label must not become a GUI drop.
+            if _pressed_here or in_transit or (is_instance_valid(recipient) and recipient.visible):
+                _withdraw()
+            return
+        if _pressed_here and left and not event.pressed:
             _pressed_here=false
             # With no motion event BaseButton can still emit pressed after
             # a distant release. Let it clear its native state but skip the tap.
             var at_source:Vector2=get_global_transform_with_canvas().affine_inverse()*event.position
-            released_outside=event.canceled or not Rect2(Vector2.ZERO,size).has_point(at_source)
+            released_outside=not Rect2(Vector2.ZERO,size).has_point(at_source)
             _reset_release.call_deferred()
-            if event.canceled or not is_instance_valid(recipient):return
+            if not is_instance_valid(recipient):return
             var local:Vector2=recipient.get_global_transform_with_canvas().affine_inverse()*event.position
             _released_here=recipient._has_point(local)
+            # The viewport may still remember the previous hover when the
+            # last pointer move and the release arrived together.
             if not in_transit:_finish_release()
+            elif not _released_here:_withdraw()
             return
         var back:bool=event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT
         # Keep the quick Esc exit when no page or active gesture would be lost.
         if not back:
             if not event.is_action_pressed("ui_cancel"):return
-            if not comparing and not in_transit and not station.get_meta("offering",false):return
+            if not _pressed_here and not comparing and not in_transit and not station.get_meta("offering",false):return
         get_viewport().set_input_as_handled()
-        _pressed_here=false
-        _released_here=false
-        if in_transit:get_viewport().gui_cancel_drag()
-        else:returned.emit()
+        _withdraw()
 
     func _reset_release()->void:
         released_outside=false
 
     func _get_drag_data(at:Vector2)->Variant:
-        if station.get_meta("offering",false):return null
+        if not _pressed_here or station.get_meta("offering",false):return null
         get_node("Face/LetterAction").hide()
         return super._get_drag_data(at)
 
