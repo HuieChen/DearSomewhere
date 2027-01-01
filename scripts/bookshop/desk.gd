@@ -196,6 +196,10 @@ func request_close()->void:
 		previous=hold_canvas()
 	route=history.pop_back()
 	draw_page()
+	# A note can open a second reader, even at a different place in this book.
+	# Only restore Resume once the original spread is actually visible again.
+	if route.screen=="reader" and (lib.last_for("en" if en else "zh")!=route.id or saved_place(route.id)!=route.anchor):
+		ok(lib.remember(route.id,route.anchor))
 	if previous:move_copy(previous,id,true)
 
 func changed()->void:
@@ -204,6 +208,9 @@ func changed()->void:
 
 func checkpoint_for_quit()->bool:
 	if is_instance_valid(workshop):return workshop.checkpoint_for_quit()
+	# A quit can be interrupted. Discard the preview and any late release,
+	# but keep a turn that was accepted before the checkpoint.
+	if turning or drag.has("side") or drag.has("rail"):cancel_drag()
 	if not dirty:return true
 	if not save_draft.is_valid() or not save_draft.call():
 		notice(w("common.save_error"),true)
@@ -1152,16 +1159,22 @@ func show_progress(index:int)->void:
 	drag.number.text="%d   /   %d"%[p+1,count]
 	drag.fill.size.x=298.*(p+1)/count
 
+func reader_pages(book:Dictionary)->Array:
+	# Type settings can change in another book opened through a note.
+	var pt:=int(lib.data.settings.get("pt",24))
+	var spacing:=int(lib.data.settings.get("spacing",4))
+	if book.get("layout",0)!=pt*10+spacing:
+		book.pages=paginate_book(book.id,pt,spacing)
+		book.layout=pt*10+spacing
+	return book.pages
+
 func reader()->void:
 	var id:String=route.id
 	var settings:Dictionary=lib.data.settings
 	var pt:=int(settings.get("pt",24))
 	var spacing:=int(settings.get("spacing",4))
 	var classic:=not id.begins_with("S")
-	if route.get("layout",0)!=pt*10+spacing:
-		route.pages=paginate_book(id,pt,spacing)
-		route.layout=pt*10+spacing
-	var pages:Array=route.pages
+	var pages:=reader_pages(route)
 	if pages.is_empty():
 		notice(w("book.catalog_only"))
 		return
@@ -1293,7 +1306,7 @@ func reader()->void:
 			show_progress(progress_at(rail.get_global_transform()*e.position)))
 	var keys:=["ReadTools","ReadBookmark","ReadLoan"]
 	var names:=[L("笔记与设置","Tools"),w("personal.bookmarks"),w("loan.return" if lib.data.loans.has(id) else "loan.borrow")]
-	var callbacks:=[reader_tools,go.bind("box",{"id":id,"anchor":pages[p].anchor}),borrow.bind(id)]
+	var callbacks:=[reader_tools,go.bind("box",{"id":id,"anchor":route.anchor}),borrow.bind(id)]
 	if en:
 		names[1]="Bookmarks"
 		names[2]="Return" if lib.data.loans.has(id) else "Borrow"
@@ -1582,14 +1595,16 @@ func capture_selection(text:RichTextLabel,id:String,n:int,pos:Vector2)->void:
 func section_list()->void:
 	var id:String=route.id
 	var spreads:Array=history.back().pages
-	var sections:Array=Editions.edition(edition_key(id)).sections
+	var edition:=Editions.edition(edition_key(id))
+	var sections:Array=edition.sections
 	var style:=canvas.get_node("OpenVolume")
 	var width:int=style.header_width()
 	for j in 2:
 		var title:String=volume(id).title if j==0 else w("read.contents")
 		caption(title,Rect2(480+j*640-width*.5,91 if style.top>=62 else 80,width,44),21,style.accent)
 	row("BookStart",L("从头读","First page"),185,jump.bind(spreads.front().anchor))
-	row("BookEnd",L("翻到最后","Last page"),250,jump.bind(spreads.back().anchor))
+	# The start of the last spread may move when the type changes.
+	row("BookEnd",L("翻到最后","Last page"),250,jump.bind(anchor_at(id,int(edition.length)-1)))
 	var quick:=sections.is_empty()
 	var steps:=mini(10,spreads.size()) if quick else sections.size()
 	var start:=paginate(steps,7)
@@ -1624,14 +1639,14 @@ func section_list()->void:
 			label(str(dest+1),Rect2(1250,181+68*j,89,50),17,RUST,true)
 
 func reader_tools()->void:
-	go("tools",{"id":route.id,"anchor":route.pages[route.p].anchor,"quote":route.get("quote",""),"source":route.get("source",{})})
+	go("tools",{"id":route.id,"anchor":route.anchor,"quote":route.get("quote",""),"source":route.get("source",{})})
 
 func setting(key:String,value:Variant)->void:
 	if ok(lib.store("settings",key,value)):request_close()
 
 func tools()->void:
 	head(w("read.contents"),w("personal.notes"))
-	var pages:Array=history.back().pages
+	var pages:=reader_pages(history.back())
 	var id:String=route.id
 	var num:=input("PageNumber",Rect2(265,225,126,55),"","1–%d"%pages.size())
 	action("GoPage",w("read.page"),Rect2(416,225,224,55),func():

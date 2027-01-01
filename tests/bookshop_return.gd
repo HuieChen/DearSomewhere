@@ -96,7 +96,7 @@ func check_rail(prefix:String)->bool:
 	await RenderingServer.frame_post_draw
 	var old_text:String=control("ReadPageNumber").text
 	var signature:String=desk.lib.signature
-	for stop in ["outside","escape","canceled","focus"]:
+	for stop in ["outside","escape","canceled","focus","checkpoint"]:
 		pointer(far)
 		pointer(far,1)
 		if not check(desk.drag.has("rail") and desk.route.p==1 and desk.lib.signature==signature,"preview only "+stop):return false
@@ -112,6 +112,8 @@ func check_rail(prefix:String)->bool:
 				root.push_input(key,true)
 		elif stop=="focus":
 			desk.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+		elif stop=="checkpoint":
+			check(desk.checkpoint_for_quit(),"quit during page preview")
 		pointer(outside if stop=="outside" else far,-1,false,stop=="canceled")
 		await process_frame
 		if not check(desk.route.screen=="reader" and desk.drag.is_empty() and desk.route.p==1,"cancel on "+stop):return false
@@ -242,12 +244,112 @@ func exercise(english:bool)->void:
 	desk.request_close()
 	check(Desk.Library.new(path).last_for("en" if english else "zh")=="S06","failed save keeps the last title")
 
+func at_end(id:String,place:Dictionary)->bool:
+	if not check(desk.route.screen=="reader" and desk.route.id==id,"back to "+id):return false
+	var count:int=desk.route.pages.size()
+	var saved:=Desk.Library.new(desk.lib.path)
+	return check(desk.route.p==count-1 and control("Prev")!=null and not control("Next")
+		and control("ReadPageNumber").text=="%d   /   %d"%[count,count]
+		and same_place(desk.route.anchor,place) and saved.last_for("en" if desk.en else "zh")==id
+		and same_place(saved.data.anchors[desk.edition_key(id)],place),"visible and saved end of "+id)
+
+func check_interrupted_turn(id:String,place:Dictionary)->bool:
+	await RenderingServer.frame_post_draw
+	var before:=desk.lib.signature
+	var start:=control("Prev").get_global_rect().get_center()
+	var stop:=start+Vector2(320*desk.reading_direction(),-60)
+	pointer(start)
+	pointer(start,1)
+	pointer(stop,0,true)
+	if not check(desk.turning!=null and desk.turning.pending.p==desk.route.p-1,"held previous spread "+id):return false
+	if not check(desk.checkpoint_for_quit() and desk.turning==null and desk.drag.is_empty(),"quit while holding "+id):return false
+	pointer(stop,-1) # A later mouse-up must not commit if the host stays open.
+	await process_frame
+	if not check(desk.lib.signature==before,"no write on interrupted turn "+id):return false
+	if not at_end(id,place):return false
+	await reopen(desk.en,desk.lib.path)
+	if not await click("Resume"):return false
+	if not at_end(id,place):return false
+	var penultimate:Dictionary=desk.route.pages[-2].anchor
+	pointer(start)
+	pointer(start,1)
+	pointer(stop,0,true)
+	pointer(stop,-1)
+	if not check(desk.checkpoint_for_quit() and desk.turning==null,"quit after release "+id):return false
+	await reopen(desk.en,desk.lib.path)
+	if not await click("Resume"):return false
+	return check(desk.route.id==id and desk.route.p==desk.route.pages.size()-2 and same_place(desk.route.anchor,penultimate),"accepted turn survives quit "+id)
+
+func check_returning_reader(english:bool)->void:
+	var path:="user://book-end-"+Desk.Library.uid()+".json"
+	await reopen(english,path)
+	desk.read_book("003")
+	if not await click("ReadContents"):return
+	if not await click("BookEnd"):return
+	var last:Dictionary=desk.route.anchor.duplicate()
+	if not at_end("003",last):return
+	var original_count:int=desk.route.pages.size()
+	var unchanged:=desk.lib.signature
+	for tab:String in ["ReadTools","ReadBookmark"]:
+		if not await click(tab):return
+		check(same_place(desk.route.anchor,last),tab+" retains the exact place")
+		desk.request_close()
+		check(desk.lib.signature==unchanged,"looking at "+tab+" keeps the saved place")
+	for id:String in ["003","S06"]:
+		var note:={"kind":"note","id":id,"body":"1","quote":"","anchor":desk.anchor_at(id,0)}
+		if not check(desk.lib.store("marks","nested",note),"seed a note in "+id):return
+		for item:String in ["ReadTools","ViewNotes","Item0","ReturnToMark"]:
+			if not await click(item):return
+		if not check(desk.route.id==id and desk.route.p==0,"note opens its own page "+id):return
+		if id=="S06":
+			if not await click("Larger"):return
+		for screen:String in ["note","list","tools"]:
+			desk.request_close()
+			if not check(desk.route.screen==screen,"back through "+screen):return
+		var count:int=desk.history.back().pages.size()
+		if id=="S06":
+			check(count>original_count and control("PageNumber").placeholder_text=="1–%d"%count,"page field reflects new type size")
+			check(desk.lib.last_for("en" if english else "zh")==id,"keep second title until first book is visible")
+		desk.request_close()
+		if not at_end("003",last):return
+		check(count==desk.route.pages.size(),"tools and printed page count agree")
+	check(same_place(desk.saved_place("S06"),desk.anchor_at("S06",0)),"second book keeps its own place")
+	check(not desk.lib.data.seen.has("turn"),"returning via notes does not teach page turns")
+	desk.request_close()
+	if not check(desk.route.screen=="counter","put book back after a note"):return
+	await reopen(english,path)
+	if not await click("Resume"):return
+	if not at_end("003",last):return
+	await capture(("en-" if english else "zh-")+"last")
+	if not await check_interrupted_turn("003",last):return
+	# A stale profile must not overwrite a newer visit or trap the reader.
+	desk.reader_tools()
+	desk.read_book("S06")
+	var newer:=Desk.Library.new(path)
+	if not check(newer.store("seen","probe",true),"concurrent library change"):return
+	desk.request_close()
+	desk.request_close()
+	check(desk.route.screen=="reader" and is_instance_valid(desk.alert),"failed restore is visible")
+	check(Desk.Library.new(path).signature==newer.signature,"newer profile survives")
+	desk.request_close()
+	check(desk.route.screen=="counter","save failure allows leaving")
+	if english:return
+	await reopen(false,path)
+	desk.read_book("040")
+	if not await click("ReadContents"):return
+	if not await click("BookEnd"):return
+	var leaf:Dictionary=desk.route.anchor.duplicate()
+	if not at_end("040",leaf):return
+	if not check(control("Imprint64")!=null and not control("Imprint65"),"one remaining leaf on last spread"):return
+	await check_interrupted_turn("040",leaf)
+
 func run()->void:
 	root.unfocusable=true
 	root.content_scale_size=Vector2i(1600,900)
 	for english:bool in [false,true]:
 		root.size=Vector2i(1280,720) if not english else Vector2i(1600,900)
 		await exercise(english)
+		if errors.is_empty():await check_returning_reader(english)
 		print("RETURN_LANGUAGE ",english," cumulative=",checks," failures=",errors)
 		if not errors.is_empty():break
 	if desk:desk.queue_free()
