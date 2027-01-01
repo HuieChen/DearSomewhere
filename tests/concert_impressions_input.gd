@@ -65,11 +65,13 @@ func inspect_evening_stamp(paper:Paper,via_glass:bool)->void:
     var ink:=stamp.get_global_rect()
     var centre:=ink.get_center()
     verify(not node("InspectMark").get_global_rect().has_point(centre),"the stamp is outside the written clue")
+    var before:Array=paper.answer.seen.duplicate()
+    var expected:Array=before+[0]
     var observations:=[]
     desk.examined.connect(func():observations.append(paper.page))
     await click("LoupeDock")
     await click_at(ink.end-Vector2(3,3))
-    verify(not desk.found and paper.answer.seen.is_empty(),"the blank corner beside the circle is not evidence")
+    verify(not desk.found and paper.answer.seen==before,"the blank corner beside the circle is not evidence")
     if desk.lens.visible:await key(KEY_ESCAPE)
     if paper.event_id=="rae":
         var book:=node("GrandmaNote")
@@ -78,24 +80,37 @@ func inspect_evening_stamp(paper:Paper,via_glass:bool)->void:
         await click_at(book.get_global_rect().get_center())
         if desk.lens.visible:await key(KEY_ESCAPE)
         var hint:String=paper.notice.text
-        verify(not desk.found and paper.answer.seen.is_empty(),"looking at the notebook alone cannot identify a show")
+        verify(not desk.found and paper.answer.seen==before,"looking at the notebook alone cannot identify a show")
         verify(host._tr("索引","index") in hint and host._tr("借听","loan") not in hint,"the hint points to the visible index, not the register")
         await shot("index-hint")
     if via_glass:await click("LoupeDock")
     await click_at(centre)
     if paper.table_saving:await wait_for_table_write("evening impression")
     await settle(.22)
-    verify(desk.found and paper.answer.seen==[0] and paper.finish_button.disabled,"stamp records just the current page")
+    verify(desk.found and paper.answer.seen==expected and paper.finish_button.disabled==(1 not in before),"stamp records just the current page")
     if desk.lens.visible:await key(KEY_ESCAPE)
     await shot(paper.event_id+"-impression")
     await inspect_detail()
-    verify(observations==[0] and paper.answer.seen==[0],"the wording and stamp cannot double count")
+    verify(observations==[0] and paper.answer.seen==expected,"the wording and stamp cannot double count")
     if desk.lens.visible:await key(KEY_ESCAPE)
+
+func revisit_sheets(paper:Paper,start:int)->bool:
+    var known:Array=paper.answer.seen.duplicate()
+    var face:=start
+    for turn in 3:
+        if not await click("PageNext" if face==0 else "PagePrevious"):return false
+        if not await wait_for_table_write("revisit "+paper.event_id+str(turn)):return false
+        await settle(.25)
+        face=1-face
+        if not verify(paper.page==face and paper.answer.seen==known and paper.finish_button.disabled,"a page turn is not a discovery"):return false
+    return true
 
 func old_programme()->void:
     var j=host.campaign.journey
     var event:Dictionary=j.event("maya_fracture")
     j.state.day=event.day
+    j.state.briefings={str(int(event.day)):true}
+    j.state.events[event.id].collected=true
     j.state.selected=event.id
     for dep in event.get("after",[]):
         j.state.events[dep].done=true
@@ -107,8 +122,23 @@ func old_programme()->void:
     verify(node("IndexStamp")!=null and node("ConcertImpressions")==null,"the programme shares the impression without a new task")
     await shot("bookshop")
     await inspect_evening_stamp(paper,host.preferences.values.language=="en")
-    await click("PageNext")
-    if not await wait_for_table_write("turn to transcript"):return
+    if not await click("CampaignClose"):return
+    var action:=node("CampaignInteract") as Button
+    var interview:String=host._tr("访谈","interview")
+    if not verify(action!=null and interview in action.text and action.accessibility_name==action.text and interview in host.campaign._task_summary(),"the bookshop and checklist remember the missing interview"):return
+    if not verify(j.load_journey() and not j.recovered_backup and j.token()=="maya_fracture:0","reload the programme bookmark"):return
+    if host.preferences.values.language=="en":
+        if not await click("LeaveShop"):return
+        await wait_ready()
+        if not verify(host.view=="world","step outside with the partial programme"):return
+        if not await enter_story_shop("bookstore"):return
+        var remounted:=node("CampaignInteract") as Button
+        if not verify(remounted!=null and interview in remounted.text and remounted.accessibility_name==remounted.text,"the new counter tab names the missing interview after re-entry"):return
+    if not await click("CampaignInteract"):return
+    await settle(.35)
+    paper=host.modal as Paper
+    if not verify(paper!=null and paper.page==0 and paper.answer.seen==[0],"return to the same programme, still missing the transcript"):return
+    if not await revisit_sheets(paper,0):return
     verify(node("IndexStamp")==null,"stamp stays on the programme")
     var original:Dictionary=event.steps[0]
     verify(node("DocumentInk").text==str((original.pages_en if host.preferences.values.language=="en" else original.pages)[1]).split("\n\n",true,1)[1],"unabridged original interview")
@@ -268,6 +298,10 @@ func check_source_prompts(en:bool)->void:
         var entry:Dictionary=Paper.InspectionPages.data[token]
         if id=="rae":
             verify(Paper.source_question(token,entry,{},en).is_empty(),"never mention the index before the enclosure is put back")
+            var incomplete:={"enclosure_returned":true,"page":1,"seen":[]}
+            verify(Paper.source_question(token,entry,incomplete,en).is_empty() and host._tr("署名","signature") in host.campaign._resume_inspection(token,incomplete,false),"the signature still opens first if its checkpoint is missing")
+            incomplete.signature_reflected=true
+            verify(host._tr("登记","register") in host.campaign._resume_inspection(token,incomplete,true),"an unchecked bookmark now opens on the register")
         for face in 2:
             var draft:={"enclosure_returned":true,"page":face,"seen":[float(face)]}
             verify(Paper.source_question(token,entry,draft,en).is_empty(),"do not repeat a settled question "+token+str(face))
@@ -302,6 +336,7 @@ func run()->void:
     check_source_prompts(en)
     for id:String in ["xanni","rae"]:
         var later:=id=="rae"
+        var register_first:=later and "--register-first" in OS.get_cmdline_user_args()
         if later:await old_programme()
         var step:=0 if later else 1
         var page:=1 if later else 0
@@ -314,6 +349,8 @@ func run()->void:
         j.state.events[id].step=step
         j.state.minute=660
         if later:
+            j.state.briefings={str(int(story.day)):true}
+            j.state.events.rae.collected=true
             host._post_office_room(0)
             j.state.evidence.notebook="notebook"
             j.state.evidence.xanni_photo="photo"
@@ -328,7 +365,7 @@ func run()->void:
             for brief in [true,false]:
                 var missing:String=host.campaign._resume_inspection("rae:0",{"seen":[1.0],"page":1,"enclosure_returned":true},brief)
                 verify(host._tr("演出索引","concert index") in missing,"when the register is read first, resume at the index")
-            await inspect_evening_stamp(paper,not en)
+            if not register_first:await inspect_evening_stamp(paper,not en)
             await click("PageNext")
             await settle(.32)
         var stage:=node("ConcertImpressions") as Concert
@@ -401,6 +438,24 @@ func run()->void:
             node("LoanPocket3" if later else "ConcertStub1").grab_focus()
             await key(KEY_ENTER)
         await settle(.38)
+        if register_first:
+            if not verify(stage.prepared and paper.answer.seen==[1] and paper.finish_button.disabled,"matching a loan does not read the index"):break
+            if not await click("CampaignClose"):break
+            if not verify(j.load_journey() and not j.recovered_backup and j.token()=="rae:0","reload after checking the register first"):break
+            var short_label:String=host._tr("核对索引","Check index")
+            verify(host.campaign.counter_work_label()==short_label and host._tr("索引","index") in host.campaign._task_summary(),"index is still missing at counter and in checklist")
+            if not await click("OpenTasks"):break
+            await settle(.25)
+            if not await click("TasksToInspect"):break
+            await settle(.4)
+            paper=host.modal as Paper
+            if not verify(paper!=null and paper.page==1 and paper.answer.seen==[1],"reopen at the bookmarked register"):break
+            if not await revisit_sheets(paper,1):break
+            await inspect_evening_stamp(paper,not en)
+            if not await click("PageNext"):break
+            await settle(.32)
+            stage=node("ConcertImpressions") as Concert
+            if not verify(stage!=null and paper.answer.seen.count(0)==1,"no extra stamp required after the return"):break
         if not verify(stage.prepared and page in paper.answer.seen and not paper.finish_button.disabled,"match committed "+id):break
         await see(id+"-joined")
         if not later:

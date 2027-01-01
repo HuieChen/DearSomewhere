@@ -1421,6 +1421,8 @@ func _inspection() -> void:
             var fact:String=desk.finding
             if fact.is_empty():fact=pages[page].get("field_note",["",""])[int(english)]
             notice.text=fact
+            if expected_token=="returned_mayor:0" and page==0 and 1 in seen and answer.get("return_disposition","")!="signed_return":
+                notice.text+=_tr("  归档签在签收簿旁。","  Filing slips are beside the register.")
     # Let the player search first. Reuse the slip, never cover a finding or
     # a save warning, and never use the loop label itself as a question.
     desk.search_stalled.connect(func():
@@ -1452,14 +1454,20 @@ func _search_question(entry:Dictionary,english:bool)->String:
 # The desk and the task slip refer to the same face. A question about the
 # other sheet can send someone back to a page they have already examined.
 static func source_question(token:String,entry:Dictionary,work:Dictionary,english:bool)->String:
-    if token in ["maya_fracture:0","rae:0"]:
+    if token in ["maya_fracture:0","rae:0","tarot_damage:0","returned_mayor:0"]:
         var face:=clampi(int(work.get("page",0)),0,1)
         var seen:Array=work.get("seen",[])
         if face in seen or float(face) in seen:return ""
         if token=="rae:0":
+            if seen.is_empty() and not work.get("signature_reflected",false):return ""
             if seen.is_empty() and not work.get("enclosure_returned",false):return ""
             if face==0:return "Which Thursday show is in the index?" if english else "索引上写的是周四哪一场？"
-        elif face==1:
+        elif token=="returned_mayor:0":
+            if face==0:return "What’s left by the address?" if english else "收件栏旁还留着什么？"
+            if seen.is_empty():return "What marks are in yesterday’s register?" if english else "昨日签收簿上有哪些印记？"
+        elif token=="tarot_damage:0" and face==1:
+            return "Is the card case intact?" if english else "牌盒的角还好吗？"
+        elif token=="maya_fracture:0" and face==1:
             return "What was Maya worried about in the interview?" if english else "访谈里，Maya 在担心什么？"
     return entry.question[int(english)]
 
@@ -1517,6 +1525,8 @@ func _check_return_disposition() -> bool:
         "choose":notice.text=_tr("这封信怎么退回来的？挑张归档签。","Why did it come back? Pick a filing slip.")
         "unclaimed":notice.text=_tr("07 号有爪印，已经签收过。","No. 07 has a paw signature.")
         "mailroom":notice.text=_tr("代签的是 08 号。07 号留的是爪印。","The mailroom signed for No. 08. No. 07 has a paw print.")
+    if page==0 and issue in ["unclaimed","mailroom"]:
+        notice.text+=_tr("  翻到签收簿改签。","  Turn to the register to change the slip.")
     return issue.is_empty()
 
 func _flip_returning_card()->void:

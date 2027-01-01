@@ -193,10 +193,10 @@
       {
         "material": "slip",
         "direct_lookup": true,
-        "tab": ["昨日签收簿", "Delivery book"],
+        "tab": ["昨日签收簿", "Register"],
         "header": [
           "昨日签收簿",
-          "Yesterday’s delivery book"
+          "Yesterday’s register"
         ],
         "rows": [
           [
@@ -319,7 +319,7 @@
     ]
   },
   "tarot_damage:0": {
-    "question": ["外箱凹的地方，牌盒也压坏了吗？", "Is the card case dented in the same place as the parcel?"],
+    "question": ["外箱的封口和箱角还完好吗？", "Are the carton corners and seal intact?"],
     "title": [
       "当面验件",
       "Checking the parcel"
@@ -353,8 +353,8 @@
           "Bent corner. Booklet underneath."
         ],
         "note": [
-          "牌还叠在盒里。夏透明把装箱单也递了过来。",
-          "The cards are still stacked. Xia Touming hands over the packing slip."
+          "牌盒一角折了，说明书压在下面。",
+          "One corner of the card case is bent. The booklet is underneath."
         ]
       }
     ]
