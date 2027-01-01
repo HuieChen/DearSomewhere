@@ -358,6 +358,7 @@ func serve() -> Dictionary:
 		"first_dish": first_dish_pending and served == 1,
 		"score": evaluation["score"],
 		"feedback": evaluation["feedback"],
+		"feedback_pair": evaluation.get("feedback_pair", []),
 		"detail": evaluation.get("detail", ""),
 		"reaction": evaluation.get("reaction", ""),
 		"role": evaluation.get("role", ""),

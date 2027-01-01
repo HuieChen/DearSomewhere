@@ -104,6 +104,18 @@ const EN := {
 	"取消":"Cancel", "全部":"All", "搜索食材":"Find an ingredient"
 }
 const SERVING := {
+	"有点吃不惯。我还是惦记锅巴。": "I’m still thinking about that crispy rice.",
+	"这味儿挺少见。我再尝一口。": "That’s unusual. Let me try another bite.",
+	"这口好！你怎么做的？": "That’s good! How did you make it?",
+	"这味儿太冲了，吃不惯。": "That’s a bit strong for me.",
+	"这味儿太重，吃一口就够了。": "A bit strong. One bite’s enough for me.",
+	"咦，闻着怪，吃起来还真行。": "Funny smell. Tastes good, though.",
+	"我还真没吃过这个。": "I’ve never had this before.",
+	"我头一回吃，得慢慢习惯。": "First time I’ve tried this. Takes some getting used to.",
+
+	"上完菜，就能在这儿读到客人的留言。": "After you serve a dish, the guest’s note will appear here.",
+	"回信已保存。": "Reply saved.",
+	"回信没存好，再试一次。": "Couldn’t save your reply. Try again.",
 	"目前还没有反馈。完成一份料理并交给顾客后，这里会收到第一张纸。": "Serve a guest to receive your first note.",
 	"客人的反馈纸会留在这里。写下回复并保存，下次仍能继续查看。": "Keep your guests’ notes and replies here.",
 	"写回复……": "Write a reply…",

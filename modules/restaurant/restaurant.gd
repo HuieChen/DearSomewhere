@@ -3007,6 +3007,8 @@ func _persist_letters() -> bool:
 
 func _record_feedback(result: Dictionary) -> int:
 	_letters.append({"customer": str(result.get("customer", "客人")), "customer_id": str(result.get("customer_id", "guest")), "score": int(result.get("score", 0)), "feedback": str(result.get("feedback", "")), "detail": str(result.get("detail", "")), "reply": "", "time": Time.get_datetime_string_from_system()})
+	if result.has("feedback_pair"):
+		_letters.back()["feedback_pair"] = result.feedback_pair.duplicate()
 	if _letters.size() > 40: _letters.pop_front()
 	_persist_letters()
 	return _letters.size() - 1
@@ -3024,13 +3026,18 @@ func _reply_paper() -> TextEdit:
 func _save_reply(index: int, words: String) -> void:
 	if index < 0 or index >= _letters.size(): return
 	_letters[index]["reply"] = words.strip_edges().left(600)
-	_notify("回复已经收进工作台。" if _persist_letters() else "留言未保存，请恢复保存位置后重试。")
+	_notify("回信已保存。" if _persist_letters() else "回信没存好，再试一次。")
+
+func _guest_note(entry: Dictionary) -> String:
+	var pair: Variant = entry.get("feedback_pair", [])
+	if pair is Array and pair.size() == 2:
+		return str(pair[int(context.get("locale", "zh") == "en")])
+	return _word(str(entry.get("feedback", "")))
 
 func _show_letters() -> void:
 	_open_modal("letters", "客人的留言", 980)
-	_text("客人的反馈纸会留在这里。写下回复并保存，下次仍能继续查看。", 17, MUTED)
 	if _letters.is_empty():
-		_text("目前还没有反馈。完成一份料理并交给顾客后，这里会收到第一张纸。", 20)
+		_text("上完菜，就能在这儿读到客人的留言。", 20)
 		return
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(920, 600)
@@ -3049,9 +3056,8 @@ func _show_letters() -> void:
 		body.add_theme_constant_override("separation", 16)
 		_reading_line(body, _word(str(entry.customer)), 21, ACCENT)
 		_reading_line(body, str(entry.get("time", "")), 16)
-		var review := _reading_section(body, "客人的话")
-		_reading_line(review, "“%s”" % _word(str(entry.feedback)), 21, CREAM)
-		_review_bullets(review, str(entry.detail))
+		_reading_line(body, "“%s”" % _guest_note(entry), 21, CREAM)
+		_review_bullets(body, str(entry.detail))
 		_label(body, "我的回信", Vector2.ZERO, 21, ACCENT)
 		var edit := _reply_paper()
 		edit.text = str(entry.get("reply", ""))
