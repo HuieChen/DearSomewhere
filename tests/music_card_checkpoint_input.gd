@@ -343,6 +343,9 @@ func run() -> void:
             "the original two onsets line up with the five holes"):
         await report("MUSICAL_CARD ")
         return
+    for call_index in echo.CALLS.size():
+        var onset:float=echo.CALLS[call_index].x * echo.holes.size() / echo.cue - .5
+        verify(absf(onset-echo.starts[call_index])<.5,"the hole nearest each printed onset is also the playable answer")
     var attempts:Array[String]=[]
     echo.retry.connect(func(reason:String):attempts.append(reason))
     for i in echo.holes.size():
@@ -359,6 +362,7 @@ func run() -> void:
     verify(echo.first==-1,"a deliberate replay clears the kept note")
     await click("EchoHole2")
     await click("EchoHole3")
+    verify(("wave" if english else "声纹") in claim.notice.text,"retry can be understood with the sound off")
     verify(echo.first==-1 and claim.finish_button.disabled and FileAccess.get_sha256(saved)==audio_save,
         "the second onset alone cannot solve the card")
     await click("EchoHole0")

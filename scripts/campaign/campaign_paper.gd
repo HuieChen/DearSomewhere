@@ -1041,9 +1041,9 @@ func _card_match_actions()->void:
     _card_echo.retry.connect(func(reason:String):
         _play_card_again()
         if not last_save_notice.is_empty():return
-        if reason=="start":notice.text=_tr("第一孔没对上。听开头那一声。","The first hole was off. Listen for the first roar.")
-        elif reason=="early":notice.text=_tr("第一声对了。再往右听听。","First note kept. Try farther right.")
-        else:notice.text=_tr("第一声对了。再往左听听。","First note kept. Try farther left."))
+        if reason=="start":notice.text=_tr("第一声没对上。再找找左边声纹的起点。","Try again. Where does the left wave start?")
+        elif reason=="early":notice.text=_tr("第一声对了。第二声再往右找。","First note kept. Try farther right.")
+        else:notice.text=_tr("第一声对了。第二声再往左找。","First note kept. Try farther left."))
     # The glass over the wave covers the next three notes. Put it back
     # after recording the clue, so the next press actually plays a note.
     desk.examined.connect(func():
@@ -1089,7 +1089,7 @@ func _refresh_card_evidence()->void:
         notice.text=""
         if unfolded_music_card and listened:
             if not matched:
-                notice.text=_tr("从左往右，点两段声纹起点下的小孔。","Tap the hole under the start of each wave, left to right.")
+                notice.text=_tr("点离每段声纹开头最近的小孔，先左后右。","Tap the hole nearest the start of each wave, left to right.")
             elif examined:
                 notice.text=InspectionPages.data[expected_token].pages[0].note[int(controller.host.preferences.values.language=="en")]
             else:
