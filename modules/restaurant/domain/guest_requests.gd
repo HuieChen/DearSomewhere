@@ -214,8 +214,8 @@ static func _problem_line(reason: String, foods: Array, catalog: Dictionary, who
 		if reason == "burnt" and Thermal.is_scorched(item):
 			match id:
 				"onion": return ["洋葱有点糊了，吃着发苦。", "The onion's burnt. It's gone bitter."]
-			"potato": return ["这块土豆有点糊。", "This bit of potato's burnt."]
-			"egg": return ["鸡蛋有点煎糊了。", "The egg's a little burnt."]
+				"potato": return ["这块土豆有点糊。", "This bit of potato's burnt."]
+				"egg": return ["鸡蛋有点煎糊了。", "The egg's a little burnt."]
 	if reason == "raw":
 		return ["这块还没熟，我先搁旁边了。", "This bit's still raw. I'll leave it."] if who == "chenyuan" else ["咦，里头还是生的。", "Oh, it's still raw inside."]
 	match who:
