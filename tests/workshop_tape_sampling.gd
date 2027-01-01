@@ -20,6 +20,24 @@ func same_path(a:PackedVector2Array,b:PackedVector2Array)->bool:
         if a[i].distance_to(b[i])>.04:return false
     return true
 
+func check_saved_tape(d,stage:String)->void:
+    var saved=JSON.parse_string(FileAccess.get_file_as_string(d.SAVE))
+    if not verify(saved is Dictionary and saved.get("active_letter","own")==d.active_letter(),"saved letter "+stage):return
+    var draft:Dictionary=saved.draft
+    if d.is_story_job():
+        var pieces:Array=draft.get("pieces",[])
+        verify(pieces==JSON.parse_string(JSON.stringify(d.composer.serialize())),"same pieces, order and poses "+stage)
+        verify(draft.get("loose_tape",[]).is_empty(),"no extra loose end "+stage)
+        return
+    var page:int=draft.get("current",0)
+    var layers:Array=draft.pages[page].layers
+    if not verify(page==d.page_index() and layers.size()==d.leaf().layers.size(),"saved layer count "+stage):return
+    for i in layers.size():
+        var stored:Dictionary=layers[i]
+        if not d.front.is_tape(d.leaf().layers[i]):continue
+        if not verify(d.front.is_tape(stored),"saved tape order "+stage):return
+        verify(same_path(mounted_path(d,i),d.front.pose(stored)*d.front.centerline(stored)),"saved tape coordinates "+stage)
+
 func lay_bend(d,step:int)->PackedVector2Array:
     var n:int=d.leaf().layers.size()
     var start:Vector2=d.PAGE.position+Vector2(114,237)
@@ -83,8 +101,18 @@ func cut_again(d)->void:
     var seam:=whole[0].lerp(whole[1],.58)
     var across:=whole[0].direction_to(whole[1]).orthogonal()*32
     await press("cut")
+    var history_size:int=d.history.size()
+    await roll_pointer(d.PAGE.position+seam-across,true,MOUSE_BUTTON_LEFT)
+    await roll_pointer(d.PAGE.position+seam+across,true)
+    if not verify(d.front.active and d.front.tool=="tear","cut held before losing focus"):return
+    d.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+    await roll_pointer(d.PAGE.position+seam+across,false,MOUSE_BUTTON_LEFT)
+    verify(not d.front.active and d.history.size()==history_size and d.leaf().layers.size()==2 and same_path(whole,mounted_path(d,1)),"focus loss discards a pending cut")
+    check_saved_tape(d,"focus loss")
     await drag(d.PAGE.position+seam-across,d.PAGE.position+seam+across)
     if not verify(d.leaf().layers.size()==3,"one cut makes two pieces"):return
+    await press("SaveDraft")
+    check_saved_tape(d,"split")
     var a:=mounted_path(d,1)
     var b:=mounted_path(d,2)
     verify(a[0].distance_to(whole[0])<.04 and b[-1].distance_to(whole[-1])<.04,"outer ends fixed")
@@ -97,8 +125,12 @@ func cut_again(d)->void:
     await press("Undo")
     await press("Undo")
     if not verify(d.leaf().layers.size()==2 and same_path(whole,mounted_path(d,1)),"undo restores transformed strip"):return
+    await press("SaveDraft")
+    check_saved_tape(d,"undo")
     await press("Redo")
     verify(d.leaf().layers.size()==3 and same_path(a,mounted_path(d,1)) and same_path(b,mounted_path(d,2)),"redo restores the cut at the same spot")
+    await press("SaveDraft")
+    check_saved_tape(d,"redo")
     for i in 3:await press("Undo")
     verify(same_path(retained,mounted_path(d,1)),"restore the original elbow")
     await press("SaveDraft")
@@ -206,4 +238,65 @@ func commission_roll(d)->void:
     var piece=d.composer.fragments[-1]
     verify(same_path(stuck,piece.get_global_transform()*piece.tape_line),"tear leaves every contact in place")
     await press("SaveDraft")
+    check_saved_tape(d,"hand tear")
+    await knife_edges(d,blade,contact)
+    if not errors.is_empty():return
+    var saved:=JSON.stringify(d.composer.serialize())
     await press("PersonalLetter")
+    if not await enter_job(d):return
+    verify(JSON.stringify(d.composer.serialize())==saved,"both cuts survive switching letters")
+    check_saved_tape(d,"reopened commission")
+    await press("PersonalLetter")
+
+func start_knife(blade:Vector2,point:Vector2)->void:
+    await roll_pointer(blade,true,MOUSE_BUTTON_LEFT)
+    await roll_pointer(blade,false,MOUSE_BUTTON_LEFT)
+    await roll_pointer(point,true,MOUSE_BUTTON_LEFT)
+
+func knife_edges(d,blade:Vector2,contact:Vector2)->void:
+    var roll=d.tape_work
+    # Overlap two strips, then bring the older one in front by picking its
+    # exposed end. Their creation order now differs from the saved draw order.
+    var original=d.composer.fragments[-1]
+    var start:Vector2=roll.Tools.AREAS.tape.get_center()
+    await outline([start,contact+Vector2(10,0),contact+Vector2(60,0)])
+    if not verify(roll.anchored,"overlap from the roll"):return
+    var grip:Vector2=roll.loose_path()[16]
+    var side:Vector2=roll.roll_tip().direction_to(roll.path[0]).orthogonal()
+    await roll_pointer(grip,true,MOUSE_BUTTON_LEFT)
+    await roll_pointer(grip+side*43,false,MOUSE_BUTTON_LEFT)
+    await settle(.2)
+    var under=d.composer.fragments[-1]
+    if not verify(under!=original and not roll.anchored,"place second strip"):return
+    await tap(contact+Vector2(78,0))
+    if not verify(original.get_index()>under.get_index(),"lift the earlier strip to the front"):return
+    var count:int=d.composer.fragments.size()
+    var first:=contact+Vector2(31,0)
+    await start_knife(blade,first+Vector2.UP*14)
+    await roll_pointer(first+Vector2.UP*3,true)
+    if not verify(roll.drawing and not roll.sliced,"blade has not reached the tape"):return
+    roll.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+    await roll_pointer(first+Vector2.DOWN*14,false,MOUSE_BUTTON_LEFT)
+    verify(roll.holding=="" and d.composer.fragments.size()==count,"release after blur cannot finish a cut")
+    await start_knife(blade,first+Vector2.UP*14)
+    for y in range(-13,15):await roll_pointer(first+Vector2(0,y),true)
+    if not verify(roll.sliced and d.composer.fragments.size()==count+1,"crossing commits before mouse-up"):return
+    roll.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+    await roll_pointer(first+Vector2.DOWN*14,false,MOUSE_BUTTON_LEFT)
+    if not verify(d.composer.fragments.size()==count+1 and roll.holding=="","blur after crossing keeps exactly one cut"):return
+    if not verify(is_instance_valid(under) and under in d.composer.fragments and not is_instance_valid(original),"cut only the visible strip"):return
+    var second:=contact+Vector2(69,0)
+    await start_knife(blade,second+Vector2.UP*17)
+    await roll_pointer(second+Vector2.UP*4,true)
+    await roll_pointer(second+Vector2.DOWN*12,false,MOUSE_BUTTON_LEFT)
+    if not verify(d.composer.fragments.size()==count+2 and roll.holding=="","the release segment cuts exactly once"):return
+    for seam:Vector2 in [first,second]:
+        var ends:=0
+        for part in d.composer.fragments:
+            if part.data.get("kind","")!="tape":continue
+            var path:PackedVector2Array=part.get_global_transform()*part.tape_line
+            for endpoint:Vector2 in [path[0],path[-1]]:
+                if endpoint.distance_to(seam)<1.5:ends+=1
+        verify(ends==2,"two ends meet at "+str(seam))
+    await press("SaveDraft")
+    check_saved_tape(d,"knife")
