@@ -23,6 +23,7 @@ const JACKET:=Rect2(924,230,528,528)
 const PAGE_SIZE:=10
 var locale:="zh"
 var sound:Node
+var session:Dictionary={}
 var player:=AudioStreamPlayer.new()
 var counter:=TextureRect.new()
 var _room:Control
@@ -124,8 +125,26 @@ func _ready()->void:
 	rack.draw.connect(Keys.shelves.bind(rack))
 	rack.hide()
 	time_scale=Keys.install(self)
+	_restore_pressing()
+
+func _restore_pressing()->void:
+	# A shop visit remembers the physical side, never a player or an audio buffer.
+	if not session.has("record_id"):
+		_section(genre)
+		return
+	var id:=int(session.record_id)
+	for i in catalogue.size():
+		var row:Dictionary=catalogue[i]
+		if int(row.id)!=id:continue
+		_section(row.genre,i)
+		var position_seconds:=float(session.get("seconds",0.0))
+		if position_seconds>0.0 and position_seconds<float(row.seconds):
+			cue_time=position_seconds
+			paused=true
+			deck.fraction=cue_time/float(row.seconds)
+			_status()
+		return
 	_section(genre)
-	switch.grab_focus()
 
 func _cover_input(event:InputEvent)->void:
 	if not event is InputEventMouse:return
@@ -138,7 +157,7 @@ func _cover_input(event:InputEvent)->void:
 			var tap:=at.distance_to(JACKET.position+_grip)<9
 			_put_back()
 			if tap:_browse()
-			elif deck.get_rect().has_point(at):_cue(0)
+			elif deck.get_rect().has_point(at):_play_from_needle()
 	elif event is InputEventMouseMotion and _dragging:
 		cover.position=at-_grip
 
@@ -146,7 +165,7 @@ func _put_back()->void:
 	_dragging=false
 	cover.position=JACKET.position
 
-func _section(key:String)->void:
+func _section(key:String,pressing:int=-1)->void:
 	if key==genre and not group.is_empty():return
 	_put_back()
 	genre=key
@@ -159,7 +178,7 @@ func _section(key:String)->void:
 		page=0
 		_fill_rack()
 	else:
-		_select(0)
+		_select(maxi(group.find(pressing),0))
 
 # An untrimmed label or an individually credited painting.
 # Keep two browsed spreads and a few recent selections.
@@ -366,7 +385,11 @@ func _toggle()->void:
 		deck.spinning=false
 		_status()
 	else:
-		_cue(cue_time/player.stream.get_length() if paused and player.stream else 0.0)
+		_play_from_needle()
+
+func _play_from_needle()->void:
+	# Reopening leaves the motor off. Load the audio only on an explicit landing.
+	_cue(cue_time/float(catalogue[deck.serial-1].seconds) if paused else 0.0)
 
 func _finished()->void:
 	paused=false
@@ -447,5 +470,8 @@ func _input(event:InputEvent)->void:
 func request_close()->void:
 	if rack.is_inside_tree() and rack.visible:_return_to_deck()
 	else:
-		if player.is_inside_tree():player.stop()
+		if player.is_inside_tree():
+			session.record_id=int(catalogue[deck.serial-1].id)
+			session.seconds=player.get_playback_position() if player.playing and not paused else cue_time
+			player.stop()
 		closed.emit()

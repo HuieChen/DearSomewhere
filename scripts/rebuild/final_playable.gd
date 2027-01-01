@@ -804,6 +804,7 @@ func _title() -> void:
 	_room_prints.clear()
 	campaign.prepare_desk(0)
 	_tarot_session.clear()
+	_listening_session.clear()
 	_new_stage("title")
 	sound.set_location("title",540,false)
 	PhysicalArt.reload_manifest()
@@ -1416,6 +1417,7 @@ const ShopHours := preload("res://scripts/campaign/shop_hours.gd")
 const Foreground := preload("res://scripts/rebuild/scene_foreground.gd")
 const TarotTable := preload("res://scripts/tarot/reading_table.gd")
 var _tarot_session:Dictionary={}
+var _listening_session:Dictionary={}
 const SHOP_DOOR_REACH := 235.0
 const TRUCK_DOOR_X := 12475.0
 const SHOP_KEEPERS := {"food_truck": "chef", "record_store": "record_clerk", "tarot_shop": "TarotGuest", "bookstore": "bookseller"}
@@ -1978,6 +1980,10 @@ func _record_turntable()->void:
 func _listen_in_shop()->void:
 	if busy or view!="record_store" or is_instance_valid(modal) or not campaign.shop_open(view):return
 	var desk:=preload("res://scripts/town_sound/record_shop/ListeningDesk.gd").new()
+	var day:=int(campaign.journey.state.get("day",1))
+	if _listening_session.get("day")!=day or _listening_session.get("visit")!=campaign.in_town_visit():
+		_listening_session={"day":day,"visit":campaign.in_town_visit()}
+	desk.session=_listening_session
 	desk.locale=preferences.values.language
 	desk.sound=sound
 	desk.deck.sky_print=_recent_sky_print()
