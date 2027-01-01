@@ -160,6 +160,9 @@ func has_mail_to_present(id:String="")->bool:
     if id.is_empty():id=journey.current_id()
     var item:Dictionary=journey.event(id)
     if item.is_empty():return false
+    # The artist has already taken the flyer. A cancelled lift or a
+    # conversation with a witness leaves no bookmark on this delivery.
+    if item.id=="offer" and _flyer_reply_paused():return false
     var index:int=int(journey.state.events[item.id].step)
     if index<1 or index>=item.steps.size():return false
     if item.id == "anonymous": return item.steps[index].kind == "talk"
@@ -639,7 +642,7 @@ func resident_cue(id:String)->String:
     if id=="bookseller" and not _pending_maya_visit().is_empty():return "news"
     var current:Dictionary=journey.current_step()
     var speaker:String=ACTORS.get(id,"")
-    if has_mail_to_present() and not speaker.is_empty() and not _flyer_reply_paused():
+    if has_mail_to_present() and not speaker.is_empty():
         # An unresolved address should never put a delivery marker over the
         # answer. Witnesses and the receiving resident offer the same cue.
         var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
@@ -1019,6 +1022,7 @@ func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
     return face
 
 func mailbag_note(id:String="")->String:
+    if id in ["","offer"] and _flyer_reply_paused():return _flyer_return_note()
     if id.is_empty():id=journey.current_id()
     if not has_mail_to_present(id):return ""
     var notes:=PackedStringArray()
@@ -1878,7 +1882,7 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             else:host._show_save_problem(localized_error(journey.last_error))
             return true
     if resume_visit(id,from_dialogue_cue):return true
-    if active() and has_mail_to_present() and ACTORS.has(id) and not _flyer_reply_paused():
+    if active() and has_mail_to_present() and ACTORS.has(id):
         var current:Dictionary=journey.current_step()
         var person: String = ACTORS[id]
         var heard: Array = _heard_referrals(journey.token(),journey.work(journey.current_id()))
@@ -2771,6 +2775,9 @@ func _spoken_stop(token:String,person:String)->String:
     return "" if stop.is_empty() or _already_there(stop) else stop
 
 func pencilled_stop()->String:
+    # A return visit is known even when Anne found the artist on her own.
+    if _flyer_reply_paused() and (host.view=="world" or at("post_office") or host.view in host.SHOP_INTERIORS):
+        return "" if at("residential") else "residential"
     if host.view not in ["world","post_office_room"] and host.view not in host.SHOP_INTERIORS:return ""
     if not active() or not _morning_seen() or _awaiting_pickup() or not has_mail_to_present():return ""
     var token:String=journey.token()
@@ -2870,7 +2877,6 @@ func route_suggestion()->String:
     var token:String=journey.token()
     var leads:Array=ROUND_LEADS.get(token,[])
     if leads.size()<4 or not _morning_seen() or not has_mail_to_present() or _awaiting_pickup():return ""
-    if _flyer_reply_paused():return ""
     if token=="cat_letter:1" and at("residential"):return ""
     if _recognised_signature() and at("lookout"):return ""
     var work:Dictionary=journey.work(journey.current_id())
@@ -3018,6 +3024,7 @@ func _relay_line(turns:Array)->Dictionary:
 
 func map_letter_notes()->Array[String]:
     if in_town_visit():return []
+    if _flyer_reply_paused():return _heard_letter_notes()
     var notes:Array[String]=[]
     var index:int=int(journey.state.events.solmere.step)
     if journey.current_id()=="solmere" and index>=2 and index<=6:
@@ -3060,8 +3067,12 @@ func _cook_memory(english:bool)->String:
 func _heard_letter_notes()->Array[String]:
     var notes:Array[String]=[]
     var token:String=journey.token()
-    if _flyer_reply_paused():notes.append(_flyer_return_note())
     var work:Dictionary=journey.work(journey.current_id())
+    if _flyer_reply_paused():
+        # Keep the selected passage and testimony behind the return address.
+        notes.append(_flyer_return_note())
+        var mark:=_excerpt(work)
+        if not mark.is_empty():notes.append(excerpt_line(mark))
     if token=="anonymous:3" and journey.current_step().place=="community_center" and work.get("read_shop_note",false):
         notes.append(host._tr("塔罗店的便条：「%s」","Tarot shop note: “%s”") % round_question())
     var heard:=_heard_referrals(token,work)
@@ -3132,6 +3143,7 @@ func map_letter_note()->String:
         var thought:=_heard_round_line(journey.token())
         if not thought.is_empty():return _map_quote(thought.speaker,host._tr(thought.zh,thought.en))+"\n"+_before_writing(true)
     if journey.needs_case() or journey.needs_last_page():return _before_writing(false)
+    if _flyer_reply_paused():return _flyer_return_note()
     if has_mail_to_present():
         var notes:=_heard_letter_notes()
         return round_question() if notes.is_empty() else notes[0]
@@ -4209,6 +4221,7 @@ func _walk_available(token:String)->bool:
     if token in WALK_WITH:return true
     if token not in INVITED_WALKS or not _morning_seen():return false
     if token=="offer:1":
+        if _flyer_reply_paused():return true
         if not has_mail_to_present():return false
         var person:=_route_witness(token,_heard_referrals(token,journey.work("offer")))
         return _saw_flyer_pencil() or (not person.is_empty() and person!=OPEN_LEADS[token])

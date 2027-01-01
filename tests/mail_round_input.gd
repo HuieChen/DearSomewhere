@@ -62,6 +62,39 @@ func interrupt_flight(point:Vector2,close_button:Control,lose_focus:=false)->voi
     else:await key(KEY_ESCAPE)
     await settle(.35)
 
+func flyer_detour()->bool:
+    var c=host.campaign
+    var j=c.journey
+    if not verify(is_instance_valid(c.target) and c.target.has_meta("invitation"),"first visit to the artist"):return false
+    var old_request:RefCounted=c.target.get_meta("invitation")
+    await key(KEY_E)
+    if not await click("PresentEnvelope"):return false
+    var old_receiver:=node("OfferToResident")
+    var artist:String=host._tr("给画画的姑娘看","Show to the artist")
+    if not verify(is_instance_valid(old_receiver) and old_receiver.accessibility_name==artist,"the first drop belongs to the artist"):return false
+    var before:Dictionary=j.work("offer").duplicate(true)
+    await interrupt_flight(old_receiver.get_global_rect().get_center(),node("ClosePresentEnvelope"))
+    if not verify(host.modal==null and j.work("offer")==before and c.has_mail_to_present(),"closing a moving flyer keeps the previous witness"):return false
+    if not await travel("community_center"):return false
+    c.intercept_actor("community",true)
+    await settle(.4)
+    var receiver:=node("OfferToResident")
+    if not verify(not is_instance_valid(old_receiver) and is_instance_valid(receiver) and not receiver.visible,"the new resident starts with the paper down"):return false
+    if not await click("PresentEnvelope"):return false
+    var caption:String=host._tr("给cici看","Show to cici")
+    verify(receiver.accessibility_name==caption and node("ReceiveLabel").text==caption and j.work("offer")==before,"only cici can receive this lift")
+    if not await click("OfferToResident"):return false
+    await settle(.65)
+    if not verify(node("ReadDialogue")!=null and j.work("offer").get("asked","")=="cici" and c._artist_unknown(),"cici answers without naming the artist"):return false
+    for page in 8:
+        if node("ReadDialogue")==null:break
+        if not await click(host.modal.advance_name):return false
+    await settle(.4)
+    if not verify(host.modal==null and j.load_journey() and c._heard_referrals("offer:1",j.work("offer"))==["咸鱼","cici"],"both witnesses survive reload in order"):return false
+    if not await travel("residential"):return false
+    if not verify(is_instance_valid(c.target) and not c._current_invitation(old_request) and c._current_invitation(c.target.get_meta("invitation")),"only the new invitation works at the same address"):return false
+    return verify(c._artist_unknown() and c.has_mail_to_present() and not c._flyer_reply_paused() and j.delivery_record("offer:1").is_empty(),"a witness never takes the artist's turn")
+
 func run()->void:
     root.unfocusable=true
     var english := "--english" in OS.get_cmdline_user_args()
@@ -261,8 +294,10 @@ func run()->void:
     await key(KEY_M)
     verify(node("MapHunch")==null and node("MapLetterLead")!=null,"the original clue remains")
     verify(host.campaign.toggle_excerpt("offer:1",1,4),"carry the same passage to the house")
+    var selected_passage:String=host.campaign.excerpt_line(host.campaign.current_excerpt())
     verify(node("Map_residential").accessibility_description=="" and node("Map_food_truck").accessibility_description=="","carrying the passage cannot circle a place")
     await key(KEY_ESCAPE)
+    if not await flyer_detour():quit(1);return
     await key(KEY_E);await settle()
     verify(node("PresentEnvelope")!=null and node("ReadDialogue")==null,"approaching offers a physical handoff before story dialogue")
     var envelope_button:=node("PresentEnvelope")
@@ -273,7 +308,7 @@ func run()->void:
     verify(Rect2(0,0,1600,900).encloses(envelope_button.get_global_rect()) and not envelope_button.get_global_rect().has_point(hand_target.get_center()),"both the letter and the resident's receiving point remain reachable")
     verify(host.walker.visible,"Anne remains in the street while showing the letter")
     var evidence_before:Array=host.campaign._presentation_sources()
-    verify(evidence_before.size()>=3 and host.campaign.current_excerpt().text in evidence_before[1] and ("Xianyu" if english else "咸鱼") in evidence_before[2],"the chosen passage and chef's reply remain in the record")
+    verify(evidence_before.size()>=4 and selected_passage==evidence_before[1] and "cici" in evidence_before[2] and ("Xianyu" if english else "咸鱼") in evidence_before[3],"the passage and both replies remain in the record")
     verify(node("CarriedObservationSlip")==null and node("ReadCarriedObservations")==null,"no written clue or notes tab at Saturday's handoff")
     await key(KEY_PAGEDOWN)
     verify(node("FieldObservation")==null and node("FieldComparison")==null and root.gui_get_focus_owner()==envelope_button,"paging cannot summon a hidden clue")
@@ -321,7 +356,7 @@ func run()->void:
     if not verify(is_instance_valid(envelope_button) and not node("OfferToResident").visible and node("CarriedObservationSlip")==null,"a mid-flight withdrawal restores just the flyer"):quit(1);return
     var restored_face:Control=envelope_button.get_node("Face")
     verify(restored_face.scale==Vector2.ONE and is_zero_approx(restored_face.rotation) and node("LetterAction").is_visible_in_tree(),"the original can be picked up again at full size")
-    verify(FileAccess.get_file_as_bytes(j.path)==saved_before and j.work("offer").get("asked","")=="咸鱼","cancel does not replace the previous witness")
+    verify(FileAccess.get_file_as_bytes(j.path)==saved_before and j.work("offer").get("asked","")=="cici","cancel does not replace the previous witness")
     if not evidence.is_empty():await shot("withdrawn")
     await escape_during_drag(held_at,hand_target.get_center())
     if not verify(not root.gui_is_dragging() and is_instance_valid(envelope_button) and node("CarriedObservationSlip")==null,"release over the resident after Esc does not give them the letter"):quit(1);return
@@ -355,6 +390,14 @@ func run()->void:
     verify(j.delivery_record("offer:1").is_empty() and j.token()=="offer:1","an introduction is not a receipt")
     verify(host.campaign.route_suggestion().is_empty() and host._tr("周晓六","Saturday") in host.campaign._task_summary(),"resume the conversation without another witness")
     verify(host.campaign.map_letter_note()==host.campaign._task_summary(),"the map remembers the unfinished visit")
+    var resume_line:String=host.campaign._task_summary()
+    verify(not host.campaign.has_mail_to_present() and host.campaign.mailbag_note("offer")==resume_line,"the bag points to the unfinished reply")
+    var pages:Array=host.campaign.map_letter_notes()
+    verify(pages.size()>=4 and pages[0]==resume_line and pages.count(selected_passage)==1 and "cici" in pages[2] and phrase in pages[3],"the return comes before the saved passage and both witnesses")
+    await key(KEY_M)
+    var return_lead:=node("MapLetterLead") as Label
+    verify(return_lead!=null and return_lead.text==resume_line and node("BookFromMap")==null,"the map opens on the reply instead of another search")
+    await key(KEY_ESCAPE)
     await key(KEY_E)
     await settle(.68)
     if not verify(node("PresentEnvelope")==null and node("ReadDialogue")!=null,"resume in person without offering the flyer again"):quit(1);return
