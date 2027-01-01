@@ -31,6 +31,8 @@ func run()->void:
         j.state.day=5
         j.state.briefings={"5":true}
         if "--part=case" in args:await final_case()
+        elif "--part=carried" in args:await final_case(true)
+        elif "--part=satchel" in args:await visit_free("satchel")
         elif "--part=glide" in args:await crossing()
         elif "--part=credits" in args:await closing_names()
         elif "--part=contact" in args:await check_contacts()
@@ -70,7 +72,7 @@ func check_contacts()->void:
         b.queue_free()
     host.sound.cue_played.disconnect(listener)
 
-func final_case()->void:
+func final_case(carried:=false)->void:
     var j=host.campaign.journey
     j.state.selected="somewhere"
     for id in j.event("somewhere").after+["mayor","music_found","returned_mayor","recipe","tarot_damage","future_self","radio","last_letter"]:
@@ -82,10 +84,30 @@ func final_case()->void:
     j.state.events.somewhere.collected=true
     j.state.flags.notebook_seen=4095
     CaseWords.reconcile(j)
+    if carried:
+        var held:=CaseWords.read(j)
+        held.collected=true
+        held.inspected=true
+        if not verify(CaseWords.write(j,held),"case collected on an earlier visit"):return
     verify(j.save() and j.load_journey() and j.needs_case(),"unclaimed case on day five")
     await host._post_office_room(1)
     await wait_ready()
     verify(not await j.write_last_letter(self,"draft",{"text":"early"}),"cannot write from another entry")
+    if not await click("OpenTasks"):return
+    await settle(.32)
+    if carried:
+        if not verify(node("TasksUpstairs")==null and node("TasksToBag")!=null,"no detour for an acquired case"):return
+        if not await click("FollowTask"):return
+        await wait_ready()
+        verify(host.view=="post_office_room" and node("ReadCaseTag")!=null and node("LetterText")==null,"open the case here without starting the draft")
+        verify(j.needs_case() and j.needs_last_page(),"looking at the case alone unlocks nothing")
+        await shot("case-from-notes")
+        if not await click("CloseHeirloom"):return
+        await wait_ready()
+        return
+    verify(node("TasksUpstairs")!=null,"an unseen case still requires the attic")
+    await key(KEY_ESCAPE)
+    await wait_ready()
     verify(node("OpenHeirloom")==null or not node("OpenHeirloom").visible,"no toolbar before physical discovery")
     if not await click("WindowWritingChair"):return
     await wait_ready()
@@ -101,11 +123,31 @@ func final_case()->void:
     await key(KEY_ESCAPE)
     await wait_ready()
 
+func check_town_bag(tag:String)->bool:
+    var state:Dictionary=host.campaign.journey.state
+    await key(KEY_B)
+    await wait_ready()
+    if not verify(node("CampaignSatchel")!=null and node("BagLettersTab")==null,"off-duty bag without any delivery tab "+tag):return false
+    for entry in host._bag_entries:
+        verify(entry.kind not in ["campaign","campaign_letter","kept_letter","letter"],"no chapter mail "+tag)
+    verify(state.evidence.has("notebook") and state.evidence.has("maya_photo") and not state.evidence.has("attic_key"),"only personal keepsakes "+tag)
+    var shots:Array=["street.png","newer.png"] if tag=="legacy" else ["street.png"]
+    verify(state.get("closing_photos",[])==shots,"prints retained in order "+tag)
+    await shot("town-bag-"+tag)
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    return verify(not is_instance_valid(host.modal),"satchel closes "+tag)
+
 func visit_free(part:String)->void:
     var j=host.campaign.journey
     var path:String=j.path
     var source:=FileAccess.get_sha256(path)
     j.state.finished=true
+    if part=="satchel":
+        j.state.evidence.maya_photo="kept"
+        j.state.evidence.attic_key=true
+        j.state.closing_photos=["street.png"]
+        j.state.flags.last_letter_place="bag"
     host._title()
     await settle(1.6)
     if not await click("StayALittleLonger"):return
@@ -114,6 +156,14 @@ func visit_free(part:String)->void:
     verify(not node("OpenTasks") and not node("CampaignInteract") and j.current_id().is_empty(),"town is off duty")
     await shot("town")
     match part:
+        "satchel":
+            if not await check_town_bag("new"):return
+            # Recreate an old independent slot. It still has the day-one
+            # pickup and a newer local print, but lacks the earned album.
+            j.state.events.grandmother.collected=true
+            j.state.evidence.erase("maya_photo")
+            j.state.closing_photos=["street.png","newer.png"]
+            if not verify(j.save(),"legacy town fixture"):return
         "cards":
             if not await travel("chess_stall"):return
             await card_input()
@@ -178,6 +228,9 @@ func visit_free(part:String)->void:
             await shot("after-shift-cooking")
             var view=host.modal
             var kitchen=view.kitchen
+            var ledger:String=view.storage_folder.path_join("shifts.json")
+            var town_ledger:String=view.storage_folder.path_join("town_shifts.json")
+            var before:String=FileAccess.get_sha256(ledger) if FileAccess.file_exists(ledger) else ""
             if kitchen.modal.visible:
                 await key(KEY_ESCAPE)
                 await settle(.62)
@@ -196,14 +249,19 @@ func visit_free(part:String)->void:
                 if not await click("CloseCooking"):return
                 await settle(.72)
             await wait_ready()
+            verify(FileAccess.file_exists(town_ledger),"free kitchen writes a separate receipt")
+            verify((FileAccess.get_sha256(ledger) if FileAccess.file_exists(ledger) else "")==before,"the chapter ledger did not change")
     if verify(not is_instance_valid(host.modal),"back to town after "+part):
         await key(KEY_ESCAPE)
         if not await click("SheetAction_2"):return
         await wait_ready()
         verify(host.view=="title" and j.path==path and FileAccess.file_exists(path+".town.json"),"free play has an independent disk slot")
+        if part=="satchel":
+            verify(j.state.flags.get("last_letter_place","")=="bag" and j.state.events.grandmother.get("collected",false),"chapter mail retained")
         if not await click("StayALittleLonger"):return
         await wait_ready()
         if not verify(host.view=="world" and j.path==path+".town.json" and j.current_id().is_empty(),"reload directly on the street"):return
+        if part=="satchel" and not await check_town_bag("legacy"):return
         if part=="cards":verify(j.state.get("stamp_run",{}).get("round",-1)==1,"same deal after returning")
         if part=="kitchen":verify(host.campaign.at("food_truck"),"resume outside the kitchen")
         await key(KEY_ESCAPE)

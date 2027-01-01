@@ -10,6 +10,7 @@ var viewport: SubViewport
 var container: SubViewportContainer
 var result: Dictionary = {}
 var storage_folder := ""
+var _receipt_file := "shifts.json"
 var previous_ticks := 60
 var previous_steps := 8
 var submitting := false
@@ -63,7 +64,11 @@ func _ready() -> void:
 	kitchen = Kitchen.instantiate()
 	kitchen.name = "RecoveredPhysicalKitchen"
 	var campaign=host.get("campaign")
-	var past := Archive.read(storage_folder+"/shifts.json", TYPE_DICTIONARY)
+	# Recipes and guest notes stay together. A meal cooked after the credits
+	# must not make Xianyu remember a shift in an unfinished chapter.
+	if is_instance_valid(campaign) and campaign.journey.state.get("town_visit",false):
+		_receipt_file = "town_shifts.json"
+	var past := Archive.read(storage_folder.path_join(_receipt_file), TYPE_DICTIONARY)
 	var shifts: Dictionary = past.value if past.value is Dictionary else {}
 	var first_dish := not shifts.values().any(func(shift: Variant):return shift is Dictionary and int(shift.get("served",0))>0)
 	var entry := {"player_id":"Anne", "display_name":"Anne", "shift_seconds":720.0, "first_dish":first_dish,
@@ -214,7 +219,7 @@ func _save_receipt() -> String:
 	if result.is_empty():return "missing_result"
 	var id := str(result.get("session_id",""))
 	if id.is_empty():return "missing_session"
-	var path := storage_folder+"/shifts.json"
+	var path := storage_folder.path_join(_receipt_file)
 	var saved := Archive.read(path, TYPE_DICTIONARY)
 	if saved.unreadable:return "unreadable_ledger"
 	var receipts: Dictionary = saved.value if saved.value != null else {}

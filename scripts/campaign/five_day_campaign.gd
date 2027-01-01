@@ -810,7 +810,8 @@ func enter_town()->void:
     if not preload("res://scripts/bookshop/profile.gd").unlocked(journey):return
     var visit=State.new()
     visit.path=journey.path+".town.json"
-    if visit.has_save():
+    var first_visit:bool=not visit.has_save()
+    if not first_visit:
         if not visit.load_journey():
             host._show_save_problem(localized_error(visit.last_error))
             return
@@ -821,16 +822,28 @@ func enter_town()->void:
         visit.state.evidence.notebook="外婆的手记"
         visit.state.flags.journal_clasp_released=true
         visit.state.flags.notebook_seen=4095
-        # Carry only personal collections from a completed shift, never
-        # its active task or the private draft of an unfinished chapter.
+    # A town slot used the day-one template, which puts Grandma's unopened
+    # envelope in the bag. Retire that pickup in old slots as well.
+    var inherited_envelope:bool=visit.state.events.grandmother.get("collected",false)
+    visit.state.events.grandmother.erase("collected")
+    if first_visit or inherited_envelope:
         var previous=State.new()
         previous.path=journey.path
         var prior:Dictionary=journey.state
         if not prior.get("finished",false) and previous.has_save() and previous.load_journey():prior=previous.state
         if prior.get("finished",false) and not prior.get("flight_pending",false):
-            for key in ["exploration","stamp_run","squares","photos","album"]:
-                if prior.get(key) is Dictionary or prior.get(key) is Array:
-                    visit.state[key]=prior[key].duplicate(true)
+            # Keep just the prints Anne owns, without copying errands or draft mail.
+            for id:String in Photos.owned(prior):
+                if not visit.state.evidence.has(id):
+                    visit.state.evidence[id]=Photos.info(id).note
+            if first_visit:
+                for key in ["exploration","stamp_run","squares"]:
+                    if prior.get(key) is Dictionary or prior.get(key) is Array:
+                        visit.state[key]=prior[key].duplicate(true)
+            if prior.get("closing_photos") is Array:
+                var newer:Array=visit.state.closing_photos if visit.state.get("closing_photos") is Array else []
+                var prints:Array=prior.closing_photos.filter(func(file):return file is String and file not in newer)
+                visit.state.closing_photos=(prints+newer).slice(-24)
     _return_shift={"state":journey.state,"path":journey.path,"core":host.core.state,
         "recovered":journey.recovered_backup,"error":journey.last_error,"room":host.post_office_room_index}
     journey.path=visit.path
@@ -4347,7 +4360,9 @@ func task_room()->int:
 # the same physical stairs are available and the task changes floors.
 func task_stairs()->String:
     var place:String=journey.current_step().get("place","")
-    if journey.needs_case():place="postal_loft"
+    if journey.needs_case():
+        if host.view=="postal_loft" or JourneyWords.collected(journey):return ""
+        place="postal_loft"
     if host.view=="postal_loft":
         if not place.is_empty() and place!="postal_loft" and host.stage.has_node("PostalSecondFloor/LoftDownstairs"):
             return "down"

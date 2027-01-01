@@ -74,6 +74,14 @@ func run() -> void:
 	check(truck._save_receipt().is_empty() and truck._save_receipt().is_empty(), "the same visit can retry safely")
 	var after_retry: Variant = read(path)
 	check(after_retry is Dictionary and after_retry.size() == 2, "retry includes the previous shift and exactly one new shift")
+	# The casual visit uses a different receipt file, even on retries.
+	truck._receipt_file = "town_shifts.json"
+	var chapter_before := FileAccess.get_sha256(path)
+	truck.result = {"session_id":"first","served":7}
+	check(truck._save_receipt().is_empty() and truck._save_receipt().is_empty(), "a free meal can be safely retried")
+	var town: Variant = read(truck.storage_folder + "/town_shifts.json")
+	check(town is Dictionary and town.size() == 1 and town.first.served == 7, "the same shift id is independent in town")
+	check(FileAccess.get_sha256(path) == chapter_before, "free meals never rewrite chapter service")
 	check_guest_notes(truck.storage_folder)
 
 	kitchen.free()
