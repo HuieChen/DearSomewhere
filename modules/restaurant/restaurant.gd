@@ -1832,7 +1832,7 @@ func _show_serve_feedback() -> void:
 	reply.placeholder_text = _word("写给这位客人的回复……")
 	reply.custom_minimum_size.y = 80
 	reply_section.add_child(reply)
-	_button(reply_section, "保存回复", func(): _save_reply(letter_index, reply.text), 160)
+	_reply_action(reply_section, letter_index, reply, "保存回复", 160)
 	var row := _row(modal_body)
 	_button(row, "收班" if session.all_guests_served() else "继续招待下一位", _close_modal, 280)
 	_button(row, "把这道菜写入菜谱", _show_recipe_editor, 320)
@@ -3023,10 +3023,27 @@ func _reply_paper() -> TextEdit:
 	edit.add_theme_stylebox_override("normal", rule)
 	return edit
 
-func _save_reply(index: int, words: String) -> void:
+func _reply_action(parent: Control, index: int, edit: TextEdit, caption: String, width: int) -> void:
+	var row := _row(parent)
+	var save := _button(row, caption, Callable(), width)
+	var status := _label(row, "", Vector2.ZERO, 18, CREAM)
+	status.name = "ReplyStatus"
+	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	edit.text_changed.connect(func(): status.text = "")
+	save.pressed.connect(func(): _save_reply(index, edit.text, status))
+
+func _save_reply(index: int, words: String, status: Label = null) -> void:
 	if index < 0 or index >= _letters.size(): return
+	var previous: String = str(_letters[index].get("reply", ""))
 	_letters[index]["reply"] = words.strip_edges().left(600)
-	_notify("回信已保存。" if _persist_letters() else "回信没存好，再试一次。")
+	var saved := _persist_letters()
+	if not saved:
+		_letters[index]["reply"] = previous
+	var message := "回信已保存。" if saved else "回信没存好，再试一次。"
+	if status != null:
+		status.text = _word(message)
+	else:
+		_notify(message)
 
 func _guest_note(entry: Dictionary) -> String:
 	var pair: Variant = entry.get("feedback_pair", [])
@@ -3064,7 +3081,7 @@ func _show_letters() -> void:
 		edit.placeholder_text = _word("写回复……")
 		edit.custom_minimum_size = Vector2(820, 55)
 		body.add_child(edit)
-		_button(body, "保存这封回复", func(): _save_reply(index, edit.text), 180)
+		_reply_action(body, index, edit, "保存这封回复", 180)
 
 func _photograph_plating() -> bool:
 	if _plating_photo_pending or not is_instance_valid(_plating_canvas) or DisplayServer.get_name() == "headless":

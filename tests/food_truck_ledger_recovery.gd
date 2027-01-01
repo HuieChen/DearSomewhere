@@ -101,7 +101,15 @@ func check_guest_notes(folder: String) -> void:
 	check(game._letters.size() == 1, "truncated notes are recovered from backup")
 	write(backup, "{wrong file kind}")
 	check(not game._persist_letters(), "leaving is blocked when both guest notes are unreadable")
+	var status := Label.new()
+	game._save_reply(0, "Still editing", status)
+	check(game._letters[0].reply == note.reply and status.text == "回信没存好，再试一次。", "a failed reply keeps the last saved words and gives a visible retry message")
 	check(FileAccess.get_file_as_string(path) == "[unreadable" and FileAccess.get_file_as_string(backup) == "{wrong file kind}", "unrecoverable notes stay in place")
+	write(backup, legacy)
+	game._save_reply(0, "Still editing", status)
+	game._load_letters()
+	check(game._letters[0].reply == "Still editing" and status.text == "回信已保存。", "the same draft can be saved on retry")
+	status.free()
 	game.free()
 
 func check(condition: bool, label: String) -> void:
