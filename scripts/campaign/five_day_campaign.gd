@@ -1156,7 +1156,7 @@ func _refresh_task_caption()->void:
             _invitation_near=at(_invitation_stop)
         var step:Dictionary=journey.current_step()
         var place:=str(step.get("place",""))
-        if journey.token() in WALK_WITH or journey.token() in RETURN_VISITS or journey.token() in ["music_found:0","food_application:2","mayor:1","mayor:3","offer:1","portfolio:0"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
+        if journey.token() in WALK_WITH or journey.token() in RETURN_VISITS or journey.token() in ["music_found:0","food_application:2","mayor:1","mayor:3","offer:1","portfolio:0","cover_letter:0"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
             _slip_stop=str(WALK_WITH[journey.token()][0]) if journey.token() in WALK_WITH else place
             _slip_near=at(_slip_stop)
         elif token=="old_quarrel:2" or (token=="music_home:2" and _card_plan_heard()):
@@ -3114,6 +3114,10 @@ func map_letter_note()->String:
             var turns:Array = journey.event("solmere").steps[index-1].turns
             var lead:=_relay_line(turns)
             return host._tr(lead.zh,lead.en)
+    # Siri saw Saturday writing, but only Saturday can ask Anne to edit it.
+    if journey.token()=="cover_letter:0" and _visit_paused("cover_letter"):
+        if at("residential"):return host._tr("和晓六接着聊。","Keep talking to Saturday.")
+        return host._tr("回海阶楼下，和晓六接着聊。","Go back to Sea Steps to finish talking to Saturday.")
     if _morning_seen() and not at(journey.step_place()):
         var memory:=_heard_round_line(journey.token())
         if not memory.is_empty():return _map_quote(memory.speaker,host._tr(memory.zh,memory.en))
@@ -3201,7 +3205,9 @@ func map_letter_note()->String:
                 return host._tr("今天没听见收音机响。去棋摊问问 Arthur。","The radio’s quiet today. Ask Arthur at the chess table.")
             return host._tr("去树下的棋摊找 Arthur。","Meet Arthur at the chess table.")
         "dog_gift:0":return host._tr("早班先去社区中心，看看南星。","Check on Star South at the community center.")
-        "cover_letter:0":return host._tr("去居民楼看看周晓六的求职信。","Check on Saturday’s application at the residences.")
+        "cover_letter:0":
+            if at("residential"):return host._tr("跟晓六打个招呼。","Say hi to Saturday.")
+            return host._tr("去海阶楼下找晓六。","Find Saturday at Sea Steps.")
     return ""
 
 func _mount_card_table_note()->void:
@@ -3556,6 +3562,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     dialogue.closed.connect(func():
         if not dialogue.save_passage.call(dialogue.get_meta("interrupted",false)):
             host._show_save_problem(localized_error(journey.last_error))
+        elif expected=="cover_letter:0" and dialogue.get_meta("interrupted",false):
+            _refresh_task_caption.call_deferred()
         var invited:bool=current.get("doorstep",false) and not dialogue.get_meta("interrupted",false)
         host._close()
         if invited:host.enter_after_greeting())
@@ -4482,6 +4490,9 @@ func _short_task(full:String)->String:
         return host._tr("餐车买骨头\n红单在邮袋里","Food truck · bone\nFlyer in bag")
     if token=="mayor:1" and at("community_center") and journey.work("mayor").get("asked","")=="cici":
         return host._tr("给 cici 看公函","Show cici the letter")
+    if token=="cover_letter:0" and _visit_paused("cover_letter"):
+        if at("residential"):return host._tr("和晓六接着聊","Keep talking\nto Saturday")
+        return host._tr("回海阶楼下\n找晓六","Sea Steps\nBack to Saturday")
     # The folded slip keeps an observation. Opening it still gives the
     # full direction. Leave room for a neighbour's actual reply to replace it.
     if not is_instance_valid(host.modal) and not at(journey.step_place()) and _morning_seen():
@@ -4620,7 +4631,9 @@ func _short_task(full:String)->String:
             if journey.heard_mail_detail("radio"):return host._tr("去棋摊\n问问收音机","Chess table\nAsk about\nthe radio")
             return host._tr("去棋摊找 Arthur","Chess table\nMeet Arthur")
         "portfolio:0":return host._tr("海阶楼下\n晓六的作品集","Sea Steps\nSaturday’s art")
-        "cover_letter:0":return host._tr("居民楼找周晓六","Sea Steps flats\nMeet Saturday")
+        "cover_letter:0":
+            if at("residential"):return host._tr("跟晓六打个招呼","Say hi\nto Saturday")
+            return host._tr("海阶楼下找晓六","Sea Steps\nMeet Saturday")
         "tarot_damage:0":return host._tr("塔罗店验包裹","Tarot shop\nCheck the parcel")
         "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("书店找 Maya","Bookshop\nMeet Maya")
         "performance:0":return host._tr("观景台找 Rae","Lookout\nMeet Rae")
@@ -4780,7 +4793,7 @@ func _task_summary()->String:
                 return host._tr("把信给 %s 看" % reader,"Show %s the letter" % EN_SPEAKERS.get(reader,reader))
             "portfolio:0":return host._tr("晓六收下了红单。桌上那叠画，她想寄出去。","Saturday took the flyer. She wants to post the drawings on the table.")
             "dog_gift:0":return host._tr("问 cici 南星怎么样了","Ask cici about Star South")
-            "cover_letter:0":return host._tr("和晓六看求职信","Read Saturday’s draft together")
+            "cover_letter:0":return map_letter_note()
         if journey.token() in ["cat_letter:5","cici_forward:2"]:
             return map_letter_note()
         return _satchel_action(current)

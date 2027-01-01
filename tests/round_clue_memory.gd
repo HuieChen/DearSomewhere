@@ -115,6 +115,7 @@ func run()->void:
         verify(c._heard_round_line(target)==line,"next scene remembers the actual line "+source)
     if "--qa-folded-leads" in OS.get_cmdline_user_args():await _folded_leads(en)
     if errors.is_empty():await _pause_xanni(en)
+    if errors.is_empty():await _saturday_visit(en)
     print("CLUE_MEMORY ",en," ",checks," / ",errors.size()," ",errors)
     if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
     else:quit(1)
@@ -219,3 +220,60 @@ func _pause_xanni(en:bool)->void:
         if is_instance_valid(host.modal):
             await key(KEY_ESCAPE)
             await settle(.4)
+
+# Start with a v1 save with no recorded remark. Then hear Siri, meet
+# Saturday, step away mid-conversation and return to the same page.
+func _saturday_visit(en:bool)->void:
+    var c=host.campaign
+    var j=c.journey
+    setup_step("radio",0)
+    j.state.events.rae.choices["2"]={"heard":true,"lead":"radio:0"}
+    var radio:String=host._tr("收音机","radio")
+    verify(radio not in c.map_letter_note() and radio not in c._short_task(c._task_summary()),"a stale route marker cannot supply yesterday's missing story")
+    setup_step("cover_letter",0)
+    for entry:Dictionary in j.catalog.events:
+        if entry.id=="cover_letter":break
+        j.state.events[entry.id].step=entry.steps.size()
+        j.state.events[entry.id].done=true
+    j.state.minute=780
+    host.core.state.minute=780
+    j.state.events.music_home.choices["2"]={"heard":true}
+    host.core.state.location="chess_stall"
+    j.state.location="chess_stall"
+    host._world("chess_stall")
+    await wait_ready()
+    var line:Dictionary=c.PASSING_WORDS["music_home:2"]
+    var quote:String=line["en" if en else "zh"]
+    var find:String=host._tr("去海阶楼下找晓六。","Find Saturday at Sea Steps.")
+    verify(j._valid_save(j.state) and c.at("chess_stall"),"day five starts at the chess table")
+    verify(c.map_letter_notes()==[find] and c._task_summary()==find and c.walking_invitation().is_empty(),"no invented application or shortcut in a pre-lead save")
+    j.state.events.music_home.choices["2"].lead="cover_letter:0"
+    verify(quote in c.map_letter_note() and c._short_task(c._task_summary())==line.note[int(en)] and not c.walking_invitation().is_empty(),"a heard remark still leads from the chess table to Sea Steps")
+    if not await travel("residential"):return
+    var hello:String=host._tr("跟晓六打个招呼。","Say hi to Saturday.")
+    var resume:String=host._tr("和晓六接着聊。","Keep talking to Saturday.")
+    var slip:=node("OpenTasks")
+    if not verify(slip!=null and slip.get_meta("current_task","")==hello and c.map_letter_notes()==[hello],"let Saturday explain why she is writing"):return
+    j.state.events.cover_letter.work["0"]={"bookmark":{"token":"offer:1"}}
+    verify(c._task_summary()==hello,"the first-day flyer is not this conversation")
+    j.state.events.cover_letter.work.erase("0")
+    await shot("saturday-before")
+    await key(KEY_E)
+    await settle(.45)
+    if not await click("AdvanceDialogue"):return
+    await settle(.3)
+    if not verify(node("CampaignConversation")!=null,"Saturday is still speaking"):return
+    var page:int=int(host.modal.get_meta("campaign_page",-1))
+    await key(KEY_ESCAPE)
+    await settle(.5)
+    if not verify(page>0 and host.modal==null and j.load_journey() and j.token()=="cover_letter:0" and c._visit_paused("cover_letter"),"leaving mid-sentence saves the page without starting the edit"):return
+    verify(is_instance_valid(slip) and slip.get_meta("current_task","")==resume and c.map_letter_notes()==[resume],"street slip and map reflect the saved conversation immediately")
+    await shot("saturday-paused")
+    if not await travel("chess_stall"):return
+    verify(quote not in c.map_letter_note() and host._tr("接着聊","finish talking") in c.map_letter_note() and c._short_task(c._task_summary())!=line.note[int(en)],"after meeting Saturday her conversation supersedes the old lead")
+    if not await travel("residential"):return
+    await key(KEY_E)
+    await settle(.45)
+    if not verify(node("AdvanceDialogue")!=null and int(host.modal.get_meta("campaign_page",-1))==page,"one press returns to the saved page"):return
+    await key(KEY_ESCAPE)
+    await settle(.42)
