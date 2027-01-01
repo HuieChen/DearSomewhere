@@ -2,6 +2,7 @@ extends "res://tests/five_day_playthrough.gd"
 ## Pointer routes and printed text on real letter controls. Each day is staged.
 const Paper = preload("res://scripts/campaign/campaign_paper.gd")
 const CASES := {"grandmother":3,"cat_letter":3,"food_application":0,"war_letter":1,"visible":0,"last_letter":1}
+const INSERTS := {"food_application":0,"war_letter":1,"old_quarrel":5,"visible":0,"solmere":0,"last_letter":1}
 var english := false
 var compare := false
 var actions:Array[String]=[]
@@ -32,7 +33,7 @@ func frame(tag:String)->void:
     await RenderingServer.frame_post_draw
     verify(root.get_texture().get_image().save_png(evidence+tag+".png")==OK,tag+" captured")
 
-func stage_mail(id:String,open:bool)->Control:
+func stage_mail(id:String,open:bool,step_index:=-1)->Control:
     var j=host.campaign.journey
     var item:Dictionary=j.event(id)
     for prior in item.get("after",[]):
@@ -44,9 +45,13 @@ func stage_mail(id:String,open:bool)->Control:
     var entry:Dictionary=j.state.events[id]
     entry.done=false
     entry.collected=true
-    entry.step=CASES[id]
+    entry.step=CASES[id] if step_index<0 else step_index
+    var step:Dictionary=item.steps[entry.step]
+    if step.has("when"):
+        entry.choices["2"]={"choice":step.when.value}
+        j.state.flags[step.when.key]=step.when.value
     if id=="cat_letter":j.state.flags.cat_open="naonao"
-    entry.work[str(entry.step)]={"answer":{"extracted":true}} if open and item.steps[entry.step].has("pull_sheet") else {}
+    entry.work[str(entry.step)]={"answer":{"extracted":true}} if open and step.has("pull_sheet") else {}
     var paper:=Paper.new()
     host.modal=paper
     host.add_child(paper)
@@ -360,6 +365,90 @@ func sheets(id:String)->void:
         await settle(.35)
         verify(actions.count("tool")==1 and actions.count("loupe_rest")==1,"lift and return give distinct feedback once")
 
+func fast_insert(id:String)->void:
+    var paper:=await stage_mail(id,false,INSERTS[id])
+    var pull=node("DrawOutLetter")
+    if not verify(is_instance_valid(pull) and not pull.opened,id+" starts with the correct unopened mail"):return
+    var grip:Vector2=pull.grip()
+    var transform:Transform2D=pull.get_global_transform()
+    var top:=transform*grip
+    var events:Array[String]=[]
+    pull.unsealed.connect(func():events.append("flap"))
+    pull.extracted.connect(func():events.append("extract"))
+    await grab(top)
+    await mouse(transform*(grip-Vector2(0,83)),"move")
+    if not verify(pull.dragging and pull.sheet.visible,id+" the paper comes into view after the flap lifts"):return
+    var raised:float=pull.sheet.position.y
+    await mouse(transform*(grip-Vector2(0,123)),"move")
+    var travel:float=raised-pull.sheet.position.y
+    observations[id+"_paper_travel"]=travel
+    verify(absf(travel-40)<1.5 and pull.sheet.scale==Vector2.ONE,id+" forty pixels of travel move the insert forty pixels")
+    await mouse(transform*(grip-Vector2(0,83)),"move")
+    verify(absf(pull.sheet.position.y-raised)<1.5,id+" the return retraces the same point")
+    await mouse(top,"up")
+    await settle(.36)
+    if not verify(is_instance_valid(pull) and not pull.opened and events.is_empty() and not paper.answer.get("flap_open",false),
+            id+" returning to the start leaves the mail sealed"):return
+    # The whole pull fits between two frames on a quick release.
+    await grab(top)
+    await mouse(transform*(grip-Vector2(0,128)),"up")
+    var until:=Time.get_ticks_msec()+3500
+    while (is_instance_valid(pull) or paper.table_saving) and Time.get_ticks_msec()<until:await process_frame
+    verify(events==["flap","extract"] and node("DrawOutLetter")==null,id+" quick pull opens and extracts exactly once")
+    var stored:Dictionary=host.campaign.journey.work(id).get("answer",{})
+    verify(stored.get("extracted",false),id+" the saved insert agrees with the visible page")
+
+func fast_stack(id:String)->void:
+    var paper:=await stage_mail(id,true)
+    var leaf:Control=node("WarFacsimileScroll" if id=="war_letter" and english else "Leaf_0")
+    if not verify(is_instance_valid(leaf),id+" first sheet for rapid turns"):return
+    var pile:Control=leaf.get_parent()
+    var turns:Array[int]=[]
+    pile.changed.connect(func(i:int):turns.append(i))
+    var center:=leaf.get_global_rect().get_center()
+    var next:=center-Vector2(142,0)
+    var back:=center+Vector2(142,0)
+    var end:int=2 if pile.leaves.size()>2 else 0
+    await grab(center)
+    await mouse(next,"up")
+    await mouse(center,"down")
+    verify(pile.turn_motion!=null and pile.held==pile.leaves[1],id+" new grip reaches the incoming page")
+    await mouse(next if end==2 else back,"up")
+    await settle(.54)
+    var stored:Dictionary=host.campaign.journey.work(id).get("answer",{})
+    observations[id+"_swipes"]=turns.duplicate()
+    if not verify(turns==[1,end] and paper.page==end and pile.current==end and not pile.lifted
+            and stored.get("page",-1)==end and 1 in stored.get("seen",[]),id+" two separate swipes land and save in order"):return
+    verify(pile.get_child(-1)==pile.leaves[end] and pile.leaves[end].scale==Vector2.ONE,id+" the current sheet is topmost at full size")
+    turns.clear()
+    await grab(center)
+    await mouse(back if end==2 else next,"up")
+    await mouse(center,"down")
+    await mouse(back,"move")
+    await settle(.24)
+    verify(pile.held==pile.leaves[1] and absf(pile.held.position.x-pile.at_rest.x-142)<2.0,
+        id+" a held second drag stays under the pointer after landing")
+    await mouse(center,"move")
+    await mouse(center,"up")
+    await settle(.36)
+    verify(turns==[1] and paper.page==1 and not pile.lifted and pile.held==null,
+        id+" pushing back the second swipe keeps the first turn only")
+    turns.clear()
+    await grab(center)
+    await mouse(back,"up")
+    await mouse(center,"down")
+    await mouse(next,"move")
+    pile.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+    await mouse(next,"up")
+    await settle(.42)
+    verify(turns==[0] and paper.page==0 and not pile.lifted and pile.held==null,id+" focus loss drops the pending swipe only")
+    if pile.leaves.size()>2:
+        turns.clear()
+        await roll_paper(center,1)
+        await roll_paper(center,1)
+        await settle(.32)
+        verify(turns==[1] and paper.page==1,id+" repeated wheel ticks cannot skip an unread page")
+
 func run()->void:
     var args:=OS.get_cmdline_user_args()
     if not str(args).contains("--final-save=user://qa/") or not str(args).contains("--qa-out="):
@@ -375,6 +464,8 @@ func run()->void:
     host.allow_display_changes=false
     root.add_child(host)
     host.size=Vector2(1600,900)
+    host.preferences.path="user://qa/hand/options.json"
+    host.core.save_path="user://qa/hand/exploration.json"
     host.preferences.values.language="en" if english else "zh"
     host.preferences.values.text_speed="instant"
     host.core.new_game()
@@ -385,12 +476,21 @@ func run()->void:
     host._post_office_room(0)
     await settle(.4)
     host.sound.cue_played.connect(func(kind:String,_sample:String):actions.append(kind))
+    var rapid:="--rapid" in args
     for id:String in CASES:
         print("HAND ",id)
-        if id=="food_application":await pocket()
+        if rapid:
+            if id!="food_application":await fast_stack(id)
+        elif id=="food_application":await pocket()
         else:await sheets(id)
-        host._close()
+        if is_instance_valid(host.modal):host._close()
         await settle(.18)
+    if rapid:
+        for id:String in INSERTS:
+            print("PULL ",id)
+            await fast_insert(id)
+            host._close()
+            await settle(.18)
     host.sound.shutdown()
     var deadline:=Time.get_ticks_msec()+1500
     while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:

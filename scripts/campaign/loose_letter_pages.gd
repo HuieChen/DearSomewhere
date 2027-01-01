@@ -29,7 +29,8 @@ var folios:Array[Label]=[]
 var active_folio:StringName=&"PageNumber"
 var turn_motion:Tween
 var turning_step:=0
-var look_back:=0
+var queued_step:=0
+var landing_drag:=Vector2.ZERO
 var page_actions:Array[Control]=[]
 var lifted:=false
 var scan_layout:Callable
@@ -192,7 +193,7 @@ func turn(step:int)->void:
 func _turn_sheet(step:int,dragged:Control)->void:
     if turn_motion and turn_motion.is_running():
         # Remember one change of mind, never accumulate a burst of wheel ticks.
-        look_back=signi(step) if step*turning_step<0 else 0
+        queued_step=signi(step) if step*turning_step<0 else 0
         return
     var next:=clampi(current+step,0,leaves.size()-1)
     if next==current:return
@@ -236,8 +237,15 @@ func _turn_sheet(step:int,dragged:Control)->void:
 
 func _settled()->void:
     turn_motion=null
-    var step:=look_back
-    look_back=0
+    var step:=queued_step
+    queued_step=0
+    if held!=null:
+        # A second press landed before the first sheet did. Start from
+        # the incoming sheet's final position, never the departing edge.
+        at_rest=held.position
+        _lift(false)
+        if landing_drag!=Vector2.ZERO:_preview(current,landing_drag)
+        return
     if step and is_visible_in_tree() and not is_queued_for_deletion():
         _turn_sheet(step,null)
     else:
@@ -278,7 +286,7 @@ func _scroll_scan(delta:Vector2,canceled:=false)->bool:
     if scan_axis<0:
         if maxf(absf(delta.x),absf(delta.y))<6.0:return false
         scan_axis=delta.abs().max_axis_index()
-        if scan_axis==Vector2.AXIS_Y and lifted:_spring_back(held)
+        if scan_axis==Vector2.AXIS_Y and lifted and turn_motion==null:_spring_back(held)
     if scan_axis!=Vector2.AXIS_Y:return false
     var sheet:=held as ScrollContainer
     # Incremental travel lets a reversal move immediately at either limit,
@@ -295,11 +303,15 @@ func _handle(event:InputEvent,index:int)->void:
             accept_event()
             return
         if event.pressed:
-            if turn_motion and turn_motion.is_running():
-                accept_event()
-                return
             grip_offset=Vector2.ZERO
-            if returning==leaves[index]:
+            if turn_motion and turn_motion.is_running():
+                # The outgoing page can still be on top under the pointer.
+                # Let it land quickly without snapping or dropping a new swipe.
+                index=current
+                queued_step=0
+                landing_drag=Vector2.ZERO
+                turn_motion.set_speed_scale(2.0)
+            elif returning==leaves[index]:
                 if motion and motion.is_valid():motion.kill()
                 grip_offset=returning.position-at_rest
                 returning=null
@@ -319,13 +331,18 @@ func _handle(event:InputEvent,index:int)->void:
                 held=null
                 return
             var delta:=gesture+grip_offset
-            direction=_pull_direction(index,delta)
+            direction=_pull_direction(leaves.find(held),delta)
             var card:=held
             held=null
             var horizontal:=absf(gesture.x)>maxf(4.0,absf(gesture.y))
             # A new grip keeps the paper's offset, not the previous turn's intent.
             var pulling_out:=gesture.x*delta.x>0.0
-            if not event.canceled and horizontal and pulling_out and direction!=0 and absf(delta.x)>77:
+            var commit:=not event.canceled and horizontal and pulling_out and direction!=0 and absf(delta.x)>77
+            if turn_motion!=null:
+                # Only a complete second swipe may request one more page.
+                # A tap, cancellation or push back leaves the first turn alone.
+                queued_step=direction if commit else 0
+            elif commit:
                 _turn_sheet(direction,card)
             elif not lifted:
                 return
@@ -345,7 +362,10 @@ func _handle(event:InputEvent,index:int)->void:
         if scan_layout.is_valid():
             if scan_axis<0:return
         elif not lifted and absf(delta.x)<maxf(4.0,absf(delta.y)):return
-        _preview(index,delta+grip_offset)
+        if turn_motion!=null:
+            landing_drag=delta if absf(delta.x)>maxf(4.0,absf(delta.y)) else Vector2.ZERO
+        else:
+            _preview(leaves.find(held),delta+grip_offset)
         accept_event()
     elif event.is_action_pressed("ui_accept") and not event.is_echo():
         accept_event()
@@ -354,6 +374,9 @@ func _handle(event:InputEvent,index:int)->void:
 func _release_grip()->void:
     if held==null:return
     if scan_axis==Vector2.AXIS_Y:_scroll_scan(Vector2.ZERO,true)
+    if turn_motion!=null:
+        held=null
+        return
     _finish_return()
     held.position=at_rest
     held=null
@@ -364,7 +387,7 @@ func _release_grip()->void:
 
 func _notification(what:int)->void:
     if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT]:
-        look_back=0
+        queued_step=0
         _release_grip()
 
 
