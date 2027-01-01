@@ -3,6 +3,46 @@ extends "res://tests/five_day_playthrough.gd"
 ## thereafter uses the mounted game's input path, with real saves and reloads.
 const Journey=preload("res://scripts/campaign/five_day_state.gd")
 
+# Observe the frames that reach the draw, even while the input driver is
+# awaiting a screenshot. The title stays on screen while the walk is built.
+class SalutationWatch:
+    var first_ink:=-1.0
+    var comma:=-1.0
+    var complete:=-1.0
+    var cut:=-1.0
+    var walk_entry:=-1.0
+    var bridge:=-1.0
+    var hold:=-1.0
+    var intact:=true
+
+    func sample(film)->void:
+        if hold>=0 or not is_instance_valid(film) or not film.is_inside_tree():return
+        if film.phase!="title" and film.phase!="credits":return
+        if film.skipped:return
+        var ink:float=film.salutation.cursor
+        var alpha:float=film.cards.modulate.a
+        if film.phase=="title":
+            if ink>0 and first_ink<0:first_ink=film.clock
+            if ink>=239.0/255.0 and comma<0:comma=film.clock
+            if ink>=1.0 and complete<0:complete=film.clock
+        if complete<0:return
+        if not film.salutation.is_visible_in_tree() or ink<1.0 or alpha<=0:
+            intact=false
+            return
+        if film.phase=="title":
+            if alpha<1.0:intact=false
+            return
+        # The title clock stops at the cut. Anchor the continuing flight clock
+        # on that frame so the two advances on the handoff are not counted twice.
+        if walk_entry<0:
+            cut=film.clock
+            walk_entry=film.flight.air_seconds
+            if alpha<1.0:intact=false
+        if alpha<1.0:
+            if film.flight.promenade<=0:intact=false
+            bridge=film.flight.air_seconds-walk_entry
+            hold=cut-complete+bridge
+
 func commit_characters(value:String)->void:
     for ch:String in value:
         var key_event:=InputEventKey.new()
@@ -216,10 +256,11 @@ func run()->void:
     var heartbeat:=0
     var interrupted_flight:=false
     var last_stage:=""
-    var title_at:=-1.0
-    var comma_at:=-1.0
-    var complete_at:=-1.0
-    var title_end:=-1.0
+    var title:=SalutationWatch.new()
+    var observe_title:=title.sample.bind(film)
+    var measure_title:=normal and not skip
+    var rendered:=DisplayServer.get_name()!="headless"
+    if measure_title and rendered:RenderingServer.frame_pre_draw.connect(observe_title)
     while is_instance_valid(film) and host.busy and Time.get_ticks_msec()-before<370000:
         await process_frame
         if not is_instance_valid(film) or not film.is_inside_tree():break
@@ -261,11 +302,7 @@ func run()->void:
             if film.clock>film.duration-6 and film.clock<film.duration-4 and not silent:
                 silent=true
                 snap="last"
-        if film.phase=="title":
-            if film.salutation.cursor>0.0 and title_at<0:title_at=film.clock
-            if film.salutation.cursor>=239.0/255.0 and comma_at<0:comma_at=film.clock
-            if film.salutation.cursor>=.999 and complete_at<0:complete_at=film.clock
-            title_end=film.clock
+        if measure_title and not rendered:title.sample(film)
         if film.phase=="credits":
             closing_age+=minf(film.get_process_delta_time(),.1)
             # The credits phase includes preparing the walker and uncovering
@@ -288,7 +325,7 @@ func run()->void:
         if film.phase=="lift":
             if snaps and film.clock>=snaps.front():snap="fold-%02d"%(10-snaps.size());snaps.pop_front()
         elif film.phase=="memories":
-            if not opened and film.clock>1.4 and not normal:
+            if not opened and film.clock>1.4 and (skip or not normal):
                 opened=true
                 await key(KEY_ESCAPE)
                 var stop:float=film.clock
@@ -320,6 +357,7 @@ func run()->void:
             print("SHOT ",snap," ",film.phase," ",film.clock)
             await shot(snap)
             since_readback=0
+    if measure_title and rendered:RenderingServer.frame_pre_draw.disconnect(observe_title)
     if recording:
         recording.set_recording_active(false)
         var waveform=recording.get_recording()
@@ -338,10 +376,11 @@ func run()->void:
         await process_frame
     verify(not host.busy and host.stage.get_meta("closing_finished",false),"single return from credits")
     verify(saved.load_journey() and saved.state.finished and not saved.state.has("flight_pending"),"completion saved")
-    if normal:
-        verify(title_at>0 and comma_at-title_at>=1.8 and comma_at-title_at<=2.05,"comma follows the salutation")
-        verify(complete_at>0 and title_end-complete_at>=3.0 and title_end-complete_at<=4.0,"complete title holds for a breath")
-        print("SALUTATION delay=",comma_at-title_at," hold=",title_end-complete_at)
+    if measure_title:
+        var delay:=title.comma-title.first_ink
+        verify(title.first_ink>0 and delay>=1.8 and delay<=2.05,"comma follows the salutation")
+        verify(title.intact and title.bridge>0 and title.hold>=3.0 and title.hold<=4.0,"complete title holds until the first visible fade")
+        print("SALUTATION delay=",delay," hold=",title.hold," bridge=",title.bridge," complete=",title.complete," cut=",title.cut," rendered=",rendered)
     if not skip:verify(not interrupted_flight,"plane visible through all cuts, title and credits")
     if not skip:verify(saw_origins,"production note before the final fade")
     if not skip:verify(seen.has("title") and seen.size()==(39 if en else 34) and cuts.size()==29 and final_line and air and open_book,"all subtitle cards and title")
