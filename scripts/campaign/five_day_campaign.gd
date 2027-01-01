@@ -702,6 +702,8 @@ func refresh_street_residents()->void:
             child.visible=resident_present(id)
 
 func mount_weekday_stall(road:Control)->void:
+    # Stay a While keeps Xia in her shop and skips street schedule updates.
+    if in_town_visit():return
     var figure:=AuthoredCast.scene_figure("TarotGuest")
     figure.name="WednesdayCardReader"
     figure.set_meta("campaign_resident","TarotGuest")

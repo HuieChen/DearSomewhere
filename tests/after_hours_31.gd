@@ -118,12 +118,16 @@ func visit_free(part:String)->void:
             if not await travel("chess_stall"):return
             await card_input()
         "town":
+            if not await travel("community_center"):return
+            verify_off_duty_street()
+            await shot("off-duty-community")
             for place in ["bookstore","record_store","tarot_shop"]:
                 if not await travel(place) or not await enter_story_shop(place):return
                 verify(not node("OpenTasks") and not node("CampaignInteract"),"no shift in "+place)
                 verify(not node("ShopConversation"),"no story dialogue "+place)
                 await shot("still-open-"+place)
                 if place=="tarot_shop":
+                    verify(node("ShopResident")!=null and node("CardTableNote")==null,"Xia is inside with the deck on a free visit")
                     for thing in ["ShopAnswerBook","TarotDeck"]:
                         if not await click(thing):return
                         await settle(.65)
@@ -205,11 +209,17 @@ func visit_free(part:String)->void:
         await wait_ready()
         if not verify(host.view=="world" and j.path==path+".town.json" and j.current_id().is_empty(),"reload directly on the street"):return
         if part=="cards":verify(j.state.get("stamp_run",{}).get("round",-1)==1,"same deal after returning")
-        if part=="kitchen":verify(host.campaign.at("food_truck"),"resume outside the kitchen")
+        if part=="kitchen":
+            verify(host.campaign.at("food_truck"),"resume outside the kitchen")
+            verify_off_duty_street()
         await key(KEY_ESCAPE)
         if not await click("SheetAction_2"):return
         await wait_ready()
     verify(FileAccess.get_sha256(path)==source,"chapter save unchanged")
+
+func verify_off_duty_street()->void:
+    verify(host._street_road.family=="community" and host.campaign.in_town_visit(),"off-duty community street loaded")
+    verify(node("WednesdayCardReader")==null and node("TalkAtCardTable")==null,"no duplicate Xia or dead walk-to target outside")
 
 func card_input()->void:
     if not await click("ChessConversation"):return
