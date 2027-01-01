@@ -3957,6 +3957,7 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 		root.set_meta("on_dismiss",return_to_paper)
 		root.set_meta("returns_to_bag",from_bag)
 	var map:=PaperMap.new()
+	map.name="TownMap"
 	map.current_destination=_nearest_landmark()
 	var held_id:String=campaign.journey.current_id() if campaign.active() else ""
 	var facts:Array=campaign.carried_observations(held_id) if not held_id.is_empty() else []
@@ -4106,14 +4107,21 @@ func _place_map_letter(root:Control,id:String,facts:Array)->Control:
 	letter.rotation=-.055
 	return letter
 
+func _mark_map_departure(destination:String)->void:
+	if not is_instance_valid(modal) or modal.name!=&"MapInspection":return
+	var chart:=modal.get_node_or_null("TownMap") as PaperMap
+	if chart!=null:chart.mark_departure(destination)
+
 func _carry_to_door(destination:String)->void:
 	# A drag brings the sheet into an open room. A map tap still visits the street.
 	# No hint, automatic conversation or delivery, even on the intended doorstep.
 	if busy:return
 	if destination=="post_office" and view!="post_office_room":
+		_mark_map_departure(destination)
 		sound.play("paper")
 		_change_scene(_post_office_room.bind(0,false,true),false,"","",true)
 	elif destination in SHOP_INTERIORS and destination!=view and campaign.can_enter_shop(destination) and campaign.keeper_location(destination)=="inside":
+		_mark_map_departure(destination)
 		sound.play("paper")
 		_queue_interior(destination)
 		_change_scene(_shop_room.bind(destination),false,"",destination,true)
@@ -4129,6 +4137,7 @@ func _visit_map_destination(destination:String)->void:
 			sound.play("paper")
 			_dismiss_modal(false)
 			return
+	_mark_map_departure(destination)
 	sound.play("paper")
 	var location:=destination
 	match destination:

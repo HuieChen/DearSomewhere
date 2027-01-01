@@ -14,6 +14,48 @@ func _edges(sheet:Control)->Rect2:
     var t:=sheet.get_global_transform_with_canvas()
     return t*Rect2(Vector2.ZERO,sheet.size)
 
+func _check_roofs(chart:Control)->bool:
+    var neighbours:Dictionary={
+        "lookout":"residential", "bus_stop":"food_truck", "food_truck":"grocery",
+        "chess_stall":"post_office", "tarot_shop":"record_store", "post_office":"statue"
+    }
+    for stop:String in neighbours:
+        var button:=node("Map_"+stop)
+        var next:=node("Map_"+str(neighbours[stop]))
+        await _motion(button.get_global_rect().get_center(),false)
+        var strip:Control=chart._postal_hit if stop=="post_office" else chart._name_hit
+        var roof:=next.get_global_rect()
+        verify(chart._caption_target==button and strip.visible and not strip.get_global_rect().intersects(roof),
+            stop+" leaves the neighbouring roof clear")
+        if stop in ["lookout","bus_stop"]:
+            # Cross at the lower edge which used to be covered by the name.
+            var edge:=Vector2(roof.get_center().x,roof.end.y-10)
+            verify(chart._hotspot_at(edge)==next,"exposed edge belongs to "+str(next.name))
+            await _motion(edge,false)
+            verify(chart._caption_target==next,"one motion reaches "+str(next.name))
+    var first:=node("Map_grocery")
+    var second:=node("Map_market")
+    await _motion(first.get_global_rect().get_center(),false)
+    await settle(.22)
+    if DisplayServer.get_name()!="headless":
+        var redraws:=[0]
+        var count_draw:=func():redraws[0]+=1
+        var old_scale:Vector2=chart._hub_ring.scale
+        chart.draw.connect(count_draw)
+        for tick in 10:await process_frame
+        chart.draw.disconnect(count_draw)
+        verify(redraws[0]<=1 and chart._hub_ring.scale!=old_scale,"hub breathes without repainting the resting scroll")
+    var title:Vector2=chart._name_hit.get_global_rect().get_center()
+    await _motion(title,false)
+    await pointer(title,"down")
+    await _motion(second.get_global_rect().get_center(),true)
+    if not verify(chart._caption_target==second,"caption tracks the new roof during a slip"):return false
+    var other:Vector2=chart._name_hit.get_global_rect().get_center()
+    await _motion(other,true)
+    await pointer(other,"up")
+    return verify(not host.busy and is_instance_valid(chart) and host.modal==chart.get_parent(),
+        "releasing over another name cancels the click")
+
 func run()->void:
     var en:bool="--english" in OS.get_cmdline_user_args()
     root.unfocusable=true
@@ -51,6 +93,10 @@ func run()->void:
     var chart=trail.map
     var start:=trail.lift.get_global_rect().get_center()
     var original:Dictionary=j.state.duplicate(true)
+    if not await _check_roofs(chart):
+        quit(1)
+        return
+    verify(j.state==original,"checking the roofs and slipping off a name preserve the letter")
     await _motion(start,false)
     await settle(.16)
     await shot("hover")
@@ -128,8 +174,13 @@ func run()->void:
     await pointer(start,"down")
     await _motion(target,true)
     await _motion(chart._name_hit.get_global_rect().get_center(),true)
+    var locked:=[false]
+    var book_stop:=node("Map_bookstore")
+    chart.tree_exiting.connect(func():
+        locked[0]=chart._departing and chart._active_destination()==book_stop and not chart.is_processing_input())
     await pointer(chart._name_hit.get_global_rect().get_center(),"up")
     await wait_ready()
+    verify(locked[0],"bookshop stays selected from the accepted drop until the map closes")
     verify(host.view=="world" and host.campaign.at("bookstore"),"release on name visits that building")
     verify(j.token()=="mayor:1" and host.campaign.current_hunch().is_empty(),"travel never submits or records the answer")
     print("GRIP checks=",checks," failures=",errors.size())
