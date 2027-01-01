@@ -98,6 +98,7 @@ var _from_grip := Vector2.ZERO
 var _grip_cursor := Vector2.ZERO
 # Over the controls the hand stays still, but its last bite is no longer a target.
 var _aim_cursor := Vector2.INF
+var _held_edge := Vector2.INF
 var _released_at := Vector2.INF
 var _pick_time := 0.0
 var _pick_height := 0.0
@@ -271,6 +272,7 @@ func _finish_point() -> Vector2:
 func stop_gesture(released := false) -> void:
 	_tap_id = 0
 	_aim_cursor = Vector2.INF
+	_held_edge = Vector2.INF
 	_poised = 0
 	_under = Vector2.INF
 	_released_at = Vector2.INF
@@ -762,8 +764,11 @@ func _pick_up(p:Vector2) -> void:
 func _update_carry() -> void:
 	# Moving up and down over the cloth never turns the wrist. Blend by
 	# distance from the actual circular opening, including diagonal arrivals.
-	var reach := 1.0-smoothstep(LIP_RANGE,RIM+175.0,_grip_cursor.distance_to(CENTER))
-	var contact := _head_point(_grip_cursor)
+	# The lip supporting a thin slice can be past the normal wrist stop.
+	# It is already a resolved contact. Never ease it in from the towel.
+	var anchored := _held_edge.is_finite()
+	var reach := 1.0 if anchored else 1.0-smoothstep(LIP_RANGE,RIM+175.0,_grip_cursor.distance_to(CENTER))
+	var contact := _held_edge if anchored else _head_point(_grip_cursor)
 	_carry_angle = lerp_angle(PARK_ANGLE,_turner_angle(contact),reach)
 	_carry_pitch = lerpf(REST_PITCH,_working_pitch(contact),reach)
 	_carry_roll = lerpf(REST_ROLL,_wrist_roll,reach)
@@ -821,13 +826,14 @@ func _lip_under_edge(at:Vector2, part:Dictionary) -> Vector2:
 # A fast move may skip every empty point between a slice and the UI.
 # Release the lip before drawing. Only _preview_contact settles the food.
 func _track_aim(p:Vector2) -> void:
+	if p.is_finite(): _held_edge = Vector2.INF
 	_aim_cursor = p if p.distance_squared_to(CENTER)<RIM*RIM else Vector2.INF
 	if not _under.is_finite(): return
 	if _aim_cursor.is_finite() and _solid_under(_aim_cursor)==_poised: return
 	# Over a bite the painted lip is at its edge, not at the pointer.
 	# Pick up at that exact point when the hand stops over the controls.
 	if not p.is_finite() and _hover_carry and _lifting:
-		_grip_cursor = _under
+		_held_edge = _under
 		_update_carry()
 	_under = Vector2.INF
 	_poised = 0
@@ -954,8 +960,7 @@ func _gui_input(event: InputEvent) -> void:
 				# Starting a return stroke just outside the lip is a reach.
 				# The blade may not push until it crosses the inner boundary.
 				if rim_band and (radius>=RIM or not _solid_under(event.position)):
-					_under = Vector2.INF
-					_poised = 0
+					_track_aim(event.position)
 					_grip_cursor = event.position
 					_resume_grip()
 					_hover_carry = false

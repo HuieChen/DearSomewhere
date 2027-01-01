@@ -75,6 +75,30 @@ func test_rim_and_hover() -> void:
 	print("WRIST_GAIN ",peak," LIP_ERROR ",error)
 	check(peak<3.8 and error<.01,"left wrist eases without pointer lag")
 
+# Geometry case only. A narrow cut sits at the far edge, still entirely
+# within the safe radius. The separate carrot case uses the live body.
+func test_outer_edge(above:Vector2) -> void:
+	var cut:=Rect2(760,95,62,13)
+	var probe:=Vector2(791,100)
+	var sample:Dictionary={"bounds":cut,"surface":PackedVector2Array([
+		cut.position,Vector2(cut.end.x,cut.position.y),cut.end,Vector2(cut.position.x,cut.end.y)])}
+	var tip:Vector2=lens._tap_support(probe,sample)
+	if not check(tip.is_finite(),"real blade can reach the outer cut"): return
+	var lip:Vector2=lens._lip_under_edge(lens._head_point(probe).lerp(tip,.55),sample)
+	check(lip.distance_to(lens.CENTER)>lens.LIP_RANGE,"sample exercises the extended lip")
+	# Supply one frame of support, then use the regular mouse path.
+	lens._under=lip
+	var expected:Vector2=lens._working_pose(lip).origin
+	hover(Vector2(lens.CENTER.x,888))
+	await RenderingServer.frame_post_draw
+	check(lens._painted_head.distance_to(expected)<1.0 and not lens._turner_on_pan(),"outer lip lifts where it was drawn")
+	hover(Vector2(1225,435))
+	await create_timer(.15).timeout
+	check(lens._carry_pose().face(lens.BLADE_LIP).distance_to(lip)<1.0,"another outside move cannot pull the hand inward")
+	hover(above)
+	await RenderingServer.frame_post_draw
+	check(lens._carry_pose().face(lens.BLADE_LIP).distance_to(above)<1.0,"first fresh aim releases the outer lip")
+
 func test_regrip() -> void:
 	# Stay above the food lane so a handoff cannot move the test ingredient.
 	var grip:Vector2=lens._rest_pose(0.0)*Vector2(170,0)
@@ -101,6 +125,7 @@ func test_regrip() -> void:
 	hover(a)
 	await RenderingServer.frame_post_draw
 	check(float(state.stir_work)==dry,"re-aiming across the carrot does not push it")
+	await test_outer_edge(a)
 	# One hand stays on the spatula while the other turns the heat up
 	# and down. The knob must also retain its drag after button-down.
 	var dial:Vector2 = lens.knob.get_global_transform()*lens.knob.CENTER
