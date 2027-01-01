@@ -269,7 +269,18 @@ func _finish_point() -> Vector2:
 		along -= length
 	return _return_from
 
+# A supported bite and a fast toss both move the visible lip away from
+# the pointer. Start a cancelled stroke at the very same pose we draw.
+func _paint_contact() -> Vector2:
+	if _under.is_finite(): return _under
+	var at := _held_contact() if _last.is_finite() else _finish_point()
+	if _tap_id and pieces.has(_tap_id): return _lip_under_edge(at,pieces[_tap_id])
+	return at
+
 func stop_gesture(released := false) -> void:
+	var from_pan := not released and _turner_on_pan()
+	var start := _paint_contact() if from_pan else _last
+	var carried := _lifting and not from_pan
 	_tap_id = 0
 	_aim_cursor = Vector2.INF
 	_held_edge = Vector2.INF
@@ -284,11 +295,11 @@ func stop_gesture(released := false) -> void:
 	_dwell = 0.0
 	_finish_time = 0.0
 	_path_length = 0.0
-	if _last.is_finite():
-		_return_from = _last if _lifting else _working_pose(_last).origin
-		_return_angle = _carry_angle if _lifting else _turner_angle(_last)
-		_return_pitch = _carry_pitch if _lifting else _working_pitch(_last)
-		_return_roll = _carry_roll if _lifting else _wrist_roll
+	if start.is_finite():
+		_return_from = start if carried else _working_pose(start).origin
+		_return_angle = _carry_angle if carried else _turner_angle(start)
+		_return_pitch = _carry_pitch if carried else _working_pitch(start)
+		_return_roll = _carry_roll if carried else _wrist_roll
 		_return_time = RETURN_SECONDS
 		if released and not _lifting:
 			# A one-frame flick can end well past the food. Stay underneath
@@ -453,9 +464,13 @@ func _process(dt: float) -> void:
 			# The lower slice can lift its neighbour above the side sensor.
 			# Follow that same body over the mouth until the world reports a
 			# true exit. _sweep still cannot push it while it is in the air.
-			if not pieces.has(id) or body.freeze or body==w._held: continue
-			if not body.get_meta("enrolled",false) or body.get_meta("plated",false) or body.get_meta("poured",false): continue
-			if absf(w.pan.local_point(body.position).x-Pan.CENTER.x)>=Pan.RADIUS.x: continue
+			if body.freeze or body==w._held: continue
+			if not body.get_meta("enrolled",false) or body.get_meta("poured",false): continue
+			# A camera cut destroys the sprites, not the airborne slice.
+			# Only its own saved lane can bridge the first frame above the rim.
+			var local:Vector2 = w.pan.local_point(body.position)
+			if absf(local.x-Pan.CENTER.x)>=Pan.RADIUS.x: continue
+			if not pieces.has(id) and (not _pan_depth.has(id) or local.y>=Pan.CENTER.y): continue
 		var source := body.get_node_or_null("FoodArt") as Node2D
 		if source == null: source = body.get_node_or_null("SauceBlob") as Node2D
 		if source == null: continue
@@ -902,6 +917,9 @@ func _solid_under(p:Vector2) -> int:
 		var gap := _edge_gap(p,part)
 		if not is_finite(gap) or gap>nearest: continue
 		if gap==nearest and part.art.get_index()<=front: continue
+		# A neighbour above the sensor is still visible, but the lip cannot
+		# catch it until turn_over and a real sweep can reach it again.
+		if body.freeze or not game.world.pan.contains_food(body): continue
 		if not _tap_support(p,part).is_finite(): continue
 		nearest = gap
 		front = part.art.get_index()
@@ -1575,10 +1593,7 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	# Resolve it once per redraw, independently of which layer draws first.
 	if _turner_on_pan():
 		if _draw_hand == null:
-			var contact := _under if _under.is_finite() else (_held_contact() if _last.is_finite() else _finish_point())
-			if _tap_id and pieces.has(_tap_id) and not _under.is_finite():
-				contact = _lip_under_edge(contact,pieces[_tap_id])
-			_draw_hand = _working_pose(contact)
+			_draw_hand = _working_pose(_paint_contact())
 			_painted_head = _draw_hand.origin
 			_draw_seam = _shaft_start(_draw_hand)
 		if below_food: _draw_hand.paint_shadow(layer,_tool,48.0*_lift_amount())
