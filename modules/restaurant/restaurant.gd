@@ -2823,11 +2823,21 @@ func _show_plating(review_before_serving := false) -> void :
 	var show_actions := func():
 		var empty: bool = session.presentation.get("strokes",[]).is_empty()
 		rotation_row.visible = _plating_canvas.mode == "move"
-		wipe_row.visible = not rotation_row.visible or (sauces.disabled and not empty)
+		# One empty bottle can leave the plate without a selected seasoning
+		# even though the other jars are full. Keep the last drop erasable.
+		var no_bottle: bool = rotation_row.visible and sauce_action.disabled and not empty
+		wipe_row.visible = not rotation_row.visible or no_bottle
+		# Reuse the inactive mode tabs' space. Neither the shelf nor the
+		# wipe controls should jump, even with the extra soup controls.
+		var show_modes := not no_bottle
+		if with_shelf and modes.visible != show_modes:
+			modes.visible = show_modes
+			tools.move_child(rotation_row, modes.get_index() + 1 if no_bottle else wipe_row.get_index() - 1)
 		last.disabled = empty
 		wipe.disabled = empty
 	_plating_canvas.mode_changed.connect(func(_mode: String): show_actions.call())
 	_plating_canvas.changed.connect(show_actions)
+	_plating_canvas.jar_cancelled.connect(show_actions)
 	show_actions.call()
 	_plating_canvas.accessibility_description = "%s\n%s" % [_word("拖动食物，按钮或滚轮旋转。"), _word("轻点落一滴，拖动淋线。盐和胡椒可以撒开。")]
 	var request_hint := GuestRequests.plating_hint(session.current_customer)

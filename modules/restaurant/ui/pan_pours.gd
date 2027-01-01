@@ -98,12 +98,12 @@ func install(flow, water:Button) -> void:
 	_caption.hide()
 	add_child(_caption)
 	water.button_down.connect(_start_water.bind(1))
-	water.button_up.connect(_stop_water)
+	water.button_up.connect(_release_water_button)
 	drain = game._dock_button(lens,"Drain" if service.english else "舀出",Callable(),112,24)
 	drain.name = "DrainWater"
 	drain.position = Vector2(25,water.position.y)
 	drain.button_down.connect(_start_water.bind(-1))
-	drain.button_up.connect(_stop_water)
+	drain.button_up.connect(_release_water_button)
 	drain.hide()
 	# One readily accessible bottle shares the same physical stock as the rack.
 	oil = Button.new()
@@ -422,6 +422,10 @@ func _start_water(direction:int, from_key:=false) -> void:
 	service.pour_time = 0.0
 	# The first drops land even when down and up arrive in one frame.
 	_flow(12.0)
+
+func _release_water_button() -> void:
+	# After Esc the player may already have started a new stream with W.
+	if not keyboard_tap: _stop_water()
 
 func _stop_water() -> void:
 	if tap==0: return

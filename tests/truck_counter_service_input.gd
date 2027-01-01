@@ -176,8 +176,9 @@ func swipe(view:Control,points:Array,held_frame := "") -> void:
 
 func turner_pointer(view:Control,p:Vector2,kind:String)->void:
 	var event:InputEventMouse
-	if kind=="hover":
+	if kind in ["hover","drag"]:
 		event=InputEventMouseMotion.new()
+		if kind=="drag": event.button_mask=MOUSE_BUTTON_MASK_LEFT
 	else:
 		var b:=InputEventMouseButton.new()
 		b.button_index=MOUSE_BUTTON_LEFT
@@ -259,6 +260,39 @@ func check_quick_dressing(view:Control) -> void:
 	verify(strokes.size()==3 and absf(strokes[-1].amount_ml-.1)<.001 and bottle.get_meta("remaining_ml")<.001,"last drop reaches plate")
 	verify(plate.mode=="move" and not plate.drawing and sauce.disabled,"empty bottle returns to arrange")
 	await snap("empty-bottle")
+	if "--qa-interrupt" not in OS.get_cmdline_user_args(): return
+	var undo:Button = game.modal_body.find_child("UndoSeasoning",true,false)
+	var wipe:Button = game.modal_body.find_child("ClearSeasoning",true,false)
+	var rack = game.modal_body.find_child("PlateJars",true,false)
+	if not verify(is_instance_valid(rack) and is_instance_valid(undo) and is_instance_valid(wipe),"plate has a shelf and both wipe actions"): return
+	var scroll:ScrollContainer = rack.get_parent().get_parent()
+	if not verify(undo.is_visible_in_tree() and wipe.is_visible_in_tree() and not undo.disabled and not wipe.disabled,"last drop can be undone with no other bottle selected"):return
+	var shelf_pos:Rect2 = rack.get_global_rect()
+	var jar:Vector2 = rack.get_global_transform_with_canvas()*rack._slot(1).get_center()
+	turner_pointer(view,jar,"down")
+	await process_frame
+	verify(plate.drawing and rack.get_global_rect().is_equal_approx(shelf_pos),"taking another bottle keeps the shelf in place")
+	key(KEY_ESCAPE)
+	turner_pointer(view,jar,"up")
+	await process_frame
+	verify(plate.mode=="move" and sauce.disabled and undo.is_visible_in_tree() and strokes.size()==3,"cancelling a replacement keeps the last stroke erasable")
+	for control in game.modal_body.find_children("*","Button",true,false):
+		if control.text==game._word("汤碗"):
+			await click(control,view)
+			break
+	await process_frame
+	verify(game.session.presentation.vessel=="bowl" and scroll.get_global_rect().encloses(wipe.get_global_rect()) and scroll.get_v_scroll_bar().max_value<=scroll.size.y+1,"bowl, jars, rotation and wiping fit together")
+	await snap("empty-bowl-actions")
+	var earlier:Array = strokes.slice(0,2).duplicate(true)
+	var waste:float = game.session.plating_waste_ml
+	await click(undo,view)
+	verify(strokes==earlier and absf(game.session.plating_waste_ml-waste-.1)<.001 and bottle.get_meta("remaining_ml")<.001,"undo removes only the last drop without refilling a bottle")
+	await click(wipe,view)
+	verify(game.session.presentation.get("strokes",[]).is_empty() and not wipe.is_visible_in_tree() and plate.mode=="move","wipe all leaves the food ready to arrange")
+	for control in game.modal_body.find_children("*","Button",true,false):
+		if control.text==game._word("平盘"):
+			await click(control,view)
+			break
 
 func towel_grip(view:Control,day:int,food:RigidBody2D)->void:
 	var pan=view.kitchen.pan_closeup
@@ -1313,6 +1347,31 @@ func visit(day:int,place:String,minute:int)->void:
 		verify(not flow.pours.busy(),"Ctrl held during W release stops the stream")
 		var outlet:Control=pan.get_node("DrainWater")
 		var outlet_point:Vector2=outlet.get_global_transform_with_canvas()*(outlet.size*.5)
+		if "--qa-interrupt" in OS.get_cmdline_user_args():
+			var margin := Vector2(-12,inlet_point.y)
+			turner_pointer(view,inlet_point,"down")
+			verify(flow.pours.tap==1 and not flow.pours.keyboard_tap,"pointer starts the pour before cancellation")
+			key(KEY_ESCAPE)
+			w_key(true)
+			turner_pointer(view,inlet_point,"up")
+			verify(flow.pours.keyboard_tap and flow.pours.tap==1,"release of the cancelled button leaves the new W pour alone")
+			turner_pointer(view,margin,"up")
+			verify(flow.pours.keyboard_tap,"an unrelated margin release does not stop W")
+			w_key(false)
+			turner_pointer(view,inlet_point,"down")
+			verify(flow.pours.tap==1 and not flow.pours.keyboard_tap,"button works again after W")
+			turner_pointer(view,margin,"up")
+			var stopped:float=w.pan.water_input_ml
+			await create_timer(.25).timeout
+			verify(not flow.pours.busy() and w.audio.ui_dispense_mode.is_empty() and is_equal_approx(stopped,w.pan.water_input_ml),"release beyond the kitchen stops the water stream")
+			if flow.pours.busy():key(KEY_ESCAPE)
+			turner_pointer(view,outlet_point,"down")
+			verify(flow.pours.tap==-1,"drain starts after the cancelled fill")
+			var runoff_before_release:float=w.pan.runoff.received_ml
+			turner_pointer(view,margin,"up")
+			await create_timer(.15).timeout
+			verify(not flow.pours.busy() and is_equal_approx(w.pan.runoff.received_ml,runoff_before_release),"releasing beyond the edge stops draining before the pan empties")
+			if flow.pours.busy():key(KEY_ESCAPE)
 		if "--flood" in OS.get_cmdline_user_args():
 			turner_pointer(view,inlet_point,"down")
 			await create_timer(6.65).timeout
@@ -1394,6 +1453,16 @@ func visit(day:int,place:String,minute:int)->void:
 			var aim:Vector2=pan.CENTER+Vector2(121,-145)
 			await swipe(view,[start_oil,Vector2(1180,260),Vector2(1140,208)])
 			verify(not game.session.dish.any(func(d):return d.id=="oil") and not flow.pours.busy(),"release on the worktop cancels the pour")
+			if "--qa-interrupt" in OS.get_cmdline_user_args():
+				var stock_oil:float = flow._bottle("oil").get_meta("remaining_ml")
+				# Move and release together so a slow QA frame cannot spend a dose first.
+				turner_pointer(view,start_oil,"down")
+				turner_pointer(view,aim,"drag")
+				verify(flow.pours._drag and flow.pours._over_pan(),"oil is aimed over the pan before leaving")
+				turner_pointer(view,Vector2(-12,aim.y),"up")
+				await create_timer(.27).timeout
+				verify(not flow.pours.busy() and flow.rack.visible and is_equal_approx(stock_oil,flow._bottle("oil").get_meta("remaining_ml")),"margin release cannot keep dosing at the last pan position")
+				if flow.pours.busy():key(KEY_ESCAPE)
 			await swipe(view,[start_oil,Vector2(1120,260),aim,aim],"seasoning-drag")
 			await create_timer(.23).timeout
 			verify(pan._oil_spots.any(func(p):return p.distance_to(aim)<50),"oil lands at the aimed point")
