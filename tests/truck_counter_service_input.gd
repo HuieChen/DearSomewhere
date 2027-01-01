@@ -189,6 +189,57 @@ func turner_pointer(view:Control,p:Vector2,kind:String)->void:
 	event.global_position=event.position
 	root.push_input(event,true)
 
+func check_plate_limit(view:Control) -> void:
+	var game = view.kitchen
+	var plate = game._plating_canvas
+	var rack = game.modal_body.find_child("PlateJars",true,false)
+	var undo:Button = game.modal_body.find_child("UndoSeasoning",true,false)
+	var wipe:Button = game.modal_body.find_child("ClearSeasoning",true,false)
+	var note:Label = game.modal_body.find_child("PlateRequest",true,false)
+	var home:Vector2 = rack.get_global_transform_with_canvas()*rack._slot(0).get_center()
+	var other:Vector2 = rack.get_global_transform_with_canvas()*rack._slot(1).get_center()
+	var dish:Vector2 = plate.get_global_transform_with_canvas()*plate.center()
+	var table:Vector2 = plate.get_global_transform_with_canvas()*Vector2(14,14)
+	await click_at(home,view)
+	for i in range(plate.MAX_STROKES):
+		var dot:Vector2 = dish+Vector2((i%6-2.5)*32,(floori(i/6.0)-1.5)*32)
+		turner_pointer(view,dot,"down")
+		turner_pointer(view,dot,"up")
+		await process_frame
+	if not verify(plate.at_stroke_limit() and plate.mode=="sauce","24 real taps fill the plate"): return
+	key(KEY_ESCAPE)
+	await process_frame
+	var first:String = plate.sauce_id
+	var condiment = game._plating_bottle(str(rack._list.get_item_metadata(1)))
+	var amount:float = condiment.get_meta("remaining_ml")
+	var marks:Array = game.session.presentation.strokes.duplicate(true)
+	for how in ["table","right","escape","dish"]:
+		turner_pointer(view,other,"down")
+		turner_pointer(view,table,"drag")
+		if how=="right": await right_click_at(view,table)
+		if how=="escape": key(KEY_ESCAPE)
+		turner_pointer(view,dish if how=="dish" else table,"up")
+		await process_frame
+		if not verify(game._modal_kind=="plating" and game.modal.visible,"rejected jar stays on the plate screen "+how):return
+		verify(plate.mode=="move" and plate.sauce_id==first and rack._list.selected==0 and not plate.drawing,"keep the previous tool "+how)
+		verify(marks==game.session.presentation.strokes and amount==condiment.get_meta("remaining_ml"),"no extra marks or debit "+how)
+		verify(undo.is_visible_in_tree() and not undo.disabled,"full plate has an undo action "+how)
+	var full_note := note.text
+	verify(full_note.contains("24"),"the failed drop explains the limit")
+	await click_at(other,view)
+	verify(rack._list.selected==1 and plate.mode=="sauce","a tap can still select the next bottle")
+	await click(undo,view)
+	verify(game.session.presentation.strokes.size()==23 and note.text!=full_note,"undo makes room and removes the obsolete warning")
+	turner_pointer(view,dish,"down")
+	turner_pointer(view,dish,"up")
+	await process_frame
+	verify(plate.at_stroke_limit() and game.session.presentation.strokes.back().id==plate.sauce_id and amount>condiment.get_meta("remaining_ml"),"replacement jar makes one mark after undo")
+	await click(wipe,view)
+	await click_at(home,view)
+	if plate.mode=="sauce": key(KEY_ESCAPE)
+	await process_frame
+	verify(plate.mode=="move" and plate.sauce_id==first and game.session.garnishes.is_empty(),"clean plate ready for another pass")
+
 # A quick native drag can arrive in one frame with no motion event.
 func check_quick_dressing(view:Control) -> void:
 	var game = view.kitchen
@@ -293,6 +344,8 @@ func check_quick_dressing(view:Control) -> void:
 		if control.text==game._word("平盘"):
 			await click(control,view)
 			break
+	await process_frame
+	verify(game.session.presentation.get("vessel","")=="plate","empty bowl changes back to a flat plate before serving")
 
 func towel_grip(view:Control,day:int,food:RigidBody2D)->void:
 	var pan=view.kitchen.pan_closeup
@@ -1349,15 +1402,26 @@ func visit(day:int,place:String,minute:int)->void:
 		var outlet_point:Vector2=outlet.get_global_transform_with_canvas()*(outlet.size*.5)
 		if "--qa-interrupt" in OS.get_cmdline_user_args():
 			var margin := Vector2(-12,inlet_point.y)
+			var handle:Vector2=pan._rest_pose(0.0)*Vector2(140,0)
+			turner_pointer(view,handle,"down")
+			turner_pointer(view,handle,"up")
+			verify(pan._keep_grip and pan._hover_carry,"turner held between stirs")
 			turner_pointer(view,inlet_point,"down")
 			verify(flow.pours.tap==1 and not flow.pours.keyboard_tap,"pointer starts the pour before cancellation")
 			key(KEY_ESCAPE)
 			w_key(true)
 			turner_pointer(view,inlet_point,"up")
 			verify(flow.pours.keyboard_tap and flow.pours.tap==1,"release of the cancelled button leaves the new W pour alone")
+			var dial_point:Vector2 = pan.knob.get_global_transform_with_canvas()*pan.knob.CENTER
+			var prior_heat:int = pan.knob.level_index
+			turner_pointer(view,dial_point,"down")
+			verify(pan.knob.turning,"a second gesture starts on the dial")
 			turner_pointer(view,margin,"up")
-			verify(flow.pours.keyboard_tap,"an unrelated margin release does not stop W")
+			verify(flow.pours.keyboard_tap and pan._keep_grip and pan._hover_carry,"a margin release preserves W and a resting turner")
+			verify(not pan.knob.turning and pan.knob.level_index==prior_heat,"release ends the turn without changing the flame")
 			w_key(false)
+			if pan._keep_grip: key(KEY_ESCAPE)
+			verify(not pan._keep_grip and pan.visible and not game.modal.visible,"explicit cancel still returns the resting turner")
 			turner_pointer(view,inlet_point,"down")
 			verify(flow.pours.tap==1 and not flow.pours.keyboard_tap,"button works again after W")
 			turner_pointer(view,margin,"up")
@@ -1463,6 +1527,10 @@ func visit(day:int,place:String,minute:int)->void:
 				await create_timer(.27).timeout
 				verify(not flow.pours.busy() and flow.rack.visible and is_equal_approx(stock_oil,flow._bottle("oil").get_meta("remaining_ml")),"margin release cannot keep dosing at the last pan position")
 				if flow.pours.busy():key(KEY_ESCAPE)
+				await click(tab,view)
+				verify(not flow.rack.visible,"after a margin release the next click reaches another control")
+				await click(tab,view)
+				verify(flow.rack.visible,"rack reopens for the next pour")
 			await swipe(view,[start_oil,Vector2(1120,260),aim,aim],"seasoning-drag")
 			await create_timer(.23).timeout
 			verify(pan._oil_spots.any(func(p):return p.distance_to(aim)<50),"oil lands at the aimed point")
@@ -1628,6 +1696,7 @@ func visit(day:int,place:String,minute:int)->void:
 	if day==4:
 		for part in batch:
 			verify(game._plating_canvas._visuals[part.get_instance_id()].art._skin.texture==onion_paint,"plating keeps the onion painting")
+		if "--qa-interrupt" in OS.get_cmdline_user_args():await check_plate_limit(view)
 		await check_quick_dressing(view)
 	if day==3 and "--bowl-retry" in OS.get_cmdline_user_args():
 		var stock:float=w.pan.water_ml+float(game.session.presentation.get("broth_ml",0))

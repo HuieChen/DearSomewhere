@@ -405,12 +405,22 @@ func _notification(what:int) -> void:
 		_finish_return()
 		if is_instance_valid(_hover): _unhighlight(_hover)
 
+func _between_stirs() -> bool:
+	return lens._keep_grip and (lens._hover_carry or lens._dwell>0)
+
+func release_at_margin() -> bool:
+	if not keyboard_tap and cancel(): return true
+	# A resting grip has no mouse stroke to release. The dial still might.
+	if not _between_stirs(): return false
+	lens.knob.finish_turn()
+	return true
+
 func _start_water(direction:int, from_key:=false) -> void:
 	if service.phase!="pan" or game.modal.visible: return
 	cancel()
 	# A free hand works the tap. Cancel a live stroke (e.g. keyboard
 	# interruption), but don't discard a grip between two stirs.
-	if not lens._keep_grip or (not lens._hover_carry and lens._dwell<=0):
+	if not _between_stirs():
 		lens.stop_gesture()
 	service.rack.hide()
 	tap = direction

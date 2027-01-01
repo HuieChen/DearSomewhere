@@ -2796,6 +2796,7 @@ func _show_plating(review_before_serving := false) -> void :
 	sauces.item_selected.connect(func(index:int):
 		_plating_canvas.stop_gesture()
 		_plating_canvas.sauce_id = str(sauces.get_item_metadata(index))
+		if sauce_action.disabled: _plating_canvas.status.emit("")
 		sauce_action.disabled = false
 		_plating_canvas.mode = "sauce"
 	)
@@ -2823,16 +2824,16 @@ func _show_plating(review_before_serving := false) -> void :
 	var show_actions := func():
 		var empty: bool = session.presentation.get("strokes",[]).is_empty()
 		rotation_row.visible = _plating_canvas.mode == "move"
-		# One empty bottle can leave the plate without a selected seasoning
-		# even though the other jars are full. Keep the last drop erasable.
-		var no_bottle: bool = rotation_row.visible and sauce_action.disabled and not empty
-		wipe_row.visible = not rotation_row.visible or no_bottle
+		# The last stroke must stay erasable after a bottle runs dry
+		# or the plate fills up, even when arranging the food.
+		var need_eraser: bool = rotation_row.visible and not empty and (sauce_action.disabled or _plating_canvas.at_stroke_limit())
+		wipe_row.visible = not rotation_row.visible or need_eraser
 		# Reuse the inactive mode tabs' space. Neither the shelf nor the
 		# wipe controls should jump, even with the extra soup controls.
-		var show_modes := not no_bottle
+		var show_modes := not need_eraser
 		if with_shelf and modes.visible != show_modes:
 			modes.visible = show_modes
-			tools.move_child(rotation_row, modes.get_index() + 1 if no_bottle else wipe_row.get_index() - 1)
+			tools.move_child(rotation_row, modes.get_index() + 1 if need_eraser else wipe_row.get_index() - 1)
 		last.disabled = empty
 		wipe.disabled = empty
 	_plating_canvas.mode_changed.connect(func(_mode: String): show_actions.call())
@@ -2855,7 +2856,6 @@ func _show_plating(review_before_serving := false) -> void :
 	status_label.visible = not request_hint.is_empty()
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_plating_canvas.status.connect( func(message: String): status_label.text = _word(message); status_label.show())
 	var return_to_stove := _button(check_row, "回锅再煮", func():
 		_close_modal()
 		if not is_instance_valid(service): _interact("cook"), 145)
@@ -2868,6 +2868,12 @@ func _show_plating(review_before_serving := false) -> void :
 		choice.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	return_to_stove.hide()
 	serve_anyway.hide()
+	_plating_canvas.status.connect(func(message: String):
+		# An empty message clears a tool notice, never a serving warning.
+		if message.is_empty() and (return_to_stove.visible or serve_anyway.visible): return
+		status_label.text = _word(request_hint if message.is_empty() else message)
+		status_label.visible = not status_label.text.is_empty()
+	)
 	serve_anyway.pressed.connect(func():
 		var checked: int = serve_anyway.get_meta("checked_revision", -1)
 		await _photograph_and_serve(status_label, return_to_stove, serve_anyway, checked == _plating_revision))
