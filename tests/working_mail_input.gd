@@ -74,7 +74,7 @@ func _rule_out(station:Control,id:String,index:int)->Control:
     await shot(id+"-ruled-out")
     await key(KEY_ESCAPE)
     await click("CampaignClose")
-    verify(j.load_journey(),"reload a crossed receipt")
+    if not verify(j.load_journey() and not j.recovered_backup and j.token()==id+":1","reload a crossed receipt from the primary save"):return null
     host.campaign.open_current()
     await settle(.4)
     station=node("ClaimPickup")
@@ -177,7 +177,7 @@ func _claims(id:String)->void:
     if not is_instance_valid(station):return
     await click("LedgerMatch2" if id=="theo" else "LedgerMatch1")
     await click("CampaignClose")
-    verify(j.load_journey(),"reload an unfinished lookup")
+    if not verify(j.load_journey() and not j.recovered_backup and j.token()==token,"reload an unfinished lookup"):return
     host.campaign.open_current()
     await settle(.4)
     station=node("ClaimPickup")
@@ -207,6 +207,7 @@ func _claims(id:String)->void:
     await click(right)
     var previous:Dictionary=host.modal.answer.duplicate(true)
     await click("PickupBag")
+    await wait_ready()
     verify(host.modal.answer==previous and not station.caption.text.is_empty(),"failed filing restores the tag and explains the retry")
     verify(FileAccess.get_file_as_bytes(path)==original,"a failed deposit leaves the previous disk state intact")
     verify(j.token()==token and not host.modal.locked and not j.state.events[id].choices.has("1"),"rollback the register too")
@@ -217,8 +218,8 @@ func _claims(id:String)->void:
         verify(root.gui_get_focus_owner()==bag,"keyboard jumps to bag")
         await key(KEY_ENTER)
     else:await slide_on_desk(node(right).get_global_rect().get_center(),bag.get_global_rect().get_center())
-    await settle(.5)
-    verify(j.load_journey() and j.token()==id+":3","one handoff, no second answer screen")
+    await wait_ready()
+    if not verify(j.load_journey() and not j.recovered_backup and j.token()==id+":3","one handoff, no second answer screen"):return
     var answers:Dictionary=j.state.events[id].choices
     verify(answers.get("1",{}).get("seen",[]).size()==1 and answers.get("2",{}).get("choice")==j.event(id).steps[2].correct,"both snapshots persisted")
     verify(Claims.marked_row(id,answers["1"])==(2 if id=="theo" else 1),"filed receipt is never crossed out")

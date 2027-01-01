@@ -4289,7 +4289,9 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
         if token=="music_found:1":
             return host._tr("合上贺卡看外页","Check the outside") if first else host._tr("打开贺卡看内页","Look inside the card")
         if token=="rae:0":
-            return host._tr("核对借听登记","Check the register") if first else host._tr("核对外婆的手记","Check the notebook")
+            return host._tr("核对借听登记","Check the register") if first else host._tr("核对演出索引","Check the concert index")
+        if token=="maya_fracture:0":
+            return host._tr("看访谈原稿","Read the interview") if first else host._tr("看旧节目单","Check the programme")
         return host._tr("查看另一面","Check the other side") if page==int(second) else ""
     if sheets>0 and seen.size()>=sheets:
         if token=="rae:0":return host._tr("记下查到的事","Keep these notes")

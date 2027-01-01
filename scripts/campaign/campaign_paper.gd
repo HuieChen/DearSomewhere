@@ -1447,6 +1447,20 @@ func _search_question(entry:Dictionary,english:bool)->String:
             return _tr("刚才的声音是从哪儿冒出来的？","Where did that sound come from?") if page==0 else _tr("封面上写了谁的名字吗？","Is there a name on the cover?")
         "war_letter:0":return _tr("信封上还贴了张便签。谁留的？","Who left the note on the envelope?")
         "blank:0":return _tr("布面上还能辨出字吗？","Can you make out any lettering on the fabric?")
+    return source_question(expected_token,entry,answer,english)
+
+# The desk and the task slip refer to the same face. A question about the
+# other sheet can send someone back to a page they have already examined.
+static func source_question(token:String,entry:Dictionary,work:Dictionary,english:bool)->String:
+    if token in ["maya_fracture:0","rae:0"]:
+        var face:=clampi(int(work.get("page",0)),0,1)
+        var seen:Array=work.get("seen",[])
+        if face in seen or float(face) in seen:return ""
+        if token=="rae:0":
+            if seen.is_empty() and not work.get("enclosure_returned",false):return ""
+            if face==0:return "Which Thursday show is in the index?" if english else "索引上写的是周四哪一场？"
+        elif face==1:
+            return "What was Maya worried about in the interview?" if english else "访谈里，Maya 在担心什么？"
     return entry.question[int(english)]
 
 func _mayor_lens_hint()->String:
