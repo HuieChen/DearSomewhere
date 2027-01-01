@@ -30,6 +30,7 @@ var active_folio:StringName=&"PageNumber"
 var turn_motion:Tween
 var turning_step:=0
 var queued_step:=0
+var queued_sheet:Control
 var landing_drag:=Vector2.ZERO
 var page_actions:Array[Control]=[]
 var lifted:=false
@@ -193,6 +194,7 @@ func turn(step:int)->void:
 func _turn_sheet(step:int,dragged:Control)->void:
     if turn_motion and turn_motion.is_running():
         # Remember one change of mind, never accumulate a burst of wheel ticks.
+        if queued_sheet!=null:return
         queued_step=signi(step) if step*turning_step<0 else 0
         return
     var next:=clampi(current+step,0,leaves.size()-1)
@@ -238,7 +240,9 @@ func _turn_sheet(step:int,dragged:Control)->void:
 func _settled()->void:
     turn_motion=null
     var step:=queued_step
+    var sheet:=queued_sheet
     queued_step=0
+    queued_sheet=null
     if held!=null:
         # A second press landed before the first sheet did. Start from
         # the incoming sheet's final position, never the departing edge.
@@ -247,7 +251,9 @@ func _settled()->void:
         if landing_drag!=Vector2.ZERO:_preview(current,landing_drag)
         return
     if step and is_visible_in_tree() and not is_queued_for_deletion():
-        _turn_sheet(step,null)
+        # A rightward swipe moves the sheet in hand to the right. A key
+        # press instead brings the preceding sheet up from underneath.
+        _turn_sheet(step,sheet)
     else:
         _lift(false)
 
@@ -304,11 +310,17 @@ func _handle(event:InputEvent,index:int)->void:
             return
         if event.pressed:
             grip_offset=Vector2.ZERO
+            # Three distinct flicks can fit inside one slow frame sequence.
+            # Land the oldest turn before accepting another grip. This keeps
+            # at most one complete swipe pending, with no trailing autoplay.
+            if queued_sheet!=null and turn_motion and turn_motion.is_running():
+                turn_motion.custom_step(1.0)
             if turn_motion and turn_motion.is_running():
                 # The outgoing page can still be on top under the pointer.
                 # Let it land quickly without snapping or dropping a new swipe.
                 index=current
                 queued_step=0
+                queued_sheet=null
                 landing_drag=Vector2.ZERO
                 turn_motion.set_speed_scale(2.0)
             elif returning==leaves[index]:
@@ -342,6 +354,7 @@ func _handle(event:InputEvent,index:int)->void:
                 # Only a complete second swipe may request one more page.
                 # A tap, cancellation or push back leaves the first turn alone.
                 queued_step=direction if commit else 0
+                queued_sheet=card if commit else null
             elif commit:
                 _turn_sheet(direction,card)
             elif not lifted:
@@ -364,6 +377,7 @@ func _handle(event:InputEvent,index:int)->void:
         elif not lifted and absf(delta.x)<maxf(4.0,absf(delta.y)):return
         if turn_motion!=null:
             landing_drag=delta if absf(delta.x)>maxf(4.0,absf(delta.y)) else Vector2.ZERO
+            if landing_drag!=Vector2.ZERO:turn_motion.set_speed_scale(4.0)
         else:
             _preview(leaves.find(held),delta+grip_offset)
         accept_event()
@@ -388,6 +402,7 @@ func _release_grip()->void:
 func _notification(what:int)->void:
     if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT]:
         queued_step=0
+        queued_sheet=null
         _release_grip()
 
 

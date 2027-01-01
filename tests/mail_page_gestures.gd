@@ -397,6 +397,45 @@ func fast_insert(id:String)->void:
     verify(events==["flap","extract"] and node("DrawOutLetter")==null,id+" quick pull opens and extracts exactly once")
     var stored:Dictionary=host.campaign.journey.work(id).get("answer",{})
     verify(stored.get("extracted",false),id+" the saved insert agrees with the visible page")
+    if id in ["solmere","food_application"]:
+        var read:=node("ReadEnclosedLetter")
+        if not verify(is_instance_valid(read) and read.is_visible_in_tree(),id+" original enclosure is reachable"):return
+        await click_at(read.get_global_rect().get_center())
+        if not verify(is_instance_valid(paper.reading_stack),id+" opens the letter inside"):return
+        await read_both_ways(id,paper,paper.reading_stack,true)
+        var put_back:=node("EnclosureBack")
+        if not verify(is_instance_valid(put_back),id+" return tab mounted"):return
+        await click_at(put_back.get_global_rect().get_center())
+        verify(node("EnclosureBack")==null and node("ReadEnclosedLetter")!=null and node("DrawOutLetter")==null,
+            id+" returns to the open envelope without extracting twice")
+
+# Check each landing, including a second attempt at both ends. Returning an
+# enclosure is separate from recording observations on the envelope itself.
+func read_both_ways(id:String,paper:Control,pile:Control,enclosure:bool)->void:
+    var last:int=pile.leaves.size()-1
+    var visits:Array[int]=[]
+    var original:Dictionary=paper.answer.duplicate(true)
+    for side:int in [1,-1]:
+        for n in last+1:
+            var target:=clampi(n+1 if side==1 else last-n-1,0,last)
+            var current:Control=pile.leaves[pile.current]
+            var center:=current.get_global_rect().get_center()
+            await grab(center)
+            await mouse(center-Vector2(side*101,3),"move")
+            await mouse(center-Vector2(side*147,6),"up")
+            await settle(.32)
+            if paper.table_saving:await paper.wait_for_pending_save()
+            var number:int=paper.manuscript_page if enclosure else paper.page
+            if not verify(number==target and pile.current==target and pile.held==null and not pile.lifted
+                    and pile.get_child(-1)==pile.leaves[target],id+" lands on the visible sheet "+str(target+1)):return
+            visits.append(number)
+            if enclosure:
+                verify(paper.answer==original,id+" reading a sheet adds no external clue")
+            else:
+                var saved:Dictionary=host.campaign.journey.work(id).get("answer",{})
+                verify(saved.get("page",-1)==target and target in saved.get("seen",[]),id+" saves the sheet in view")
+            if n==last-1 and side==1:await frame(id+"-last")
+    observations[id+"_round_trip"]=visits
 
 func fast_stack(id:String)->void:
     var paper:=await stage_mail(id,true)
@@ -404,7 +443,10 @@ func fast_stack(id:String)->void:
     if not verify(is_instance_valid(leaf),id+" first sheet for rapid turns"):return
     var pile:Control=leaf.get_parent()
     var turns:Array[int]=[]
-    pile.changed.connect(func(i:int):turns.append(i))
+    var moving:Array[Control]=[]
+    pile.changed.connect(func(i:int):
+        turns.append(i)
+        moving.append(pile.get_child(-1)))
     var center:=leaf.get_global_rect().get_center()
     var next:=center-Vector2(142,0)
     var back:=center+Vector2(142,0)
@@ -415,10 +457,12 @@ func fast_stack(id:String)->void:
     verify(pile.turn_motion!=null and pile.held==pile.leaves[1],id+" new grip reaches the incoming page")
     await mouse(next if end==2 else back,"up")
     await settle(.54)
+    if paper.table_saving:await paper.wait_for_pending_save()
     var stored:Dictionary=host.campaign.journey.work(id).get("answer",{})
     observations[id+"_swipes"]=turns.duplicate()
     if not verify(turns==[1,end] and paper.page==end and pile.current==end and not pile.lifted
             and stored.get("page",-1)==end and 1 in stored.get("seen",[]),id+" two separate swipes land and save in order"):return
+    verify(moving==[pile.leaves[0],pile.leaves[1]],id+" each swipe moves the actual sheet in hand")
     verify(pile.get_child(-1)==pile.leaves[end] and pile.leaves[end].scale==Vector2.ONE,id+" the current sheet is topmost at full size")
     turns.clear()
     await grab(center)
@@ -448,6 +492,24 @@ func fast_stack(id:String)->void:
         await roll_paper(center,1)
         await settle(.32)
         verify(turns==[1] and paper.page==1,id+" repeated wheel ticks cannot skip an unread page")
+        await roll_paper(center,-1)
+        await settle(.32)
+    if paper.table_saving:await paper.wait_for_pending_save()
+    if verify(paper.page==0,id+" back on the first page"):await read_both_ways(id,paper,pile,false)
+    if id=="war_letter" and paper.page==0:
+        # No motion callbacks between button edges. All six turns begin
+        # before the usual quarter-second animation could have finished.
+        turns.clear()
+        await mouse(center,"hover")
+        for i in 6:
+            await mouse(center,"down")
+            await mouse(next,"up")
+        await settle(.68)
+        if paper.table_saving:await paper.wait_for_pending_save()
+        observations[id+"_quick_run"]=turns.duplicate()
+        stored=host.campaign.journey.work(id).get("answer",{})
+        verify(turns==[1,2,3,4,5,6] and paper.page==6 and stored.get("page",-1)==6 and not pile.lifted
+                and pile.get_child(-1)==pile.leaves[6],id+" six quick swipes reach every original in sequence")
 
 func run()->void:
     var args:=OS.get_cmdline_user_args()
