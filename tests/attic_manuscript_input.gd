@@ -288,7 +288,7 @@ func check_window_checkpoint(reader:Control,expected:String,en:bool)->void:
     verify(not host._prepare_quit() and j.state==prior and node("SaveFailureNotice")!=null,"failed window checkpoint cannot change the active letter or advance the story")
     host._clear_save_problem()
     await key(KEY_ESCAPE)
-    var stayed:=is_instance_valid(reader) and reader.is_inside_tree() and node("SaveFailureNotice")!=null and j.state==prior
+    var stayed:bool=is_instance_valid(reader) and reader.is_inside_tree() and node("SaveFailureNotice")!=null and j.state==prior
     j.path=original_path
     if not verify(stayed and j.token()==expected,"failed put-away leaves the reader open to retry"):return
     reader.stack.turn(-1)

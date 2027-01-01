@@ -354,7 +354,7 @@ func _handle(event:InputEvent,index:int)->void:
             # Both the hand and its last deliberate movement must lead
             # away from rest. Tiny changes on release don't undo a turn.
             var pulling_out:=gesture.x*delta.x>0.0 and (gesture.x-swipe_trail)*delta.x>0.0
-            var commit:=not event.canceled and horizontal and pulling_out and direction!=0 and absf(delta.x)>77
+            var commit:bool=not event.canceled and horizontal and pulling_out and direction!=0 and absf(delta.x)>77
             if turn_motion!=null:
                 # Only a complete second swipe may request one more page.
                 # A tap, cancellation or push back leaves the first turn alone.

@@ -107,7 +107,7 @@ func replay_recovery(good:String,first:String,other:String)->void:
         prepared.set_process(false)
         limit=Time.get_ticks_msec()+2000
         while prepared.thread.is_alive() and Time.get_ticks_msec()<limit:await process_frame
-        var moved:=not prepared.thread.is_alive() and DirAccess.rename_absolute(first,first+".away")==OK
+        var moved:bool=not prepared.thread.is_alive() and DirAccess.rename_absolute(first,first+".away")==OK
         check(moved,"move the decoded WAV before its completion signal")
         prepared.set_process(true)
         await process_frame;await process_frame

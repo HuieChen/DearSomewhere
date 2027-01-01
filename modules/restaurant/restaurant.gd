@@ -63,7 +63,7 @@ var _truck_cleanup: Control
 var _recipe_action: Button
 var _serve_action: Button
 var _order_paper: Control
-var _guest_note: Control
+var _guest_note_control: Control
 var customer_label: Label
 var customer_mood_icon: Control
 var heat_guide: Control
@@ -787,8 +787,8 @@ func _close_modal() -> void :
 		_board_stock = false
 		_pantry_category = _previous_stock.category
 		_pantry_search = _previous_stock.search
-	var return_to_note := _guest_note if _modal_kind == "guest_talk" else null
-	_guest_note = null
+	var return_to_note := _guest_note_control if _modal_kind == "guest_talk" else null
+	_guest_note_control = null
 	_clear_guest_conversation()
 	if _modal_kind == "recipe": _recipe_turning = false
 	if _modal_kind == "dish_showcase":
@@ -1025,7 +1025,7 @@ func make_truck_note(parent: Control, bounds: Rect2, visible_lines: int) -> Cont
 	note.ask_guest.connect(func():
 		_interact("talk")
 		if _modal_kind == "guest_talk":
-			_guest_note = note)
+			_guest_note_control = note)
 	return note
 
 func _focus(title: String, hint: String) -> void :
