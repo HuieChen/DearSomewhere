@@ -639,7 +639,7 @@ func resident_cue(id:String)->String:
     if id=="bookseller" and not _pending_maya_visit().is_empty():return "news"
     var current:Dictionary=journey.current_step()
     var speaker:String=ACTORS.get(id,"")
-    if has_mail_to_present() and not speaker.is_empty():
+    if has_mail_to_present() and not speaker.is_empty() and not _flyer_reply_paused():
         # An unresolved address should never put a delivery marker over the
         # answer. Witnesses and the receiving resident offer the same cue.
         var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
@@ -1649,7 +1649,9 @@ func _interaction_label(current:Dictionary)->String:
         "cat_letter:1":return host._tr("把信交给闹闹","Give Naonao the letter")
         "cat_letter:3":return host._tr("帮闹闹读信","Read with Naonao")
         "cat_letter:5":return host._tr("告诉闹闹","Tell Naonao")
-    if journey.token()=="offer:1":return host._tr("出示广告单","Show the flyer")
+    if journey.token()=="offer:1":
+        if _flyer_reply_paused():return _artist_prompt()
+        return host._tr("出示广告单","Show the flyer")
     match journey.token():
         "food_application:2":
             if _needs_food_stash():return host._tr("看看棋摊前的红色薯条盒","Check the red fry carton by the chess table")
@@ -1811,6 +1813,16 @@ func _artist_name()->String:
 func _artist_prompt()->String:
     return host._tr("和%s说话","Talk to %s")%_artist_name()
 
+# A witness or an early street chat only saves a visit. Only the actual
+# handoff leaves a dialogue bookmark on the flyer itself.
+func _flyer_reply_paused()->bool:
+    if int(journey.state.get("day",0))!=1:return false
+    return journey.token()=="offer:1" and _visit_paused("offer")
+
+func _flyer_return_note()->String:
+    if at("residential"):return host._tr("和周晓六接着聊。","Finish talking to Saturday.")
+    return host._tr("回海阶居民楼下，和周晓六接着聊。","Go back to Sea Steps to finish talking to Saturday.")
+
 func _add_xiaoliu_bubble(hit:Button)->void:
     var cue:TextureButton=_street_bubble(_artist_prompt())
     cue.name="XiaoliuConversation"
@@ -1866,7 +1878,7 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             else:host._show_save_problem(localized_error(journey.last_error))
             return true
     if resume_visit(id,from_dialogue_cue):return true
-    if active() and has_mail_to_present() and ACTORS.has(id):
+    if active() and has_mail_to_present() and ACTORS.has(id) and not _flyer_reply_paused():
         var current:Dictionary=journey.current_step()
         var person: String = ACTORS[id]
         var heard: Array = _heard_referrals(journey.token(),journey.work(journey.current_id()))
@@ -2182,7 +2194,7 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false, open_in
         return
     # The recipient opens her own mail. Witnesses elsewhere can still
     # identify the exterior without starting the delivery.
-    if journey.token() in ["cat_letter:1","cat_letter:5","theo:0","theo:3","theo:4","theo:5"]:
+    if _flyer_reply_paused() or journey.token() in ["cat_letter:1","cat_letter:5","theo:0","theo:3","theo:4","theo:5"]:
         _start_conversation(current)
         return
     # The loan slip established who can recognise the handwriting. Let
@@ -2858,6 +2870,7 @@ func route_suggestion()->String:
     var token:String=journey.token()
     var leads:Array=ROUND_LEADS.get(token,[])
     if leads.size()<4 or not _morning_seen() or not has_mail_to_present() or _awaiting_pickup():return ""
+    if _flyer_reply_paused():return ""
     if token=="cat_letter:1" and at("residential"):return ""
     if _recognised_signature() and at("lookout"):return ""
     var work:Dictionary=journey.work(journey.current_id())
@@ -3047,6 +3060,7 @@ func _cook_memory(english:bool)->String:
 func _heard_letter_notes()->Array[String]:
     var notes:Array[String]=[]
     var token:String=journey.token()
+    if _flyer_reply_paused():notes.append(_flyer_return_note())
     var work:Dictionary=journey.work(journey.current_id())
     if token=="anonymous:3" and journey.current_step().place=="community_center" and work.get("read_shop_note",false):
         notes.append(host._tr("塔罗店的便条：「%s」","Tarot shop note: “%s”") % round_question())
@@ -3576,6 +3590,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             host._show_save_problem(localized_error(journey.last_error))
         var invited:bool=current.get("doorstep",false) and not dialogue.get_meta("interrupted",false)
         host._close()
+        if expected=="offer:1" and _flyer_reply_paused():refresh_stage_language()
         if invited:host.enter_after_greeting())
     if current.get("ambient",false) and current.speaker=="Rae" and _deferred_photo() and not is_instance_valid(ask):
         var take:=UI.tool_action(dialogue,host._tr("拿回照片","Take the photo"),Rect2(365,footer_y,234,43),func():
@@ -4498,6 +4513,9 @@ func _short_task(full:String)->String:
             return host._tr("拆开艾琳的信","Open Irene’s letter")
     if token=="mayor:3" and journey.knows_flyer() and not host.modal is Paper:
         return host._tr("餐车买骨头\n红单在邮袋里","Food truck · bone\nFlyer in bag")
+    if _flyer_reply_paused():
+        if at("residential"):return host._tr("和周晓六接着聊","Talk to Saturday")
+        return host._tr("海阶楼下\n找周晓六","Sea Steps\nSee Saturday")
     if token=="mayor:1" and at("community_center") and journey.work("mayor").get("asked","")=="cici":
         return host._tr("给 cici 看公函","Show cici the letter")
     # The folded slip keeps an observation. Opening it still gives the
@@ -4681,6 +4699,7 @@ func _task_summary()->String:
         return host._tr("和柜台后的 Mossner 聊聊。","Talk to Mossner at the counter.")
     if journey.token()=="mayor:3" and journey.knows_flyer() and not host.modal is Paper:
         return host._tr("去餐车给南星买根骨头。红单还在邮袋里。","Food truck for Star South’s bone. Red flyer in my bag.")
+    if _flyer_reply_paused():return _flyer_return_note()
     if journey.token()=="offer:1" and at("residential") and has_mail_to_present():
         return _flyer_on_steps(false)
     if journey.token()=="music_home:0":return map_letter_note()
