@@ -1020,9 +1020,13 @@ func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
         trace.configure(mark,true,face,host.preferences.values.language=="en")
     return face
 
+func _at_cici_desk()->bool:
+    return journey.token()=="cici_forward:2" and at("community_center") and resident_present("community")
+
 func _cici_return_note(brief:=false)->String:
     var place:=host._tr("社区中心","Community center")
     var action:=host._tr("和 cici 接着聊","Talk to cici")
+    if _at_cici_desk():return action
     return place+("\n" if brief else " · ")+action
 
 func mailbag_note(id:String="")->String:
@@ -1165,7 +1169,7 @@ func _refresh_task_caption()->void:
             _invitation_near=at(_invitation_stop)
         var step:Dictionary=journey.current_step()
         var place:=str(step.get("place",""))
-        if journey.token() in WALK_WITH or journey.token() in RETURN_VISITS or journey.token() in ["music_found:0","food_application:2","mayor:1","mayor:3","offer:1","portfolio:0"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
+        if journey.token() in WALK_WITH or journey.token() in RETURN_VISITS or journey.token() in ["music_found:0","food_application:2","mayor:1","mayor:3","offer:1","portfolio:0","cici_forward:2"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
             _slip_stop=str(WALK_WITH[journey.token()][0]) if journey.token() in WALK_WITH else place
             _slip_near=at(_slip_stop)
         elif token=="old_quarrel:2" or (token=="music_home:2" and _card_plan_heard()):
@@ -2754,8 +2758,12 @@ func _spoken_stop(token:String,person:String)->String:
 
 func pencilled_stop()->String:
     if host.view not in ["world","post_office_room"] and host.view not in host.SHOP_INTERIORS:return ""
-    if not active() or not _morning_seen() or _awaiting_pickup() or not has_mail_to_present():return ""
+    if not active() or not _morning_seen() or _awaiting_pickup():return ""
     var token:String=journey.token()
+    # Anne has already met cici here, even if nobody gave her directions.
+    if token=="cici_forward:2" and _visit_paused("cici_forward"):
+        return "" if at("community_center") else "community_center"
+    if not has_mail_to_present():return ""
     var work:Dictionary=journey.work(journey.current_id())
     var stop:=""
     var witness:=_route_witness(token,_heard_referrals(token,work))
@@ -2789,6 +2797,8 @@ func _witness_task(token:String,work:Dictionary,brief:bool)->String:
     var en:=int(host.preferences.values.language=="en")
     var speaker:=_route_witness(token,_heard_referrals(token,work))
     var note:Array=WITNESS_NOTES.get(token,{}).get(speaker,[])
+    if token=="cici_forward:2" and not note.is_empty() and _at_cici_desk():
+        return host._tr("把信交给 cici","Give cici the letter")
     if token=="anonymous:3":
         if work.get("read_shop_note",false) and journey.current_step().place=="community_center":
             speaker="塔罗店便条" if not en else "Shop note"
@@ -4743,6 +4753,10 @@ func _task_summary()->String:
             return host._tr("给 Rae 看看信封上的字。","Show Rae the writing on the envelope.")
         var note:=_witness_task(journey.token(),journey.work(id),false)
         if not note.is_empty():return note
+        # The name was read on the envelope. Passing the right door alone
+        # must neither reveal the destination nor count as asking someone.
+        if journey.token()=="cici_forward:2" and 0 in journey.state.events.cici_forward.choices.get("0",{}).get("seen",[]):
+            return host._tr("给 cici 送信","Deliver to cici")
         return round_question()
     if at(place):
         if host.view=="world" and place in host.SHOP_INTERIORS:
