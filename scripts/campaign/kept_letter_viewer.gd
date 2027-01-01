@@ -24,6 +24,15 @@ var on_finished:Callable
 var english := false
 var close_button: Button
 
+# The host sends Escape and window-close checkpoints to the overlay itself.
+# Only a manuscript still being read for its story step owns a bookmark.
+class PendingManuscript extends Control:
+    func checkpoint_for_quit()->bool:
+        return $AtticLetterObject._put_bookmark()
+
+    func request_close()->void:
+        $AtticLetterObject.request_close()
+
 static func show_grandma(game: Control, id := "grandmother", on_dismiss := Callable()) -> void:
     # Ownership is earned by reading this letter, not by selecting a future task.
     if id == "grandmother":
@@ -58,10 +67,8 @@ static func show_manuscript(game:Control,id:String,ids:Array,finished:Callable)-
     viewer.on_finished=finished
     UI.place(viewer,overlay,Rect2(0,0,1600,900))
     viewer.configure(game,id)
-    # Explicit close only. Completing the last sheet follows the ordinary
-    # story transaction and must not write a bookmark into the next step.
     if viewer._pending_read():
-        overlay.set_meta("on_dismiss",viewer._put_bookmark)
+        overlay.set_script(PendingManuscript)
     game.sound.play("paper",-6.0)
 
 func configure(game: Control, id: String) -> void:
@@ -130,19 +137,22 @@ func _paragraph()->int:
         offset+=prior.split("\n\n").size()
     return offset
 
-func _put_bookmark()->void:
-    if not _pending_read() or phase not in [Phase.FOLDED,Phase.READING]:return
+func _put_bookmark()->bool:
+    if not _pending_read() or phase not in [Phase.FOLDED,Phase.READING]:return true
     var j=host.campaign.journey
     var marker:={"sheet":manuscripts[sheet_index],"paragraph":paragraph_anchor,"gathered":read_sheets.duplicate()}
-    if j.work(letter_id).get("reading_place")==marker:return
-    if not j.remember(letter_id,"reading_place",marker):
-        host._show_save_problem(host.campaign.localized_error(j.last_error))
+    if j.work(letter_id).get("reading_place")==marker:return true
+    return j.remember(letter_id,"reading_place",marker)
 
 func _restore_bookmark()->void:
     var marker:Variant=host.campaign.journey.work(letter_id).get("reading_place")
     if not marker is Dictionary:return
     var idx:=manuscripts.find(marker.get("sheet"))
-    if idx<0 or marker.get("gathered")!=manuscripts.slice(0,idx):return
+    if idx<0:return
+    # A failed final submission in an older build could include the sheet
+    # still in hand. Restore its place without awarding completion.
+    var retry_last:=idx==manuscripts.size()-1 and marker.get("gathered")==manuscripts
+    if not retry_last and marker.get("gathered")!=manuscripts.slice(0,idx):return
     var offset:Variant=marker.get("paragraph")
     if typeof(offset) not in [TYPE_INT,TYPE_FLOAT] or offset<0 or offset!=int(offset):return
     if offset>=MANUSCRIPTS.data[manuscripts[idx]]["en" if english else "zh"].size():return
@@ -342,15 +352,15 @@ func _show_letters()->void:
 
 func _finish_sheet()->void:
     if phase!=Phase.READING or page!=pages.size()-1:return
-    if manuscripts[sheet_index] not in read_sheets:read_sheets.append(manuscripts[sheet_index])
     host.sound.play("letter_fold")
     if sheet_index+1<manuscripts.size():
+        read_sheets.append(manuscripts[sheet_index])
         sheet_index+=1
         paragraph_anchor=0
         page=0
         pages=[]
         _advance(Phase.FOLDED)
-    else:on_finished.call(read_sheets)
+    else:on_finished.call(read_sheets+[manuscripts[sheet_index]])
 
 func _advance(next_phase: Phase) -> void:
     phase = next_phase
@@ -361,6 +371,7 @@ func _turn(direction: int) -> void:
 
 func _input(event: InputEvent) -> void:
     if phase != Phase.READING or not is_instance_valid(host.modal) or get_parent()!=host.modal:return
+    if host._modal_dismissing_id!=0:return
     if not is_instance_valid(stack) or not stack.is_visible_in_tree():return
     var step:=UI.paper_step(event,stack.leaves[stack.current])
     if step!=0:
@@ -378,6 +389,11 @@ func _input(event: InputEvent) -> void:
         get_viewport().set_input_as_handled()
 
 func request_close() -> void:
+    if get_parent() is PendingManuscript:
+        if not _put_bookmark():
+            host._show_save_problem(host.campaign.localized_error(host.campaign.journey.last_error))
+            return
+        host._clear_save_problem()
     host._dismiss_modal(true)
 
 # The narrow wall between the window and the postcard carousel belongs to the left room.

@@ -228,9 +228,13 @@ func interrupt_read(entry:String,en:bool)->void:
     var excerpt:String=node("KeptLetterDocument").text
     verify(viewer.page==1,"reach page two")
     await shot(entry+"-before")
+    if "--quit-bookmark" in OS.get_cmdline_user_args():
+        await check_window_checkpoint(viewer,expected,en)
+        if not errors.is_empty():return
     if entry=="AtticSelfLetters":await key(KEY_ESCAPE)
     else:await click("KeptLetterClose")
     await settle(.36)
+    verify(node("SaveFailureNotice")==null,"no stale write error after putting the letter away")
     var saved=Solutions.State.new()
     saved.path=j.path
     if not verify(saved.load_journey() and saved.token()==expected,"interruption grants no credit"):return
@@ -266,3 +270,46 @@ func interrupt_read(entry:String,en:bool)->void:
     await settle(.4)
     await click(entry)
     verify(node("FirstLetterSheet")!=null and node("AtticLetterObject").page==0,"a deliberate return to page one replaces the old position")
+
+# Call the same guard as the window close notification, without quitting the
+# fixture. Read the primary file before Escape can save a second time.
+func check_window_checkpoint(reader:Control,expected:String,en:bool)->void:
+    var j=host.campaign.journey
+    var original_path:String=j.path
+    var anchor:int=reader.paragraph_anchor
+    var sheet:String=reader.manuscripts[reader.sheet_index]
+    var blocked:=original_path+"/blocked.json"
+    if not verify(FileAccess.file_exists(original_path),"isolated file exists for write failure"):return
+    j.path=blocked
+    await key(KEY_ESCAPE)
+    var stayed:=is_instance_valid(reader) and reader.is_inside_tree() and node("SaveFailureNotice")!=null
+    j.path=original_path
+    if not verify(stayed and j.token()==expected,"failed put-away leaves the reader open to retry"):return
+    host.preferences.set_value("language","zh" if en else "en")
+    await settle(.28)
+    var saved=Solutions.State.new()
+    saved.path=original_path
+    if not verify(host._prepare_quit() and saved.load_journey() and not saved.recovered_backup,"direct close saves the current manuscript"):return
+    var mark:Dictionary=saved.work(saved.current_id()).get("reading_place",{})
+    verify(saved.token()==expected and mark.get("sheet")==sheet and mark.get("paragraph")==anchor,"window checkpoint keeps the paragraph across languages without reading credit")
+    host.preferences.set_value("language","en" if en else "zh")
+    await settle(.28)
+    if expected!="maya_truth:letter":return
+    while reader.page+1<reader.pages.size():
+        var at:int=reader.page
+        if not await click("KeptLetterNext"):return
+        await wait_for_sheet(reader.stack)
+        if not verify(reader.page==at+1,"turn to Maya's last sheet"):return
+    j.path=blocked
+    await click("AtticFinishSheet")
+    await wait_ready()
+    j.path=original_path
+    if not verify(is_instance_valid(reader) and reader.is_inside_tree() and node("SaveFailureNotice")!=null and j.token()==expected,"failed final submit grants no credit"):return
+    if not verify(host._prepare_quit() and saved.load_journey() and not saved.recovered_backup,"retry the last page checkpoint"):return
+    mark=saved.work(saved.current_id()).get("reading_place",{})
+    verify(mark.get("gathered")==[] and mark.get("paragraph")==reader.paragraph_anchor and not saved.state.flags.get("maya_letter_read",false),"unfinished final sheet stays in hand")
+    while reader.page>1:
+        var at:int=reader.page
+        if not await click("KeptLetterPrevious"):return
+        await wait_for_sheet(reader.stack)
+        if not verify(reader.page==at-1,"back to the bookmarked excerpt"):return
