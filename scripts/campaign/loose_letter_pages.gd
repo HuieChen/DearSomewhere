@@ -304,6 +304,20 @@ func _scroll_scan(delta:Vector2,canceled:=false)->bool:
     scroll_travel=travel
     return true
 
+# Land a queued swipe before Godot picks the target for the next press.
+# Changing the outgoing leaf to IGNORE inside gui_input breaks capture
+# and drops the corresponding release on both paper and scanned letters.
+func _input(event:InputEvent)->void:
+    if queued_sheet==null or not event is InputEventMouseButton:return
+    if not event.pressed or event.canceled or event.button_index!=MOUSE_BUTTON_LEFT:return
+    if not is_visible_in_tree() or not turn_motion or not turn_motion.is_running():return
+    for leaf in leaves:
+        if leaf.mouse_filter==MOUSE_FILTER_IGNORE:continue
+        var point:Vector2=leaf.get_global_transform_with_canvas().affine_inverse()*event.position
+        if Rect2(Vector2.ZERO,leaf.size).has_point(point):
+            turn_motion.custom_step(1.0)
+            return
+
 func _handle(event:InputEvent,index:int)->void:
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
         if event.canceled and event.pressed:
@@ -313,11 +327,6 @@ func _handle(event:InputEvent,index:int)->void:
         if event.pressed:
             grip_offset=Vector2.ZERO
             swipe_trail=0.0
-            # Three distinct flicks can fit inside one slow frame sequence.
-            # Land the oldest turn before accepting another grip. This keeps
-            # at most one complete swipe pending, with no trailing autoplay.
-            if queued_sheet!=null and turn_motion and turn_motion.is_running():
-                turn_motion.custom_step(1.0)
             if turn_motion and turn_motion.is_running():
                 # The outgoing page can still be on top under the pointer.
                 # Let it land quickly without snapping or dropping a new swipe.
