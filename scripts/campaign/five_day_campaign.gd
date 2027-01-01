@@ -2494,6 +2494,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     notes.paper_handled.connect(func(kind:String):host.sound.play(kind,-3.0))
     var lift:=func():
         if recipient.visible or root.get_meta("offering",false):return
+        item.lift_id+=1
         item.comparing=is_instance_valid(notes.slip) and notes.slip.is_visible_in_tree()
         item.set_process_input(true)
         notes.hide()
@@ -2584,9 +2585,10 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
             else:
                 _start_conversation(journey.current_step())
         else:_start_conversation(current)
-    var offer:=func():
+    var offer:=func(held:int):
         if host.modal!=root or journey.token()!=presented_token or root.get_meta("offering",false):return
-        if not recipient.visible:return
+        # A queued drop belongs only to the lift that produced it.
+        if not recipient.visible or held!=item.lift_id:return
         root.set_meta("offering",true)
         if item.lift_motion!=null:item.lift_motion.kill()
         recipient.hide()
@@ -2599,10 +2601,10 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         handoff.tween_property(face,"rotation",hand_tilt,time)
         item.lift_motion=handoff
         handoff.finished.connect(delivered,CONNECT_ONE_SHOT)
-    recipient.pressed.connect(offer)
+    recipient.pressed.connect(func():offer.call(item.lift_id))
     recipient.received.connect(func(source):
-        face.position=item.get_local_mouse_position()-source.grip
-        offer.call_deferred())
+        face.position=item.release_at-source.grip
+        offer.call_deferred(item.lift_id))
     var dismiss:=func():
         if item.lift_motion!=null:item.lift_motion.kill()
         item.set_process_input(false)

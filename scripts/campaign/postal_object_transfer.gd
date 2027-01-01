@@ -61,14 +61,16 @@ class OfferedLetter extends Source:
     var released_outside:=false
     var _pressed_here:=false
     var _released_here:=false
-    var _down:=Vector2.ZERO
+    var release_at:=Vector2.ZERO
+    var lift_id:=0
 
     func _gui_input(event:InputEvent)->void:
         if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not event.canceled:
             released_outside=false
             _pressed_here=true
             _released_here=false
-            _down=event.position
+            # A second grip can start anywhere on the already lifted paper.
+            grip=event.position
             set_process_input(true)
 
     # Windows can deliver a quick sweep with no intermediate motion, or
@@ -78,9 +80,7 @@ class OfferedLetter extends Source:
         if not _released_here or not is_instance_valid(recipient):return false
         _released_here=false
         if station.get_meta("offering",false) or not is_visible_in_tree():return false
-        if not recipient.visible:
-            grip=_down
-            picked.emit()
+        if not recipient.visible:picked.emit()
         if not recipient.visible:return false
         recipient.received.emit(self)
         return true
@@ -122,8 +122,8 @@ class OfferedLetter extends Source:
             _pressed_here=false
             # With no motion event BaseButton can still emit pressed after
             # a distant release. Let it clear its native state but skip the tap.
-            var at_source:Vector2=get_global_transform_with_canvas().affine_inverse()*event.position
-            released_outside=not Rect2(Vector2.ZERO,size).has_point(at_source)
+            release_at=get_global_transform_with_canvas().affine_inverse()*event.position
+            released_outside=not Rect2(Vector2.ZERO,size).has_point(release_at)
             _reset_release.call_deferred()
             if not is_instance_valid(recipient):return
             var local:Vector2=recipient.get_global_transform_with_canvas().affine_inverse()*event.position
