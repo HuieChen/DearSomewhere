@@ -65,14 +65,36 @@ func run() -> void:
     j.state.briefings={"3":true}
     if not verify(j.collect_mail("cici_forward",["war_letter","cici_forward","blank"]),"take the sealed letter"):quit(1);return
     await wait_ready()
+    var unopened:String=j.path
+    j.path=folder+"direct.json"
     host.campaign._open_paper(j.current_step())
     await settle(.5)
+    verify(node("ObjectTabH1")!=null,"register remains available before the name is known")
     await inspect_detail()
+    verify(node("ObjectTabH1")==null and not node("CampaignFinish").disabled,"no second lookup after the name appears")
     await shot("cici-name")
     if not await click("CampaignFinish"):quit(1);return
     await wait_ready()
     if not verify(j.token()=="cici_forward:2" and node("Reconciliation")==null and not is_instance_valid(host.modal),"checking the sealed letter is enough"):quit(1);return
     await shot("cici-ready")
+    verify("cici" in host.campaign.mailbag_note() and "47" not in host.campaign.mailbag_note(),"no unearned tray number")
+
+    # The other route starts with an actual saved register result, before
+    # the name was read. Taking the envelope out again must not replay it.
+    j.path=unopened
+    if not verify(j.load_journey() and j.token()=="cici_forward:0","return to the sealed fixture"):quit(1);return
+    var checked:={"case_verified":true,"exterior_restored":true,"leaf":{"word":"PIER"},"seen":[]}
+    if not verify(j.remember("cici_forward","answer",checked) and j.load_journey(),"restore a checked route"):quit(1);return
+    host.campaign._open_paper(j.current_step())
+    await settle(.5)
+    host.modal.open_pending_insert()
+    var prior:Array=host.campaign._observed_facts("cici_forward",en)
+    if not verify(prior.size()==1 and "47" in prior[0] and "cici" not in prior[0] and node("EvidenceFolio")==null,"only the known route before using the lens"):quit(1);return
+    await inspect_detail()
+    if not await click("CampaignFinish"):quit(1);return
+    await wait_ready()
+    if not verify(j.load_journey() and j.token()=="cici_forward:2","name and route saved for delivery"):quit(1);return
+    verify("cici" in host.campaign.mailbag_note() and "47" not in host.campaign.mailbag_note(),"bag leads with the name after checking the register")
     verify(host.campaign.has_mail_to_present() and host.campaign.counter_work_label().is_empty(),"no more desk work for this delivery")
     verify(not j.submit("cici_forward:1",{},"post_office").is_empty(),"stale forwarding input rejected")
     j.state.events.cici_forward.step=1
@@ -85,7 +107,9 @@ func run() -> void:
     await settle(.4)
     verify(node("ForwardingInstructions")==null and node("FiledForwardingLabel")==null and node("MapObservationSlip")!=null,"map carries the envelope without a register or invented label")
     var facts:Array=host.campaign.carried_observations("cici_forward")
-    verify(not facts.is_empty() and "cici" in facts[0],"the map remembers the name on the envelope")
+    verify(facts.size()==2 and "cici" in facts[0] and facts[1]==prior[0],"the map retains the name followed by the original route")
+    var ink:=node("MapObservedMarks") as Label
+    verify(ink!=null and ink.text=="\n".join(facts) and ink.get_line_count()==ink.get_visible_line_count(),"both facts readable on the map")
     await shot("cici-route")
     host._close()
     await settle(.25)

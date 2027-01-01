@@ -4048,7 +4048,10 @@ func _observed_facts(id:String, english:bool)->Array:
         var pages:Array=observation.get("pages",[])
         var answer:Dictionary=examined[saved_index]
         var observation_note:=preload("res://scripts/puzzles/folio.gd").finding(id+":"+saved_index,answer,english)
-        if not observation_note.is_empty():
+        # The bag shows a single line. Lead with the addressee once read,
+        # keeping the old tray number as supporting evidence.
+        var route_note:=id=="cici_forward" and saved_index=="0" and not observation_note.is_empty()
+        if not route_note and not observation_note.is_empty():
             records.append(observation_note)
             # The mended flyer identifies the same drawing more precisely.
             if id=="offer" and saved_index=="0":continue
@@ -4065,6 +4068,7 @@ func _observed_facts(id:String, english:bool)->Array:
             else:
                 var entry_text:String=record.get("field_note",record.note)[int(english)]
                 if not entry_text.is_empty() and entry_text not in records:records.append(entry_text)
+        if route_note:records.append(observation_note)
     var conclusion := _postal_conclusion(id,progress.choices)
     if not conclusion.is_empty():records.append(conclusion)
     if journey.heard_mail_detail(id) and journey.mail_details.has(id):

@@ -435,12 +435,16 @@ func open_pending_insert()->void:
     if is_instance_valid(case_tab) and not CaseLeaf.pending_title(expected_token,answer,controller.host.preferences.values.language=="en").is_empty():
         CaseLeaf.take_out(self)
 
+func _remove_case_tab()->void:
+    if not is_instance_valid(case_tab):return
+    case_tab.get_parent().remove_child(case_tab)
+    case_tab.queue_free()
+    case_tab=null
+
 func _build()->void:
     _clear_area()
     _build_contents()
-    if is_instance_valid(case_tab):
-        case_tab.get_parent().remove_child(case_tab)
-        case_tab.queue_free()
+    _remove_case_tab()
     case_tab=CaseLeaf.attach(self)
     if finish_button.visible and not finish_button.text.is_empty():
         UI.fit_action(finish_button,23)
@@ -1292,6 +1296,9 @@ func _inspection() -> void:
         if requested_face>=0 and not locked and controller.host.modal==self and is_instance_valid(desk) and desk.get_parent()==area:
             _page(requested_face-page,true,keep_loupe)
             return
+        # Match a reopened envelope as soon as the name is safely recorded.
+        # Keep the lens and the newly exposed handwriting in place.
+        if expected_token=="cici_forward:0":_remove_case_tab()
         if step.has("card_match"):_refresh_card_evidence()
         elif expected_token=="returned_mayor:0":
             _return_work()
