@@ -162,6 +162,7 @@ func has_mail_to_present(id:String="")->bool:
     if item.is_empty():return false
     var index:int=int(journey.state.events[item.id].step)
     if index<1 or index>=item.steps.size():return false
+    if _handoff_paused(id):return false
     if item.id == "anonymous": return item.steps[index].kind == "talk"
     if item.id == "cici_forward" and index == 2:
         # Only cici's own interrupted reply leaves a bookmark on this step.
@@ -493,11 +494,19 @@ func theo_in_shop()->bool:
     return active() and journey.token() in ["theo:4","theo:5"]
 
 func keeper_location(place:String)->String:
-    # Returning the damaged deck can advance the clock past closing time.
-    # Xia is still here to offer a reading; the street keeps normal hours.
-    if place=="tarot_shop" and host.view==place and active() and int(journey.state.day)==2 \
-            and journey.state.events.tarot_damage.done:
-        return "inside"
+    # Keep the person who admitted Anne until she leaves. Signing or
+    # switching an envelope can end the appointment while both are seated.
+    if place=="tarot_shop" and host.view==place and active():
+        var today:=int(journey.state.day)
+        if today==2 and journey.state.events.tarot_damage.done:return "inside"
+        if today in [4,5] and is_instance_valid(host.stage):
+            if host.stage.get_meta("keeper_location","")=="inside":return "inside"
+            if not host.stage.has_meta("keeper_location") and journey.state.get("view","")==place:
+                if journey.state.get("exploration",{}).get("xia_at_table_day",0)==today:return "inside"
+                # Older saves did not record the seat. Outside opening hours
+                # an unsigned letter was the only way into this room.
+                if int(journey.state.events.anonymous.step)>0 and not ShopHours.regular_open(place,today,int(host.core.state.minute)):
+                    return "inside"
     if not shop_open(place):return "away"
     if free_visit() or host._shop_invited(place):return "inside"
     if active() and journey.state.get("keeper_entered",{}).get(place,[])==[int(journey.state.day),int(host.core.state.minute)]:return "inside"
@@ -569,6 +578,27 @@ func _visit_paused(id:String)->bool:
     var work:Dictionary=progress.work.get(str(int(progress.step)),{})
     return work.has("bookmark") and work.bookmark.get("token","")==journey.token(id) and journey.available(id)
 
+# These visits begin with one physical handoff. A witness, a withdrawn grip
+# and a failed write cannot create the recipient's conversation bookmark.
+# The unsigned letters have a separate rule at each stop.
+const HANDOFF_REPLIES := {
+    "mayor":1, "returned_mayor":1, "food_application":1, "war_letter":2,
+    "old_quarrel":1, "solmere":1, "music_home":2
+}
+
+func _handoff_paused(id:String="")->bool:
+    if id.is_empty():id=journey.current_id()
+    return id in HANDOFF_REPLIES and int(journey.state.events[id].step)==HANDOFF_REPLIES[id] and _visit_paused(id)
+
+func _handoff_note(id:String="",brief:=false)->String:
+    if id.is_empty():id=journey.current_id()
+    var step:Dictionary=journey.event(id).steps[HANDOFF_REPLIES[id]]
+    var who:String="Siri" if step.speaker=="小浣熊" else step.speaker
+    var action:String=host._tr("和%s接着聊"%who,"Talk to %s"%EN_SPEAKERS.get(who,who))
+    if at(step.place):return action
+    var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES[step.place]
+    return host._tr(names[0],names[1])+("\n" if brief else " · ")+action
+
 # A delayed unsigned letter can still be in conversation when Anne
 # changes envelopes. Only an actual, paused handoff extends the appointment.
 func paused_delivery_at(place:String)->bool:
@@ -598,6 +628,7 @@ func resume_visit(id:String,from_cue:=true)->bool:
     var paused:=_paused_visit_for(id,carried)
     if not paused.is_empty():
         if journey.select(paused):
+            host._clear_save_problem()
             # Returning through a street door can switch the active envelope.
             # Rebind the invitation before opening the paper, so cancelling
             # a second time still leaves the right person available.
@@ -827,7 +858,8 @@ func enter_town()->void:
     if not preload("res://scripts/bookshop/profile.gd").unlocked(journey):return
     var visit=State.new()
     visit.path=journey.path+".town.json"
-    if visit.has_save():
+    var first_visit:bool=not visit.has_save()
+    if not first_visit:
         if not visit.load_journey():
             host._show_save_problem(localized_error(visit.last_error))
             return
@@ -838,16 +870,28 @@ func enter_town()->void:
         visit.state.evidence.notebook="外婆的手记"
         visit.state.flags.journal_clasp_released=true
         visit.state.flags.notebook_seen=4095
-        # Carry only personal collections from a completed shift, never
-        # its active task or the private draft of an unfinished chapter.
+    # A town slot used the day-one template, which puts Grandma's unopened
+    # envelope in the bag. Retire that pickup in old slots as well.
+    var inherited_envelope:bool=visit.state.events.grandmother.get("collected",false)
+    visit.state.events.grandmother.erase("collected")
+    if first_visit or inherited_envelope:
         var previous=State.new()
         previous.path=journey.path
         var prior:Dictionary=journey.state
         if not prior.get("finished",false) and previous.has_save() and previous.load_journey():prior=previous.state
         if prior.get("finished",false) and not prior.get("flight_pending",false):
-            for key in ["exploration","stamp_run","squares","photos","album"]:
-                if prior.get(key) is Dictionary or prior.get(key) is Array:
-                    visit.state[key]=prior[key].duplicate(true)
+            # Keep just the prints Anne owns, without copying errands or draft mail.
+            for id:String in Photos.owned(prior):
+                if not visit.state.evidence.has(id):
+                    visit.state.evidence[id]=Photos.info(id).note
+            if first_visit:
+                for key in ["exploration","stamp_run","squares"]:
+                    if prior.get(key) is Dictionary or prior.get(key) is Array:
+                        visit.state[key]=prior[key].duplicate(true)
+            if prior.get("closing_photos") is Array:
+                var newer:Array=visit.state.closing_photos if visit.state.get("closing_photos") is Array else []
+                var prints:Array=prior.closing_photos.filter(func(file):return file is String and file not in newer)
+                visit.state.closing_photos=(prints+newer).slice(-24)
     _return_shift={"state":journey.state,"path":journey.path,"core":host.core.state,
         "recovered":journey.recovered_backup,"error":journey.last_error,"room":host.post_office_room_index}
     journey.path=visit.path
@@ -1035,12 +1079,17 @@ func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
         trace.configure(mark,true,face,host.preferences.values.language=="en")
     return face
 
+func _at_cici_desk()->bool:
+    return journey.token()=="cici_forward:2" and at("community_center") and resident_present("community")
+
 func _cici_return_note(brief:=false)->String:
     var place:=host._tr("社区中心","Community center")
     var action:=host._tr("和 cici 接着聊","Talk to cici")
+    if _at_cici_desk():return action
     return place+("\n" if brief else " · ")+action
 
 func mailbag_note(id:String="")->String:
+    if _handoff_paused(id):return _handoff_note(id)
     if id.is_empty():id=journey.current_id()
     if id=="cici_forward" and journey.token(id)=="cici_forward:2" and _visit_paused(id):
         return _cici_return_note()
@@ -1065,6 +1114,12 @@ func _location_snapshot()->Dictionary:
     var place:String=host._nearest_landmark() if host.view=="world" or host.view in host.SHOP_INTERIORS else "post_office"
     var current:={"location":place,"room":host.post_office_room_index,"view":host.view,
         "exploration":host.core.state.duplicate(true)}
+    # Remember this room only. On day five an empty room with Xia at the
+    # door and a seated appointment are both possible at the same minute.
+    current.exploration.erase("xia_at_table_day")
+    if host.view=="tarot_shop" and active() and int(journey.state.day) in [4,5] and not in_town_visit() \
+            and host.stage.get_meta("keeper_location","")=="inside":
+        current.exploration["xia_at_table_day"]=int(journey.state.day)
     # Older readers can safely fall back to the first counter greeting.
     if host.view=="post_office_gate":
         current.view="post_office_room"
@@ -1180,13 +1235,13 @@ func _refresh_task_caption()->void:
             _invitation_near=at(_invitation_stop)
         var step:Dictionary=journey.current_step()
         var place:=str(step.get("place",""))
-        if journey.token() in WALK_WITH or journey.token() in RETURN_VISITS or journey.token() in ["music_found:0","food_application:2","mayor:1","mayor:3","offer:1","portfolio:0"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
+        if journey.token() in WALK_WITH or journey.token() in RETURN_VISITS or journey.token() in ["music_found:0","food_application:2","mayor:1","mayor:3","offer:1","portfolio:0","cici_forward:2"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
             _slip_stop=str(WALK_WITH[journey.token()][0]) if journey.token() in WALK_WITH else place
             _slip_near=at(_slip_stop)
         elif token=="old_quarrel:2" or (token=="music_home:2" and _card_plan_heard()):
             _slip_stop="chess_stall"
             _slip_near=at(_slip_stop)
-        elif Doubao.reminder(self) and host._street_road.family=="residential":
+        elif token=="cover_letter:0" or (Doubao.reminder(self) and host._street_road.family=="residential"):
             _slip_stop="residential"
             _slip_near=at(_slip_stop)
         elif int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():
@@ -1670,6 +1725,7 @@ func _fit_shop_action()->void:
     target.pivot_offset=target.size*.5
 
 func _interaction_label(current:Dictionary)->String:
+    if _handoff_paused():return _handoff_note()
     match journey.token():
         "cat_letter:1":return host._tr("把信交给闹闹","Give Naonao the letter")
         "cat_letter:3":return host._tr("帮闹闹读信","Read with Naonao")
@@ -2216,6 +2272,9 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false, open_in
         board.name="StashBoard"
         UI.place(board,overlay,Rect2(0,0,1600,900))
         board.configure(self)
+        return
+    if _handoff_paused():
+        _start_conversation(current)
         return
     # The recipient opens her own mail. Witnesses elsewhere can still
     # identify the exterior without starting the delivery.
@@ -2800,8 +2859,12 @@ func _spoken_stop(token:String,person:String)->String:
 
 func pencilled_stop()->String:
     if host.view not in ["world","post_office_room"] and host.view not in host.SHOP_INTERIORS:return ""
-    if not active() or not _morning_seen() or _awaiting_pickup() or not has_mail_to_present():return ""
+    if not active() or not _morning_seen() or _awaiting_pickup():return ""
     var token:String=journey.token()
+    # Anne has already met cici here, even if nobody gave her directions.
+    if token=="cici_forward:2" and _visit_paused("cici_forward"):
+        return "" if at("community_center") else "community_center"
+    if not has_mail_to_present():return ""
     var work:Dictionary=journey.work(journey.current_id())
     var stop:=""
     var witness:=_route_witness(token,_heard_referrals(token,work))
@@ -2835,6 +2898,8 @@ func _witness_task(token:String,work:Dictionary,brief:bool)->String:
     var en:=int(host.preferences.values.language=="en")
     var speaker:=_route_witness(token,_heard_referrals(token,work))
     var note:Array=WITNESS_NOTES.get(token,{}).get(speaker,[])
+    if token=="cici_forward:2" and not note.is_empty() and _at_cici_desk():
+        return host._tr("把信交给 cici","Give cici the letter")
     if token=="anonymous:3":
         if work.get("read_shop_note",false) and journey.current_step().place=="community_center":
             speaker="塔罗店便条" if not en else "Shop note"
@@ -3058,6 +3123,10 @@ func map_letter_notes()->Array[String]:
             if closing!=lead:
                 notes.append(_map_quote(closing.speaker,host._tr(closing.zh,closing.en)))
         return notes
+    if _handoff_paused():
+        notes=_heard_letter_notes()
+        notes.push_front(_handoff_note())
+        return notes
     if has_mail_to_present():
         notes=_heard_letter_notes()
         if notes.is_empty():notes.append(round_question())
@@ -3156,6 +3225,7 @@ func _return_visit(step:Dictionary,brief:bool)->String:
 
 func map_letter_note()->String:
     if in_town_visit():return ""
+    if _handoff_paused():return _handoff_note()
     if journey.needs_case() and not at("post_office") and not at("postal_loft"):
         var thought:=_heard_round_line(journey.token())
         if not thought.is_empty():return _map_quote(thought.speaker,host._tr(thought.zh,thought.en))+"\n"+_before_writing(true)
@@ -3172,6 +3242,10 @@ func map_letter_note()->String:
             var turns:Array = journey.event("solmere").steps[index-1].turns
             var lead:=_relay_line(turns)
             return host._tr(lead.zh,lead.en)
+    # Siri saw Saturday writing, but only Saturday can ask Anne to edit it.
+    if journey.token()=="cover_letter:0" and _visit_paused("cover_letter"):
+        if at("residential"):return host._tr("和晓六接着聊。","Keep talking to Saturday.")
+        return host._tr("回海阶楼下，和晓六接着聊。","Go back to Sea Steps to finish talking to Saturday.")
     if _morning_seen() and not at(journey.step_place()):
         var memory:=_heard_round_line(journey.token())
         if not memory.is_empty():return _map_quote(memory.speaker,host._tr(memory.zh,memory.en))
@@ -3261,7 +3335,9 @@ func map_letter_note()->String:
                 return host._tr("今天没听见收音机响。去棋摊问问 Arthur。","The radio’s quiet today. Ask Arthur at the chess table.")
             return host._tr("去树下的棋摊找 Arthur。","Meet Arthur at the chess table.")
         "dog_gift:0":return host._tr("早班先去社区中心，看看南星。","Check on Star South at the community center.")
-        "cover_letter:0":return host._tr("去居民楼看看周晓六的求职信。","Check on Saturday’s application at the residences.")
+        "cover_letter:0":
+            if at("residential"):return host._tr("跟晓六打个招呼。","Say hi to Saturday.")
+            return host._tr("去海阶楼下找晓六。","Find Saturday at Sea Steps.")
     return ""
 
 func _mount_card_table_note()->void:
@@ -3618,10 +3694,15 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     dialogue.closed.connect(func():
         if not dialogue.save_passage.call(dialogue.get_meta("interrupted",false)):
             host._show_save_problem(localized_error(journey.last_error))
+        elif expected=="cover_letter:0" and dialogue.get_meta("interrupted",false):
+            _refresh_task_caption.call_deferred()
         var invited:bool=current.get("doorstep",false) and not dialogue.get_meta("interrupted",false)
         host._close()
         if expected=="offer:1" and _flyer_reply_paused():refresh_stage_language()
         if invited:host.enter_after_greeting())
+    if letter in HANDOFF_REPLIES:
+        dialogue.closed.connect(func():
+            if journey.token()==expected and _handoff_paused(letter):refresh_stage_language(),CONNECT_ONE_SHOT)
     if current.get("ambient",false) and current.speaker=="Rae" and _deferred_photo() and not is_instance_valid(ask):
         var take:=UI.tool_action(dialogue,host._tr("拿回照片","Take the photo"),Rect2(365,footer_y,234,43),func():
             if host.modal!=dialogue or dialogue._closing or not _deferred_photo():return
@@ -4020,6 +4101,7 @@ func _satchel_action(current:Dictionary)->String:
     if journey.token()=="somewhere:0" and at("post_office"):return last_tab()
     if field_mail():return host._tr("取出旧信","Take out the letter") if journey.token()=="old_quarrel:2" else host._tr("取出看看","Take a look")
     if not at(current.place):return host._tr("看地图","Open map")
+    if _handoff_paused():return _handoff_note()
     if journey.current_id()=="cat_letter" and current.place=="residential":return _interaction_label(current)
     if current.get("handoff_item","")=="bone" and not journey.bone_given():
         return host._tr("把骨头交给南星","Give Star South a bone")
@@ -4423,7 +4505,9 @@ func task_room()->int:
 # the same physical stairs are available and the task changes floors.
 func task_stairs()->String:
     var place:String=journey.current_step().get("place","")
-    if journey.needs_case():place="postal_loft"
+    if journey.needs_case():
+        if host.view=="postal_loft" or JourneyWords.collected(journey):return ""
+        place="postal_loft"
     if host.view=="postal_loft":
         if not place.is_empty() and place!="postal_loft" and host.stage.has_node("PostalSecondFloor/LoftDownstairs"):
             return "down"
@@ -4517,6 +4601,7 @@ func _upstairs_note(brief:bool)->String:
 
 func _short_task(full:String)->String:
     if in_town_visit():return ""
+    if _handoff_paused():return _handoff_note("",true)
     if journey.needs_case() or journey.needs_last_page():return _before_writing(true)
     if Doubao.reminder(self):return Doubao.caption(self,true)
     var night:int=int(journey.state.day)
@@ -4561,6 +4646,9 @@ func _short_task(full:String)->String:
         return host._tr("海阶楼下\n找周晓六","Sea Steps\nSee Saturday")
     if token=="mayor:1" and at("community_center") and journey.work("mayor").get("asked","")=="cici":
         return host._tr("给 cici 看公函","Show cici the letter")
+    if token=="cover_letter:0" and _visit_paused("cover_letter"):
+        if at("residential"):return host._tr("和晓六接着聊","Keep talking\nto Saturday")
+        return host._tr("回海阶楼下\n找晓六","Sea Steps\nBack to Saturday")
     # The folded slip keeps an observation. Opening it still gives the
     # full direction. Leave room for a neighbour's actual reply to replace it.
     if not is_instance_valid(host.modal) and not at(journey.step_place()) and _morning_seen():
@@ -4700,7 +4788,9 @@ func _short_task(full:String)->String:
             if journey.heard_mail_detail("radio"):return host._tr("去棋摊\n问问收音机","Chess table\nAsk about\nthe radio")
             return host._tr("去棋摊找 Arthur","Chess table\nMeet Arthur")
         "portfolio:0":return host._tr("海阶楼下\n晓六的作品集","Sea Steps\nSaturday’s art")
-        "cover_letter:0":return host._tr("居民楼找周晓六","Sea Steps flats\nMeet Saturday")
+        "cover_letter:0":
+            if at("residential"):return host._tr("跟晓六打个招呼","Say hi\nto Saturday")
+            return host._tr("海阶楼下找晓六","Sea Steps\nMeet Saturday")
         "tarot_damage:0":return host._tr("塔罗店验包裹","Tarot shop\nCheck the parcel")
         "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("书店找 Maya","Bookshop\nMeet Maya")
         "performance:0":return host._tr("观景台找 Rae","Lookout\nMeet Rae")
@@ -4708,6 +4798,7 @@ func _short_task(full:String)->String:
 
 func _task_summary()->String:
     if in_town_visit():return ""
+    if _handoff_paused():return _handoff_note()
     if journey.needs_case() or journey.needs_last_page():return _before_writing(false)
     if Doubao.reminder(self):return Doubao.caption(self,false)
     if journey.state.get("finished",false) and journey.current_id().is_empty():
@@ -4803,6 +4894,10 @@ func _task_summary()->String:
             return host._tr("给 Rae 看看信封上的字。","Show Rae the writing on the envelope.")
         var note:=_witness_task(journey.token(),journey.work(id),false)
         if not note.is_empty():return note
+        # The name was read on the envelope. Passing the right door alone
+        # must neither reveal the destination nor count as asking someone.
+        if journey.token()=="cici_forward:2" and 0 in journey.state.events.cici_forward.choices.get("0",{}).get("seen",[]):
+            return host._tr("给 cici 送信","Deliver to cici")
         return round_question()
     if at(place):
         if host.view=="world" and place in host.SHOP_INTERIORS:
@@ -4861,7 +4956,7 @@ func _task_summary()->String:
                 return host._tr("把信给 %s 看" % reader,"Show %s the letter" % EN_SPEAKERS.get(reader,reader))
             "portfolio:0":return host._tr("晓六收下了红单。桌上那叠画，她想寄出去。","Saturday took the flyer. She wants to post the drawings on the table.")
             "dog_gift:0":return host._tr("问 cici 南星怎么样了","Ask cici about Star South")
-            "cover_letter:0":return host._tr("和晓六看求职信","Read Saturday’s draft together")
+            "cover_letter:0":return map_letter_note()
         if journey.token() in ["cat_letter:5","cici_forward:2"]:
             return map_letter_note()
         return _satchel_action(current)

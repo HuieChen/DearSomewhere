@@ -689,7 +689,8 @@ static func _nearby(campaign:Node)->BaseButton:
         if interior==null or interior.transitioning:return null
         if host.post_office_room_index==1:
             if j.token()=="maya_truth:letter":target=host.stage.get_node_or_null("DeskMayaLetter") as BaseButton
-            elif j.token()=="somewhere:0" and not j.needs_case():target=host.stage.get_node_or_null("OpenPostalDesk") as BaseButton
+            elif j.token()=="somewhere:0" and (not j.needs_case() or campaign.JourneyWords.collected(j)):
+                target=host.stage.get_node_or_null("OpenPostalDesk") as BaseButton
         elif campaign.counter_conversation_pending():
             # The conversation bubble is temporarily hidden by this sheet.
             # Its own callback rechecks the visible speaker after dismissal.

@@ -65,6 +65,8 @@ func exercise_day(day:int)->void:
 		await key(KEY_ESCAPE)
 	await wait_for(.25)
 	if not check(not is_instance_valid(host.modal) and previous.get_ref()==null,"day %d releases player"%day):return
+	var reopen_english:=not english if day==2 else english
+	host.preferences.values.language="en" if reopen_english else "zh"
 	if day==3:
 		await click_at(host.stage.get_node("LeaveShop").get_global_rect().get_center())
 		var until:=Time.get_ticks_msec()+10000
@@ -76,7 +78,9 @@ func exercise_day(day:int)->void:
 	if not is_instance_valid(desk):return
 	check(desk.genre=="popular" and desk.deck.serial==500 and desk.selected==desk.group.size()-1,"same pressing after reopening on day %d"%day)
 	check(desk.paused and absf(desk.cue_time-at)<.4 and desk.deck.lift>.99,"old groove waits for the player")
-	check(desk.switch.text==("Resume" if english else "继续播放") and desk.guide.get_line_count()==1,"resume action and guidance")
+	check(desk.cover.album_title==desk.catalogue.back().title,"reopened sleeve matches the chosen side")
+	check(desk.switch.text==("Resume" if reopen_english else "继续播放") and desk.guide.get_line_count()==1,"resume action and guidance")
+	check(desk.deck.accessibility_name==desk.switch.text,"the platter uses the current language")
 	check(absf(desk.deck.fraction-at/float(desk.catalogue.back().seconds))<.01,"time scale tracks the paused groove")
 	if day==3:
 		await shot("returned")
@@ -88,12 +92,19 @@ func exercise_day(day:int)->void:
 	if day==4:await drag_at(Vector2(1188,439),Vector2(477,479))
 	else:await key(KEY_SPACE)
 	await wait_for(.9)
-	check(desk.player.playing and desk.player.get_playback_position()>at,"explicit resume from the held position")
+	if not check(desk.player.playing and desk.player.get_playback_position()>at,"explicit resume from the held position"):return
 	if day==3:
 		await key(KEY_RIGHT)
 		check(not desk.paused and not desk.player.playing and desk.cue_time==0,"new pressing never inherits the old groove")
 		var serial:int=desk.deck.serial
+		check(serial!=500 and desk.selected==0,"next wraps to the first sleeve in this section")
+		await key(KEY_ESCAPE)
+		await wait_for(.25)
+		desk=await open_player(false)
+		if not is_instance_valid(desk):return
+		check(desk.deck.serial==serial and not desk.paused and desk.cue_time==0,"switch and immediately close keeps the new pressing at its start")
 		desk._cue(1.0)
+		check(absf(desk.player.stream.get_length()-desk.cue_time-.5)<.001,"manual seek to the centre leaves an audible tail")
 		await wait_for(2.0)
 		check(not desk.player.playing and not desk.deck.spinning,"new pressing finishes")
 		await key(KEY_ESCAPE)
@@ -101,6 +112,22 @@ func exercise_day(day:int)->void:
 		desk=await open_player(false)
 		if not is_instance_valid(desk):return
 		check(desk.deck.serial==serial and not desk.paused and desk.cue_time==0,"finished pressing rests at its start")
+	if day==5:
+		await key(KEY_SPACE)
+		if not check(desk.paused,"lift needle for the runout fixture"):return
+		# Place a paused cue deterministically, independent of audio buffer size.
+		var tail:float=desk.player.stream.get_length()-.1
+		desk.cue_time=tail
+		await key(KEY_ESCAPE)
+		await wait_for(.25)
+		desk=await open_player(true)
+		if not is_instance_valid(desk):return
+		check(desk.deck.serial==500 and desk.paused and absf(desk.cue_time-tail)<.001,"last tenth of a second survives close")
+		await key(KEY_SPACE)
+		check(absf(desk.cue_time-tail)<.001,"resuming near runout does not replay half a second")
+		await wait_for(2.0)
+		check(not desk.player.playing and not desk.deck.spinning and not desk.paused and desk.cue_time==0,"runout clears the saved cue")
 	await key(KEY_ESCAPE)
 	await wait_for(.25)
+	host.preferences.values.language="en" if english else "zh"
 	check(not is_instance_valid(host.modal),"return to shop on day %d"%day)

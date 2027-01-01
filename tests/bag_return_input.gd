@@ -1,6 +1,7 @@
 extends "res://tests/bag_object_layout.gd"
 ## Mixed pointer/keyboard input and replay of a recording brought upstairs.
 const Recorder=preload("res://scripts/ui/field_recorder.gd")
+const FOURTH_NIGHT_TITLE:="Pier · 海风"
 var older:String
 var newer:String
 
@@ -58,12 +59,13 @@ func _row_click(list:ItemList,index:int,second:bool)->void:
 	await _left(point,true,second)
 	await _left(point,false)
 
-func _verify_tape(label:String,path:String)->void:
+func _verify_tape(label:String,path:String,expected_title:="")->void:
 	var recorder=game.modal
 	check(recorder.selected_path==path,label+" opened the requested file")
 	var row:int=recorder.paths.find(path)
 	check(row>=0 and recorder.library.get_selected_items()==PackedInt32Array([row]),label+" library highlights the playing file")
-	check(recorder.title_edit.text==path.get_file().get_basename().trim_prefix("Recording_"),label+" shows the right name")
+	if expected_title.is_empty():expected_title=path.get_file().get_basename().trim_prefix("Recording_")
+	check(recorder.title_edit.text==expected_title,label+" shows the right name")
 	check(row>=0 and recorder.library.get_item_text(row)==recorder.title_edit.text+" · 1s",label+" no empty place separator")
 
 func _at_counter(locale:String)->void:
@@ -147,12 +149,15 @@ func _upstairs(locale:String,day:int)->void:
 		return
 	_slot(older).grab_focus()
 	await process_frame
+	if day==5:
+		check(_selected()==older and game._bag_entries[game._bag_selected_index].label==FOURTH_NIGHT_TITLE,label+" bag recognizes yesterday's renamed tape by path")
 	if day%2==1:await key(KEY_ENTER)
 	else:await click(_slot(older))
 	await create_timer(.25).timeout
 	check(_is("FieldRecorder"),label+" can open an existing tape upstairs")
 	if _is("FieldRecorder"):
-		_verify_tape(label,older)
+		_verify_tape(label,older,FOURTH_NIGHT_TITLE if day==5 else "A")
+		check(not game.modal.playback.playing and not game.modal._replay_preparing and not game.sound.recorder_playback,label+" returning opens quietly, without playing yesterday's selection")
 		var note=game.modal._page.get_node("RecorderDock")
 		check(note.get_script()==preload("res://scripts/ui/recorder_paper.gd") and note.playback_only and note.visible and not note.has_node("PaintedStock"),label+" loft uses short stamped note")
 		check(not game.modal.record_button.is_visible_in_tree(),label+" playback only")
@@ -183,7 +188,7 @@ func _upstairs(locale:String,day:int)->void:
 			await _letter(KEY_R,"r")
 			await _letter(KEY_H,"h")
 			check(field.text=="Aprh" and not game.modal.playback.playing and not game.modal.recording,label+" shortcut letters are ordinary text while renaming")
-			field.text="A"
+			field.text=FOURTH_NIGHT_TITLE
 		elif day==5:
 			var play:Button=game.modal.play_button
 			await click(play)
@@ -208,6 +213,8 @@ func _upstairs(locale:String,day:int)->void:
 		await create_timer(.26).timeout
 		check(_is("CampaignSatchel") and _selected()==older and _slot(older).has_focus(),label+" returns to the same item")
 		check(not game.sound.recorder_focus and not game.sound.recorder_playback,label+" releases recorder sound")
+		if day>=4:
+			check(Recorder.Metadata.read(older+".json").get("name","")==FOURTH_NIGHT_TITLE and Recorder.Metadata.read(newer+".json").get("name","")=="Z",label+" closing preserves the edited title and leaves the other take alone")
 		await key(KEY_ESCAPE)
 		await key(KEY_ENTER)
 		await create_timer(.25).timeout
@@ -228,11 +235,13 @@ func run()->void:
 	game.campaign.journey.path="user://qa/return/journey.json"
 	game.preferences.path="user://qa/return/preferences.json"
 	game.core.new_game()
-	var folder:String=game._recording_directory()
-	DirAccess.make_dir_recursive_absolute(folder)
-	older=_wave(folder,"A")
-	newer=_wave(folder,"Z")
 	for locale:String in ["zh","en"]:
+		game.core.save_path="user://qa/return/"+locale+"/core.json"
+		var folder:String=game._recording_directory()
+		DirAccess.make_dir_recursive_absolute(folder)
+		older=_wave(folder,"A")
+		newer=_wave(folder,"Z")
+		var original:=FileAccess.get_sha256(older)
 		root.size=Vector2i(960,540) if locale=="zh" else Vector2i(1280,720)
 		game.preferences.values.language=locale
 		game.campaign.journey.new_journey()
@@ -242,6 +251,7 @@ func run()->void:
 			await _upstairs(locale,day)
 			print("RETURN_DAY ",locale,day," checks=",checks," failed=",failures.size())
 		check(Recorder.saved_paths(folder)==[newer,older],locale+" no added or lost recording")
+		check(not original.is_empty() and FileAccess.get_sha256(older)==original,locale+" the same audio survives all five loft visits and the rename")
 	game.sound.shutdown()
 	game.queue_free()
 	await process_frame

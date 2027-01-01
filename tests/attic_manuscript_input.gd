@@ -54,6 +54,9 @@ func run()->void:
     await extract_sheet()
     await interrupt_read("AtticSelfLetters",en)
     if not errors.is_empty():quit(1);return
+    if "--quit-bookmark" in OS.get_cmdline_user_args():
+        await check_legacy_last_sheet()
+        if not errors.is_empty():quit(1);return
     await read_attic_sheets()
     if not errors.is_empty():quit(1);return
     verify(j.token()=="future_self:1","all three manuscripts read")
@@ -280,11 +283,16 @@ func check_window_checkpoint(reader:Control,expected:String,en:bool)->void:
     var sheet:String=reader.manuscripts[reader.sheet_index]
     var blocked:=original_path+"/blocked.json"
     if not verify(FileAccess.file_exists(original_path),"isolated file exists for write failure"):return
+    var prior:Dictionary=j.state.duplicate(true)
     j.path=blocked
+    verify(not host._prepare_quit() and j.state==prior and node("SaveFailureNotice")!=null,"failed window checkpoint cannot change the active letter or advance the story")
+    host._clear_save_problem()
     await key(KEY_ESCAPE)
-    var stayed:=is_instance_valid(reader) and reader.is_inside_tree() and node("SaveFailureNotice")!=null
+    var stayed:=is_instance_valid(reader) and reader.is_inside_tree() and node("SaveFailureNotice")!=null and j.state==prior
     j.path=original_path
     if not verify(stayed and j.token()==expected,"failed put-away leaves the reader open to retry"):return
+    reader.stack.turn(-1)
+    if not verify(reader.stack.lifted and reader.stack.current==0 and reader.page==1,"turn starts with the last visible paragraph still bookmarked"):return
     host.preferences.set_value("language","zh" if en else "en")
     await settle(.28)
     var saved=Solutions.State.new()
@@ -294,12 +302,25 @@ func check_window_checkpoint(reader:Control,expected:String,en:bool)->void:
     verify(saved.token()==expected and mark.get("sheet")==sheet and mark.get("paragraph")==anchor,"window checkpoint keeps the paragraph across languages without reading credit")
     host.preferences.set_value("language","en" if en else "zh")
     await settle(.28)
+    reader.stack.turn(-1)
+    if not verify(reader.stack.lifted and host._prepare_quit() and saved.load_journey() and not saved.recovered_backup,"checkpoint during a moving page"):return
+    verify(saved.token()==expected and saved.work(saved.current_id()).get("reading_place")==mark,"closing in flight preserves the last settled marker")
+    reader.stack.turn(1)
+    await wait_for_sheet(reader.stack)
+    await wait_for_sheet(reader.stack)
+    if not verify(not reader.stack.lifted and reader.page==1 and reader.paragraph_anchor==anchor,"quick reversal keeps the original paragraph"):return
     if expected!="maya_truth:letter":return
     while reader.page+1<reader.pages.size():
         var at:int=reader.page
         if not await click("KeptLetterNext"):return
         await wait_for_sheet(reader.stack)
         if not verify(reader.page==at+1,"turn to Maya's last sheet"):return
+    reader.stack.turn(-1)
+    reader._finish_sheet()
+    if not verify(reader.stack.lifted and not host.busy and j.token()==expected,"a moving last page cannot be submitted"):return
+    reader.stack.turn(1)
+    await wait_for_sheet(reader.stack)
+    await wait_for_sheet(reader.stack)
     j.path=blocked
     await click("AtticFinishSheet")
     await wait_ready()
@@ -313,3 +334,50 @@ func check_window_checkpoint(reader:Control,expected:String,en:bool)->void:
         if not await click("KeptLetterPrevious"):return
         await wait_for_sheet(reader.stack)
         if not verify(reader.page==at-1,"back to the bookmarked excerpt"):return
+
+# A failed final click in older saves could count the last sheet twice on retry.
+# Exercise that save separately, then go back to reading all three from page one.
+func check_legacy_last_sheet()->void:
+    var j=host.campaign.journey
+    var original_path:String=j.path
+    var reader=node("AtticLetterObject")
+    var ids:Array=reader.manuscripts.duplicate()
+    var anchor:int=reader.MANUSCRIPTS.data[ids.back()].zh.size()-1
+    await key(KEY_ESCAPE)
+    await settle(.4)
+    j.path=evidence+"legacy-final-sheet.json"
+    var fixture_path:String=j.path
+    var legacy:={"sheet":ids.back(),"paragraph":anchor,"gathered":ids.duplicate()}
+    if not verify(j.remember("future_self","reading_place",legacy) and j.load_journey() and not j.recovered_backup,"load old failed submission from its own file"):return
+    if not await click("AtticSelfLetters"):return
+    reader=node("AtticLetterObject")
+    var folded:=node("FirstLetterSheet")
+    if not verify(folded!=null and reader.sheet_index==2 and reader.read_sheets==ids.slice(0,2) and reader.paragraph_anchor==anchor,"old save leaves the last sheet folded with two gathered"):return
+    await click_at(folded.get_global_transform()*folded.FOLDED.get_center())
+    await settle(.45)
+    j.path=fixture_path+"/blocked.json"
+    await click("AtticFinishSheet")
+    await wait_ready()
+    j.path=fixture_path
+    if not verify(node("SaveFailureNotice")!=null and j.token()=="future_self:0" and reader.read_sheets==ids.slice(0,2),"third sheet still in hand after another failed submission"):return
+    await key(KEY_ESCAPE)
+    await settle(.4)
+    if not verify(j.load_journey() and not j.recovered_backup and j.work("future_self").get("reading_place",{}).get("gathered")==ids.slice(0,2),"cancel writes only the two completed sheets"):return
+    if not await click("AtticSelfLetters"):return
+    folded=node("FirstLetterSheet")
+    if not verify(folded!=null and node("AtticLetterObject").paragraph_anchor==anchor,"retry at the last paragraph"):return
+    await click_at(folded.get_global_transform()*folded.FOLDED.get_center())
+    await settle(.45)
+    if not await click("AtticFinishSheet"):return
+    await wait_ready()
+    await settle(.4)
+    var saved=Solutions.State.new()
+    saved.path=fixture_path
+    if not verify(saved.load_journey() and not saved.recovered_backup and saved.token()=="future_self:1","retry commits the first fold exactly once"):return
+    var event:Dictionary=saved.state.events.future_self
+    verify(event.choices.get("0",{}).get("read_sheets")==ids and not event.work.get("0",{}).has("reading_place"),"all three letters recorded in order with no stale marker")
+    await key(KEY_ESCAPE)
+    await settle(.4)
+    j.path=original_path
+    if not verify(j.load_journey() and not j.recovered_backup and j.token()=="future_self:0","original three-sheet route remains independent"):return
+    await click("AtticSelfLetters")

@@ -33,6 +33,17 @@ func frame(tag:String)->void:
     await RenderingServer.frame_post_draw
     verify(root.get_texture().get_image().save_png(evidence+tag+".png")==OK,tag+" captured")
 
+func saved_paper(id:String)->Dictionary:
+    var journey=host.campaign.journey
+    var saved:Variant=JSON.parse_string(FileAccess.get_file_as_string(journey.path))
+    if not verify(saved is Dictionary and saved.get("events",{}).has(id),id+" readable journey on disk"):return {}
+    var event:Dictionary=saved.events[id]
+    var index:=int(journey.state.events[id].step)
+    if not verify(int(event.step)==index,id+" reopening will resume the same step"):return {}
+    var answer:Dictionary=event.work.get(str(index),{}).get("answer",{})
+    verify(answer==JSON.parse_string(JSON.stringify(journey.work(id).get("answer",{}))),id+" disk and runtime bookmark agree")
+    return answer
+
 func stage_mail(id:String,open:bool,step_index:=-1)->Control:
     var j=host.campaign.journey
     var item:Dictionary=j.event(id)
@@ -97,6 +108,12 @@ func pocket()->void:
     if not verify(is_instance_valid(pull) and not paper.answer.get("extracted",false),"draw back cancels extraction"):return
     verify("paper" not in actions and "flip" not in actions,"no paper confirmation on cancellation")
     verify(actions.count("paper_touch")==1 and actions.count("paper_stop")==1,"partial pull has one touch and one landing")
+    await grab(point)
+    await mouse(point-Vector2(0,182),"move")
+    await mouse(point-Vector2(0,112),"up")
+    await settle(.36)
+    if not verify(is_instance_valid(pull) and pull.opened and is_zero_approx(pull.progress)
+            and not saved_paper("food_application").get("extracted",false),"the last movement on release can put an open insert back"):return
     verify(pull.bounds.size.y>=285 and pull.flap.uv==pull.inside_uv and pull.inside_uv!=pull.outside_uv,"the lifted flap shows the inside of the enlarged pocket")
     await frame("02-rest")
     var up:=point-Vector2(0,64)
@@ -117,6 +134,15 @@ func pocket()->void:
             and not paper.answer.get("extracted",false),"switching applications keeps only the saved open flap"):return
     await grab(point)
     var high:=point-Vector2(0,192)
+    await mouse(high,"move")
+    await mouse(high,"cancel")
+    await mouse(point,"down")
+    verify(pull.dragging and pull.grip_rise>6,"catch a moving insert without pulling on it")
+    await mouse(point+Vector2(0,3),"up")
+    await settle(.38)
+    if not verify(is_instance_valid(pull) and pull.opened and is_zero_approx(pull.progress)
+            and not saved_paper("food_application").get("extracted",false),"letting go of a caught insert is not a tap to open it"):return
+    await grab(point)
     await mouse(high,"move")
     await mouse(high,"cancel")
     await mouse(point,"down")
@@ -375,6 +401,24 @@ func fast_insert(id:String)->void:
     var events:Array[String]=[]
     pull.unsealed.connect(func():events.append("flap"))
     pull.extracted.connect(func():events.append("extract"))
+    var before:=FileAccess.get_file_as_bytes(host.campaign.journey.path)
+    var edge:Vector2=Vector2(pull.bounds.get_center().x,pull.bounds.position.y-22)
+    verify(not pull._has_point(edge),id+" a sealed envelope has no invisible grip above it")
+    await grab(top)
+    await mouse(transform*(grip-Vector2(0,182)),"move")
+    var high:float=pull.sheet.position.y
+    verify(pull._has_point(edge),id+" the revealed edge is reachable above the pocket")
+    await mouse(transform*(grip-Vector2(0,112)),"move")
+    verify(absf(pull.sheet.position.y-high-70.0)<1.5,id+" the insert follows the hand back before release")
+    await mouse(transform*(grip-Vector2(0,112)),"up")
+    if pull.sheet.visible:
+        var landing:Tween=pull.motion
+        pull._preview_edge(false)
+        verify(pull.motion==landing,id+" leaving the shrinking hit area does not interrupt the return")
+    await settle(.4)
+    if not verify(is_instance_valid(pull) and not pull.opened and events.is_empty()
+            and FileAccess.get_file_as_bytes(host.campaign.journey.path)==before,id+" a partial reversal leaves the seal and save untouched"):return
+    verify(not pull._has_point(edge),id+" the edge stops accepting touches once hidden")
     await grab(top)
     await mouse(transform*(grip-Vector2(0,83)),"move")
     if not verify(pull.dragging and pull.sheet.visible,id+" the paper comes into view after the flap lifts"):return
@@ -395,7 +439,7 @@ func fast_insert(id:String)->void:
     var until:=Time.get_ticks_msec()+3500
     while (is_instance_valid(pull) or paper.table_saving) and Time.get_ticks_msec()<until:await process_frame
     verify(events==["flap","extract"] and node("DrawOutLetter")==null,id+" quick pull opens and extracts exactly once")
-    var stored:Dictionary=host.campaign.journey.work(id).get("answer",{})
+    var stored:=saved_paper(id)
     verify(stored.get("extracted",false),id+" the saved insert agrees with the visible page")
     if id in ["solmere","food_application"]:
         var read:=node("ReadEnclosedLetter")
@@ -432,7 +476,7 @@ func read_both_ways(id:String,paper:Control,pile:Control,enclosure:bool)->void:
             if enclosure:
                 verify(paper.answer==original,id+" reading a sheet adds no external clue")
             else:
-                var saved:Dictionary=host.campaign.journey.work(id).get("answer",{})
+                var saved:=saved_paper(id)
                 verify(saved.get("page",-1)==target and target in saved.get("seen",[]),id+" saves the sheet in view")
             if n==last-1 and side==1:await frame(id+"-last")
     observations[id+"_round_trip"]=visits
@@ -451,6 +495,14 @@ func fast_stack(id:String)->void:
     var next:=center-Vector2(142,0)
     var back:=center+Vector2(142,0)
     var end:int=2 if pile.leaves.size()>2 else 0
+    var before:=FileAccess.get_file_as_bytes(host.campaign.journey.path)
+    var seen:Array=paper.answer.seen.duplicate()
+    await grab(center)
+    await mouse(center-Vector2(186,0),"move")
+    await mouse(center-Vector2(104,0),"up")
+    await settle(.36)
+    if not verify(turns.is_empty() and pile.current==0 and paper.answer.seen==seen and not pile.lifted
+            and FileAccess.get_file_as_bytes(host.campaign.journey.path)==before,id+" reversing above threshold does not read a new page"):return
     await grab(center)
     await mouse(next,"up")
     await mouse(center,"down")
@@ -458,7 +510,7 @@ func fast_stack(id:String)->void:
     await mouse(next if end==2 else back,"up")
     await settle(.54)
     if paper.table_saving:await paper.wait_for_pending_save()
-    var stored:Dictionary=host.campaign.journey.work(id).get("answer",{})
+    var stored:=saved_paper(id)
     observations[id+"_swipes"]=turns.duplicate()
     if not verify(turns==[1,end] and paper.page==end and pile.current==end and not pile.lifted
             and stored.get("page",-1)==end and 1 in stored.get("seen",[]),id+" two separate swipes land and save in order"):return
@@ -472,10 +524,10 @@ func fast_stack(id:String)->void:
     await settle(.24)
     verify(pile.held==pile.leaves[1] and absf(pile.held.position.x-pile.at_rest.x-142)<2.0,
         id+" a held second drag stays under the pointer after landing")
-    await mouse(center,"move")
-    await mouse(center,"up")
+    await mouse(center+Vector2(103,0),"move")
+    await mouse(center+Vector2(103,0),"up")
     await settle(.36)
-    verify(turns==[1] and paper.page==1 and not pile.lifted and pile.held==null,
+    verify(turns==[1] and paper.page==1 and not pile.lifted and pile.held==null and saved_paper(id).get("page",-1)==1,
         id+" pushing back the second swipe keeps the first turn only")
     turns.clear()
     await grab(center)
@@ -507,7 +559,7 @@ func fast_stack(id:String)->void:
         await settle(.68)
         if paper.table_saving:await paper.wait_for_pending_save()
         observations[id+"_quick_run"]=turns.duplicate()
-        stored=host.campaign.journey.work(id).get("answer",{})
+        stored=saved_paper(id)
         verify(turns==[1,2,3,4,5,6] and paper.page==6 and stored.get("page",-1)==6 and not pile.lifted
                 and pile.get_child(-1)==pile.leaves[6],id+" six quick swipes reach every original in sequence")
 

@@ -33,6 +33,54 @@ func check_file(source:String,with_reply:bool)->bool:
     verify(disk.get("archive",[]).is_empty() and disk.sent.is_empty(),"no premature sending or delivery")
     return true
 
+func retry_scrap(desk,source:String)->bool:
+    if not await desk_click("DeskSeaMail") or not await desk_click("ToggleSeaArchive"):return false
+    if not await desk_click("KeptLetter0"):return false
+    await settle(.65)
+    var marks:=[]
+    desk.keepsake_action.connect(func(_word,origin):
+        if origin=="sea_scrap":marks.append(origin))
+    var digest:=FileAccess.get_sha256(PostalDesk.SAVE)
+    var blocker:=ProjectSettings.globalize_path(PostalDesk.SAVE+".tmp")
+    if not verify(not digest.is_empty() and DirAccess.make_dir_absolute(blocker)==OK,"interrupt saving a paper scrap"):return false
+    var clicked:=await desk_click("SeaScrap2")
+    if not verify(DirAccess.remove_absolute(blocker)==OK,"remove isolated blocker") or not clicked:return false
+    if not verify(desk.active_letter()==source and desk.editor.text==REPLY and desk.leaf().layers.size()==1,"the borrowed word and the existing reply remain together"):return false
+    verify(desk.status.visible and desk.status.text.contains(desk.t("保存","save")) and desk.changed_since_save,"picking up the pen leaves the failure visible")
+    verify(marks.is_empty() and FileAccess.get_sha256(PostalDesk.SAVE)==digest,"failed clipping save does not award or overwrite")
+    await shot("scrap-retry")
+    if not await desk_click("SaveDraft") or not await desk_click("SaveDraft"):return false
+    var disk:=PostalDesk.read_saved_desk()
+    return verify(marks==["sea_scrap"] and disk.shelved[source].get("shared_word","")=="SWALLOWS" and disk.shelved[source].pages[0].layers.size()==1,"a successful retry stores and credits the cutout just once")
+
+func exchange_drafts(room:Control,source:String)->void:
+    var desk=room.desk
+    if not await desk_click("CampaignFinish") or not await desk_click("NewLetter"):return
+    if not verify(desk.state.archive.size()==1 and desk.state.archive[0].kind=="draft","original personal draft kept"):return
+    var second:="Rain on the platform."
+    desk.editor.insert_text_at_caret(second)
+    await settle(.4)
+    if not await retry_scrap(desk,source):return
+    if not await desk_click("Mail"):return
+    var before:Dictionary=desk.state.duplicate(true)
+    var digest:=FileAccess.get_sha256(PostalDesk.SAVE)
+    var blocker:=ProjectSettings.globalize_path(PostalDesk.SAVE+".tmp")
+    if not verify(not digest.is_empty() and DirAccess.make_dir_absolute(blocker)==OK,"block switching to the first draft"):return
+    var clicked:=await desk_click("Read0")
+    if not verify(DirAccess.remove_absolute(blocker)==OK,"unblock draft writes") or not clicked:return
+    if not verify(desk.state==before and desk.editor.text==REPLY and not desk.reading and desk.status.visible,"failed switch keeps the live reply and the original shelf"):return
+    verify(FileAccess.get_sha256(PostalDesk.SAVE)==digest,"failed switch leaves the file alone")
+    if not await desk_click("Mail") or not await desk_click("Read0"):return
+    if not verify(desk.active_letter()=="own" and desk.editor.text==PRIVATE and not desk.draft().has("sea_source"),"retry restores private paper on its own desk"):return
+    if not verify(desk.state.archive.size()==2 and desk.state.archive[1].work.pages[0].text==second,"only the displaced personal draft is added"):return
+    desk.editor.insert_text_at_caret(" Again.")
+    await settle(.4)
+    if not await leave_desk(room):return
+    var disk:=PostalDesk.read_saved_desk()
+    if not verify(disk.active_letter=="Theo" and disk.shelved.own.pages[0].text==PRIVATE+" Again.","edited personal paper under suspended commission"):return
+    verify(disk.archive[0].work.pages[0].text==PRIVATE and disk.archive[1].work.pages[0].text==second,"editing cannot mutate the two archived drafts")
+    verify(disk.shelved[source].pages[0].text==REPLY and disk.shelved[source].pages[0].layers.size()==1 and disk.shelved.sea_personal.pages[0].text==BOTTLE,"both sea letters and the clipping intact after replacing personal paper")
+
 func probe()->void:
     var source:String=Tide.Letters.sea_letters[0].letter_id
     if not verify(Tide.write_log({"day":5,"opened":[source]}),"seed one previously opened letter"):return
@@ -68,7 +116,9 @@ func probe()->void:
     if not await desk_click("PersonalLetter"):return
     verify(room.desk.editor.text==PRIVATE,"personal letter is still separate")
     if not await leave_desk(room):return
-    check_file(source,true)
+    if not check_file(source,true):return
+    room=await visit()
+    await exchange_drafts(room,source)
     verify(Tide.load_log().opened==[source],"visiting the desk did not open other mail")
 
 func run()->void:

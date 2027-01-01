@@ -200,9 +200,29 @@ func check_cici_return()->void:
     var round_controller=host.campaign
     await wait_ready()
     host.preferences.values.text_speed="instant"
+    j.state.minute=720
+    host.core.state.minute=720
     host._post_office_room(0)
     await wait_ready()
+    var direct:String=host._tr("给 cici 送信","Deliver to cici")
+    verify(round_controller._task_summary()==direct and round_controller.pencilled_stop().is_empty(),"name alone gives no route")
+    var via_truck:bool=host.preferences.values.language=="en"
+    if via_truck:
+        if not await travel("food_truck"):return
+        if not verify(round_controller.intercept_actor("chef",true),"ask Xianyu about this envelope"):return
+        if not await click("PresentEnvelope") or not await click("OfferToResident"):return
+        await wait_ready()
+        for i in 10:
+            if node("CampaignConversation")==null:break
+            if not await click(host.modal.advance_name):return
+        await wait_ready()
+        if not verify(j.load_journey() and round_controller.pencilled_stop()=="community_center" and round_controller.has_mail_to_present(),"directions survive a reload without giving away the letter"):return
+        verify("Xianyu" in round_controller.map_letter_note(),"the map attributes the direction to the witness")
     if not await travel("community_center"):return
+    var arrived:String=host._tr("把信交给 cici","Give cici the letter") if via_truck else direct
+    verify(round_controller._task_summary()==arrived and round_controller.task_hud_text==arrived,"arrival keeps the known name without a new search")
+    verify(round_controller.pencilled_stop().is_empty(),"no invitation to travel to the same stop")
+    await shot("cici-arrived")
     round_controller.open_current(false,true)
     if not await click("PresentEnvelope"):return
     if not await click("ClosePresentEnvelope"):return
@@ -225,6 +245,15 @@ func check_cici_return()->void:
     verify(not round_controller.has_mail_to_present() and round_controller.route_suggestion().is_empty(),"stop asking witnesses once cici has answered")
     verify("cici" in round_controller._task_summary() and "cici" in round_controller.map_letter_note(),"task and map remember whom to return to")
     await shot("cici-continue")
+    if not await travel("bookstore"):return
+    if not verify(j.load_journey() and round_controller.pencilled_stop()=="community_center","a paused reply alone is enough to return"):return
+    verify(round_controller.map_letter_notes()==[round_controller.mailbag_note()] and not round_controller.has_mail_to_present(),"bag and map agree on the unfinished conversation")
+    if not await click("OpenTasks"):return
+    await settle(.45)
+    await shot("cici-return-trip")
+    if not await click("FollowPencil"):return
+    await wait_ready()
+    if not verify(round_controller.at("community_center") and round_controller.pencilled_stop().is_empty() and not is_instance_valid(host.modal),"the return link only walks to cici"):return
     round_controller.open_current()
     await wait_ready()
     if not verify(node("PresentEnvelope")==null and node("CampaignConversation")!=null,"resume directly from the task"):return
@@ -233,6 +262,7 @@ func check_cici_return()->void:
     await wait_ready()
     if not verify(j.collect_mail("war_letter",["war_letter","cici_forward","blank"]) and j.load_journey() and j.current_id()=="war_letter","switch envelopes and reload"):return
     round_controller.mount()
+    verify("cici" not in round_controller.map_letter_note() and "cici" in round_controller.mailbag_note("cici_forward"),"the other letter has its own map while the bag remembers cici")
     if not verify(round_controller.resume_visit("community"),"return via the waiting resident"):return
     await wait_ready()
     if not verify(j.token()=="cici_forward:2" and node("PresentEnvelope")==null and node("CampaignConversation")!=null,"no repeat handoff after switching"):return

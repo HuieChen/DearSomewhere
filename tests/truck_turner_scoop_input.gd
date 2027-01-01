@@ -302,6 +302,56 @@ func test_bite() -> void:
 	check(not lens._hover_carry and lens._painted_head.distance_to(lens.PARK)<1.0,"loss of focus releases tap carry")
 	root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
 
+func test_cancel_and_reopen() -> void:
+	var id:=food.get_instance_id()
+	var heat:Dictionary = food.get_meta("thermal")
+	var side:=int(heat.contact_face)
+	var work:=float(heat.stir_work)
+	var grip:Vector2 = lens._rest_pose(0.0)*Vector2(171,0)
+	for attempt in 2:
+		var at:Vector2 = lens.pieces[id].art.position
+		stroke(grip,"down")
+		stroke(grip,"up")
+		hover(at)
+		await create_timer(.2).timeout
+		await RenderingServer.frame_post_draw
+		if not check(lens._poised==id and lens._under.is_finite(),"same bite within reach"): return
+		if attempt==0:
+			var before:Vector2 = lens._painted_head
+			for pressed in [true,false]:
+				var button:=InputEventMouseButton.new()
+				button.button_index=MOUSE_BUTTON_RIGHT
+				button.pressed=pressed
+				button.position=at
+				button.global_position=at
+				root.push_input(button,true)
+			check(lens._return_from.distance_to(before)<.5,"cancel returns from the visible lip")
+			check(not lens._keep_grip and not lens._turner_on_pan(),"cancel releases the bite")
+			await create_timer(.37).timeout
+			check(heat.contact_face==side and heat.stir_work==work and not food.turning,"cancel does not cook the other side")
+		else:
+			stroke(at,"down")
+			stroke(at,"up")
+			if not check(food.turning,"a fresh tap lifts after cancellation"): return
+	await create_timer(.11).timeout
+	await RenderingServer.frame_post_draw
+	if not check(food.turning and lens.pieces.has(id),"switch during the toss"): return
+	for n in 2:
+		var old:Dictionary=lens.pieces[id]
+		var origin:Vector2=old.art.position
+		lens.leave(true)
+		lens.enter()
+		if not check(lens.pieces.has(id) and lens.pieces.size()==1,"one projection on return "+str(n)): return
+		var part:Dictionary=lens.pieces[id]
+		check(part.body==food and part.art.position.distance_to(origin)<.5,"same body and coordinates without a physics tick")
+		check(not lens._turner_on_pan() and not lens._keep_grip and lens._poised==0,"no hand restored with projection")
+		check(lens._solid_under(part.art.position)==0,"cannot pick up a slice in flight")
+	await create_timer(.74).timeout
+	check(not food.turning and heat.contact_face!=side,"one completed turn after two switches")
+	if not check(lens.pieces.has(id),"same landed bite"): return
+	var landed:Dictionary=lens.pieces[id]
+	check(lens._solid_under(landed.art.position)==id,"landed projection accepts a new contact")
+
 func test_neighbours() -> void:
 	if not await start_food("potato"): return
 	lens.leave(true)
@@ -357,6 +407,7 @@ func run() -> void:
 		await test_rim_and_hover()
 		await test_regrip()
 		await test_bite()
+		if errors.is_empty(): await test_cancel_and_reopen()
 		lens.leave(true)
 	game.world.audio.stop_all()
 	game.queue_free()

@@ -67,10 +67,12 @@ func run()->void:
     var sounds:int=ink.contacts
     await settle(.4)
     verify(film._pen_paused and ink.cursor==stop and sounds==ink.contacts and not ink.players[0].playing and not ink.players[1].playing,"stopping mid stroke holds both the image and the sound")
+    await check_pen_release(film,ink)
     await key(KEY_SPACE)
     await settle(.43)
     verify(ink.cursor>stop and ink.contacts>sounds,"motion and sound resume together")
-    await key(KEY_ENTER)
+    if english:await key(KEY_ENTER)
+    else:await click_at(Vector2(603,410))
     await settle(.25)
     var label:Label=film._anne_ink
     verify(ink.cursor==label.text.length() and label.visible_characters==label.text.length(),"instant reveal leaves a complete manuscript")
@@ -123,6 +125,48 @@ func run()->void:
     await settle(.25)
     await retire_fixture()
     quit(0 if errors.is_empty() else 1)
+
+func pen_button(point:Vector2,pressed:bool,cancelled:=false)->void:
+    var button:=InputEventMouseButton.new()
+    button.button_index=MOUSE_BUTTON_LEFT
+    button.pressed=pressed
+    button.canceled=cancelled
+    button.position=root.get_final_transform()*point
+    button.global_position=button.position
+    Input.parse_input_event(button)
+    Input.flush_buffered_events()
+
+func check_pen_release(film:Film,ink:Control)->void:
+    var start:=Vector2(505,370)
+    var end:=start+Vector2(96,10)
+    for interruption in ["same-frame drag","missing release","cancel","application","window","pause key"]:
+        pen_button(start,true)
+        verify(film._pen_down and not film._pen_paused,"take up writing before "+interruption)
+        if interruption!="same-frame drag":await settle(.09)
+        match interruption:
+            "same-frame drag":
+                pen_button(end,false)
+            "missing release":
+                var hover:=InputEventMouseMotion.new()
+                hover.position=root.get_final_transform()*end
+                hover.global_position=hover.position
+                hover.relative=end-start
+                Input.parse_input_event(hover)
+                Input.flush_buffered_events()
+            "cancel":
+                pen_button(start,false,true)
+            "application":
+                film.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+            "window":
+                film.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+            "pause key":
+                await key(KEY_SPACE)
+        verify(not film._pen_down and film._pen_paused and not film._finish_line,"no accidental reveal or stuck pen after "+interruption)
+        var held:float=ink.cursor
+        var heard:int=ink.contacts
+        if interruption not in ["cancel","same-frame drag"]:pen_button(start,false)
+        await settle(.12)
+        verify(film._pen_ready and not film._finish_line and ink.cursor==held and heard==ink.contacts and not ink.players[0].playing and not ink.players[1].playing,"release stays quiet after "+interruption)
 
 func check_sound(monitor:AudioEffectCapture,which:String)->void:
     var audio:=monitor.get_buffer(monitor.get_frames_available())

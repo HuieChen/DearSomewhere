@@ -65,6 +65,37 @@ func check_mail(desk)->void:
     await key(KEY_ESCAPE)
     verify(not is_instance_valid(desk.coast),"second Back returns to writing")
 
+func reply_after_sending(desk)->void:
+    if not await desk_click("Mail") or not await desk_click("Read0"):return
+    await settle(.4)
+    for step in 4:
+        if not await desk_click("BottleNext"):return
+        await settle(.8)
+    if not verify(desk.reading and desk.page_index()==0 and not is_instance_valid(desk.bottle),"open the actual sent copy"):return
+    if not await desk_click("NextPage"):return
+    if not verify(desk.page_index()==1 and desk.draft().current==0,"archived bookmark stays separate from live paper"):return
+    var save:="user://postal_writing_desk.json"
+    var digest:=FileAccess.get_sha256(save)
+    var before:Dictionary=desk.state.duplicate(true)
+    var blocker:=ProjectSettings.globalize_path(save+".tmp")
+    if not verify(not digest.is_empty() and DirAccess.make_dir_absolute(blocker)==OK,"interrupt only the isolated reply write"):return
+    var clicked:=await desk_click("Reply")
+    if not verify(DirAccess.remove_absolute(blocker)==OK,"restore reply writes") or not clicked:return
+    verify(FileAccess.get_sha256(save)==digest and desk.state==before,"failed reply neither archives nor loses a draft")
+    if not verify(desk.reading and desk.page_index()==1 and desk.status.visible,"stay on the same page with retry available"):return
+    await shot("reply-retry")
+    if not await desk_click("Reply"):return
+    if not verify(desk.active_letter()=="own" and desk.draft().has("reply_to") and not desk.draft().has("sea_source"),"private reply starts outside the sea slot"):return
+    desk.editor.insert_text_at_caret("A private reply.")
+    await settle(.4)
+    if not await desk_click("SaveDraft"):return
+    var disk=JSON.parse_string(FileAccess.get_file_as_string(save))
+    verify(disk.active_letter=="own" and disk.draft.pages[0].text=="A private reply." and disk.draft.reply_to==int(before.archive[0].created),"reply stored as personal mail")
+    var snapshot:Dictionary=JSON.parse_string(JSON.stringify(before))
+    verify(disk.archive.size()==1 and disk.archive[0].work==snapshot.archive[0].work and disk.shelved.sea_personal==snapshot.draft,"no extra draft or edits to the bottle after rereading")
+    if not await desk_click("DeskSeaMail") or not await desk_click("WriteSeaBottle"):return
+    verify(desk.active_letter()=="sea_personal" and desk.editor.text.is_empty() and desk.state.shelved.own.pages[0].text=="A private reply.","fresh bottle cannot acquire private text")
+
 func check_send(desk,line:String)->void:
     await desk_click("CampaignFinish")
     await settle(.4)
@@ -178,6 +209,7 @@ func run()->void:
                 revised.pages[1].text+="!"
                 verify(not preload("res://modules/letter_office/atelier/shore_mail.gd").bottled(desk.state,revised),"a real edit still counts")
             await check_mail(desk)
+            if errors.is_empty():await reply_after_sending(desk)
     await retire_fixture()
     print("SEA CANCEL ",root.size," checks=",checks," errors=",errors)
     quit(0 if errors.is_empty() else 1)

@@ -271,16 +271,38 @@ func _target_at(point:Vector2) -> Vector2i:
         if rect.has_point(point):return landing[rect]
     return Vector2i.ZERO
 
+# Buttons sit on the committed cells. The tray also receives presses on
+# the part of an easing sprite still crossing a now-empty cell.
+func _sliding_at(point:Vector2) -> int:
+    if not motion or not motion.is_valid() or not motion.is_running() or not TRAY.has_point(point):return -1
+    var piece := moving_art.get_parent() as Button
+    if not moving_art.get_rect().has_point(point-piece.position):return -1
+    return pieces.find(piece)
+
+func _grip(index:int,point:Vector2) -> void:
+    if _sliding_at(point)!=index:_settle_art()
+    held = index
+    press_position = point
+    pieces[index].grab_focus(true)
+    _select(index)
+
 func _gui_input(event:InputEvent) -> void:
-    if finished or held >= 0 or selected < 0:return
+    if finished or close_pending:return
     if event is InputEventMouseMotion:
-        mouse_default_cursor_shape = CURSOR_POINTING_HAND if _target_at(event.position)!=Vector2i.ZERO else CURSOR_ARROW
+        if held >= 0:_drag_piece(held,event.position,false)
+        elif _target_at(event.position)!=Vector2i.ZERO:mouse_default_cursor_shape = CURSOR_POINTING_HAND
+        else:mouse_default_cursor_shape = CURSOR_DRAG if _sliding_at(event.position)>=0 else CURSOR_ARROW
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
         accept_event()
         var offset := _target_at(event.position)
-        if event.canceled:_deselect()
+        if event.canceled:_cancel_grip()
         elif event.pressed:
+            var sliding := _sliding_at(event.position)
+            if sliding>=0 and (offset==Vector2i.ZERO or selected==sliding):
+                _grip(sliding,event.position)
             pending_target = offset
+        elif held >= 0:
+            _drag_piece(held,event.position,true)
         elif pending_target == offset and offset != Vector2i.ZERO:
             _move(selected,offset.sign(),absi(offset.x)+absi(offset.y))
         else:_deselect()
@@ -314,7 +336,7 @@ func _input(event:InputEvent) -> void:
             get_viewport().set_input_as_handled()
         elif event.is_command_or_control_pressed() and event.keycode == KEY_Z and not event.shift_pressed:
             if not event.echo:
-                if held >= 0:_cancel_grip()
+                if held >= 0 or pending_target!=Vector2i.ZERO:_cancel_grip()
                 else:_undo()
             get_viewport().set_input_as_handled()
 
@@ -322,7 +344,7 @@ func _piece_input(event:InputEvent,index:int) -> void:
     if finished:return
     if event is InputEventKey and event.pressed and ARROWS.has(event.keycode):
         pieces[index].accept_event()
-        if held < 0:
+        if held < 0 and pending_target==Vector2i.ZERO:
             var before:int = positions[index]
             _move(index,ARROWS[event.keycode],1)
             if not finished and positions[index]!=before:_select(index,true)
@@ -331,14 +353,11 @@ func _piece_input(event:InputEvent,index:int) -> void:
         if event.canceled:
             _cancel_grip()
         elif event.pressed:
-            _settle_art()
-            held = index
-            press_position = pieces[index].position + event.position
-            pieces[index].grab_focus(true)
-            _select(index)
+            _grip(index,pieces[index].position+event.position)
         elif held == index:
             _drag_piece(index,pieces[index].position+event.position,true)
     elif event is InputEventMouseMotion and held == index:
+        pieces[index].accept_event()
         _drag_piece(index,pieces[index].position+event.position,false)
 
 func _drag_piece(index:int,point:Vector2,release:bool) -> void:
@@ -350,18 +369,31 @@ func _drag_piece(index:int,point:Vector2,release:bool) -> void:
     var dir := Vector2i.DOWN if through else _axis(distance)
     var travel := absf(distance.dot(Vector2(dir)))
     if not release:
+        # Finish the old axis before previewing a turn. Otherwise its remaining
+        # offset could carry the picture across an occupied diagonal cell.
+        if motion:
+            if travel<8.0 and motion.is_valid() and motion.is_running():return
+            _settle_art()
         var limit := _travel(index,dir,5)
         pieces[index].position = _position(index)+Vector2(dir)*minf(travel,limit*CELL)
         return
     held = -1
-    if through:
+    var tap := pending_target
+    pending_target = Vector2i.ZERO
+    # A keyboard move can leave a legal dot under the sliding picture.
+    # A click still follows the dot. A drag follows the picture.
+    if tap!=Vector2i.ZERO and travel<CELL*.22 and _target_at(point)==tap:
+        _move(index,tap.sign(),absi(tap.x)+absi(tap.y))
+    elif through:
         var exit_step:Vector2i = landing[GAP]
         pieces[index].position.x = _position(index).x
         _move(index,Vector2i.DOWN,exit_step.y)
     elif not TRAY.grow(36).has_point(point):
         _cancel_grip(index)
     elif at_rim or travel < CELL*.22:
-        if at_rim:_slide_art_to_cell(index)
+        if at_rim:
+            _settle_art()
+            _slide_art_to_cell(index)
         pieces[index].position = _position(index)
         _select(index)
     else:
@@ -369,7 +401,9 @@ func _drag_piece(index:int,point:Vector2,release:bool) -> void:
 
 func _cancel_grip(index:int=-1) -> void:
     if index < 0:index = held
-    if index >= 0:pieces[index].position = _position(index)
+    if index >= 0:
+        _settle_art()
+        pieces[index].position = _position(index)
     held = -1
     _deselect()
 
@@ -412,8 +446,8 @@ func _move(index:int,dir:Vector2i,requested:int) -> void:
         campaign.host.sound.play("letter_slide" if SPRITES[index] in [0,1] else "chess_wood")
     else:_cancel_grip(index)
 
-# Animate the picture only. A second quick press always finds the committed
-# cell, and starts with every piece seated before another slide begins.
+# A re-grip of the same object can finish easing under the pointer.
+# Seat the old picture before starting another slide.
 func _settle_art() -> void:
     if motion:
         if motion.is_valid():motion.kill()

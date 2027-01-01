@@ -14,6 +14,7 @@ var anchored:=false
 var tape_hint:=false
 var knife_angle:=-.55
 var sliced:=false
+var blade_started:=false
 var pinch:=Vector2.ZERO
 var remnant:=PackedVector2Array()
 var retraction:=1.0
@@ -156,13 +157,28 @@ func over_tail(p:Vector2)->bool:
 	return false
 
 func cross_tape(a:Vector2,b:Vector2)->bool:
-	if not anchored or path.size()<2 or a.distance_to(b)<3:return false
+	if not anchored or path.size()<2:return false
 	var segments:=loose_path()
 	segments.append_array(path.slice(1))
 	for i in range(1,segments.size()):
-		if Geometry2D.segment_intersects_segment(a,b,segments[i-1],segments[i])!=null or distance_to_line(b,segments[i-1],segments[i])<10:
+		if Geometry2D.segment_intersects_segment(a,b,segments[i-1],segments[i])!=null:
 			mounted();return true
 	return false
+
+func trace_blade(p:Vector2)->void:
+	if not drawing or sliced or tip.is_equal_approx(p):return
+	# Reject a tap once per stroke. Once moving, even a one-pixel step
+	# or the final mouse-up segment can be the one that crosses the tape.
+	if not blade_started and tip.distance_to(p)<3.0:return
+	blade_started=true
+	var previous:=tip
+	tip=p
+	sliced=cross_tape(previous,p)
+	if sliced:return
+	var inverse:Transform2D=office.composer.get_global_transform().affine_inverse()
+	sliced=office.composer.slice_tape_at(inverse*previous,inverse*p)
+	if sliced:office.audio.play("PAPER_CUT")
+	else:sliced=cut_print(previous,p)
 
 func cut_print(a:Vector2,b:Vector2)->bool:
 	for i in range(office.composer.fragments.size()-1,-1,-1):
@@ -213,12 +229,9 @@ func _input(event:InputEvent)->void:
 		if holding=="tape":push_point(p)
 		elif holding=="tear":tug(p)
 		elif holding=="knife":
-			if drawing and not sliced:
-				sliced=cross_tape(tip,p)
-				if not sliced:sliced=office.composer.slice_tape_at(office.composer.get_global_transform().affine_inverse()*(tip),office.composer.get_global_transform().affine_inverse()*(p))
-			if drawing and not sliced:sliced=cut_print(tip,p)
-			if p.distance_to(tip)>2:knife_angle=clampf(-.5+(p.y-tip.y)*.010,-.92,-.18)
-			tip=p;at=p;queue_redraw()
+			trace_blade(p)
+			if p.distance_to(at)>2:knife_angle=clampf(-.5+(p.y-at.y)*.010,-.92,-.18)
+			at=p;queue_redraw()
 		else:return
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		if event.canceled:
@@ -226,23 +239,23 @@ func _input(event:InputEvent)->void:
 			cancel()
 		elif event.pressed:
 			if not Tools.AREAS.tape.has_point(p) and not anchored:clear_tape_hint()
-			if holding=="knife":drawing=true;tip=p
+			if holding=="knife":drawing=true;tip=p;blade_started=false
 			elif over_tail(p):
 				holding="tear";drawing=true;pinch=p;at=p
 			elif Tools.AREAS.tape.has_point(p) and not anchored:start_strip();drawing=true
-			elif Tools.AREAS.knife.grow(8).has_point(p):take_knife();tip=p;drawing=true
+			elif Tools.AREAS.knife.grow(8).has_point(p):take_knife();tip=p;drawing=true;blade_started=false
 			else:return
 		elif holding=="tape":push_point(p);rest_strip()
 		elif holding=="tear":
 			tug(p)
 			holding="";drawing=false;queue_redraw()
 		elif holding=="knife":
-			if not sliced:sliced=cross_tape(tip,p)
+			trace_blade(p)
 			drawing=false
 			if sliced:holding="";clear_tape_hint();queue_redraw();office.queue_redraw()
 			elif not Tools.AREAS.knife.grow(16).has_point(p) and not anchored:
 				holding="";clear_tape_hint();queue_redraw();office.open_stock()
-			else:tip=p;queue_redraw()
+			else:tip=p;at=p;queue_redraw()
 		else:return
 	else:return
 	get_viewport().set_input_as_handled()

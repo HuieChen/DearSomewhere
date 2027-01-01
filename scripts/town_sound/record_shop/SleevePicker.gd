@@ -92,7 +92,7 @@ func _ready()->void:
 		title_line.add_theme_stylebox_override(state,underline)
 	title_line.text_changed.connect(_title_changed)
 	title_line.text_submitted.connect(func(_text:String):
-		if table._accept_title(title_line):table.next_button.grab_focus())
+		if table._accept_title(title_line) and table.next_button.visible:table.next_button.grab_focus())
 	UI.place(title_line,proof,Rect2(20,421,472,44))
 	slider.name="SleeveCrop"
 	slider.min_value=0
@@ -224,11 +224,16 @@ func current_choice()->Dictionary:
 	choice.pixels=table.pending_photo
 	choice.index=_selected
 	choice.page=page
+	choice.crops=_memo.duplicate()
+	choice.frames=_whole.duplicate()
 	return choice
 
 func restore_choice(choice:Dictionary)->void:
 	if page!=choice.page:_show_page(choice.page)
 	_set_source(choice.pixels,choice.cover_source,choice.source_photo_id,choice.source_art_id,choice.index,choice.crop_position)
+	# _set_source remembers the outgoing proof. Discard that provisional crop too.
+	_memo=choice.crops
+	_whole=choice.frames
 	whole_art=choice.whole_art
 	slider.value=choice.crop_position
 	title_line.text=choice.title
@@ -237,6 +242,14 @@ func restore_choice(choice:Dictionary)->void:
 func restore_printed_art(jacket:Image,record:Dictionary)->void:
 	_set_source(jacket.get_region(Rect2i(Album.PANEL)),str(record.get("cover_source","visual")),
 		str(record.get("source_photo_id","")),int(record.get("source_art_id",0)),-1,.5)
+
+func show_missing_source()->void:
+	proof.picture=null
+	proof.mouse_default_cursor_shape=CURSOR_ARROW
+	proof.queue_redraw()
+	slider.hide()
+	table.next_button.hide()
+	caption.text=table.room.studio.t("找不到原图了，请重新挑一张。","Original unavailable. Choose another cover.")
 
 func use_sound()->void:
 	if table.locked:return
@@ -258,6 +271,7 @@ func _set_source(pixels:Image,kind:String,photo_id:String,art_id:int,index:int,i
 	if proof.picture!=null:
 		_memo[_key()]=slider.value
 		if _selected>=0:_whole[_key()]=whole_art
+	if table.step==1:table.next_button.show()
 	_selected=index
 	table.pending_photo=pixels
 	table.cover_source=kind

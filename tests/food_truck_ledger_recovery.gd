@@ -74,6 +74,14 @@ func run() -> void:
 	check(truck._save_receipt().is_empty() and truck._save_receipt().is_empty(), "the same visit can retry safely")
 	var after_retry: Variant = read(path)
 	check(after_retry is Dictionary and after_retry.size() == 2, "retry includes the previous shift and exactly one new shift")
+	# The casual visit uses a different receipt file, even on retries.
+	truck._receipt_file = "town_shifts.json"
+	var chapter_before := FileAccess.get_sha256(path)
+	truck.result = {"session_id":"first","served":7}
+	check(truck._save_receipt().is_empty() and truck._save_receipt().is_empty(), "a free meal can be safely retried")
+	var town: Variant = read(truck.storage_folder + "/town_shifts.json")
+	check(town is Dictionary and town.size() == 1 and town.first.served == 7, "the same shift id is independent in town")
+	check(FileAccess.get_sha256(path) == chapter_before, "free meals never rewrite chapter service")
 	check_guest_notes(truck.storage_folder)
 
 	kitchen.free()
@@ -101,7 +109,15 @@ func check_guest_notes(folder: String) -> void:
 	check(game._letters.size() == 1, "truncated notes are recovered from backup")
 	write(backup, "{wrong file kind}")
 	check(not game._persist_letters(), "leaving is blocked when both guest notes are unreadable")
+	var status := Label.new()
+	game._save_reply(0, "Still editing", status)
+	check(game._letters[0].reply == note.reply and status.text == "回信没存好，再试一次。", "a failed reply keeps the last saved words and gives a visible retry message")
 	check(FileAccess.get_file_as_string(path) == "[unreadable" and FileAccess.get_file_as_string(backup) == "{wrong file kind}", "unrecoverable notes stay in place")
+	write(backup, legacy)
+	game._save_reply(0, "Still editing", status)
+	game._load_letters()
+	check(game._letters[0].reply == "Still editing" and status.text == "回信已保存。", "the same draft can be saved on retry")
+	status.free()
 	game.free()
 
 func check(condition: bool, label: String) -> void:

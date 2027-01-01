@@ -238,6 +238,8 @@ func edited() -> void:
 			if undo_stack.size()>30:undo_stack.pop_front()
 			redo_stack.clear()
 		_pending_edit={}
+	# Detach on the last removal. Undo can still recover the previous mix and its label.
+	if model.clips.is_empty():model.sleeve_draft={}
 	_revision+=1
 	player.stop()
 	_playing_mix=false
@@ -247,12 +249,14 @@ func edited() -> void:
 	_sync_actions()
 
 func _snapshot()->Dictionary:
-	return {"clips":model.clips.duplicate(true),"muted":model.muted.duplicate(),"gains":model.gains.duplicate()}
+	# Tape edits share the current label, so undoing a trim cannot roll back the player's words.
+	return {"clips":model.clips.duplicate(true),"muted":model.muted.duplicate(),"gains":model.gains.duplicate(),"sleeve_draft":model.sleeve_draft}
 
 func _remember()->void:
 	_pending_edit=_snapshot()
 
 func _restore(state:Dictionary)->void:
+	model.sleeve_draft=state.sleeve_draft
 	model.clips.assign(state.clips)
 	model.muted=state.muted.duplicate()
 	model.gains=state.gains.duplicate()
@@ -287,6 +291,7 @@ func _sync_actions()->void:
 	redo_button.disabled=mixing
 	remove_button.visible=timeline.selected>=0 and timeline.selected<model.clips.size()
 	remove_button.disabled=mixing
+	press_button.text=t("去做唱片","Make a record") if model.sleeve_draft.is_empty() else t("继续做唱片","Resume record")
 	press_button.visible=not model.clips.is_empty()
 	press_button.disabled=mixing
 	mix_button.visible=not model.clips.is_empty()
@@ -383,6 +388,12 @@ func return_to_mixer() -> void:
 	player.stop()
 	_playing_mix=false
 	if is_instance_valid(press):
+		if press.editing.is_empty() and press.saved_record.is_empty():
+			var label_draft:Dictionary=press.unfinished_label()
+			if label_draft!=model.sleeve_draft:
+				model.sleeve_draft.clear()
+				model.sleeve_draft.merge(label_draft)
+				save_game()
 		remove_child(press)
 		press.queue_free()
 	press=null

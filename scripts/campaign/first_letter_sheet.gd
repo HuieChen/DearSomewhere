@@ -29,6 +29,9 @@ var completing := false
 var origin := Vector2.ZERO
 var grip_progress := 0.0
 var max_travel := 0.0
+# Measured in logical desk pixels, like the other letters.
+const REVERSE_TRAVEL := 24.0
+var pull_trail := 0.0
 var motion: Tween
 var ink_view:SubViewport
 var ink_ready:=false
@@ -156,7 +159,12 @@ func _has_point(point: Vector2) -> bool:
         for i in leaf_count:
             if _visible_insert(i).has_point(point):return true
         return false
-    return phase == Phase.FOLDED and FOLDED.has_point(point)
+    if phase != Phase.FOLDED:return false
+    # On a quick re-grip the moving fold may have left its old bounds.
+    var t:=_visible_progress()
+    var face:=_upper_face(t)
+    if t>.5:face.size.y+=_exposed_height(face.size.y,t)
+    return face.has_point(point)
 
 func _gui_input(event: InputEvent) -> void:
     if completing or queued_open or phase == Phase.READING:
@@ -173,13 +181,17 @@ func _gui_input(event: InputEvent) -> void:
             origin = event.position
             grip_progress = progress
             max_travel = 0.0
+            pull_trail = 0.0
         elif dragging:
             if not event.canceled:_track(event.position)
             dragging = false
             # Progress from a cancelled pull remains visible during the
             # rebound. A new sideways or reverse drag must not spend it.
             var travel := (event.position.y-origin.y) * (-1.0 if phase==Phase.INSIDE else 1.0)
-            if not event.canceled and (max_travel < 6.0 or (progress >= .58 and travel >= 6.0)):
+            var span:=140.0 if phase==Phase.INSIDE else 155.0
+            var tap:=max_travel<6.0 and grip_progress*span<6.0
+            var forward:=travel>=6.0 and travel>pull_trail and (grip_progress<=0.0 or travel>=absf(event.position.x-origin.x))
+            if not event.canceled and (tap or (progress>=.58 and forward)):
                 advance()
             else:
                 _return_to_rest()
@@ -196,7 +208,12 @@ func _gui_input(event: InputEvent) -> void:
 func _track(point: Vector2) -> void:
     max_travel = maxf(max_travel, point.distance_to(origin))
     var dy := point.y - origin.y
-    var delta := -dy / 140.0 if phase == Phase.INSIDE else dy / 155.0
+    var travel:=-dy if phase==Phase.INSIDE else dy
+    # A deliberate push back cancels even if the paper still sticks out.
+    # Moving forward again uses the same gesture without an extra click.
+    var allowance:=REVERSE_TRAVEL/maxf(.1,get_global_transform().y.length())
+    pull_trail=clampf(pull_trail,travel-allowance,travel+allowance)
+    var delta:=travel/(140.0 if phase==Phase.INSIDE else 155.0)
     if not blocked and max_travel>22.0 and delta<-.06 and grip_progress+delta<=0.0:
         blocked=true
         cue.emit("paper_stop")
@@ -205,7 +222,7 @@ func _track(point: Vector2) -> void:
     _pose(clampf(grip_progress + delta, 0.0, 1.0))
 
 func _notification(what: int) -> void:
-    if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and dragging:
+    if dragging and what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT]:
         dragging = false
         _return_to_rest()
 
@@ -235,6 +252,23 @@ func advance() -> void:
         motion.tween_method(_land, 0.0, 1.0, .20)
     motion.tween_callback(finished.emit)
 
+func _visible_progress()->float:
+    # Keep the input from the first frame, but never display an unprinted face.
+    return 0.0 if is_instance_valid(ink_view) and not ink_ready else progress
+
+func _upper_face(t:float)->Rect2:
+    # Move the crease at the same rate as the free edge. In particular the
+    # lower edge never runs past the end of the page before settling back.
+    var opening := .5-.5*cos(PI*t)
+    var width := lerpf(FOLDED.size.x, open_rect.size.x, opening)
+    var half_height := lerpf(FOLDED.size.y, open_rect.size.y * .5, opening)
+    var hinge := lerpf(FOLDED.end.y, open_rect.get_center().y, opening)
+    var x := lerpf(FOLDED.get_center().x,open_rect.get_center().x,opening) - width*.5
+    return Rect2(x, hinge - half_height, width, half_height)
+
+func _exposed_height(half_height:float,t:float)->float:
+    return -half_height*cos(PI*t)
+
 func _draw() -> void:
     if not paper:
         return
@@ -250,19 +284,15 @@ func _draw() -> void:
                 sample.position.y = BACK.end.y - sample.size.y
                 _draw_folded_face(visible_part, sample)
         return
-    # Keep the input from the first frame, but never display an unprinted face.
-    var t := 0.0 if is_instance_valid(ink_view) and not ink_ready else progress
-    # Move the crease at the same rate as the free edge. In particular the
-    # lower edge never runs past the end of the page before settling back.
-    var opening := .5-.5*cos(PI*t)
-    var width := lerpf(FOLDED.size.x, open_rect.size.x, opening)
-    var half_height := lerpf(FOLDED.size.y, open_rect.size.y * .5, opening)
-    var hinge := lerpf(FOLDED.end.y, open_rect.get_center().y, opening)
-    var x := lerpf(FOLDED.get_center().x,open_rect.get_center().x,opening) - width*.5
-    var upper:=Rect2(x, hinge - half_height, width, half_height)
+    var t:=_visible_progress()
+    var upper:=_upper_face(t)
+    var x:=upper.position.x
+    var hinge:=upper.end.y
+    var width:=upper.size.x
+    var half_height:=upper.size.y
     draw_texture_rect_region(paper, upper, FRONT)
     _draw_ink(upper,0)
-    var tip := hinge - half_height * cos(PI * t)
+    var tip := hinge+_exposed_height(half_height,t)
     # The two leaves used to coincide exactly, making a closed fold look
     # like one blank sheet. Leave a narrow lip of the same stock showing.
     # Keep the writing covered until the player actually starts unfolding.

@@ -18,6 +18,10 @@ var bounds: Rect2
 var down_at: Vector2
 var furthest := 0.0
 var grip_rise := 0.0
+# A short trail follows the hand. Passing it on the way down means the
+# player is putting the sheet back, even if it is still high in the air.
+const REVERSE_TRAVEL := 24.0
+var pull_trail := 0.0
 var progress := 0.0
 var fold_position := 0.0
 var opened := false
@@ -25,6 +29,7 @@ var dragging := false
 var finishing := false
 var english := false
 var motion: Tween
+var returning: Tween
 var old_address:=false
 var _wax_cover:=false
 var _rest_y:=0.0
@@ -132,6 +137,9 @@ func configure(envelope_role: String, sheet_role: String, en: bool, already_open
 
 func _preview_edge(near:bool)->void:
     if opened or dragging or finishing or not is_instance_valid(sheet) or old_address:return
+    # The hit area shrinks as the paper disappears. Crossing it must not
+    # replace the return tween or swallow its landing contact.
+    if returning and returning.is_valid() and returning.is_running():return
     if motion:motion.kill()
     motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     motion.tween_method(_pose,fold_position,.037 if near else 0.0,.15)
@@ -219,8 +227,9 @@ func grip() -> Vector2:
     return bounds.get_center() if not opened else Vector2(bounds.get_center().x, bounds.position.y-25)
 
 func _has_point(point: Vector2) -> bool:
-    if not opened:return bounds.has_point(point)
-    if not is_instance_valid(sheet):return false
+    if not opened and bounds.has_point(point):return true
+    # A canceled draw can still have a visible edge above the closing flap.
+    if not is_instance_valid(sheet) or not sheet.visible:return false
     # The pocket is in front of the insert. Only paper visible above its lip can be picked up.
     if Geometry2D.is_point_in_polygon(front.get_transform().affine_inverse()*point,front.polygon):return false
     var surface := sheet.get_child(0)
@@ -277,6 +286,7 @@ func _gui_input(event: InputEvent) -> void:
             if motion:motion.kill()
             down_at = event.position
             furthest = 0.0
+            pull_trail = 0.0
             # Regrabbing a returning insert keeps the point under the finger.
             grip_rise = progress*_stroke_distance()
             if not opened:grip_rise+=minf(fold_position,1.0)*62.0
@@ -287,13 +297,14 @@ func _gui_input(event: InputEvent) -> void:
             dragging = false
             # A drag back to the start is a cancellation, never a tap.
             # A fast swipe can arrive as a down/up pair with no motion.
-            var tap := maxf(furthest,down_at.distance_to(event.position))<6
+            var tap := grip_rise<6 and maxf(furthest,down_at.distance_to(event.position))<6
             # A caught insert can already be above the threshold. Pushing it
             # back must not count as a new upward pull.
             var travel_y: float = down_at.y-event.position.y
             var rise := grip_rise+travel_y
-            var take_out := opened if tap else travel_y>=6 and rise>=92
-            var lift := not opened and (tap or (travel_y>=6 and rise>=48))
+            var forward := travel_y>=6 and travel_y>pull_trail
+            var take_out := opened if tap else forward and rise>=92
+            var lift := not opened and (tap or (forward and rise>=48))
             _settle(lift,take_out)
             if not lift and not take_out and furthest >= 9 and absf(fold_position-float(opened)) > .04:
                 motion.tween_callback(func():paper_contact.emit("paper_stop"))
@@ -307,7 +318,9 @@ func _gui_input(event: InputEvent) -> void:
         if furthest < 9.0 and travel >= 9.0 and (progress > 0 or down_at.y > event.position.y):
             paper_contact.emit("paper_touch")
         furthest = maxf(furthest,travel)
-        var rise := maxf(grip_rise+down_at.y-event.position.y,0)
+        var travel_y: float = down_at.y-event.position.y
+        pull_trail=clampf(pull_trail,travel_y-REVERSE_TRAVEL,travel_y+REVERSE_TRAVEL)
+        var rise := maxf(grip_rise+travel_y,0)
         # Beyond the hinge, the insert follows the same physical distance
         # whether the flap lifted on this stroke or on the preceding tap.
         var hinge:=1.0 if opened else minf(rise/62.0,1.0)
@@ -333,6 +346,7 @@ func _settle(lift: bool, take_out: bool) -> void:
     var distance := absf(target-fold_position)
     var duration := clampf(.12+.145*distance,.12,.32)
     motion = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+    if not finishing:returning=motion
     motion.tween_method(_pose,fold_position,target,duration)
     motion.tween_callback(func():
         finishing = false

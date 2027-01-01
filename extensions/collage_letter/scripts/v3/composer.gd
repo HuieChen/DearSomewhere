@@ -190,19 +190,35 @@ func add_tape_path(points:PackedVector2Array):
  return tape
 
 func slice_tape_at(a:Vector2,b:Vector2)->bool:
- if a.distance_to(b)<3:return false
- for i in range(fragments.size()-1,-1,-1):
-  var part=fragments[i]
-  if not is_instance_valid(part) or part.data.get("kind","")!="tape":continue
-  var coords:PackedVector2Array=[]
-  for pt:Vector2 in part.tape_line:coords.append(part.get_transform()*pt)
+ if a.is_equal_approx(b):return false
+ # Encounter order along the blade matters on fast swipes. Where strips
+ # overlap, the visible stack (also used by serialize) decides which to cut.
+ var chosen
+ var nearest:=INF
+ var line:=PackedVector2Array()
+ var index:=0
+ var seam:=Vector2.ZERO
+ for part in fragments:
+  if not is_instance_valid(part) or not part.visible or part.data.get("kind","")!="tape":continue
+  var coords:PackedVector2Array=part.get_transform()*part.tape_line
   for j in range(1,coords.size()):
    var cross=Geometry2D.segment_intersects_segment(a,b,coords[j-1],coords[j])
    if cross==null:continue
    if cross.distance_to(coords[0])<8 or cross.distance_to(coords[-1])<8:continue
-   var first:=coords.slice(0,j);first.append(cross)
-   var second:=PackedVector2Array([cross]);second.append_array(coords.slice(j))
-   fragments.remove_at(i);part.queue_free()
-   add_tape_path(first);add_tape_path(second);changed.emit()
-   return true
- return false
+   var distance:=a.distance_to(cross)
+   if distance>nearest+.01:continue
+   if chosen!=null and absf(distance-nearest)<=.01 and part.get_index()<=chosen.get_index():continue
+   chosen=part;nearest=distance;line=coords;index=j;seam=cross
+ if chosen==null:return false
+ var first:=line.slice(0,index)
+ var second:=line.slice(index)
+ if first[-1].distance_to(seam)>.1:first.append(seam)
+ else:first[-1]=seam
+ if second[0].distance_to(seam)>.1:second.insert(0,seam)
+ else:second[0]=seam
+ var depth:int=chosen.get_index()
+ fragments.erase(chosen);chosen.hide();chosen.queue_free()
+ move_child(add_tape_path(first),depth)
+ move_child(add_tape_path(second),depth+1)
+ changed.emit()
+ return true

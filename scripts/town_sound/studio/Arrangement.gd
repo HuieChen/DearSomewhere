@@ -11,6 +11,8 @@ var error := ""
 var hosted_role := ""
 var recording_directory := "user://recordings"
 var project_path := "user://projects/current.json"
+# Only the local, unfinished mix owns this label. Never store image data here.
+var sleeve_draft: Dictionary = {}
 
 func length() -> float:
 	var result := 0.0
@@ -193,8 +195,11 @@ func save_project() -> bool:
 	if file == null:
 		error = "工程无法写入。"
 		return false
-	file.store_string(JSON.stringify({"version": 1, "clips": clips, "muted": muted, "gains": gains,
-		"prompt": prompt, "seed": seed_value}, "\t"))
+	var project := {"version": 1, "clips": clips, "muted": muted, "gains": gains,
+		"prompt": prompt, "seed": seed_value}
+	if not clips.is_empty() and not sleeve_draft.is_empty():
+		project.sleeve_draft = sleeve_draft
+	file.store_string(JSON.stringify(project, "\t"))
 	file.flush()
 	var result := file.get_error()
 	file.close()
@@ -245,6 +250,12 @@ func load_project() -> bool:
 			error = "工程片段超出范围。"
 			return false
 		restored.append(clip)
+	# Old projects and invalid optional labels still open with their tape intact.
+	sleeve_draft = {}
+	var draft: Variant = value.get("sleeve_draft")
+	if hosted_role.is_empty() and not restored.is_empty() and draft is Dictionary:
+		if draft.get("title") is String and draft.get("artist") is String and draft.get("note") is String:
+			sleeve_draft = draft
 	clips = restored
 	muted = value.muted
 	gains = value.gains

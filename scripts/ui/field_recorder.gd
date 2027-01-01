@@ -40,6 +40,7 @@ var _pending_take_details:Dictionary={}
 var _pending_metadata:Dictionary={}
 var _pending_metadata_path:=""
 var _selected_seconds:=0.0
+var _loaded_title:=""
 var record_button:Button
 var record_hint:Label
 var _retry_displayed:=false
@@ -274,16 +275,14 @@ func open_library(path:String="")->bool:
 	if not _set_library_visible(true):return false
 	if path.is_empty():return true
 	if not _save_name():return false
-	_refresh_library()
-	var index:=paths.find(path)
-	if index<0:
-		stop_playback();selected_path="";last_path="";title_edit.text="";title_edit.editable=false;_selected_seconds=0.0;library.deselect_all()
+	stop_playback()
+	selected_path=path
+	_refresh_library(false)
+	if selected_path.is_empty():
 		status.text=t("无法打开录音","Recording unavailable");return false
-	_select(index)
-	if selected_path==path:
-		library.select(index)
-		library.ensure_current_is_visible()
-	return selected_path==path
+	status.text=""
+	library.ensure_current_is_visible()
+	return true
 func _release_movement()->void:
 	if not is_instance_valid(road) or not is_instance_valid(road.courier):return
 	for key:Key in MOVEMENT_KEYS:road.courier.set_tool_movement(key,false)
@@ -329,7 +328,7 @@ func toggle_recording()->void:
 func _save_waiting()->bool:return pending_audio!=null or not _pending_metadata_path.is_empty()
 func stop_recording()->bool:
 	if not recording:return _persist_pending()
-	effect.set_recording_active(false);recording=false;library.mouse_filter=Control.MOUSE_FILTER_STOP;library.focus_mode=Control.FOCUS_ALL;title_edit.editable=not paths.is_empty();record_button.queue_redraw()
+	effect.set_recording_active(false);recording=false;library.mouse_filter=Control.MOUSE_FILTER_STOP;library.focus_mode=Control.FOCUS_ALL;title_edit.editable=not selected_path.is_empty();record_button.queue_redraw()
 	pending_audio=effect.get_recording()
 	if pending_audio==null or pending_audio.data.is_empty():pending_audio=null;status.text=t("录音太短","Recording too short");return true
 	var saved:=_persist_pending();cue.emit("recorder_stop");return saved
@@ -366,31 +365,47 @@ func _library_caption(data:Dictionary,index:int)->String:
 	if duration>0:parts.append("%ds"%duration)
 	return " · ".join(parts)
 
-func _refresh_library()->void:
+func _display_take(path:String)->void:
+	selected_path=path
+	var data:=_metadata(path) if not path.is_empty() else {}
+	title_edit.text=str(data.get("name",""))
+	_loaded_title=title_edit.text
+	_selected_seconds=float(data.get("seconds",0.0))
+	title_edit.editable=not recording and not path.is_empty()
+	play_button.visible=not path.is_empty()
+
+func _refresh_library(select_latest:=true)->void:
 	paths.clear();library.clear()
 	paths=saved_paths(directory)
 	for i in paths.size():
 		var entry:=_library_caption(_metadata(paths[i]),i)
 		library.add_item(entry);library.set_item_tooltip(i,entry)
-	if not paths.is_empty():
-		if selected_path not in paths:selected_path=paths[0]
-		library.select(paths.find(selected_path));title_edit.text=str(_metadata(selected_path).get("name",""))
-		_selected_seconds=float(_metadata(selected_path).get("seconds",0.0))
+	if select_latest and not paths.is_empty() and selected_path not in paths:selected_path=paths[0]
+	if selected_path in paths:
+		library.select(paths.find(selected_path))
+		_display_take(selected_path)
 	else:
-		selected_path="";last_path="";title_edit.text="";_selected_seconds=0.0
+		last_path=""
+		playback.stream=null
+		_replay_cache.clear()
+		_display_take("")
+		library.deselect_all()
 	library_button.visible=not paths.is_empty() and not library_only
-	play_button.visible=not paths.is_empty()
 	empty_library.visible=paths.is_empty()
-	title_edit.editable=not recording and not paths.is_empty()
 	RecorderPaper.fit_list(self)
 func _select(index:int)->void:
 	if recording or not _save_name():
-		if selected_path in paths:library.select(paths.find(selected_path))
+		if selected_path in paths:
+			library.select(paths.find(selected_path))
+			library.ensure_current_is_visible()
 		return
 	if index<0 or index>=paths.size():return
+	if not FileAccess.file_exists(paths[index]):
+		_drop_missing_take()
+		return
 	status.text=""
-	title_edit.editable=true
-	stop_playback();selected_path=paths[index];title_edit.text=str(_metadata(selected_path).get("name",""));_selected_seconds=float(_metadata(selected_path).get("seconds",0.0))
+	stop_playback()
+	_display_take(paths[index])
 func _activate_take(index:int)->void:
 	# A failed rename can move selection back. Never play a different row.
 	if index<0 or index>=paths.size() or paths[index]!=selected_path:return
@@ -401,7 +416,9 @@ func toggle_playback()->void:
 	var path:=selected_path if not selected_path.is_empty() else last_path
 	if path.is_empty():return
 	var file:=FileAccess.open(path,FileAccess.READ)
-	if file==null:status.text=t("无法打开录音","Recording unavailable");return
+	if file==null:
+		_replay_unavailable(path)
+		return
 	_replay_key="%s:%s:%s"%[path,FileAccess.get_modified_time(path),file.get_length()];file.close()
 	if _replay_cache.get("key","")==_replay_key:
 		playback.stream=_replay_cache.stream;_begin_replay(float(_replay_cache.gain));return
@@ -409,14 +426,28 @@ func toggle_playback()->void:
 	status.text=t("准备回放…","Getting ready…");play_button.text=t("P  取消","P  Cancel")
 	_replay_job=preload("res://scripts/ui/replay_preparation.gd").new()
 	get_tree().root.add_child(_replay_job)
-	_replay_job.completed.connect(_replay_prepared.bind(_replay_job,_replay_key))
+	_replay_job.completed.connect(_replay_prepared.bind(_replay_job,_replay_key,path))
 	if _replay_job.start(path)!=OK:
 		stop_playback();status.text=t("没能播放，再试一次","Can’t play it. Try again.")
-func _replay_prepared(result:Dictionary,job:Node,key:String)->void:
+func _drop_missing_take()->void:
+	stop_playback()
+	selected_path=""
+	_refresh_library(false)
+	status.text=t("无法打开录音","Recording unavailable")
+func _replay_unavailable(path:String)->void:
+	# A file can disappear while the list is open. Keep unreadable files
+	# available for retry, but never switch to a different recording.
+	if not FileAccess.file_exists(path):
+		if _save_name():_drop_missing_take()
+		return
+	stop_playback()
+	status.text=t("无法打开录音","Recording unavailable")
+func _replay_prepared(result:Dictionary,job:Node,key:String,path:String)->void:
 	if not _replay_preparing or job!=_replay_job or _closing:return
 	_replay_job=null;_replay_preparing=false
-	if result.is_empty():
-		_playback_finished();status.text=t("无法打开录音","Recording unavailable");return
+	if result.is_empty() or not FileAccess.file_exists(path):
+		_replay_unavailable(path)
+		return
 	# Keep only the last decoded clip, rather than accumulating long recordings.
 	_replay_cache=result
 	_replay_cache["key"]=key
@@ -448,11 +479,17 @@ func _write_metadata(path:String,data:Dictionary)->bool:
 	if path==_pending_metadata_path:_pending_metadata.clear();_pending_metadata_path=""
 	return true
 func _save_name()->bool:
-	if selected_path.is_empty():return true
+	# A focus change alone must never recreate a missing note or overwrite
+	# a newer title. Only a real edit should touch the sidecar.
+	if selected_path.is_empty() or title_edit.text==_loaded_title:return true
 	var data:=_metadata(selected_path)
-	if str(data.get("name",""))==title_edit.text:return true
 	data.name=title_edit.text
-	if not _write_metadata(selected_path,data):status.text=t("名称未保存","Name not saved");return false
+	if not _write_metadata(selected_path,data):
+		# A delayed start must not erase this warning after a rejected switch.
+		stop_playback()
+		status.text=t("名称未保存","Name not saved")
+		return false
+	_loaded_title=title_edit.text
 	status.text=t("已保存","Saved")
 	var i:=paths.find(selected_path)
 	if i>=0:
@@ -463,10 +500,12 @@ func _focus_lost()->void:
 	_release_movement()
 	if recording:stop_recording()
 	stop_playback()
-func checkpoint_for_quit()->bool:return stop_recording() and _save_name()
+func checkpoint_for_quit()->bool:
+	stop_playback()
+	return stop_recording() and _save_name()
 func request_close()->void:
 	if _closing or not checkpoint_for_quit():return
-	_closing=true;stop_playback();closed.emit()
+	_closing=true;closed.emit()
 func _exit_tree()->void:
 	details.stop()
 	stop_playback()
