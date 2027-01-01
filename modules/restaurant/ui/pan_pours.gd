@@ -403,7 +403,16 @@ func _notification(what:int) -> void:
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT or what==NOTIFICATION_APPLICATION_FOCUS_OUT or (what==NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree()):
 		cancel()
 		_finish_return()
+		# An interrupted pour must not resume its stream or its loop sound.
+		_stream = 0.0
+		_spray = 0.0
+		_enamel.hide()
+		_shade.hide()
+		if is_instance_valid(service) and service.pour_time>0:
+			service.pour_time = 0.0
+			game.world.audio.ui_dispense_mode = ""
 		if is_instance_valid(_hover): _unhighlight(_hover)
+		queue_redraw()
 
 func _between_stirs() -> bool:
 	return lens._keep_grip and (lens._hover_carry or lens._dwell>0)

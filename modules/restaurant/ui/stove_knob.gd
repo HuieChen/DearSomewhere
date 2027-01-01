@@ -82,7 +82,7 @@ func finish_turn() -> bool:
 	return was_turning
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT: finish_turn()
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT: finish_turn()
 
 func _turn_to(point: Vector2) -> void:
 	var offset := point - CENTER

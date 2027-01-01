@@ -465,8 +465,17 @@ func take_jar(at: Vector2, rest: Rect2) -> void:
 func carrying_jar() -> bool:
 	return _travelling or _return_left > 0.0
 
+func clear_jar(choices: OptionButton) -> void:
+	mode = "move"
+	sauce_id = ""
+	choices.select(-1)
+	choices.text = "Choose a bottle" if game.context.get("locale","zh")=="en" else "选调料"
+
 func at_stroke_limit() -> bool:
 	return game.session.presentation.get("strokes", []).size() >= MAX_STROKES
+
+func at_seasoning_limit() -> bool:
+	return at_stroke_limit() or is_zero_approx(game.session.garnish_space_ml())
 
 func _begin_sauce(from_shelf: bool) -> void:
 	if _return_left > 0.0: stop_gesture()
@@ -476,8 +485,8 @@ func _begin_sauce(from_shelf: bool) -> void:
 		return
 	# A jar on the shelf can still be selected or put back. Check the
 	# limit when it reaches the plate, before spending any seasoning.
-	if not from_shelf and at_stroke_limit():
-		status.emit("成品最多保留 24 笔酱汁，可清除后重淋。")
+	if not from_shelf and at_seasoning_limit():
+		status.emit("成品最多保留 24 笔酱汁，可清除后重淋。" if at_stroke_limit() else "盘里的酱已经有 120 ml 了。")
 		return
 	drawing = true
 	_stroke = {}
@@ -740,6 +749,10 @@ func _apply_seasoning(requested: float, spice: String) -> bool:
 			join = [points[-1], previous_stroke.deposits[-1] * .5]
 		_stroke = {}
 		points = []
+	if is_zero_approx(game.session.garnish_space_ml()):
+		stop_gesture()
+		status.emit("盘里的酱已经有 120 ml 了。")
+		return false
 	if _stroke.is_empty() and at_stroke_limit():
 		stop_gesture()
 		status.emit("成品最多保留 24 笔调味，可擦掉后重来。")
@@ -785,6 +798,8 @@ func _apply_seasoning(requested: float, spice: String) -> bool:
 	_stroke.amount_ml = float(_stroke.amount_ml) + amount
 	_stroke.pressure_samples.append(snappedf(squeeze_pressure, .01))
 	if _stroke.pressure_samples.size() > 48: _stroke.pressure_samples.pop_front()
+	if is_zero_approx(game.session.garnish_space_ml()):
+		status.emit("盘里的酱已经有 120 ml 了。")
 	changed.emit()
 	return true
 
@@ -814,7 +829,7 @@ func undo_seasoning() -> void:
 	stop_gesture()
 	var strokes: Array = game.session.presentation.get("strokes", [])
 	if strokes.is_empty(): return
-	var was_full := at_stroke_limit()
+	var was_full := at_seasoning_limit()
 	var id := str(strokes.back().id)
 	var amount := 0.0
 	while not strokes.is_empty() and strokes.back().id == id:
@@ -830,7 +845,7 @@ func undo_seasoning() -> void:
 
 func clear_sauce() -> void :
 	stop_gesture()
-	var was_full := at_stroke_limit()
+	var was_full := at_seasoning_limit()
 	if not game.session.presentation.get("strokes",[]).is_empty():
 		game.world.audio.play_effect("wipe",.58)
 	for garnish in game.session.garnishes:
@@ -864,7 +879,7 @@ func stop_gesture() -> void :
 	if cancelled and is_inside_tree() and not is_queued_for_deletion(): jar_cancelled.emit()
 
 func _notification(what: int) -> void :
-	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT: stop_gesture()
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT: stop_gesture()
 func _exit_tree() -> void : stop_gesture()
 
 func _paint_surface()->void:
