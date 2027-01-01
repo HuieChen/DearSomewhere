@@ -14,6 +14,8 @@ var held:Control
 var start:=Vector2.ZERO
 var at_rest:=Vector2.ZERO
 var grip_offset:=Vector2.ZERO
+const REVERSE_TRAVEL:=24.0
+var swipe_trail:=0.0
 var direction:=0
 var motion:Tween
 var returning:Control
@@ -310,6 +312,7 @@ func _handle(event:InputEvent,index:int)->void:
             return
         if event.pressed:
             grip_offset=Vector2.ZERO
+            swipe_trail=0.0
             # Three distinct flicks can fit inside one slow frame sequence.
             # Land the oldest turn before accepting another grip. This keeps
             # at most one complete swipe pending, with no trailing autoplay.
@@ -348,7 +351,9 @@ func _handle(event:InputEvent,index:int)->void:
             held=null
             var horizontal:=absf(gesture.x)>maxf(4.0,absf(gesture.y))
             # A new grip keeps the paper's offset, not the previous turn's intent.
-            var pulling_out:=gesture.x*delta.x>0.0
+            # Both the hand and its last deliberate movement must lead
+            # away from rest. Tiny changes on release don't undo a turn.
+            var pulling_out:=gesture.x*delta.x>0.0 and (gesture.x-swipe_trail)*delta.x>0.0
             var commit:=not event.canceled and horizontal and pulling_out and direction!=0 and absf(delta.x)>77
             if turn_motion!=null:
                 # Only a complete second swipe may request one more page.
@@ -375,6 +380,7 @@ func _handle(event:InputEvent,index:int)->void:
         if scan_layout.is_valid():
             if scan_axis<0:return
         elif not lifted and absf(delta.x)<maxf(4.0,absf(delta.y)):return
+        swipe_trail=clampf(swipe_trail,delta.x-REVERSE_TRAVEL,delta.x+REVERSE_TRAVEL)
         if turn_motion!=null:
             landing_drag=delta if absf(delta.x)>maxf(4.0,absf(delta.y)) else Vector2.ZERO
             if landing_drag!=Vector2.ZERO:turn_motion.set_speed_scale(4.0)
