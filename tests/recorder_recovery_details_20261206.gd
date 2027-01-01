@@ -18,6 +18,14 @@ func check(ok:bool,label:String):
 func clip(seconds:float)->AudioStreamWAV:
     var wave:=AudioStreamWAV.new();wave.mix_rate=22050;wave.stereo=true;wave.format=AudioStreamWAV.FORMAT_16_BITS
     var bytes:=PackedByteArray();bytes.resize(int(seconds*22050)*4);wave.data=bytes;return wave
+func press(control:Control,down:bool)->void:
+    var event:=InputEventMouseButton.new()
+    event.position=control.get_global_transform_with_canvas()*(control.size*.5)
+    event.global_position=event.position
+    event.button_index=MOUSE_BUTTON_LEFT
+    event.pressed=down
+    root.push_input(event,true)
+    await process_frame
 func run():
     root.unfocusable=true;root.size=Vector2i(1280,720);root.content_scale_size=Vector2i(1600,900)
     var original_buses:=AudioServer.bus_count
@@ -109,6 +117,28 @@ func run():
     check(paper.size.y<=550 and recorder.library.get_v_scroll_bar().visible,"long lists scroll on the page")
     check(recorder.library.get_rect().end.y<recorder.title_edit.position.y and recorder.title_edit.get_rect().end.y<=paper.size.y,"renaming never covers the last row")
     check(recorder.selected_path==saved and recorder.library.is_selected(recorder.paths.find(saved)),"selection survives the longer list")
+    # Recoverable note write: moving focus to Retry also submits the new name.
+    recorder._pending_metadata=Metadata.read(saved+".json")
+    recorder._pending_metadata_path=saved
+    await press(recorder.title_edit,true)
+    await press(recorder.title_edit,false)
+    recorder.title_edit.text="Last tram"
+    check(recorder.title_edit.has_focus() and recorder._retry_displayed,"editing the pending name with Retry visible")
+    await press(recorder.record_button,true)
+    await press(recorder.record_button,false)
+    check(not recorder.recording and not recorder._save_waiting() and Metadata.read(saved+".json").get("name","")=="Last tram","saving the name on focus loss does not turn Retry into Record")
+    if recorder.recording:recorder.stop_recording()
+    await press(recorder.record_button,true)
+    await press(recorder.record_button,false)
+    check(recorder.recording,"a new click still starts recording")
+    await create_timer(.12).timeout
+    await press(recorder.record_button,true)
+    recorder.elapsed=Recorder.MAX_SECONDS
+    await process_frame;await process_frame
+    check(not recorder.recording,"the duration limit stops the take before mouse release")
+    await press(recorder.record_button,false)
+    check(not recorder.recording,"releasing Stop after automatic completion never records another take")
+    if recorder.recording:recorder.stop_recording()
     recorder.queue_free();sound.queue_free();await process_frame;await process_frame
     while AudioServer.bus_count>original_buses:AudioServer.remove_bus(AudioServer.bus_count-1)
     var report:={"checks":checks,"failures":failures}
