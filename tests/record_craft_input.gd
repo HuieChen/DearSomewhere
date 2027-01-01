@@ -178,6 +178,12 @@ func run():
     root.unfocusable=true;root.size=Vector2i(960,540) if locale=="en" else Vector2i(1280,720);root.content_scale_size=Vector2i(1600,900);root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     if not OS.get_user_data_dir().contains("workshop-qa"):
         push_error("Use isolated workshop-qa userdata");quit(2);return
+    if "--record-guard-only" in OS.get_cmdline_user_args():
+        await check_project_guard()
+        FileAccess.open(out+"/result.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors,"language":locale},"  "))
+        print("RECORD_GUARD checks=",checks," errors=",errors)
+        quit(0 if errors.is_empty() else 1)
+        return
     studio=Studio.new();studio.locale=locale;root.add_child(studio)
     await wait(.4)
     verify(studio.model.clips.is_empty() and not studio.press_button.visible and not studio.undo_button.visible,"empty desk contains no inactive press/remove actions")
@@ -558,6 +564,100 @@ func run():
     FileAccess.open(out+"/result.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors,"language":locale},"  "))
     print("RECORD_CRAFT checks=",checks," errors=",errors)
     studio.queue_free();await process_frame;quit(0 if errors.is_empty() else 1)
+
+func open_guard_desk():
+    studio=Studio.new()
+    studio.locale=locale
+    root.add_child(studio)
+    await process_frame
+
+func exit_guard_desk(expected:bool):
+    var host=load("res://modules/letter_office/workshop_host.gd").new()
+    host.desk=studio
+    var closed:Array[bool]=[]
+    host.closed.connect(func():closed.append(true))
+    host.request_close()
+    verify(closed.size()==int(expected),"host closes only when no unsaved edit needs another try")
+    host.free()
+    if expected:
+        studio.queue_free()
+        await process_frame
+
+func write_guard_bytes(path:String,bytes:PackedByteArray):
+    var file:=FileAccess.open(path,FileAccess.WRITE)
+    file.store_buffer(bytes)
+    file.close()
+
+func check_project_guard():
+    # Run only in a fresh, isolated workshop-qa profile. Never replace existing test data.
+    if DirAccess.dir_exists_absolute(Studio.SAVED) or FileAccess.file_exists(Studio.SAVED):
+        verify(false,"use a fresh workshop-qa profile for the project guard")
+        return
+    var path:=Studio.SAVED+"/arrangement.json"
+    var temp:=path+".tmp"
+    await open_guard_desk()
+    verify(not studio.model.local_read_failed and studio.model.error.is_empty(),"a missing tape opens a normal empty desk")
+    await exit_guard_desk(true)
+    verify(not FileAccess.file_exists(path) and not FileAccess.file_exists(temp),"a first visit without edits creates no blank file")
+    verify(DirAccess.make_dir_recursive_absolute(path)==OK,"simulate an unreadable path in the QA directory")
+    await open_guard_desk()
+    verify(studio.model.local_read_failed and not studio.model.save_project(),"a directory at the tape path cannot be treated as a first visit")
+    await exit_guard_desk(true)
+    verify(DirAccess.rename_absolute(path,Studio.SAVED+"/kept-directory")==OK,"release the temporary directory without deleting it")
+    await open_guard_desk()
+    await click(studio.add_button.get_global_rect().get_center())
+    await exit_guard_desk(true)
+    if not FileAccess.file_exists(path):
+        verify(false,"first edit creates the local tape")
+        return
+    var legacy:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path))
+    legacy.erase("sleeve_draft")
+    var old_bytes:PackedByteArray=("  "+JSON.stringify(legacy,"  ")+"\n").to_utf8_buffer()
+    write_guard_bytes(path,old_bytes)
+    await open_guard_desk()
+    verify(studio.model.clips.size()==1 and studio.model.sleeve_draft.is_empty(),"a valid older tape loads without a sleeve field")
+    await exit_guard_desk(true)
+    verify(FileAccess.get_file_as_bytes(path)==old_bytes,"a visit without edits preserves the old file byte for byte")
+    var broken:=legacy.duplicate(true)
+    broken.gains=[1,1,1]
+    var bad_track:=legacy.duplicate(true)
+    bad_track.clips[0].track=8
+    for bad:PackedByteArray in ["{broken".to_utf8_buffer(),PackedByteArray(),JSON.stringify(bad_track).to_utf8_buffer(),JSON.stringify(broken).to_utf8_buffer()]:
+        write_guard_bytes(path,bad)
+        await open_guard_desk()
+        verify(studio.model.local_read_failed and not studio.gain_options.visible and not studio.mute_button.visible,"unreadable tape offers retry instead of editing")
+        studio.edited()
+        verify(not studio.model.save_project() and studio._revision==0,"automatic and direct writes both stop on read failure")
+        await click(studio.add_button.get_global_rect().get_center())
+        verify(studio.model.local_read_failed and studio.model.clips.is_empty(),"another failed read adds no sample")
+        await exit_guard_desk(true)
+        verify(FileAccess.file_exists(path) and FileAccess.get_file_as_bytes(path)==bad and not FileAccess.file_exists(temp),"bad bytes survive retries and a normal exit without temp writes")
+    verify(DirAccess.make_dir_absolute(temp)==OK,"reserve a temp directory in the test profile")
+    var marker:=temp+"/keep.txt"
+    write_guard_bytes(marker,"keep".to_utf8_buffer())
+    await open_guard_desk()
+    await exit_guard_desk(true)
+    verify(FileAccess.get_file_as_string(marker)=="keep" and FileAccess.get_file_as_bytes(path)==JSON.stringify(broken).to_utf8_buffer(),"neither a bad tape nor the occupied temp directory changes on exit")
+    await open_guard_desk()
+    write_guard_bytes(path,old_bytes)
+    await click(studio.add_button.get_global_rect().get_center())
+    verify(not studio.model.local_read_failed and studio.model.error.is_empty() and studio.model.clips.size()==1 and studio.gain_options.visible,"retry restores exactly the repaired tape and clears the read error")
+    verify(studio.save_game() and FileAccess.get_file_as_bytes(path)==old_bytes,"successful retry does not rewrite the source")
+    await click(studio.add_button.get_global_rect().get_center())
+    await exit_guard_desk(false)
+    verify(studio.model.clips.size()==2 and FileAccess.get_file_as_bytes(path)==old_bytes and FileAccess.get_file_as_string(marker)=="keep","a failed write keeps the edit in memory and both originals on disk")
+    verify(DirAccess.rename_absolute(temp,Studio.SAVED+"/kept-temp")==OK,"free the test temp path without erasing its contents")
+    await exit_guard_desk(true)
+    await open_guard_desk()
+    verify(studio.model.clips.size()==2,"saving again after the obstruction clears keeps both clips")
+    await exit_guard_desk(true)
+    legacy.clips=[]
+    var empty:=JSON.stringify(legacy).to_utf8_buffer()
+    write_guard_bytes(path,empty)
+    await open_guard_desk()
+    verify(not studio.model.local_read_failed and studio.model.clips.is_empty() and studio.mute_button.visible,"a valid empty arrangement stays editable")
+    await exit_guard_desk(true)
+    verify(FileAccess.get_file_as_bytes(path)==empty,"empty tape survives a normal visit")
 
 func reenter_shop(next_day:int):
     verify(not studio.step_back() and studio.save_game(),"save on normal shop exit before day "+str(next_day))
