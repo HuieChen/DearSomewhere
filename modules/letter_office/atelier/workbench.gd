@@ -432,7 +432,8 @@ func write_state()->bool:
 	saved.active_letter=suspended_request
 	saved.draft=saved.shelved[suspended_request]
 	saved.shelved.erase(suspended_request)
-	saved.shelved.own=own.draft
+	# The chair also edits a new bottle and each reply in its own slot.
+	saved.shelved[active_letter()]=own.draft
 	state=saved
 	var ok:=super.write_state()
 	state=own
@@ -1134,8 +1135,10 @@ func keep(kind:String,details:Dictionary={})->bool:
 	entry.work.erase("folding")
 	if not state.archive.is_empty():
 		var prev:Dictionary=state.archive.back()
-		if prev.kind==kind and prev.work==entry.work and prev.meta==details:
-			message(t("已在私人信箱里","Already in your mailbox"));return true
+		if prev.kind==kind and prev.meta==details:
+			var same:bool=Shore.same_bottle_sheet(prev.work,entry.work) if kind=="bottle" else prev.work==entry.work
+			if same:
+				message(t("已在私人信箱里","Already in your mailbox"));return true
 	state.archive.append(entry)
 	if not save_game():state.archive.pop_back();return false
 	audio.play("PAPER_SLIDE")
