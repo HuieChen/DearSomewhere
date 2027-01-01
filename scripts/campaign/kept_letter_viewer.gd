@@ -311,11 +311,22 @@ func _build() -> void:
             next.disabled=i==pages.size()-1
             if finish:finish.visible=next.disabled
         refresh.call(page)
+        if not manuscripts.is_empty():
+            stack.lift_changed.connect(_land_manuscript.bind(stack,refresh))
         stack.changed.connect(func(i:int):
-            page=i
-            if not manuscripts.is_empty():paragraph_anchor=_paragraph()
-            refresh.call(i)
+            if manuscripts.is_empty():
+                page=i
+                refresh.call(i)
             host.sound.play("sheet_turn",-3.0))
+
+# The stack selects a destination at lift-off. Keep the last readable paragraph
+# until landing, including when a quick reversal returns to the original page.
+func _land_manuscript(raised:bool,pile:Control,refresh:Callable)->void:
+    if raised or pile!=stack or phase!=Phase.READING or host._modal_dismissing_id!=0:return
+    if page==pile.current:return
+    page=pile.current
+    paragraph_anchor=_paragraph()
+    refresh.call(page)
 
 # These are three letters in one pocket. Page arrows only turn pages of the
 # open letter. The next folded letter is handled separately at the end.
@@ -352,6 +363,7 @@ func _show_letters()->void:
 
 func _finish_sheet()->void:
     if phase!=Phase.READING or page!=pages.size()-1:return
+    if host.busy or host._modal_dismissing_id!=0 or stack.lifted or stack.held!=null:return
     host.sound.play("letter_fold")
     if sheet_index+1<manuscripts.size():
         read_sheets.append(manuscripts[sheet_index])
