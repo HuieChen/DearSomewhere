@@ -73,14 +73,27 @@ static func _decode_batch(tree: SceneTree, paths: Array[String]) -> Array[Image]
  WorkerThreadPool.wait_for_group_task_completion(task)
  return images
 
+# Sea Steps draws just the fountain portion of the community foreground.
+# Reuse a texture only for the same source path while the other street
+# is resident. Each street still owns its own material and placement.
+static func _other_foreground(family:String,path:String)->Texture2D:
+ if family not in ["community","residential"] or not path.get_file().begins_with("community_foregrass_"):return null
+ var other:="residential" if family=="community" else "community"
+ return _families.get(other,{}).get("auxiliary",{}).get(path)
+
 static func _prepare_family(tree: SceneTree, family: String) -> void:
  var paths:=paths_for(family)
  # Cold visits also need the painted foreground, cloud masks and three water frames.
  var assets:=paths.duplicate()
+ var auxiliary_art:Dictionary={}
  var mask_root:="res://assets/authoring/street_motion_masks_20261103/"
  if family in ["community","residential","postal"]:
   var prefix:="postal" if family=="postal" else "community"
-  for suffix:String in ["alpha","backmap"]:assets.append(mask_root+prefix+"_foregrass_"+suffix+".png")
+  for suffix:String in ["alpha","backmap"]:
+   var grass:=mask_root+prefix+"_foregrass_"+suffix+".png"
+   var previous:=_other_foreground(family,grass)
+   if previous!=null:auxiliary_art[grass]=previous
+   else:assets.append(grass)
  for suffix:String in ["_cloud_clearance.png","_cloud_star_clearance.png","_foliage_clearance.png"]:
   var path:=mask_root+family+suffix
   if FileAccess.file_exists(path):assets.append(path)
@@ -97,7 +110,6 @@ static func _prepare_family(tree: SceneTree, family: String) -> void:
  WorkerThreadPool.wait_for_task_completion(painting)
  if _families.has(family):return
  var textures:Array[Texture2D]=[]
- var auxiliary_art:Dictionary={}
  var sky_mask:Image
  for i in paths.size():
   if images[i] == null or images[i].is_empty():return
@@ -203,6 +215,11 @@ static func auxiliary(family:String,path:String)->Texture2D:
  if _families.has(family):
   var assets:Dictionary=_families[family].get("auxiliary",{})
   if assets.has(path):return assets[path]
+  var previous:=_other_foreground(family,path)
+  if previous!=null:
+   assets[path]=previous
+   _families[family].auxiliary=assets
+   return previous
  var pixels:=preload("res://scripts/rebuild/raw_art.gd").read(path)
  if pixels==null or pixels.is_empty():return null
  var texture:=ImageTexture.create_from_image(pixels)
