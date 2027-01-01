@@ -1,4 +1,5 @@
 extends RefCounted
+const STALE_SLEEVE := "唱片已更新，请从架上重新打开。"
 var last_error := ""
 var root_path := "user://records"
 
@@ -80,12 +81,19 @@ func money() -> int:
 # The artwork is written first. The single metadata rename publishes it without
 # touching the master, the original sleeve or the payment ledger.
 func replace_cover(record:Dictionary,image:Image,details:Dictionary)->bool:
+	last_error=""
 	var id:=str(record.get("record_id",""))
 	if not id.begins_with("rec_") or id.get_file()!=id or image==null or image.is_empty():return false
 	var folder:=root_path.path_join(id)
 	var path:=folder.path_join("record.json")
 	var current:Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not current is Dictionary or str(current.get("record_id",""))!=id:return false
+	# A proof belongs to a particular pressing, not just a title or a shelf position.
+	# Each published replacement has its own cover_file, even on a rename.
+	for key:String in ["cover_file","title","artist","serial"]:
+		if current.get(key)!=record.get(key):
+			last_error=STALE_SLEEVE
+			return false
 	var title:=clean_title(str(details.get("title",current.title)))
 	if title.is_empty():return false
 	current.title=title
@@ -101,7 +109,9 @@ func replace_cover(record:Dictionary,image:Image,details:Dictionary)->bool:
 	current.cover_path=destination
 	var temp:=path+".sleeve"
 	var file:=FileAccess.open(temp,FileAccess.WRITE)
-	if not file:return false
+	if not file:
+		DirAccess.remove_absolute(destination)
+		return false
 	var encoded:=JSON.stringify(current,"\t")
 	file.store_string(encoded)
 	file.flush()

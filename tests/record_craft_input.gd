@@ -298,6 +298,17 @@ func run():
     verify(p.cover_source=="photo" and p.source_photo_id==file and p.pending_photo!=null,"camera photo applied to sleeve")
     await check_proof_return(p,chosen,note)
     if not is_instance_valid(studio.press):quit(1);return
+    var first_crop:float=picker.slider.value
+    studio.step_back()
+    studio.step_back()
+    await reenter_shop(2)
+    await studio.begin_press()
+    p=studio.press
+    if not is_instance_valid(p):verify(false,"day two reopens the project");quit(1);return
+    picker=p.picker
+    verify(p.title_input.text==chosen and p.artist_input.text=="Anne" and p.note_input.text==note,"day two restores all three fields from the same tape, not the shelf")
+    await click(p.next_button.get_global_rect().get_center())
+    verify(p.step==1 and p.source_photo_id==file and is_equal_approx(picker.slider.value,first_crop),"the camera photograph and exact crop survive leaving the shop")
     await drag(picker.PROOF.get_center(),picker.PROOF.get_center()+Vector2(102,0))
     verify(p.step==1 and picker.slider.value<.49,"dragging a landscape proof moves its crop without printing")
     await shot("04-photo")
@@ -359,13 +370,17 @@ func run():
     await click(p.change_button.get_global_rect().get_center())
     verify(p.step==1 and p.source_art_id==20000001 and picker.whole_art,"return from printer preserves artwork and title")
     var accepted:Image=p.cover
+    var accepted_crops:Dictionary=picker._memo.duplicate()
+    var accepted_frames:Dictionary=picker._whole.duplicate()
     await click(picker._tiles[1].get_global_rect().get_center())
+    await click(picker.framing.get_global_rect().get_center())
     await write_title(picker.title_line,renamed)
     await click(picker.get_node("NextPrints").get_global_rect().get_center())
     studio.step_back()
     await wait(.1)
     if not is_instance_valid(studio.press):verify(false,"cancel a replacement without leaving the printer");quit(1);return
     verify(p.step==2 and p.cover==accepted and p.source_art_id==20000001 and p.get_meta("album_record").title==chosen,"cancelling a different jacket restores both the accepted print and its label")
+    verify(picker._memo==accepted_crops and picker._whole==accepted_frames,"cancel also discards the provisional framing of other prints")
     verify(not picker.visible and p.change_button.visible and not p.next_button.visible and studio.library.list_records().is_empty(),"cancel at printer neither shelves nor pays")
     await click(p.change_button.get_global_rect().get_center())
     verify(picker.page==0 and picker.title_line.text==chosen and picker.whole_art and is_equal_approx(picker.slider.value,moved),"return to the accepted page, artwork, hidden crop and name")
@@ -413,6 +428,20 @@ func run():
     if not records.is_empty():
         verify(AudioStreamWAV.load_from_file(records[0].final_audio_path)!=null and FileAccess.file_exists(records[0].cover_path),"saved record includes actual audio and jacket art")
     await p.advance();verify(studio.press==null and studio.mixer.visible,"return restores the unchanged sound desk")
+    await reenter_shop(3)
+    await studio.begin_press()
+    var unfinished=studio.press
+    if not is_instance_valid(unfinished):verify(false,"start another pressing");quit(1);return
+    verify(unfinished.title_input.text.is_empty() and unfinished.artist_input.text.is_empty() and unfinished.note_input.text.is_empty(),"shelving clears the draft even after re-entry")
+    await write_title(unfinished.title_input,chosen)
+    await write_title(unfinished.artist_input,"Rae")
+    await write_title(unfinished.note_input,"B-side")
+    await click(unfinished.next_button.get_global_rect().get_center())
+    await click(unfinished.picker._tiles[1].get_global_rect().get_center())
+    studio.step_back()
+    studio.step_back()
+    var draft:Dictionary=studio.model.sleeve_draft.duplicate(true)
+    verify(draft.get("artist")=="Rae" and draft.get("frame",{}).get("source_art_id")==20000002,"another record with the same name has its own signature and print")
     studio.open_shelf();await wait();await shot("06-record-shelf")
     var sleeve:=studio.drawer.find_child("RecordSleeve",true,false) as Button
     if sleeve==null:
@@ -434,6 +463,7 @@ func run():
     await click(change.get_global_rect().get_center())
     var revision=studio.press
     verify(revision.step==1 and revision.source_art_id==20000001 and revision.picker.whole_art,"shelf opens the stored print in the cover editor")
+    verify(revision.picker.proof.artist=="Anne" and revision.note_input.text==note,"the same-titled draft cannot supply a saved jacket's byline or note")
     await write_title(revision.picker.title_line,"  "+renamed+"  ")
     await shot("06-rename-proof")
     await click(revision.next_button.get_global_rect().get_center())
@@ -455,6 +485,7 @@ func run():
     studio.step_back()
     await wait(.25)
     verify(disk.list_records()[0].title==renamed,"cancel discards an uncommitted rename")
+    verify(studio.model.sleeve_draft==draft,"cancel on the shelf cannot overwrite the unfinished mix")
     await click(studio.drawer.find_child("ReviseSleeve",true,false).get_global_rect().get_center())
     revision=studio.press
     await click(revision.picker.framing.get_global_rect().get_center())
@@ -480,6 +511,8 @@ func run():
     await process_frame
     verify(reload[0].one_line_note==note and studio.shelf_status.text==note,"keyboard focus rereads the saved note after renaming and replacing the photo")
     await shot("07-replaced")
+    verify(reload[0].artist=="Anne" and reload[0].spine_artist=="Anne" and studio.model.sleeve_draft==draft,"changing the picture preserves both signatures")
+    check_old_proof(disk,persisted[0],reload[0])
     # Real library entries, only inside workshop-qa. Preserve the original jacket.
     studio.close_drawer()
     var shelf_root:String=studio.library.root_path
@@ -521,9 +554,74 @@ func run():
     await check_later_sleeve(reload[0],chosen)
     studio.library.root_path=shelf_root
     studio.close_drawer()
+    await check_draft_reentry(chosen,renamed,file)
     FileAccess.open(out+"/result.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors,"language":locale},"  "))
     print("RECORD_CRAFT checks=",checks," errors=",errors)
     studio.queue_free();await process_frame;quit(0 if errors.is_empty() else 1)
+
+func reenter_shop(next_day:int):
+    verify(not studio.step_back() and studio.save_game(),"save on normal shop exit before day "+str(next_day))
+    studio.queue_free()
+    await process_frame
+    studio=Studio.new()
+    studio.locale=locale
+    studio.day=next_day
+    root.add_child(studio)
+    await wait()
+
+func check_old_proof(disk,earlier:Dictionary,current:Dictionary):
+    var info:String=current.cover_path.get_base_dir().path_join("record.json")
+    var before:=FileAccess.get_sha256(info)
+    var jacket:=Image.load_from_file(current.cover_path)
+    var replacement:=current.duplicate(true)
+    replacement.title="Out of date"
+    var wrong_artist:=current.duplicate(true)
+    wrong_artist.artist="Rae"
+    for stale:Dictionary in [earlier,wrong_artist]:
+        verify(not disk.replace_cover(stale,jacket,replacement) and disk.last_error==disk.STALE_SLEEVE,"an older print or another byline cannot replace the current sleeve")
+        verify(FileAccess.get_sha256(info)==before and FileAccess.file_exists(current.cover_path),"stale attempts never publish or remove the confirmed print")
+
+func check_draft_reentry(chosen:String,renamed:String,file:String):
+    await reenter_shop(4)
+    var saved=studio.library.list_records()
+    verify(saved.size()==1 and saved[0].artist=="Anne" and saved[0].title==renamed and saved[0].source_photo_id==file,"day four has the revised jacket with the original artist")
+    await studio.begin_press()
+    var draft=studio.press
+    if not is_instance_valid(draft):verify(false,"return to the unfinished mix");return
+    verify(draft.title_input.text==chosen and draft.artist_input.text=="Rae" and draft.note_input.text=="B-side","the separate unfinished label survives shelf edits and re-entry")
+    await click(draft.next_button.get_global_rect().get_center())
+    verify(draft.source_art_id==20000002 and draft.picker.proof.artist=="Rae","day four restores the draft artwork and byline")
+    await click(draft.picker.choices.get_child(1).get_global_rect().get_center())
+    await click(studio.drawer.find_child("CoverPhoto_0",true,false).get_global_rect().get_center())
+    studio.step_back()
+    draft.artist_input.clear()
+    studio.step_back()
+    await reenter_shop(5)
+    studio.photo_directory="user://qa/missing-album"
+    await studio.begin_press()
+    var resumed=studio.press
+    if not is_instance_valid(resumed):verify(false,"resume the photo draft");return
+    verify(resumed.artist_input.text.is_empty() and resumed.title_input.text==chosen,"an intentionally blank signature stays blank")
+    await click(resumed.next_button.get_global_rect().get_center())
+    verify(not resumed.next_button.visible and resumed.picker.proof.picture==null and not resumed.picker.caption.text.is_empty(),"an unavailable draft photo never silently becomes a sound image")
+    studio.step_back()
+    studio.step_back()
+    verify(studio.model.sleeve_draft.get("frame",{}).get("source_photo_id")==file,"backing out keeps the missing photo reference")
+    studio.photo_directory="user://photos"
+    await studio.begin_press()
+    await click(studio.press.next_button.get_global_rect().get_center())
+    verify(studio.press.source_photo_id==file and studio.press.next_button.visible,"restoring the album recovers the selected photo")
+    studio.step_back()
+    studio.step_back()
+    var tape_count:int=studio.model.clips.size()
+    for i in tape_count:
+        studio.timeline.selected=0
+        studio.remove_clip()
+    verify(studio.model.sleeve_draft.is_empty(),"a new tape cannot inherit the previous draft")
+    studio.undo_edit()
+    verify(studio.model.sleeve_draft.get("title")==chosen and studio.model.sleeve_draft.get("artist")=="","undo recovers the latest draft with the previous tape")
+    studio.redo_edit()
+    verify(studio.model.sleeve_draft.is_empty() and studio.library.list_records()[0].artist=="Anne","redo removes only the draft")
 
 func check_proof_return(p,chosen:String,note:String):
     var picker=p.picker
@@ -573,6 +671,8 @@ func check_later_sleeve(source:Dictionary,after:String):
     var meta:=source.duplicate(true)
     meta.erase("cover_file")
     meta.title=before
+    meta.artist="  "+"A".repeat(42)+"  "
+    meta.spine_artist=meta.artist
     meta.source_photo_id="missing-camera-print.png"
     var original:=Image.load_from_file(source.cover_path)
     var record:Dictionary=studio.library.save_record(meta,AudioStreamWAV.load_from_file(source.final_audio_path),original)
@@ -589,6 +689,7 @@ func check_later_sleeve(source:Dictionary,after:String):
     await click(change.get_global_rect().get_center())
     if not is_instance_valid(studio.press):verify(false,"open the lower row");return
     var picker=studio.press.picker
+    verify(picker.proof.artist==meta.artist,"an older signature is never trimmed or limited by today's new-record form")
     verify(picker.title_line.text==before and not picker.slider.visible and picker.caption.text.is_empty(),"a printed-only sleeve does not promise a draggable photograph")
     await write_title(picker.title_line,after)
     await click(picker._tiles[0].get_global_rect().get_center())
@@ -612,6 +713,7 @@ func check_later_sleeve(source:Dictionary,after:String):
     var updated:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(file))
     var image:=Image.load_from_file(updated.cover_path)
     var panel:=Rect2i(0,0,512,418)
+    verify(updated.artist==meta.artist and updated.spine_artist==meta.artist,"editing the sleeve preserves the legacy byline")
     verify(updated.record_id==record.record_id and updated.title==after and updated.spine_title==after and studio.library.money()==money,"the right record was renamed once")
     verify(image.get_region(panel).get_data()==original.get_region(panel).get_data(),"renaming after losing a photo keeps the original art")
     verify(image.get_data()!=original.get_data(),"the new title is printed below the preserved image")

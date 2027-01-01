@@ -87,12 +87,12 @@ func _ready() -> void:
 	title_input.placeholder_text=room.studio.t("唱片名","Record title")
 	title_input.accessibility_name=title_input.placeholder_text
 	title_input.add_theme_font_size_override("font_size",23)
-	title_input.max_length = 60
+	title_input.max_length = maxi(60,str(editing.get("title","")).length())
 	title_input.position=Vector2(170,456); title_input.size=Vector2(660,48); add_child(title_input)
 	artist_input = LineEdit.new()
 	artist_input.placeholder_text=room.studio.t("署名（选填）","Artist (optional)")
 	artist_input.add_theme_font_size_override("font_size",20)
-	artist_input.max_length = 40
+	artist_input.max_length = 40 if editing.is_empty() else 0
 	artist_input.position=Vector2(170,525); artist_input.size=Vector2(660,48); add_child(artist_input)
 	note_input = LineEdit.new()
 	note_input.placeholder_text = room.studio.t("留句话，也可以空着","A note, if you like")
@@ -143,6 +143,9 @@ func _ready() -> void:
 	artist_input.text_submitted.connect(func(_text:String):note_input.grab_focus())
 	note_input.text_submitted.connect(func(_text:String):next_button.grab_focus())
 	if editing.is_empty():
+		title_input.text=model.sleeve_draft.get("title","")
+		artist_input.text=model.sleeve_draft.get("artist","")
+		note_input.text=model.sleeve_draft.get("note","")
 		_show_label()
 	else:
 		title_input.text=editing.title
@@ -154,7 +157,8 @@ func _ready() -> void:
 func _label_changed(_value:String)->void:
 	var title:=LocalRecordLibrary.clean_title(title_input.text)
 	if not title.is_empty():missing_title=false
-	set_meta("album_record",{"title":title,"artist":artist_input.text.strip_edges(),"serial":serial})
+	var byline:=artist_input.text.strip_edges() if editing.is_empty() else artist_input.text
+	set_meta("album_record",{"title":title,"artist":byline,"serial":serial})
 	queue_redraw()
 
 func _accept_title(field:LineEdit)->bool:
@@ -174,10 +178,11 @@ func _accept_title(field:LineEdit)->bool:
 func advance() -> void:
 	if locked or returning:return
 	if step == 0:
-		if editing.is_empty() and not _accept_title(title_input):return
-		_draft_artist=artist_input.text
-		artist_input.text=artist_input.text.strip_edges()
-		if artist_input.text.is_empty():artist_input.text="Anonymous"
+		if editing.is_empty():
+			if not _accept_title(title_input):return
+			_draft_artist=artist_input.text
+			artist_input.text=artist_input.text.strip_edges()
+			if artist_input.text.is_empty():artist_input.text="Anonymous"
 		_label_changed("")
 		title_input.editable = false
 		artist_input.editable = false
@@ -188,26 +193,10 @@ func advance() -> void:
 
 		_choose_again()
 		if not editing.is_empty():
-			var art_id:=int(editing.get("source_art_id",0))
-			for i in picker.PRINTS.size():
-				if picker.PRINTS[i][0]==art_id:picker.use_art(i)
-			var photo_id:=str(editing.get("source_photo_id",""))
-			if photo_id!="" and photo_id==photo_id.get_file():
-				var file:String=room.studio.photo_directory.path_join(photo_id)
-				if FileAccess.file_exists(file):
-					var old:=Image.load_from_file(file)
-					if old!=null:picker.use_photo(old,photo_id)
-			# A missing exposure or a live visual must not replace the printed artwork on rename.
-			if pending_photo==null and FileAccess.file_exists(str(editing.get("cover_path",""))):
-				var jacket:=Image.load_from_file(editing.cover_path)
-				if jacket!=null and jacket.get_size()==Vector2i(512,512):
-					picker.restore_printed_art(jacket,editing)
-			if source_art_id!=0 and editing.has("whole_art"):
-				picker.whole_art=bool(editing.whole_art)
-			picker.slider.value=float(editing.get("crop_position",picker.slider.value))
-			picker.refresh()
+			_restore_frame(editing)
 			_original_frame=_source_data()
 	elif step == 1:
+		if picker.proof.picture==null:return
 		if picker.positioning or not _accept_title(picker.title_line):return
 		var details:=_source_data()
 		# A reselected sound image is a new live frame, even when its source IDs match.
@@ -237,6 +226,8 @@ func advance() -> void:
 			details.title=title_input.text
 			if library.replace_cover(editing,cover,details):
 				room.studio.finish_sleeve_edit()
+			elif library.last_error==LocalRecordLibrary.STALE_SLEEVE:
+				picker.caption.text=room.studio.t(library.last_error,"Record updated. Reopen it from the shelf.")
 			else:picker.caption.text=room.studio.t("封面未保存，可以重试。","Could not save the cover. Try again.")
 			return
 		texture=ImageTexture.create_from_image(cover)
@@ -297,6 +288,10 @@ func complete_action() -> void:
 			locked = false
 			next_button.disabled = false
 			return
+		# A failed handoff can still return to this label. A completed one starts fresh.
+		if not model.sleeve_draft.is_empty():
+			model.sleeve_draft.clear()
+			room.studio.save_game()
 		balance_after_shelving = library.money()
 		if room.studio.has_signal("keepsake_action"):
 			room.studio.emit_signal("keepsake_action","Make","pressed_record")
@@ -336,6 +331,50 @@ func complete_action() -> void:
 		instructions.text = step_hint()
 		guide_age=0.0
 	queue_redraw()
+
+func unfinished_label()->Dictionary:
+	var artist:=artist_input.text if step==0 else _draft_artist
+	var draft:={"title":title_input.text,"artist":artist,"note":note_input.text}
+	if picker.proof.picture!=null:
+		draft.frame=_source_data()
+		draft.frame.page=picker.page
+	elif model.sleeve_draft.has("frame"):
+		# A second visit to the label need not open the album again.
+		draft.frame=model.sleeve_draft.frame
+	if not draft.has("frame") and title_input.text.is_empty() and artist.is_empty() and note_input.text.is_empty():
+		return {}
+	return draft
+
+func _restore_frame(frame:Dictionary)->void:
+	var art_id:int=int(frame.source_art_id) if Arrangement.valid_number(frame.get("source_art_id")) else 0
+	var photo_id:=str(frame.get("source_photo_id",""))
+	if art_id!=0:
+		for i in picker.PRINTS.size():
+			if picker.PRINTS[i][0]==art_id:
+				picker.use_art(i)
+				break
+	elif not photo_id.is_empty() and photo_id==photo_id.get_file() and photo_id.get_extension().to_lower()=="png":
+		var file:String=room.studio.photo_directory.path_join(photo_id)
+		if FileAccess.file_exists(file):
+			var old:=Image.load_from_file(file)
+			if old!=null:picker.use_photo(old,photo_id)
+	# Published sleeves keep their printed image even after the original photo is gone.
+	if not editing.is_empty() and pending_photo==null and FileAccess.file_exists(str(editing.get("cover_path",""))):
+		var jacket:=Image.load_from_file(editing.cover_path)
+		if jacket!=null and jacket.get_size()==Vector2i(512,512):
+			picker.restore_printed_art(jacket,editing)
+	if source_art_id!=0 and frame.get("whole_art") is bool:
+		picker.whole_art=frame.whole_art
+	if Arrangement.valid_number(frame.get("crop_position")):
+		picker.slider.value=clampf(float(frame.crop_position),0.0,1.0)
+	if editing.is_empty() and Arrangement.valid_number(frame.get("page")):
+		var last:=ceili(float(picker.PRINTS.size())/picker.PER_PAGE)-1
+		picker._show_page(clampi(int(frame.page),0,last))
+	picker.refresh()
+	if pending_photo==null and (not editing.is_empty() or art_id!=0 or not photo_id.is_empty()):
+		# Never silently print a live visual in place of the player's lost photograph.
+		cover_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+		picker.show_missing_source()
 
 func _source_data()->Dictionary:
 	return {"source_art_id":source_art_id,"source_photo_id":source_photo_id,"cover_source":cover_source,"cover_layout_version":2,"crop_position":picker.slider.value,"whole_art":picker.whole_art}
@@ -380,6 +419,7 @@ func _show_label()->void:
 	next_button.position=Vector2(170,676)
 	next_button.size=Vector2(350,46)
 	next_button.text=room.studio.t("挑选封面","Choose a cover")
+	next_button.show()
 	_label_changed("")
 	title_input.grab_focus()
 	title_input.caret_column=title_input.text.length()
@@ -393,7 +433,10 @@ func _choose_again()->void:
 	step=1
 	picker.title_line.text=title_input.text
 	picker.show()
-	if picker.proof.picture==null:picker.use_sound()
+	if picker.proof.picture==null:
+		picker.use_sound()
+		if editing.is_empty() and model.sleeve_draft.get("frame") is Dictionary:
+			_restore_frame(model.sleeve_draft.frame)
 	else:
 		if pending_photo==null:cover_viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 		picker.refresh()
@@ -402,7 +445,7 @@ func _choose_again()->void:
 	next_button.position=Vector2(790,756)
 	next_button.size=Vector2(414,60)
 	next_button.text=room.studio.t("印制这张封面","Print this cover") if editing.is_empty() else room.studio.t("保存修改","Save changes")
-	next_button.show()
+	next_button.visible=picker.proof.picture!=null
 	picker.choices.get_child(0).grab_focus()
 	instructions.text=""
 	queue_redraw()
