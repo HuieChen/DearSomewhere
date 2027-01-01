@@ -164,7 +164,9 @@ func has_mail_to_present(id:String="")->bool:
     if index<1 or index>=item.steps.size():return false
     if item.id == "anonymous": return item.steps[index].kind == "talk"
     if item.id == "cici_forward" and index == 2:
-        return true
+        # Only cici's own interrupted reply leaves a bookmark on this step.
+        # A cancelled lift or a witness conversation still needs the handoff.
+        return not _visit_paused(id)
     return item.steps[index].kind in ["talk","sort"] and item.steps[index].place!="post_office" and item.steps[index-1].kind in ["inspect","read"] and item.steps[index-1].place=="post_office"
 
 func remember_map_guess(destination:String)->bool:
@@ -1018,8 +1020,15 @@ func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
         trace.configure(mark,true,face,host.preferences.values.language=="en")
     return face
 
+func _cici_return_note(brief:=false)->String:
+    var place:=host._tr("社区中心","Community center")
+    var action:=host._tr("和 cici 接着聊","Talk to cici")
+    return place+("\n" if brief else " · ")+action
+
 func mailbag_note(id:String="")->String:
     if id.is_empty():id=journey.current_id()
+    if id=="cici_forward" and journey.token(id)=="cici_forward:2" and _visit_paused(id):
+        return _cici_return_note()
     if not has_mail_to_present(id):return ""
     var notes:=PackedStringArray()
     var facts:=carried_observations(id)
@@ -2180,8 +2189,9 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false, open_in
         _present_letter(current)
         return
     if current.kind=="talk":
-        if from_dialogue_cue: _start_conversation(current)
-        else: _talk(current)
+        # The first presentation returned above. Resume at the saved sentence.
+        if from_dialogue_cue or journey.token()=="cici_forward:2":_start_conversation(current)
+        else:_talk(current)
         return
     if current.kind=="purchase" or (current.get("handoff_item","")=="bone" and not journey.bone_given()):
         var root:Control = host._overlay(false,0.10)
@@ -3128,6 +3138,8 @@ func map_letter_note()->String:
         return ""
     # These directions are only known after finishing the preceding conversation.
     match journey.token():
+        "cici_forward:2":
+            if _visit_paused("cici_forward"):return _cici_return_note()
         "war_letter:1":
             if not at("post_office"):return host._tr("回邮局读艾琳的信。","Read Irene’s letter at the post office.")
             var reading:Dictionary=journey.work("war_letter").get("answer",{})
@@ -3570,6 +3582,10 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             dialogue.request_close())
         take.name="TakeDeferredPhoto"
         UI.fit_action(take,26,21)
+    if expected=="cici_forward:2":
+        # Wait until the close handler has saved the passage and put the paper away.
+        dialogue.closed.connect(func():
+            if _visit_paused("cici_forward"):refresh_stage_language(),CONNECT_ONE_SHOT)
     dialogue.advanced.connect(func():
         var index:int=int(dialogue.get_meta("campaign_page"))+1
         var localized:Array=pages[dialogue.locale]
@@ -4570,6 +4586,7 @@ func _short_task(full:String)->String:
         if not next.is_empty():return next
         return host._tr("对照两份文字","Compare both texts") if journey.current_step().get("folio","")=="comparison" else host._tr("用放大镜细看","Inspect with the lens")
     if token=="theo:2" and at("post_office"):return host._tr("核对后交给 Theo","Check and give\nto Theo")
+    if token=="cici_forward:2" and _visit_paused("cici_forward"):return _cici_return_note(true)
     if token in RETURN_VISITS:
         var returning:=_return_visit(journey.current_step(),true)
         if not returning.is_empty():return returning
