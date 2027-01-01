@@ -1049,8 +1049,10 @@ func _play_arrival()->void:
 
 func _prepare_opening_gate()->void:
 	_preparing_gate=true
-	# Let the first movie draw finish. No street node, audio player or
-	# checkpoint is created until the last handwritten page has faded.
+	# The decoder advances after process_frame. Give it the first update
+	# before the street and courier jobs start. Skip still joins this job.
+	await get_tree().process_frame
+	if not is_inside_tree():return
 	await get_tree().process_frame
 	if is_inside_tree():await _prepare_street_arrival("postal",true)
 	_preparing_gate=false
@@ -1809,17 +1811,29 @@ func _restore_record_room()->void:
 		front.uv=uv
 	print_art.set_image(source)
 
+# Expand opaque RGB prints on their decode job
+# so the first upload does not have to pack millions of pixels during input.
+static func _shop_print(pixels:Image)->Image:
+	if pixels.get_format()==Image.FORMAT_RGB8:pixels.convert(Image.FORMAT_RGBA8)
+	return null
+
+static func _bookshop_print(pixels:Image)->Image:
+	var shadow:=Bookshop.Cat.clear_floor(pixels)
+	_shop_print(pixels)
+	return shadow
+
 func _queue_interior(place:String)->void:
 	const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
 	if place!=_interior_id and not _room_prints.has(place):
 		var prepare:=Callable()
-		if place=="bookstore":prepare=Bookshop.Cat.clear_floor
+		if place=="bookstore":prepare=_bookshop_print
+		elif place=="tarot_shop":prepare=_shop_print
 		elif place=="record_store" and _fits_record_mip():prepare=_record_mip
 		Bitmap.prepare_image(SHOP_ART+place+".webp",true,Rect2i(),prepare)
 	if place=="tarot_shop":
 		# Decode the two prints alongside the interior, before the shop mounts.
 		for art in TAROT_COUNTER_ART:
-			if not Bitmap.textures.has(art):Bitmap.prepare_image(art)
+			if not Bitmap.textures.has(art):Bitmap.prepare_image(art,true,Rect2i(),_shop_print)
 
 func _interior_for(place:String)->Texture2D:
 	if place==_interior_id:return _interior_texture
