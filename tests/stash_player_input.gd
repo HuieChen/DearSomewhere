@@ -76,17 +76,20 @@ func quick_key(code:Key,ctrl:=false)->void:
         Input.parse_input_event(k)
         await process_frame
 
+func pull_to(point:Vector2)->void:
+    var motion:=InputEventMouseMotion.new()
+    motion.position=root.get_final_transform()*point
+    motion.global_position=motion.position
+    motion.button_mask=MOUSE_BUTTON_MASK_LEFT
+    Input.parse_input_event(motion)
+    await process_frame
+
 func cancel_move(board,how:String)->void:
     var carton:=node("StashPiece6")
     var start:=carton.position
     var point:=carton.get_global_rect().get_center()
     await mouse_at(point,true)
-    var motion:=InputEventMouseMotion.new()
-    motion.position=root.get_final_transform()*(point-Vector2(82,3))
-    motion.global_position=motion.position
-    motion.button_mask=MOUSE_BUTTON_MASK_LEFT
-    Input.parse_input_event(motion)
-    await process_frame
+    await pull_to(point-Vector2(82,3))
     verify(carton.position.x<start.x and board.positions[6]==13,how+" preview follows the grip without saving")
     match how:
         "escape":await quick_key(KEY_ESCAPE)
@@ -257,7 +260,9 @@ func play_stash()->void:
     await settle(.22)
     if not verify(not host.busy and host.modal==null and journey._letter_write==null,"cross ignores undo while the tray fades"):return
     if not revisit_chapter(false):return
-    if not verify(journey.load_journey(),"reopen the saved puzzle"):return
+    var legacy_ok:=await check_legacy_resume(path)
+    journey.path=path
+    if not legacy_ok or not verify(journey.load_journey(),"reopen the saved puzzle"):return
     if not await open_stash_carton():return
     board=node("StashBoard")
     if not verify(board.positions[6]==12 and not board.undo.disabled,"undo survives a real reload"):return
@@ -265,6 +270,10 @@ func play_stash()->void:
     await quick_key(KEY_Z,true)
     await settle(.22)
     if not verify(not host.busy and host.modal==null and journey._letter_write==null,"Escape ignores undo while the tray fades"):return
+    await key(KEY_ESCAPE)
+    if not await click("SheetAction_0"):return
+    await wait_ready()
+    if not verify(host.modal==null and host.campaign.at("chess_stall") and journey.token()=="food_application:2","Pause and Resume return to the same unsolved carton"):return
     if not await open_stash_carton():return
     board=node("StashBoard")
     if not verify(board.positions[6]==12 and not board.undo.disabled,"input during dismissal leaves the saved layout intact"):return
@@ -278,6 +287,7 @@ func play_stash()->void:
     await quick_key(KEY_Z,true)
     await quick_key(KEY_Z,true)
     verify(board.positions==board.START and board.undo.disabled,"rapid undo matches rapid keys")
+    if not await check_regrip(board):return
     if not await check_overlapping_moves(board):return
     if not await open_stash_carton():return
     board=node("StashBoard")
@@ -286,6 +296,82 @@ func play_stash()->void:
     await quick_key(KEY_Z,true)
     verify(board.positions==board.START,"reloaded undo chain ends at the original arrangement")
     await complete_by_click(board)
+
+# Strip only the newer undo field from a genuine saved move. Never change the
+# original slot or inject a layout into an open tray.
+func check_legacy_resume(path:String)->bool:
+    var legacy=journey.get_script().new()
+    legacy.path=path
+    if not verify(legacy.load_journey(),"read the isolated chapter checkpoint"):return false
+    legacy.path=path+".legacy"
+    legacy.state.events.food_application.work["2"].erase("stash_undo")
+    if not verify(legacy.save(),"write a layout-only save to its own slot"):return false
+    journey.path=legacy.path
+    if not verify(journey.load_journey() and not journey.recovered_backup,"legacy layout reopens from disk"):return false
+    if not await open_stash_carton():return false
+    var board=node("StashBoard")
+    if not verify(board.positions[6]==12 and board.undo.disabled,"old layout has no invented undo history"):return false
+    var face:=node("StashPiece6").get_node("ObjectArt") as TextureRect
+    var grip:=face.get_global_rect().get_center()
+    await slide_on_desk(grip,grip+Vector2.UP*board.CELL)
+    if not verify(board.positions[6]==8 and board.history.size()==1,"drag the visible carton after a legacy load"):return false
+    await quick_key(KEY_Z,true)
+    if not await wait_for_stash(board):return false
+    if not verify(board.positions[6]==12 and board.undo.disabled,"legacy undo stops at the saved board"):return false
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    return verify(host.modal==null and journey.load_journey() and journey.work("food_application").stash_layout[6]==12,"legacy retry survives another close and load")
+
+# Slow just the picture, beginning before its first tween tick, so even a
+# slow host delivers the second press while the original cell is still covered.
+func slow_next_slide(board,carton:Control)->void:
+    carton.item_rect_changed.connect(func():
+        if board.motion and board.motion.is_valid():board.motion.set_speed_scale(.015),CONNECT_ONE_SHOT)
+
+func check_regrip(board)->bool:
+    if not await wait_for_stash(board):return false
+    await settle(.15)
+    var carton:=node("StashPiece6")
+    var face:=carton.get_node("ObjectArt") as TextureRect
+    var center:=carton.get_global_rect().get_center()
+    var left:Vector2=center+Vector2.LEFT*board.CELL
+    await tap(center)
+    slow_next_slide(board,carton)
+    await tap(left)
+    var grip:=face.get_global_rect().get_center()
+    if not verify(board.positions[6]==12 and not carton.get_global_rect().has_point(grip),"visible carton has not reached its new button"):return false
+    await mouse_at(grip,true)
+    await pull_to(grip+Vector2.UP*board.CELL*.6)
+    verify(board.held==6 and board.positions[6]==12 and not face.get_global_rect().intersects(node("StashPiece0").get_global_rect()),"turn the corner without cutting across the occupied bag")
+    await mouse_at(grip+Vector2.UP*board.CELL,false)
+    await settle(.15)
+    if not verify(board.positions[6]==8 and board.history.size()==2,"a second drag starts on the moving picture"):return false
+    slow_next_slide(board,carton)
+    await quick_key(KEY_Z,true)
+    grip=face.get_global_rect().get_center()
+    if not verify(board.positions[6]==12 and not carton.get_global_rect().has_point(grip),"undo is still sliding"):return false
+    await slide_on_desk(grip,grip+Vector2.RIGHT*board.CELL)
+    if not verify(board.positions==board.START and board.history.size()==2,"drag directly out of undo into a new move"):return false
+    await quick_key(KEY_Z,true)
+    await settle(.16)
+    await tap(left)
+    await mouse_at(center,true)
+    verify(board.pending_target==Vector2i.RIGHT,"press the dot without releasing")
+    await quick_key(KEY_Z,true)
+    await mouse_at(center,false)
+    if not verify(board.positions[6]==12 and board.history.size()==1 and board.pending_target==Vector2i.ZERO,"cancel the pressed dot without undoing the earlier slide"):return false
+    await quick_key(KEY_Z,true)
+    await settle(.16)
+    if not verify(board.positions==board.START and board.history.is_empty(),"the next undo removes just the earlier slide"):return false
+    carton.grab_focus()
+    slow_next_slide(board,carton)
+    await quick_key(KEY_LEFT)
+    if not verify(Vector2i.RIGHT in board.landing.values() and face.get_global_rect().has_point(center),"a keyboard move leaves a dot under the picture"):return false
+    await tap(center)
+    if not verify(board.positions==board.START and board.history.size()==2,"tapping the covered dot keeps its usual action"):return false
+    await quick_key(KEY_Z,true)
+    await quick_key(KEY_Z,true)
+    return verify(board.positions==board.START and board.history.is_empty(),"re-grip and dot histories unwind exactly")
 
 func wait_for_stash(board)->bool:
     var limit:=Time.get_ticks_msec()+5000
