@@ -138,10 +138,11 @@ func _restore_pressing()->void:
 		if int(row.id)!=id:continue
 		_section(row.genre,i)
 		var position_seconds:=float(session.get("seconds",0.0))
-		if position_seconds>0.0 and position_seconds<float(row.seconds):
+		# Catalogue lengths are rounded. Use them for the dial only.
+		if position_seconds>0.0:
 			cue_time=position_seconds
 			paused=true
-			deck.fraction=cue_time/float(row.seconds)
+			deck.fraction=minf(cue_time/float(row.seconds),1.0)
 			_status()
 		return
 	_section(genre)
@@ -361,14 +362,18 @@ func _lift_for_seek()->void:
 	dropping=true
 	sound.play("needle_lift")
 
-func _cue(fraction:float)->void:
+func _cue(fraction:float,resume:bool=false)->void:
 	if player.stream==null and not _load_track():
 		guide.text=t("这张唱片读不出来，请换一张。","This record won’t play. Try another sleeve.")
 		return
 	player.stop()
 	player.stream_paused=false
-	cue_time=minf(fraction*player.stream.get_length(),player.stream.get_length()-.5)
-	deck.fraction=fraction
+	var duration:=player.stream.get_length()
+	# Leave a short audible tail for a manual seek to the centre only.
+	# A lifted needle already has an exact position in seconds.
+	if not resume:
+		cue_time=minf(fraction*duration,duration-.5)
+	deck.fraction=cue_time/duration
 	deck.spinning=true
 	dropping=true
 	paused=false
@@ -389,7 +394,7 @@ func _toggle()->void:
 
 func _play_from_needle()->void:
 	# Reopening leaves the motor off. Load the audio only on an explicit landing.
-	_cue(cue_time/float(catalogue[deck.serial-1].seconds) if paused else 0.0)
+	_cue(0.0,paused)
 
 func _finished()->void:
 	paused=false
@@ -473,5 +478,7 @@ func request_close()->void:
 		if player.is_inside_tree():
 			session.record_id=int(catalogue[deck.serial-1].id)
 			session.seconds=player.get_playback_position() if player.playing and not paused else cue_time
+			if player.stream!=null and session.seconds>=player.stream.get_length():
+				session.seconds=0.0
 			player.stop()
 		closed.emit()
