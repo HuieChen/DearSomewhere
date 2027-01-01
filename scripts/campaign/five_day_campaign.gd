@@ -4248,10 +4248,13 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
     if token in ["theo:1","radio:1"]:
         # A saved row is a selection, even when wrong. Never substitute the
         # correct number, or print arbitrary text from an older save.
-        var selected:=str(work.get("receipt",""))
         var book:=preload("res://scripts/campaign/claim_book.gd")
-        for row:Array in book.CELLS[token.get_slice(":",0)]:
-            if selected!=row[0][0]:continue
+        var id:=token.get_slice(":",0)
+        var index:int=book.marked_row(id,work)
+        if index>=0:
+            var selected:String=book.CELLS[id][index][0][0]
+            if id=="theo" and index==0:
+                return host._tr("6138 已签收","6138 signed for") if brief else host._tr("6138 已经签收了。看看还有哪封信在等 Theo。","Theo already signed for 6138. Which letter is still here for him?")
             if brief:return host._tr("核对所选件号 %s","You marked %s") % selected
             if token=="theo:1":
                 return host._tr("你标了 %s。和信封上的件号对得上吗？","You marked %s. Does it match the number on the envelope?") % selected

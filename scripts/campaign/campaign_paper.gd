@@ -1089,7 +1089,7 @@ func _refresh_card_evidence()->void:
         notice.text=""
         if unfolded_music_card and listened:
             if not matched:
-                notice.text=_tr("听两声吼叫，依次点它们起音的小孔。","Tap the holes where the two roars start, in order.")
+                notice.text=_tr("从左往右，点两段声纹起点下的小孔。","Tap the hole under the start of each wave, left to right.")
             elif examined:
                 notice.text=InspectionPages.data[expected_token].pages[0].note[int(controller.host.preferences.values.language=="en")]
             else:
@@ -1245,6 +1245,8 @@ func _inspection() -> void:
         if record.has("rows"):
             var saved_rows:Dictionary=answer.get("pencil_rows",{})
             record.pencil_rows=saved_rows.get(str(page),[])
+        # At the shelf a strike and its receipt selection must save together.
+        if record.has("rows") and not record.get("at_shelf",false):
             desk.pencil_changed.connect(func():
                 var prior:Dictionary=answer.get("pencil_rows",{}).duplicate(true)
                 var marked:Dictionary=prior.duplicate(true)
@@ -1438,7 +1440,6 @@ func _inspection() -> void:
     if step.has("card_match"):
         _card_match_actions()
         _refresh_card_evidence()
-        if page in seen and answer.get("card_match","")!=step.card_match:read_detail.call()
 
 func _search_question(entry:Dictionary,english:bool)->String:
     match expected_token:

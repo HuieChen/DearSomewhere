@@ -58,6 +58,30 @@ func cancel_slide(from:Vector2,to:Vector2)->void:
     await settle(.25)
     verify(is_instance_valid(stage) and stage.is_inside_tree() and not stage.prepared and not stage.dragging,"Escape gives back just the paper")
 
+func inspect_evening_stamp(paper:Paper,via_glass:bool)->void:
+    var stamp:=node("IndexStamp")
+    var desk:=node("EvidenceDesk")
+    if not verify(stamp!=null and desk!=null,"the evening impression is on the visible sheet"):return
+    var ink:=stamp.get_global_rect()
+    var centre:=ink.get_center()
+    verify(not node("InspectMark").get_global_rect().has_point(centre),"the stamp is outside the written clue")
+    var observations:=[]
+    desk.examined.connect(func():observations.append(paper.page))
+    await click("LoupeDock")
+    await click_at(ink.end-Vector2(3,3))
+    verify(not desk.found and paper.answer.seen.is_empty(),"the blank corner beside the circle is not evidence")
+    if desk.lens.visible:await key(KEY_ESCAPE)
+    if via_glass:await click("LoupeDock")
+    await click_at(centre)
+    if paper.table_saving:await wait_for_table_write("evening impression")
+    await settle(.22)
+    verify(desk.found and paper.answer.seen==[0] and paper.finish_button.disabled,"stamp records just the current page")
+    if desk.lens.visible:await key(KEY_ESCAPE)
+    await shot(paper.event_id+"-impression")
+    await inspect_detail()
+    verify(observations==[0] and paper.answer.seen==[0],"the wording and stamp cannot double count")
+    if desk.lens.visible:await key(KEY_ESCAPE)
+
 func old_programme()->void:
     var j=host.campaign.journey
     var event:Dictionary=j.event("maya_fracture")
@@ -72,7 +96,7 @@ func old_programme()->void:
     var paper:=await mount()
     verify(node("IndexStamp")!=null and node("ConcertImpressions")==null,"the programme shares the impression without a new task")
     await shot("bookshop")
-    await inspect_detail()
+    await inspect_evening_stamp(paper,host.preferences.values.language=="en")
     await click("PageNext")
     verify(node("IndexStamp")==null,"stamp stays on the programme")
     var original:Dictionary=event.steps[0]
@@ -261,11 +285,15 @@ func run()->void:
             j.state.evidence.xanni_photo="photo"
             j.state.evidence.theo_photo="photo"
             j.state.evidence.arthur_thursday="chess"
-            verify(j.remember(id,"answer",{"seen":[0],"page":1,"exterior_restored":true,"signature_reflected":true,"enclosure_returned":true}),"repaired mail")
+            verify(j.remember(id,"answer",{"seen":[],"page":0,"exterior_restored":true,"signature_reflected":true,"enclosure_returned":true}),"letter returned to its cover")
         else:host._shop_room("record_store")
         await settle(.62)
         if not verify(j.token()==id+":"+str(step),"ready for "+id):break
         var paper:=await mount()
+        if later:
+            await inspect_evening_stamp(paper,not en)
+            await click("PageNext")
+            await settle(.32)
         var stage:=node("ConcertImpressions") as Concert
         if not verify(stage!=null,"printed pieces "+id):break
         verify(not stage.prepared and node("DocumentInk")==null and paper.finish_button.disabled,"no text or auto-claim")
