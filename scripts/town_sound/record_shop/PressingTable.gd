@@ -22,6 +22,8 @@ var texture: ImageTexture
 var title_input: LineEdit
 var missing_title:=false
 var _original_frame:Dictionary={}
+var _printer_choice:Dictionary={}
+var _draft_artist:=""
 var artist_input: LineEdit
 var note_input: LineEdit
 var instructions: Label
@@ -111,7 +113,7 @@ func _ready() -> void:
 	replay.hide()
 	room.studio.player.finished.connect(_sync_replay)
 	next_button=room.studio.button(room.studio.t("挑选封面","Choose a cover"),advance)
-	next_button.position=Vector2(170,676); next_button.size=Vector2(350,46); add_child(next_button)
+	add_child(next_button)
 	helper=room.studio.button("需要操作帮助？",func():
 		assisted=not assisted
 		next_button.visible=assisted
@@ -141,8 +143,7 @@ func _ready() -> void:
 	artist_input.text_submitted.connect(func(_text:String):note_input.grab_focus())
 	note_input.text_submitted.connect(func(_text:String):next_button.grab_focus())
 	if editing.is_empty():
-		_label_changed("")
-		title_input.grab_focus()
+		_show_label()
 	else:
 		title_input.text=editing.title
 		artist_input.text=editing.artist
@@ -174,6 +175,7 @@ func advance() -> void:
 	if locked or returning:return
 	if step == 0:
 		if editing.is_empty() and not _accept_title(title_input):return
+		_draft_artist=artist_input.text
 		artist_input.text=artist_input.text.strip_edges()
 		if artist_input.text.is_empty():artist_input.text="Anonymous"
 		_label_changed("")
@@ -206,7 +208,7 @@ func advance() -> void:
 			picker.refresh()
 			_original_frame=_source_data()
 	elif step == 1:
-		if not _accept_title(picker.title_line):return
+		if picker.positioning or not _accept_title(picker.title_line):return
 		var details:=_source_data()
 		# A reselected sound image is a new live frame, even when its source IDs match.
 		var same_art:=not editing.is_empty() and pending_photo!=null and details==_original_frame
@@ -238,12 +240,7 @@ func advance() -> void:
 			else:picker.caption.text=room.studio.t("封面未保存，可以重试。","Could not save the cover. Try again.")
 			return
 		texture=ImageTexture.create_from_image(cover)
-		picker.hide()
-		cover_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
-		step=2
-		next_button.position=Vector2(1170,290);next_button.size=Vector2(310,46)
-		next_button.text=room.studio.word("辅助：打印封面纸套")
-		next_button.hide();helper.show();change_button.show();grab_focus()
+		_show_printer()
 	elif step >= 2 and step <= 10:
 		await complete_action()
 	elif step == 11:
@@ -343,11 +340,56 @@ func complete_action() -> void:
 func _source_data()->Dictionary:
 	return {"source_art_id":source_art_id,"source_photo_id":source_photo_id,"cover_source":cover_source,"cover_layout_version":2,"crop_position":picker.slider.value,"whole_art":picker.whole_art}
 
+func _show_printer()->void:
+	_printer_choice.clear()
+	step=2
+	picker.hide()
+	cover_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	next_button.position=Vector2(1170,290)
+	next_button.size=Vector2(310,46)
+	next_button.text=room.studio.word("辅助：打印封面纸套")
+	next_button.visible=assisted
+	helper.show()
+	change_button.show()
+	instructions.text=step_hint()
+	grab_focus()
+	queue_redraw()
+
+func leave_draft_proof()->void:
+	missing_title=false
+	if not _printer_choice.is_empty():
+		# The existing print, label and source must remain a single choice on cancel.
+		title_input.text=_printer_choice.title
+		_label_changed("")
+		picker.restore_choice(_printer_choice)
+		_show_printer()
+		return
+	# First visit to the proof. Keep the photo, crop and page while editing the label.
+	var title:=LocalRecordLibrary.clean_title(picker.title_line.text)
+	if not title.is_empty():title_input.text=title
+	artist_input.text=_draft_artist
+	_show_label()
+
+func _show_label()->void:
+	step=0
+	picker.hide()
+	cover_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	for field:LineEdit in [title_input,artist_input,note_input]:
+		field.editable=true
+		field.show()
+	next_button.position=Vector2(170,676)
+	next_button.size=Vector2(350,46)
+	next_button.text=room.studio.t("挑选封面","Choose a cover")
+	_label_changed("")
+	title_input.grab_focus()
+	title_input.caret_column=title_input.text.length()
+
 func _choose_again()->void:
 	if locked:return
 	if step==11:
 		room.studio.edit_sleeve(saved_record)
 		return
+	if step==2:_printer_choice=picker.current_choice()
 	step=1
 	picker.title_line.text=title_input.text
 	picker.show()

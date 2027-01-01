@@ -264,7 +264,9 @@ func run():
     var chosen:="潮声停在三点" if locale=="zh" else "Between  Two Tides"
     var renamed:="风停以后" if locale=="zh" else "After the Wind"
     await write_title(p.title_input,"  "+chosen+"  ")
+    var note:="这段风声，是在邮局门口录的。" if locale=="zh" else "For the wind outside the post office."
     await write_title(p.artist_input,"Anne")
+    await write_title(p.note_input,note)
     verify(not p.missing_title and p.get_meta("album_record").title==chosen,"centre label carries the player's literal title")
     await shot("03-title-card")
     await click(p.next_button.get_global_rect().get_center())
@@ -294,6 +296,8 @@ func run():
     await shot("04-album")
     await click(item.get_global_rect().get_center())
     verify(p.cover_source=="photo" and p.source_photo_id==file and p.pending_photo!=null,"camera photo applied to sleeve")
+    await check_proof_return(p,chosen,note)
+    if not is_instance_valid(studio.press):quit(1);return
     await drag(picker.PROOF.get_center(),picker.PROOF.get_center()+Vector2(102,0))
     verify(p.step==1 and picker.slider.value<.49,"dragging a landscape proof moves its crop without printing")
     await shot("04-photo")
@@ -354,6 +358,17 @@ func run():
     verify(p.step==2 and p.texture!=null,"cover is printed from the selected frame")
     await click(p.change_button.get_global_rect().get_center())
     verify(p.step==1 and p.source_art_id==20000001 and picker.whole_art,"return from printer preserves artwork and title")
+    var accepted:Image=p.cover
+    await click(picker._tiles[1].get_global_rect().get_center())
+    await write_title(picker.title_line,renamed)
+    await click(picker.get_node("NextPrints").get_global_rect().get_center())
+    studio.step_back()
+    await wait(.1)
+    if not is_instance_valid(studio.press):verify(false,"cancel a replacement without leaving the printer");quit(1);return
+    verify(p.step==2 and p.cover==accepted and p.source_art_id==20000001 and p.get_meta("album_record").title==chosen,"cancelling a different jacket restores both the accepted print and its label")
+    verify(not picker.visible and p.change_button.visible and not p.next_button.visible and studio.library.list_records().is_empty(),"cancel at printer neither shelves nor pays")
+    await click(p.change_button.get_global_rect().get_center())
+    verify(picker.page==0 and picker.title_line.text==chosen and picker.whole_art and is_equal_approx(picker.slider.value,moved),"return to the accepted page, artwork, hidden crop and name")
     await click(p.next_button.get_global_rect().get_center())
     await wait(.25)
     for stage in range(2,11):
@@ -405,8 +420,11 @@ func run():
             if candidate.name.begins_with("RecordSleeve"):sleeve=candidate;break
     verify(sleeve!=null,"the shelf offers the saved record")
     if sleeve!=null:
+        await move(sleeve.get_global_rect().get_center(),false)
+        verify(studio.shelf_status.visible and studio.shelf_status.text==note and sleeve.accessibility_description==note,"the player's note can be read on the shelf without starting playback")
+        await shot("06-sleeve-note")
         await click(sleeve.get_global_rect().get_center())
-        verify(studio.player.playing,"the shelved record can really be heard")
+        verify(studio.player.playing and studio.shelf_status.text.contains(chosen),"playing feedback takes over from the handwritten note")
         await click(sleeve.get_global_rect().get_center())
         verify(not studio.player.playing,"clicking the same sleeve stops playback")
     var money:int=studio.library.money()
@@ -457,6 +475,10 @@ func run():
     verify(reload[0].cover_source=="photo" and reload[0].source_photo_id==file and FileAccess.get_sha256(reload[0].cover_path)!=cover_hash,"new photograph persists in the library")
     verify(FileAccess.get_sha256(reload[0].final_audio_path)==master_hash,"replacing a sleeve leaves the audio byte-identical")
     verify(reload[0].title==renamed and reload[0].spine_title==renamed,"switching from museum print to photo does not overwrite the name")
+    var updated_sleeve:=studio.drawer.find_child("RecordSleeve",true,false) as Button
+    updated_sleeve.grab_focus()
+    await process_frame
+    verify(reload[0].one_line_note==note and studio.shelf_status.text==note,"keyboard focus rereads the saved note after renaming and replacing the photo")
     await shot("07-replaced")
     # Real library entries, only inside workshop-qa. Preserve the original jacket.
     studio.close_drawer()
@@ -469,6 +491,8 @@ func run():
         var copy:Dictionary=reload[0].duplicate()
         copy.title=names[i]
         copy.record_id=str(i)
+        if i==0:copy.erase("one_line_note")
+        if i==1:copy.one_line_note=("海" if locale=="zh" else "W").repeat(160)
         copy.cover_file="cover.png"
         copy.created_by="test"
         var sleeve_bytes:PackedByteArray=FileAccess.get_file_as_bytes(records[0].cover_path if i==0 else copy.cover_path)
@@ -484,6 +508,14 @@ func run():
             var change_button=cell.get_node("ReviseSleeve")
             verify(tag.text in names and tag.get_theme_font_size("font_size")>=26 and tag.has_theme_stylebox_override("normal"),"title on its own light stock")
             verify(not tag.get_global_rect().intersects(change_button.get_global_rect()) and tag.get_global_rect().end.y<712,"name clears the edit action and the player")
+        if i==1:
+            tags[1].get_parent().grab_focus()
+            await wait(.12)
+            var note_label:Label=studio.shelf_status
+            verify(note_label.text.length()==160 and note_label.get_line_count()<=3 and note_label.get_global_rect().end.y<792,"long sleeve note stays above the return button")
+            tags[0].get_parent().grab_focus()
+            await process_frame
+            verify(not note_label.visible,"older records without notes clear the previous reading")
         await shot("08-shelf-"+str(i+1))
         studio.close_drawer()
     await check_later_sleeve(reload[0],chosen)
@@ -492,6 +524,35 @@ func run():
     FileAccess.open(out+"/result.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors,"language":locale},"  "))
     print("RECORD_CRAFT checks=",checks," errors=",errors)
     studio.queue_free();await process_frame;quit(0 if errors.is_empty() else 1)
+
+func check_proof_return(p,chosen:String,note:String):
+    var picker=p.picker
+    var at:Vector2=picker.PROOF.get_center()
+    await move(at,false)
+    var start:float=picker.slider.value
+    pointer_button(at,true)
+    pointer_button(at+Vector2(32,0),false)
+    await process_frame
+    var shifted:float=picker.slider.value
+    verify(shifted<start and not picker.positioning,"release without a motion frame still adjusts the photo")
+    pointer_button(at,true)
+    await move(at-Vector2(24,0),true)
+    verify(picker.positioning and picker.slider.value>shifted,"begin a second crop")
+    studio.step_back()
+    pointer_button(at-Vector2(24,0),false)
+    await process_frame
+    verify(p.step==1 and not picker.positioning and is_equal_approx(picker.slider.value,shifted),"cancel only the drag and ignore its late release")
+    await write_title(picker.title_line,chosen+"!")
+    await click(picker.get_node("NextPrints").get_global_rect().get_center())
+    studio.step_back()
+    await wait(.1)
+    if not is_instance_valid(studio.press):verify(false,"back from first proof keeps the mixed master");return
+    verify(p.step==0 and p.title_input.has_focus() and p.title_input.text==chosen+"!" and p.artist_input.text=="Anne" and p.note_input.text==note,"back returns to the editable label with all player text")
+    verify(p.artist_input.editable and p.note_input.editable and not picker.visible and studio.library.list_records().is_empty(),"returning from the proof does not save an unfinished record")
+    await write_title(p.title_input,chosen)
+    await click(p.next_button.get_global_rect().get_center())
+    verify(p.step==1 and p.cover_source=="photo" and picker.page==1 and is_equal_approx(picker.slider.value,shifted) and picker.title_line.text==chosen,"reopened draft keeps its photo crop and browsing page")
+    await click(picker.get_node("PrevPrints").get_global_rect().get_center())
 
 func returned_sleeve(title:String)->Button:
     if not is_instance_valid(studio.drawer):return null

@@ -31,6 +31,7 @@ var mixing := false
 var shelf_status:Label
 var shelf_track:=""
 var playing_caption:=""
+var _reading_sleeve:Button
 var undo_stack:Array[Dictionary]=[]
 var redo_stack:Array[Dictionary]=[]
 var undo_button:Button
@@ -495,7 +496,7 @@ func edit_sleeve(record:Dictionary)->void:
 	add_child(press)
 
 # Keep player text live, even when the printed jacket is viewed at thumbnail size.
-func _sleeve_caption(sleeve:Button,caption:String,side:float)->Label:
+func _sleeve_caption(sleeve:Button,caption:String,side:float,note:String)->Label:
 	var tag:=label(caption,32,true)
 	tag.name="SleeveTitle"
 	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -514,27 +515,44 @@ func _sleeve_caption(sleeve:Button,caption:String,side:float)->Label:
 	var height:=76 if wraps else 57
 	Paper.place(tag,sleeve,Rect2(9,side+18,side-4,height))
 	sleeve.custom_minimum_size.y=side+height+22
-	if wraps and face.get_multiline_string_size(caption,HORIZONTAL_ALIGNMENT_CENTER,wide,point).y>height-4:
-		sleeve.focus_entered.connect(_read_long_title.bind(sleeve,caption))
-		sleeve.mouse_entered.connect(_read_long_title.bind(sleeve,caption))
+	var reading:=note.strip_edges()
+	sleeve.accessibility_description=reading
+	if reading.is_empty() and wraps and face.get_multiline_string_size(caption,HORIZONTAL_ALIGNMENT_CENTER,wide,point).y>height-4:
+		reading=caption
+	if not reading.is_empty():
+		sleeve.focus_entered.connect(_preview_sleeve.bind(sleeve,reading))
+		sleeve.mouse_entered.connect(_preview_sleeve.bind(sleeve,reading))
 		sleeve.focus_exited.connect(_restore_shelf_note.bind(sleeve))
 		sleeve.mouse_exited.connect(_restore_shelf_note.bind(sleeve))
 	return tag
 
-func _read_long_title(_sleeve:Button,caption:String)->void:
+func _preview_sleeve(sleeve:Button,text:String)->void:
+	_reading_sleeve=sleeve
+	_show_shelf_text(text)
+
+func _show_shelf_text(text:String)->void:
 	if not is_instance_valid(shelf_status):return
-	shelf_status.text=caption
-	shelf_status.show()
+	shelf_status.visible=not text.is_empty()
+	if shelf_status.text==text:return
+	var face:=shelf_status.get_theme_font("font")
+	var point:=26
+	var breaks:=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
+	while point>17 and face.get_multiline_string_size(text,HORIZONTAL_ALIGNMENT_CENTER,1136,point,-1,breaks).y>70:
+		point-=1
+	shelf_status.add_theme_font_size_override("font_size",point)
+	shelf_status.text=text
 
 func _restore_shelf_note(sleeve:Button)->void:
-	if not is_instance_valid(shelf_status) or sleeve.is_hovered() or sleeve.has_focus():return
-	_shelf_note(playing_caption)
+	# Another sleeve may have taken keyboard focus while the pointer stayed still.
+	if _reading_sleeve!=sleeve:return
+	_reading_sleeve=null
+	_show_shelf_text(playing_caption)
 
 func _shelf_note(text:String)->void:
 	if not is_instance_valid(shelf_status):return
 	playing_caption=text
-	shelf_status.text=text
-	shelf_status.visible=not text.is_empty()
+	_reading_sleeve=null
+	_show_shelf_text(text)
 
 func finish_sleeve_edit()->void:
 	var id:=str(press.editing.record_id)
@@ -564,7 +582,8 @@ func open_shelf(return_id:String="") -> void:
 	shelf_status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	shelf_status.add_theme_color_override("font_color",Color("392535"))
 	shelf_status.add_theme_stylebox_override("normal",Paper.label_stock(Color("ffedcb"),Vector2(10,1)))
-	Paper.contain_caption(shelf_status,2)
+	Paper.contain_caption(shelf_status,3)
+	shelf_status.add_theme_constant_override("line_spacing",0)
 	Paper.place(shelf_status,drawer,Rect2(220,712,1160,74))
 	_shelf_note("")
 	var records:Array=library.list_records()
@@ -606,7 +625,7 @@ func open_shelf(return_id:String="") -> void:
 		var cover:=Image.load_from_file(record.cover_path)
 		if cover!=null:cover_art.texture=ImageTexture.create_from_image(cover)
 		sleeve.attach_art(cover_art)
-		_sleeve_caption(sleeve,str(record.title),side)
+		_sleeve_caption(sleeve,str(record.title),side,str(record.get("one_line_note","")))
 		sleeve.mouse_entered.connect(sleeve.set_raised.bind(true))
 		sleeve.pressed.connect(_listen_to_record.bind(record))
 		var revise:=button(t("改名或换封面","Edit title or cover"),edit_sleeve.bind(record))
@@ -648,6 +667,7 @@ func close_drawer() -> void:
 		drawer.queue_free()
 	drawer=null
 	shelf_status=null
+	_reading_sleeve=null
 	shelf_track=""
 	player.stop()
 	_playing_mix=false
@@ -660,8 +680,9 @@ func step_back() -> bool:
 		if press.dragging or press.holding or press.picker.positioning:
 			press.cancel_gesture()
 			return true
-		if press.editing.is_empty():return_to_mixer()
-		else:finish_sleeve_edit()
+		if not press.editing.is_empty():finish_sleeve_edit()
+		elif press.step==1:press.leave_draft_proof()
+		else:return_to_mixer()
 		return true
 	if not timeline.drag_mode.is_empty():
 		timeline.cancel_drag()
