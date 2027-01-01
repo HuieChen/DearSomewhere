@@ -251,7 +251,6 @@ func _set_source(pixels:Image,kind:String,photo_id:String,art_id:int,index:int,i
 	table.cover_viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if pixels==null else SubViewport.UPDATE_DISABLED
 	slider.value=float(_memo.get(_key(),initial))
 	var studio=table.room.studio
-	caption.text=studio.t("拖动图片调整取景","Drag the picture to frame it")
 	if index>=0:
 		var item:Array=PRINTS[index]
 		caption.text=studio.t(item[1],item[2])+"   ·   "+studio.t(item[4],item[5])+"   ·   "+item[6]
@@ -286,6 +285,8 @@ func refresh()->void:
 	slider.position.x=353 if framing.visible else 165
 	slider.size.x=300 if framing.visible else 488
 	slider.visible=proof.crop.size!=proof.picture.get_size()
+	if _selected<0:
+		caption.text=studio.t("拖动图片调整取景","Drag the picture to frame it") if slider.visible else ""
 	proof.mouse_default_cursor_shape=CURSOR_DRAG if slider.visible else CURSOR_ARROW
 	proof.queue_redraw()
 

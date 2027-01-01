@@ -536,7 +536,12 @@ func _shelf_note(text:String)->void:
 	shelf_status.text=text
 	shelf_status.visible=not text.is_empty()
 
-func open_shelf() -> void:
+func finish_sleeve_edit()->void:
+	var id:=str(press.editing.record_id)
+	return_to_mixer()
+	open_shelf(id)
+
+func open_shelf(return_id:String="") -> void:
 	close_drawer()
 	mixer.hide()
 	drawer=Control.new()
@@ -610,6 +615,15 @@ func open_shelf() -> void:
 		revise.custom_minimum_size=Vector2(258,50)
 		revise.size_flags_horizontal=SIZE_SHRINK_CENTER
 		cell.add_child(revise)
+		if not return_id.is_empty() and record.record_id==return_id:
+			# The grid needs its final row heights before it can reveal the whole jacket.
+			_restore_sleeve_focus(browsable,cell,revise,back)
+
+func _restore_sleeve_focus(scroll:ScrollContainer,cell:Control,revise:Button,back:Button)->void:
+	await get_tree().process_frame
+	if not is_instance_valid(scroll) or not scroll.is_visible_in_tree():return
+	if back.has_focus():revise.grab_focus()
+	scroll.ensure_control_visible(cell)
 
 func _listen_to_record(record:Dictionary)->void:
 	var path:=str(record.final_audio_path)
@@ -646,9 +660,8 @@ func step_back() -> bool:
 		if press.dragging or press.holding or press.picker.positioning:
 			press.cancel_gesture()
 			return true
-		var to_shelf:bool=not press.editing.is_empty()
-		return_to_mixer()
-		if to_shelf:open_shelf()
+		if press.editing.is_empty():return_to_mixer()
+		else:finish_sleeve_edit()
 		return true
 	if not timeline.drag_mode.is_empty():
 		timeline.cancel_drag()
