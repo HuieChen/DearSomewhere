@@ -151,7 +151,7 @@ func _restore_bookmark()->void:
     if idx<0:return
     # A failed final submission in an older build could include the sheet
     # still in hand. Restore its place without awarding completion.
-    var retry_last:=idx==manuscripts.size()-1 and marker.get("gathered")==manuscripts
+    var retry_last:bool=idx==manuscripts.size()-1 and marker.get("gathered")==manuscripts
     if not retry_last and marker.get("gathered")!=manuscripts.slice(0,idx):return
     var offset:Variant=marker.get("paragraph")
     if typeof(offset) not in [TYPE_INT,TYPE_FLOAT] or offset<0 or offset!=int(offset):return

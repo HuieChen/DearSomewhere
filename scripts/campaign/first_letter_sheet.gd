@@ -187,10 +187,10 @@ func _gui_input(event: InputEvent) -> void:
             dragging = false
             # Progress from a cancelled pull remains visible during the
             # rebound. A new sideways or reverse drag must not spend it.
-            var travel := (event.position.y-origin.y) * (-1.0 if phase==Phase.INSIDE else 1.0)
+            var travel:float = (event.position.y-origin.y) * (-1.0 if phase==Phase.INSIDE else 1.0)
             var span:=140.0 if phase==Phase.INSIDE else 155.0
             var tap:=max_travel<6.0 and grip_progress*span<6.0
-            var forward:=travel>=6.0 and travel>pull_trail and (grip_progress<=0.0 or travel>=absf(event.position.x-origin.x))
+            var forward:bool=travel>=6.0 and travel>pull_trail and (grip_progress<=0.0 or travel>=absf(event.position.x-origin.x))
             if not event.canceled and (tap or (progress>=.58 and forward)):
                 advance()
             else:

@@ -1089,8 +1089,8 @@ func _at_cici_desk()->bool:
     return journey.token()=="cici_forward:2" and at("community_center") and resident_present("community")
 
 func _cici_return_note(brief:=false)->String:
-    var place:=host._tr("社区中心","Community center")
-    var action:=host._tr("和 cici 接着聊","Talk to cici")
+    var place:String=host._tr("社区中心","Community center")
+    var action:String=host._tr("和 cici 接着聊","Talk to cici")
     if _at_cici_desk():return action
     return place+("\n" if brief else " · ")+action
 
