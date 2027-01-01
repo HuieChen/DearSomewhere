@@ -38,10 +38,12 @@ func _restore_tool() -> void:
 	if _previous >= 0 and not _list.is_item_disabled(_previous):
 		_list.select(_previous)
 		_plate.sauce_id = str(_list.get_item_metadata(_previous))
-	elif _previous < 0:
-		_list.select(-1)
-		_list.text = _empty_caption
-	_plate.mode = _previous_mode
+		_plate.mode = _previous_mode
+	else:
+		# The last drop disables its jar before the deferred deselection.
+		# Cancelling a same-frame swap must not keep the replacement.
+		_plate.clear_jar(_list)
+		_empty_caption = _list.text
 	queue_redraw()
 
 func _jar_rect(index: int) -> Rect2:

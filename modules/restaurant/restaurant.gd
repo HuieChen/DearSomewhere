@@ -2826,7 +2826,7 @@ func _show_plating(review_before_serving := false) -> void :
 		rotation_row.visible = _plating_canvas.mode == "move"
 		# The last stroke must stay erasable after a bottle runs dry
 		# or the plate fills up, even when arranging the food.
-		var need_eraser: bool = rotation_row.visible and not empty and (sauce_action.disabled or _plating_canvas.at_stroke_limit())
+		var need_eraser: bool = rotation_row.visible and not empty and (sauce_action.disabled or _plating_canvas.at_seasoning_limit())
 		wipe_row.visible = not rotation_row.visible or need_eraser
 		# Reuse the inactive mode tabs' space. Neither the shelf nor the
 		# wipe controls should jump, even with the extra soup controls.
@@ -2940,10 +2940,10 @@ func _show_plating(review_before_serving := false) -> void :
 func _rest_empty_bottle(canvas:Control, choices:OptionButton, index:int, available:bool) -> void:
 	if not is_instance_valid(canvas) or canvas!=_plating_canvas or not is_instance_valid(choices) or choices.selected!=index: return
 	canvas.stop_gesture()
-	canvas.mode = "move"
-	choices.select(-1)
-	choices.text = "Choose a bottle" if context.get("locale","zh")=="en" else "选调料"
-	if not available:
+	canvas.clear_jar(choices)
+	if is_zero_approx(session.garnish_space_ml()):
+		canvas.status.emit("盘里的酱已经有 120 ml 了。")
+	elif not available:
 		canvas.status.emit("Out of seasoning." if context.get("locale","zh")=="en" else "调料用完了。")
 	else:
 		canvas.status.emit("Empty. Choose another bottle." if context.get("locale","zh")=="en" else "这瓶用完了，换一瓶吧。")
@@ -2953,7 +2953,7 @@ func _plating_seasoning_label(id: String, remaining: float) -> String:
 	var name_on_shelf := _word(str(entry.get("name", id)))
 	if world.get_dispense_mode(entry) == "powder":
 		return name_on_shelf if remaining > .001 else "%s · %s" % [name_on_shelf, _word("已用完")]
-	return "%s  %.0f ml" % [name_on_shelf, ceilf(remaining)]
+	return "%s  %.0f ml" % [name_on_shelf, ceilf(remaining) if remaining > .001 else 0.0]
 
 func _offer_return_to_stove(message: String, status_label: Label, return_to_stove: Button, serve_anyway: Button) -> void:
 	_show_serve_problem(message, status_label)

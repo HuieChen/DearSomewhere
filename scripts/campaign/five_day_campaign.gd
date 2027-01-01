@@ -160,6 +160,9 @@ func has_mail_to_present(id:String="")->bool:
     if id.is_empty():id=journey.current_id()
     var item:Dictionary=journey.event(id)
     if item.is_empty():return false
+    # The artist has already taken the flyer. A cancelled lift or a
+    # conversation with a witness leaves no bookmark on this delivery.
+    if item.id=="offer" and _flyer_reply_paused():return false
     var index:int=int(journey.state.events[item.id].step)
     if index<1 or index>=item.steps.size():return false
     if _handoff_paused(id):return false
@@ -219,7 +222,10 @@ func counter_work_label()->String:
             if saved.get("seen",[]).is_empty():
                 if not saved.get("signature_reflected",false):return host._tr("看署名","Read signature")
                 if not saved.get("enclosure_returned",false):return host._tr("放回信纸","Put letter back")
-            return host._tr("核对登记","Check register")
+            match _remaining_source(saved):
+                0:return host._tr("核对索引","Check index")
+                1:return host._tr("核对登记","Check register")
+            return host._tr("记下发现","Keep notes")
         "theo:2","radio:2":return host._tr("核对取件","Check claim")
         "old_quarrel:2","old_quarrel:4","old_quarrel:5","old_quarrel:6":return host._tr("取旧信","Old letter")
         "maya_private:1":return host._tr("取信封","Envelope")
@@ -672,7 +678,7 @@ func resident_cue(id:String)->String:
     if id=="bookseller" and not _pending_maya_visit().is_empty():return "news"
     var current:Dictionary=journey.current_step()
     var speaker:String=ACTORS.get(id,"")
-    if has_mail_to_present() and not speaker.is_empty() and not _flyer_reply_paused():
+    if has_mail_to_present() and not speaker.is_empty():
         # An unresolved address should never put a delivery marker over the
         # answer. Witnesses and the receiving resident offer the same cue.
         var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
@@ -1090,6 +1096,7 @@ func _cici_return_note(brief:=false)->String:
 
 func mailbag_note(id:String="")->String:
     if _handoff_paused(id):return _handoff_note(id)
+    if id in ["","offer"] and _flyer_reply_paused():return _flyer_return_note()
     if id.is_empty():id=journey.current_id()
     if id=="cici_forward" and journey.token(id)=="cici_forward:2" and _visit_paused(id):
         return _cici_return_note()
@@ -1219,6 +1226,15 @@ var _invitation_near:=false
 
 func _refresh_task_caption()->void:
     if not is_instance_valid(host.stage):return
+    # Closing an inspection need not advance the event or remount the room.
+    if host.view in ["bookstore","tarot_shop"] and journey.token() in ["maya_fracture:0","tarot_damage:0"]:
+        var action:=host.stage.get_node_or_null("CampaignInteract") as Button
+        if action!=null and action==target:
+            action.text=_interaction_label(journey.current_step())
+            _fit_shop_action()
+    elif host.view=="post_office_room" and journey.token()=="rae:0":
+        var source:=host.stage.get_node_or_null("CounterMailPile/CounterWork_rae") as Control
+        if source!=null:source.accessibility_name=counter_work_label()
     if journey.token()=="somewhere:0":
         var tab:=host.stage.get_node_or_null("OpenPostalDesk/OutgoingLetterTab") as Label
         if tab:
@@ -1715,6 +1731,7 @@ func _show_room_objects(index:int)->void:
 # bookshop it belongs on the counter apron, below the guide, above the cat
 # and left of the low shelf. The shelf must still accept its own first pull.
 func _fit_shop_action()->void:
+    if journey.token() in ["maya_fracture:0","tarot_damage:0"]:target.accessibility_name=target.text
     target.clip_text=false
     target.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
     target.size.x=maxf(240.0,ceilf(target.get_combined_minimum_size().x)+8.0)
@@ -1738,9 +1755,9 @@ func _interaction_label(current:Dictionary)->String:
             if _needs_food_stash():return host._tr("看看棋摊前的红色薯条盒","Check the red fry carton by the chess table")
         "blank:1":return host._tr("出示布面信封","Show cloth envelope")
         "xanni:1":return host._tr("看合照","Look at the photo")
-        "tarot_damage:0":return host._tr("检查包裹","Inspect the parcel")
+        "tarot_damage:0","maya_fracture:0":
+            return _resume_inspection(journey.token(),journey.work(journey.current_id()).get("answer",{}),true)
         "tarot_damage:1":return host._tr("清点塔罗牌","Check the cards")
-        "maya_fracture:0":return host._tr("看节目单","Read the programme")
         "maya_truth:1":return host._tr("对照两份访谈","Compare the interviews")
         "maya_truth:2":return host._tr("把原稿交给 Maya","Show Maya the draft")
         "rae:1":return host._tr("核对信封","Check envelope")
@@ -1959,7 +1976,7 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             else:host._show_save_problem(localized_error(journey.last_error))
             return true
     if resume_visit(id,from_dialogue_cue):return true
-    if active() and has_mail_to_present() and ACTORS.has(id) and not _flyer_reply_paused():
+    if active() and has_mail_to_present() and ACTORS.has(id):
         var current:Dictionary=journey.current_step()
         var person: String = ACTORS[id]
         var heard: Array = _heard_referrals(journey.token(),journey.work(journey.current_id()))
@@ -2858,6 +2875,9 @@ func _spoken_stop(token:String,person:String)->String:
     return "" if stop.is_empty() or _already_there(stop) else stop
 
 func pencilled_stop()->String:
+    # A return visit is known even when Anne found the artist on her own.
+    if _flyer_reply_paused() and (host.view=="world" or at("post_office") or host.view in host.SHOP_INTERIORS):
+        return "" if at("residential") else "residential"
     if host.view not in ["world","post_office_room"] and host.view not in host.SHOP_INTERIORS:return ""
     if not active() or not _morning_seen() or _awaiting_pickup():return ""
     var token:String=journey.token()
@@ -2963,7 +2983,6 @@ func route_suggestion()->String:
     var token:String=journey.token()
     var leads:Array=ROUND_LEADS.get(token,[])
     if leads.size()<4 or not _morning_seen() or not has_mail_to_present() or _awaiting_pickup():return ""
-    if _flyer_reply_paused():return ""
     if token=="cat_letter:1" and at("residential"):return ""
     if _recognised_signature() and at("lookout"):return ""
     var work:Dictionary=journey.work(journey.current_id())
@@ -3111,6 +3130,7 @@ func _relay_line(turns:Array)->Dictionary:
 
 func map_letter_notes()->Array[String]:
     if in_town_visit():return []
+    if _flyer_reply_paused():return _heard_letter_notes()
     var notes:Array[String]=[]
     var index:int=int(journey.state.events.solmere.step)
     if journey.current_id()=="solmere" and index>=2 and index<=6:
@@ -3157,8 +3177,12 @@ func _cook_memory(english:bool)->String:
 func _heard_letter_notes()->Array[String]:
     var notes:Array[String]=[]
     var token:String=journey.token()
-    if _flyer_reply_paused():notes.append(_flyer_return_note())
     var work:Dictionary=journey.work(journey.current_id())
+    if _flyer_reply_paused():
+        # Keep the selected passage and testimony behind the return address.
+        notes.append(_flyer_return_note())
+        var mark:=_excerpt(work)
+        if not mark.is_empty():notes.append(excerpt_line(mark))
     if token=="anonymous:3" and journey.current_step().place=="community_center" and work.get("read_shop_note",false):
         notes.append(host._tr("塔罗店的便条：「%s」","Tarot shop note: “%s”") % round_question())
     var heard:=_heard_referrals(token,work)
@@ -3220,6 +3244,10 @@ func _return_visit(step:Dictionary,brief:bool)->String:
     var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(place,[])
     if names.is_empty():return ""
     var en:=int(host.preferences.values.language=="en")
+    if journey.token()=="mayor:2":
+        var draft:Dictionary=journey.work("mayor").get("answer",{})
+        if not draft.get("seen",[]).is_empty() or int(draft.get("page",0))==1:
+            return names[en]+("\n" if brief else " · ")+_resume_inspection("mayor:2",draft,true)
     if brief and en and journey.token()=="returned_mayor:2":return names[1]+"\nPick a reply"
     return names[en]+("\n" if brief else " · ")+action[en]
 
@@ -3230,6 +3258,7 @@ func map_letter_note()->String:
         var thought:=_heard_round_line(journey.token())
         if not thought.is_empty():return _map_quote(thought.speaker,host._tr(thought.zh,thought.en))+"\n"+_before_writing(true)
     if journey.needs_case() or journey.needs_last_page():return _before_writing(false)
+    if _flyer_reply_paused():return _flyer_return_note()
     if has_mail_to_present():
         var notes:=_heard_letter_notes()
         return round_question() if notes.is_empty() else notes[0]
@@ -4329,6 +4358,7 @@ func _walk_available(token:String)->bool:
     if token in WALK_WITH:return true
     if token not in INVITED_WALKS or not _morning_seen():return false
     if token=="offer:1":
+        if _flyer_reply_paused():return true
         if not has_mail_to_present():return false
         var person:=_route_witness(token,_heard_referrals(token,journey.work("offer")))
         return _saw_flyer_pencil() or (not person.is_empty() and person!=OPEN_LEADS[token])
@@ -4391,6 +4421,17 @@ func can_inspect_here()->bool:
         and ((host.view=="post_office_room" and host.post_office_room_index==0) or carried_inspection())
         and _morning_seen() and not _awaiting_pickup())
 
+# A page turn records a position, never an observation. When neither sheet
+# has been checked, describe the one that will actually reopen.
+static func _remaining_source(work:Dictionary)->int:
+    var seen:Array=work.get("seen",[])
+    var first:=0 in seen or 0.0 in seen
+    var second:=1 in seen or 1.0 in seen
+    if first and second:return -1
+    if first:return 1
+    if second:return 0
+    return clampi(int(work.get("page",0)),0,1)
+
 # Resume from the physical work on the desk. A pencil mark is a guess,
 # never a finding. Give the next action without naming the matching row.
 func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
@@ -4398,6 +4439,27 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
     var page:=int(work.get("page",0))
     var first:=0 in seen or 0.0 in seen
     var second:=1 in seen or 1.0 in seen
+    if token=="mayor:2":
+        match _remaining_source(work):
+            0:
+                if seen.is_empty():return host._tr("照片里还有谁？","Who else is in\nthe photo?") if brief else host._tr("看看值班台上的照片。","Check the photo at the duty desk.")
+                return host._tr("核对照片名牌","Check the name tag") if brief else host._tr("看看照片上的名牌。","Check the name tag in the photo.")
+            1:return host._tr("核对签收存根","Check the stub") if brief else host._tr("看看签收存根上是谁签的。","Who signed the delivery stub?")
+        return host._tr("收好照片和存根","Put both away")
+    if token=="tarot_damage:0":
+        match _remaining_source(work):
+            0:
+                if seen.is_empty():return host._tr("检查包裹","Inspect the parcel") if brief else host._tr("和夏透明一起检查包裹。","Check the parcel with Xia Touming.")
+                return host._tr("检查外箱","Check the carton")
+            1:return host._tr("检查牌盒","Check the case")
+        return host._tr("收好包裹","Put the parcel away")
+    if token=="maya_fracture:0":
+        match _remaining_source(work):
+            0:
+                if seen.is_empty():return host._tr("看节目单","Read the programme")
+                return host._tr("核对节目单","Check the programme")
+            1:return host._tr("看访谈原稿","Read the interview")
+        return host._tr("放回节目单","Put it back") if brief else host._tr("把节目单放回去。","Put the programme back.")
     if token in ["theo:1","radio:1"]:
         # A saved row is a selection, even when wrong. Never substitute the
         # correct number, or print arbitrary text from an older save.
@@ -4422,6 +4484,10 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
             return host._tr("核对收件栏旁的印记","Check the mark") if brief else host._tr("用放大镜看收件栏旁的印记。","Check the mark by the address with the lens.")
         if not second:
             return host._tr("对照昨日签收簿","Check the register") if brief else host._tr("在昨日签收簿里对号。","Match the number in yesterday’s register.")
+        if page==0 and work.get("return_disposition","")!="signed_return":
+            if work.has("return_disposition"):
+                return host._tr("翻到签收簿核对爪印","Check the paw print\nin the register") if brief else host._tr("翻到昨日签收簿，核对爪印后改签。","Turn to the register and check the paw print before changing the slip.")
+            return host._tr("翻到签收簿选签","Pick a filing slip\nby the register") if brief else host._tr("翻到昨日签收簿，选一张归档签。","Turn to yesterday’s register to choose a filing slip.")
         if not work.has("return_disposition"):
             return host._tr("选一张归档签","Pick a filing slip") if brief else host._tr("在签收簿旁选一张归档签。","Choose a filing slip by the register.")
         if work.return_disposition!="signed_return":
@@ -4433,21 +4499,21 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
         if not work.get("unfolded",false) and (not first or not matched):return host._tr("重新打开贺卡","Reopen the card")
         if not matched:return host._tr("照着吼声敲卡上的小孔","Tap the holes to echo the roars")
         if not first:return host._tr("用放大镜看孔边的声纹","Check the waves above the holes")
-    if token=="rae:0" and seen.is_empty() and not work.get("enclosure_returned",false):
-        if not work.get("signature_reflected",false):return host._tr("看信封上的署名","Read the signature")
-        return host._tr("把信装回信封","Put the letter back")
+    if token=="rae:0":
+        if seen.is_empty():
+            if not work.get("signature_reflected",false):return host._tr("看信封上的署名","Read the signature")
+            if not work.get("enclosure_returned",false):return host._tr("把信装回信封","Put the letter back")
+        match _remaining_source(work):
+            0:return host._tr("核对演出索引","Check the concert index")
+            1:return host._tr("核对借听登记","Check the register")
+        return host._tr("记下查到的事","Keep these notes")
     if seen.is_empty():return ""
     var sheets:int=journey.current_step().get("pages",[]).size()
     if sheets==2 and first!=second:
         if token=="music_found:1":
             return host._tr("合上贺卡看外页","Check the outside") if first else host._tr("打开贺卡看内页","Look inside the card")
-        if token=="rae:0":
-            return host._tr("核对借听登记","Check the register") if first else host._tr("核对演出索引","Check the concert index")
-        if token=="maya_fracture:0":
-            return host._tr("看访谈原稿","Read the interview") if first else host._tr("看旧节目单","Check the programme")
         return host._tr("查看另一面","Check the other side") if page==int(second) else ""
     if sheets>0 and seen.size()>=sheets:
-        if token=="rae:0":return host._tr("记下查到的事","Keep these notes")
         return host._tr("收好查过的邮件","Put the mail away")
     return ""
 
@@ -4673,7 +4739,7 @@ func _short_task(full:String)->String:
                 return host._tr(clue[0],clue[1])
         match token:
             "mayor:2":
-                if at("community_center"):return host._tr("照片里还有谁？","Who else is in\nthe photo?")
+                if at("community_center"):return _resume_inspection(token,journey.work("mayor").get("answer",{}),true)
             "theo:2":return host._tr("哪一封是浅黄色的？","Which one's\npale yellow?")
             "blank:1":
                 if 0 in journey.state.events.blank.choices.get("0",{}).get("seen",[]):
@@ -4910,10 +4976,11 @@ func _task_summary()->String:
         if journey.token()=="cat_letter:3":return host._tr("帮闹闹读信。","Read the letter with Naonao.")
         if host.view in host.SHOP_INTERIORS:
             match journey.token():
-                "maya_fracture:0","maya_truth:2":return _interaction_label(current)
+                "maya_truth:2":return _interaction_label(current)
                 "xanni:1":return host._tr("看看柜台上的照片。","Look at the photo on the counter.")
-                "tarot_damage:0":return host._tr("和夏透明一起检查包裹。","Check the parcel with Xia Touming.")
-        if journey.token()=="mayor:2":return host._tr("看看值班台上的照片。","Check the photo at the duty desk.")
+                "tarot_damage:0","maya_fracture:0":
+                    return _resume_inspection(journey.token(),journey.work(id).get("answer",{}),false)
+        if journey.token()=="mayor:2":return _resume_inspection(journey.token(),journey.work(id).get("answer",{}),false)
         if journey.token()=="mayor:3":return host._tr("在窗口买根骨头。","Buy a bone at the window.")
         if journey.token()=="theo:2":return host._tr("对照取件条，把信交给 Theo。","Check the slip and give Theo his letter.")
         if journey.token()=="radio:2":return host._tr("核对包裹件号。","Match the parcel number.")

@@ -6,6 +6,7 @@ const INGREDIENT_PATH: = "res://modules/restaurant/data/ingredients.json"
 const CUSTOMER_PATH: = "res://modules/restaurant/data/customers.json"
 const CAPACITY: = 6
 const PHYSICAL_PIECE_CAPACITY := 48
+const GARNISH_CAPACITY_ML := 120.0
 const Thermal = preload("res://modules/restaurant/domain/food_thermal.gd")
 const COOKED_AT := Thermal.LEGACY_COOKED_AT
 const BURNT_AFTER := Thermal.LEGACY_BURNT_AFTER
@@ -685,16 +686,22 @@ func wipe_garnish(id: String, amount: float) -> void:
 			item.liquid_state.composition_ml[id] = left
 		return
 
+func garnish_space_ml() -> float:
+	var total := 0.0
+	for item in garnishes:
+		total += float(item.get("amount_ml", 0.0))
+	return maxf(0.0, GARNISH_CAPACITY_ML - total)
+
 func add_garnish(id: String, ml: float) -> float:
 	if phase == "closed" or not _catalog.has(id) or ml <= 0 or not is_finite(ml): return 0.0
 	if not str(_catalog[id].get("dispense_mode", "")) in ["squeeze", "pour", "powder"]: return 0.0
-	var total: = 0.0
+	var accepted := minf(ml, garnish_space_ml())
+	if accepted <= 0: return 0.0
 	var existing: Dictionary = {}
 	for item in garnishes:
-		total += float(item.get("amount_ml", 0))
-		if item.id == id: existing = item
-	var accepted: = minf(ml, maxf(0, 120 - total))
-	if accepted <= 0: return 0.0
+		if item.id == id:
+			existing = item
+			break
 	if existing.is_empty():
 		if garnishes.size() >= 12: return 0.0
 		existing = {"id": id, "amount_ml": 0.0, "heat": 0.0, "cut": false, "garnish": true,

@@ -240,6 +240,62 @@ func check_plate_limit(view:Control) -> void:
 	await process_frame
 	verify(plate.mode=="move" and plate.sauce_id==first and game.session.garnishes.is_empty(),"clean plate ready for another pass")
 
+	await check_plate_capacity(view,home,dish,other)
+
+func check_plate_capacity(view:Control, home:Vector2, dish:Vector2, other:Vector2) -> void:
+	var game = view.kitchen
+	var plate = game._plating_canvas
+	var note:Label = game.modal_body.find_child("PlateRequest",true,false)
+	var undo:Button = game.modal_body.find_child("UndoSeasoning",true,false)
+	var wipe:Button = game.modal_body.find_child("ClearSeasoning",true,false)
+	await click_at(home,view)
+	var jar = game._plating_bottle(plate.sauce_id)
+	turner_pointer(view,dish,"down")
+	await create_timer(.26).timeout
+	var held:float = jar.get_meta("remaining_ml")
+	var marks:Array = game.session.presentation.get("strokes",[]).duplicate(true)
+	verify(plate.drawing and marks.size()==1,"a single continuous pour has started")
+	# A platform can report the application switch without a window event.
+	view.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await create_timer(.47,true).timeout
+	verify(not plate.drawing and held==jar.get_meta("remaining_ml"),"application switch alone stops the plating dose")
+	view.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await process_frame
+	turner_pointer(view,dish,"up")
+	verify(not plate.drawing and game.world.audio.ui_dispense_mode.is_empty(),"switching away puts the nozzle down")
+	verify(held==jar.get_meta("remaining_ml") and marks==game.session.presentation.get("strokes",[]),"no debit or repaint while away or on a late release")
+	await click(wipe,view)
+	# Seed just the first long squeeze. The final drop, rejected swap and
+	# two ways of erasing still go through the viewport.
+	turner_pointer(view,dish,"down")
+	var seeded:bool = plate.drawing and plate._apply_seasoning(119.9,plate._seasoning_mode())
+	turner_pointer(view,dish,"up")
+	if not verify(seeded and absf(game.session.garnish_space_ml()-.1)<.001,"one long mark leaves a tenth of a millilitre"):return
+	var before:float = jar.get_meta("remaining_ml")
+	var limit_text:String = game._word("盘里的酱已经有 120 ml 了。")
+	for attempt in 2:
+		turner_pointer(view,dish,"down")
+		turner_pointer(view,dish,"up")
+		await process_frame
+		verify(absf(before-float(jar.get_meta("remaining_ml"))-.1)<.001 and game.session.presentation.strokes.size()==2,"charge just the last tenth")
+		verify(note.text==limit_text and note.is_visible_in_tree(),"explain capacity on the last drop")
+		key(KEY_ESCAPE)
+		await process_frame
+		verify(plate.mode=="move" and undo.is_visible_in_tree() and wipe.is_visible_in_tree(),"full by volume still offers both erasers")
+		var selected_id:String = plate.sauce_id
+		turner_pointer(view,other,"down")
+		turner_pointer(view,dish,"up")
+		await process_frame
+		verify(plate.sauce_id==selected_id and plate.mode=="move" and note.text==limit_text,"reject a replacement without switching tools")
+		if attempt==0:
+			await click(undo,view)
+			verify(note.text!=limit_text and absf(game.session.garnish_space_ml()-.1)<.001,"undo frees exactly the last drop")
+			before = jar.get_meta("remaining_ml")
+			await click_at(home,view)
+		else:
+			await click(wipe,view)
+			verify(note.text!=limit_text and game.session.garnishes.is_empty() and plate.mode=="move","wipe clears the volume warning")
+
 # A quick native drag can arrive in one frame with no motion event.
 func check_quick_dressing(view:Control) -> void:
 	var game = view.kitchen
@@ -306,6 +362,17 @@ func check_quick_dressing(view:Control) -> void:
 	bottle.set_meta("remaining_ml",.1)
 	turner_pointer(view,b,"down")
 	turner_pointer(view,b,"up")
+	if "--qa-interrupt" in OS.get_cmdline_user_args():
+		# Start the swap before the deferred empty-bottle callback runs.
+		var shelf = game.modal_body.find_child("PlateJars",true,false)
+		var second = game._plating_bottle(str(shelf._list.get_item_metadata(1)))
+		var left:float = second.get_meta("remaining_ml")
+		var handle:Vector2 = shelf.get_global_transform_with_canvas()*shelf._slot(1).get_center()
+		turner_pointer(view,handle,"down")
+		verify(plate.drawing and shelf._list.selected==1,"replacement picked up on the last-drop frame")
+		key(KEY_ESCAPE)
+		turner_pointer(view,handle,"up")
+		verify(shelf._list.selected<0 and plate.sauce_id=="" and left==second.get_meta("remaining_ml"),"cancelling an immediate swap leaves no hidden selection or debit")
 	await process_frame
 	await process_frame
 	verify(strokes.size()==3 and absf(strokes[-1].amount_ml-.1)<.001 and bottle.get_meta("remaining_ml")<.001,"last drop reaches plate")
@@ -326,6 +393,8 @@ func check_quick_dressing(view:Control) -> void:
 	key(KEY_ESCAPE)
 	turner_pointer(view,jar,"up")
 	await process_frame
+	verify(plate.sauce_id=="" and rack._list.selected<0,"no hidden replacement bottle after Escape")
+	verify(not game._plating_seasoning_label("ketchup",.0004).ends_with("1 ml"),"disabled residue does not promise another millilitre")
 	verify(plate.mode=="move" and sauce.disabled and undo.is_visible_in_tree() and strokes.size()==3,"cancelling a replacement keeps the last stroke erasable")
 	for control in game.modal_body.find_children("*","Button",true,false):
 		if control.text==game._word("汤碗"):
@@ -679,6 +748,8 @@ func next_meal(view:Control,number:int) -> bool:
 		await click(flow.pours.oil,view)
 		await create_timer(.38).timeout
 		verify(game.session.dish.is_empty() and bottle.get_meta("remaining_ml")==remaining and absf(game.prep.space_after_draining())<.001,"oil cannot strand the full batch on the board")
+		verify(game.pan_closeup._spill._volume==0 and flow.pour_time<=0 and flow.pours._spray==0,"reserved air has no false overflow")
+		verify(game.pan_closeup.hint.is_visible_in_tree() and game.pan_closeup.hint.text==("Leave room for the food." if flow.english else "给案板上的菜留点位置。"),"the board reservation explains the refusal")
 		await snap("reserved")
 		var pot = game.world.pan
 		pot.water_ml=.5
@@ -1422,6 +1493,18 @@ func visit(day:int,place:String,minute:int)->void:
 			w_key(false)
 			if pan._keep_grip: key(KEY_ESCAPE)
 			verify(not pan._keep_grip and pan.visible and not game.modal.visible,"explicit cancel still returns the resting turner")
+			w_key(true)
+			await process_frame
+			turner_pointer(view,dial_point,"down")
+			var before_switch:float=w.pan.water_input_ml
+			verify(flow.pours.keyboard_tap and pan.knob.turning,"filling with W while holding the dial")
+			await check_away(view,"pan",batch[0])
+			verify(not pan.knob.turning and not flow.pours.busy() and flow.pours._stream==0 and not flow.pours._enamel.visible,"switch alone ends both hands before release")
+			turner_pointer(view,dial_point,"up")
+			w_key(false)
+			await process_frame
+			verify(not pan.knob.turning and pan.knob.level_index==prior_heat and not game.session.heating,"a lost centre press cannot light the stove")
+			verify(not flow.pours.busy() and flow.pours._stream==0 and not flow.pours._enamel.visible and w.pan.water_input_ml==before_switch,"no water or kettle on return")
 			turner_pointer(view,inlet_point,"down")
 			verify(flow.pours.tap==1 and not flow.pours.keyboard_tap,"button works again after W")
 			turner_pointer(view,margin,"up")
@@ -1441,6 +1524,14 @@ func visit(day:int,place:String,minute:int)->void:
 			await create_timer(6.65).timeout
 			verify(game.achievements.earned("flooded_kitchen"),"the flooded counter earns a separate achievement")
 			verify(flow.pours.flood_ml>1200 and pan._float_tool.length()>1 and not pan.knob.enabled,"spill reaches kitchen and lifts tools, wet burner locked")
+			if "--qa-interrupt" in OS.get_cmdline_user_args():
+				var full_oil = flow._bottle("oil")
+				var initial_oil:float = full_oil.get_meta("remaining_ml")
+				var count_before:int = w._foods.get_child_count()
+				var spilled:float = pan._spill.seasoning_ml
+				verify(flow._pour("oil",pan.CENTER,true),"actual overflow can still cross a full rim")
+				var spent:float = initial_oil-float(full_oil.get_meta("remaining_ml"))
+				verify(absf(spent-4.8)<.001 and absf(pan._spill.seasoning_ml-spilled-spent)<.001 and count_before==w._foods.get_child_count(),"spill charged once with no extra food body")
 			await snap("kitchen-flood")
 			turner_pointer(view,inlet_point,"up")
 			turner_pointer(view,outlet_point,"down")
@@ -1531,7 +1622,21 @@ func visit(day:int,place:String,minute:int)->void:
 				verify(not flow.rack.visible,"after a margin release the next click reaches another control")
 				await click(tab,view)
 				verify(flow.rack.visible,"rack reopens for the next pour")
+				var first_spot:Vector2=pan.CENTER+Vector2(-120,-90)
+				turner_pointer(view,start_oil,"down")
+				turner_pointer(view,first_spot,"drag")
+				await create_timer(.22).timeout
+				var oil_at_switch:float = flow._bottle("oil").get_meta("remaining_ml")
+				verify(oil_at_switch<stock_oil and flow.pours._drag,"one oil dose before switching")
+				await check_away(view,"pan",batch[0])
+				verify(not flow.pours.busy() and flow.pour_time<=0 and flow.pours._spray==0 and w.audio.ui_dispense_mode.is_empty(),"no carry, spray or loop before the late oil release")
+				turner_pointer(view,first_spot,"up")
+				await create_timer(.26).timeout
+				verify(not flow.pours.busy() and w.audio.ui_dispense_mode.is_empty() and flow.pours._spray==0,"no oil gesture or sound resumes")
+				verify(flow._bottle("oil").get_meta("remaining_ml")==oil_at_switch,"the cancelled oil drag cannot dose twice")
+			var oil_before_swipe:float=flow._bottle("oil").get_meta("remaining_ml")
 			await swipe(view,[start_oil,Vector2(1120,260),aim,aim],"seasoning-drag")
+			verify(flow._bottle("oil").get_meta("remaining_ml")<oil_before_swipe,"new swipe spends a fresh dose")
 			await create_timer(.23).timeout
 			verify(pan._oil_spots.any(func(p):return p.distance_to(aim)<50),"oil lands at the aimed point")
 		else:
