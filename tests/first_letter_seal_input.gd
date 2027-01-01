@@ -114,6 +114,8 @@ func run()->void:
     verify(sheet.paper != null,"authored stationery loaded")
     var tip:Vector2=sheet.get_global_transform()*Vector2(518,124)
     var draw_scale:float=sheet.get_global_transform().get_scale().y
+    if "--qa-cancel-sheet" in OS.get_cmdline_user_args():
+        await check_interrupted_sheet(sheet,tip,-draw_scale)
     await gesture(tip,true)
     await move_held(tip+Vector2(0,-36*draw_scale))
     verify(sheet.progress>.15,"exposed insert follows hand")
@@ -149,6 +151,8 @@ func run()->void:
     sheet=node("FirstLetterSheet")
     var fold:Vector2=sheet.get_global_transform()*Vector2(518,135)
     var fold_scale:float=sheet.get_global_transform().get_scale().y
+    if "--qa-cancel-sheet" in OS.get_cmdline_user_args():
+        await check_interrupted_sheet(sheet,fold,fold_scale)
     verify(landed.is_equal_approx(sheet.get_global_transform()*sheet.FOLDED),"Continue keeps the loose sheet in place")
     await gesture(fold,true)
     verify(sheet.dragging,"the restored folded leaf captures the press immediately")
@@ -268,6 +272,44 @@ func gesture(point:Vector2,down:bool)->void:
     input.position=root.get_final_transform()*point;input.global_position=input.position
     input.button_index=MOUSE_BUTTON_LEFT;input.pressed=down
     Input.parse_input_event(input);await process_frame;await process_frame
+
+func check_interrupted_sheet(sheet:Control,grip:Vector2,direction:float)->void:
+    # Lose mouse-up while drawing the sheet. Hover far enough to cross
+    # the old commit threshold, then deliver the original release late.
+    var far:=grip+Vector2(0,direction*146)
+    await gesture(grip,true)
+    await move_held(grip+Vector2(0,direction*42))
+    var hover:=InputEventMouseMotion.new()
+    hover.position=root.get_final_transform()*far
+    hover.global_position=hover.position
+    Input.parse_input_event(hover)
+    await process_frame
+    await process_frame
+    verify(not sheet.dragging and not sheet.completing,"hover without the left button returns a loose sheet")
+    await gesture(far,false)
+    await settle(.23)
+    if not verify(is_instance_valid(sheet) and node("FirstLetterSheet")==sheet and not sheet.completing and is_zero_approx(sheet.progress),"a delayed release does not turn into a pull"):return
+    # Within one frame, interrupt a full gesture and press the paper back.
+    # The sheet has not yet had time to settle in its original position.
+    await gesture(grip,true)
+    await move_held(far)
+    verify(sheet.dragging and sheet.progress>.88,"a deep pull is visible before cancelling")
+    var anchor:=sheet.get_global_transform()*Vector2(518,135)
+    var reverse:=anchor-Vector2(0,direction*22)
+    for i in 3:
+        var evt:=InputEventMouseButton.new()
+        evt.position=root.get_final_transform()*[far,anchor,reverse][i]
+        evt.global_position=evt.position
+        evt.button_index=MOUSE_BUTTON_LEFT
+        evt.pressed=i==1
+        evt.canceled=i==0
+        Input.parse_input_event(evt)
+        Input.flush_buffered_events()
+        if i==0:verify(not sheet.dragging and not sheet.completing,"a cancelled release keeps the fold")
+        if i==1:verify(sheet.dragging and sheet.grip_progress>.88,"recapture the visible sheet before its return")
+    verify(not sheet.dragging and not sheet.completing,"reversing the new pull does not advance the old one")
+    await settle(.25)
+    verify(is_instance_valid(sheet) and node("FirstLetterSheet")==sheet and is_zero_approx(sheet.progress),"after a reversal the same sheet can still be taken")
 
 func move_held(point:Vector2)->void:
     var input:=InputEventMouseMotion.new()

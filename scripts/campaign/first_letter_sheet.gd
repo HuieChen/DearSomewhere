@@ -164,7 +164,7 @@ func _gui_input(event: InputEvent) -> void:
     if event.is_action_pressed("ui_accept"):
         advance();accept_event();return
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-        if event.pressed:
+        if event.pressed and not event.canceled:
             _stop_motion()
             dragging = true
             blocked = false
@@ -174,15 +174,23 @@ func _gui_input(event: InputEvent) -> void:
             grip_progress = progress
             max_travel = 0.0
         elif dragging:
-            _track(event.position)
+            if not event.canceled:_track(event.position)
             dragging = false
-            if not event.canceled and (progress >= .58 or max_travel < 6.0):
+            # Progress from a cancelled pull remains visible during the
+            # rebound. A new sideways or reverse drag must not spend it.
+            var travel := (event.position.y-origin.y) * (-1.0 if phase==Phase.INSIDE else 1.0)
+            if not event.canceled and (max_travel < 6.0 or (progress >= .58 and travel >= 6.0)):
                 advance()
             else:
                 _return_to_rest()
         accept_event()
     elif event is InputEventMouseMotion and dragging:
-        _track(event.position)
+        if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+            _track(event.position)
+        else:
+            # A dropped release followed by a hover is not a second pull.
+            dragging=false
+            _return_to_rest()
         accept_event()
 
 func _track(point: Vector2) -> void:
