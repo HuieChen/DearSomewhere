@@ -491,11 +491,19 @@ func theo_in_shop()->bool:
     return active() and journey.token() in ["theo:4","theo:5"]
 
 func keeper_location(place:String)->String:
-    # Returning the damaged deck can advance the clock past closing time.
-    # Xia is still here to offer a reading; the street keeps normal hours.
-    if place=="tarot_shop" and host.view==place and active() and int(journey.state.day)==2 \
-            and journey.state.events.tarot_damage.done:
-        return "inside"
+    # Keep the person who admitted Anne until she leaves. Signing or
+    # switching an envelope can end the appointment while both are seated.
+    if place=="tarot_shop" and host.view==place and active():
+        var today:=int(journey.state.day)
+        if today==2 and journey.state.events.tarot_damage.done:return "inside"
+        if today in [4,5] and is_instance_valid(host.stage):
+            if host.stage.get_meta("keeper_location","")=="inside":return "inside"
+            if not host.stage.has_meta("keeper_location") and journey.state.get("view","")==place:
+                if journey.state.get("exploration",{}).get("xia_at_table_day",0)==today:return "inside"
+                # Older saves did not record the seat. Outside opening hours
+                # an unsigned letter was the only way into this room.
+                if int(journey.state.events.anonymous.step)>0 and not ShopHours.regular_open(place,today,int(host.core.state.minute)):
+                    return "inside"
     if not shop_open(place):return "away"
     if free_visit() or host._shop_invited(place):return "inside"
     if active() and journey.state.get("keeper_entered",{}).get(place,[])==[int(journey.state.day),int(host.core.state.minute)]:return "inside"
@@ -1056,6 +1064,12 @@ func _location_snapshot()->Dictionary:
     var place:String=host._nearest_landmark() if host.view=="world" or host.view in host.SHOP_INTERIORS else "post_office"
     var current:={"location":place,"room":host.post_office_room_index,"view":host.view,
         "exploration":host.core.state.duplicate(true)}
+    # Remember this room only. On day five an empty room with Xia at the
+    # door and a seated appointment are both possible at the same minute.
+    current.exploration.erase("xia_at_table_day")
+    if host.view=="tarot_shop" and active() and int(journey.state.day) in [4,5] and not in_town_visit() \
+            and host.stage.get_meta("keeper_location","")=="inside":
+        current.exploration["xia_at_table_day"]=int(journey.state.day)
     # Older readers can safely fall back to the first counter greeting.
     if host.view=="post_office_gate":
         current.view="post_office_room"

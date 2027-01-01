@@ -25,6 +25,19 @@ func run() -> void:
     journey.path = evidence + "campaign.json"
     journey.new_journey()
     journey.state.intro_seen = true
+    if "--qa-xia-visit" not in OS.get_cmdline_user_args():
+        await check_opening_hours()
+    await check_deferred_visit(4, 540)
+    await check_deferred_visit(4, 1200)
+    await check_deferred_visit(5, 668)
+    print("DAILY_SHOP_THRESHOLDS checks=%d failures=%d" % [checks, errors.size()])
+    if errors.is_empty():
+        host._close_window_after_save.call_deferred()
+    else:
+        quit(1)
+
+func check_opening_hours() -> void:
+    var journey = host.campaign.journey
     for day in range(1, 6):
         journey.state.day = day
         await check_card_stall(day)
@@ -37,11 +50,6 @@ func run() -> void:
                 verify(journey.current_step().get("place") == "bookstore", "day four has a story appointment at the bookshop")
             await visit(day, place, 1230, maya_appointment)
     await check_late_round()
-    print("DAILY_SHOP_THRESHOLDS checks=%d failures=%d" % [checks, errors.size()])
-    if errors.is_empty():
-        host._close_window_after_save.call_deferred()
-    else:
-        quit(1)
 
 func check_card_stall(day: int) -> void:
     host.core.state.location = "community_center"
@@ -181,3 +189,70 @@ func visit(day: int, place: String, minute: int, open: bool) -> void:
     await wait_ready()
     verify(host.view == "world" and host.core.state.location == district,
         "leaving returns to the same street: " + label)
+
+# Before opening, after closing, and while the usual D5 keeper is in the doorway.
+func check_deferred_visit(day: int, minute: int) -> void:
+    host._close()
+    host.core.new_game()
+    var c = host.campaign
+    var j = c.journey
+    j.new_journey()
+    j.state.day = day
+    j.state.intro_seen = true
+    j.state.briefings = {str(day): true}
+    for event: Dictionary in j.catalog.events:
+        if int(event.day) > day or event.get("optional", false):continue
+        if int(event.day) < day or minute == 1200 or (minute == 668 and event.id == "dog_gift"):
+            j.state.events[event.id].done = true
+            j.state.events[event.id].step = event.steps.size()
+    if minute == 668:j.state.events.music_home.step = 1
+    j.state.minute = j.progress_minute()
+    var tag := "D%d-%d" % [day, minute]
+    if not verify(j.state.minute == minute and j.select("anonymous") and j.sort_unsigned(3), "carry Xia's letter "+tag):return
+    host.core.state.location = "tarot_shop"
+    host._world("tarot_shop")
+    await wait_ready()
+    await key(KEY_E)
+    await wait_ready()
+    var xia := node("ShopResident")
+    var deck := node("TarotDeck")
+    if not verify(host.view == "tarot_shop" and xia != null and deck != null and node("CardTableNote") == null, "admitted for a late letter "+tag):return
+    if not await click("ShopConversation"):return
+    await wait_ready()
+    if not verify(node("OfferToResident") != null, "the letter precedes the reading "+tag):return
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    if not verify(j.sort_unsigned(1), "switch before the handoff "+tag):return
+    c.mount()
+    await settle(.25)
+    var normally_open := minute == 668
+    verify(c.can_enter_shop("tarot_shop") == normally_open, "cancelling does not extend street hours "+tag)
+    if not verify(is_instance_valid(xia) and node("ShopResident") == xia and node("TarotDeck") == deck
+        and j.unsigned_remaining() == [1, 2, 3], "no vanishing, duplicate or early receipt "+tag):return
+    if not verify(c.persist() and c.resume(), "resume inside with another envelope "+tag):return
+    await wait_ready()
+    xia = node("ShopResident")
+    deck = node("TarotDeck")
+    if not verify(xia != null and deck != null and j.token() == "anonymous:1" and node("KeeperDoorNote") == null, "same occupied table on continue "+tag):return
+    if not verify(j.sort_unsigned(3), "select the original letter again "+tag):return
+    c.mount()
+    await wait_ready()
+    if not await click("TalkToShopKeeper"):return
+    if not await click("PresentEnvelope") or not await click("OfferToResident"):return
+    for turn in 30:
+        if j.token() != "anonymous:3":break
+        if not await click("AdvanceDialogue"):return
+    if not verify(j.unsigned_remaining() == [1, 2] and node("ShopResident") == xia
+        and node("TarotDeck") == deck and is_instance_valid(xia), "signing keeps Xia and her deck in view "+tag):return
+    if node("DeliveryContinue") != null:await click("DeliveryContinue")
+    await wait_ready()
+    if not verify(c.resume(), "restore the signed checkpoint "+tag):return
+    await wait_ready()
+    verify(node("ShopResident") != null and node("TarotDeck") != null and node("CardTableNote") == null
+        and j.unsigned_remaining() == [1, 2], "restored receipt and table "+tag)
+    await shot("signed-at-table-"+tag)
+    if not await click("LeaveShop"):return
+    await wait_ready()
+    verify(host.view == "world" and c.can_enter_shop("tarot_shop") == normally_open
+        and c.keeper_location("tarot_shop") == ("doorstep" if normally_open else "away")
+        and not c._location_snapshot().exploration.has("xia_at_table_day"), "leaving restores normal street schedule "+tag)
