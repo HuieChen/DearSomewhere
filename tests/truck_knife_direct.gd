@@ -49,6 +49,10 @@ func visit(day:int,place:String,minute:int)->void:
 	await board_swipe(view,[at+Vector2(0,-300),at,at+Vector2(0,300)])
 	await create_timer(.21).timeout
 	verify(not board._armed and board.faces.size()==2,"no pickup from bare wood")
+	if day==2 and "--pause-on-wood" in OS.get_cmdline_user_args():
+		await pause_on_wood(view,board,mass)
+		await finish_board(view,game)
+		return
 	if "--repeat-taps" in OS.get_cmdline_user_args():
 		await repeat_taps(view,board,day,at,mass)
 		await finish_board(view,game)
@@ -130,6 +134,57 @@ func visit(day:int,place:String,minute:int)->void:
 		if f.body.get_meta("id")=="carrot":carrot+=1
 	verify(carrot==1 and absf(after-mass)<.00001,"neighbour intact and mass conserved")
 	await finish_board(view,game)
+
+func pause_on_wood(view:Control,board:Control,mass:float)->void:
+	# Draw up through a tomato, stopping on the wood just above it.
+	# The near slice is still within automatic chopping distance.
+	var bounds:=Rect2()
+	for f in board.faces.values():
+		if f.body.get_meta("id")!="tomato":continue
+		bounds=Rect2(f.outline[0],Vector2.ZERO)
+		for v:Vector2 in f.outline:bounds=bounds.expand(v)
+	if not verify(bounds.has_area(),"fresh tomato on board"):return
+	var x:=bounds.position.x+bounds.size.x*.32
+	var start:=Vector2(x,bounds.end.y+18.0)
+	var stop:=Vector2(x,bounds.position.y-8.0)
+	if not verify(board.BOARD_AREA.has_point(start) and board.BOARD_AREA.has_point(stop) and not board._food_hit(start) and not board._food_hit(stop),"wood on both sides"):return
+	await click_at(board.handle_point(),view)
+	turner_pointer(view,start,"hover")
+	turner_pointer(view,start,"down")
+	pull(view,stop)
+	await create_timer(.18).timeout
+	var audio=view.kitchen.world.audio
+	var sound:int=audio._last_effect.get("chop_juicy",-1)
+	verify(board.faces.size()==3 and board._stroke and board._hits==1,"one crosscut before the pause")
+	verify(not board._food_hit(stop) and stop.distance_to(board._last_contact)<156,"close enough to repeat but over bare wood")
+	verify(audio.last_cut_profile.get("ingredient")=="tomato" and sound>=0,"tomato contact on first stroke")
+	await snap("crosscut")
+	await create_timer(.74).timeout
+	var after_sound:int=audio._last_effect.get("chop_juicy",-1)
+	print("WOOD_PAUSE ",tag," at=",stop," distance=",stop.distance_to(board._last_contact)," hits=",board._hits," pieces=",board.faces.size()," sound=",sound," -> ",after_sound)
+	verify(board._hits==1 and board.faces.size()==3 and not board._food_hit(stop),"no automatic cut on bare wood")
+	verify(after_sound==sound,"no second tomato sound")
+	key(KEY_SPACE)
+	turner_pointer(view,stop,"up")
+	await create_timer(.35).timeout
+	verify(not board._armed and not board._stroke and board.faces.size()==3,"putting down the knife cancels a delayed release")
+	var after:=0.0
+	for f in board.faces.values():after+=f.body.mass
+	verify(absf(after-mass)<.00001,"no portion lost")
+	await snap("rest")
+	# Tiny corrections during pickup still count as holding the carrot.
+	var at:=Vector2.INF
+	for f in board.faces.values():
+		if f.body.get_meta("id")=="carrot":at=board.project(f.body.position,f.body)
+	if not verify(at.is_finite() and board._food_hit(at),"carrot still under its own outline"):return
+	turner_pointer(view,at,"down")
+	pull(view,at+Vector2(2,1))
+	await create_timer(.86).timeout
+	turner_pointer(view,at+Vector2(2,1),"up")
+	var carrots:=0
+	for f in board.faces.values():
+		if f.body.get_meta("id")=="carrot":carrots+=1
+	verify(carrots>=3 and board.faces.size()==carrots+2,"intentional hold chops the carrot alone")
 
 func finish_board(view:Control,game)->void:
 	key(KEY_SPACE)
