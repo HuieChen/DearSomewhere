@@ -32,6 +32,7 @@ var save_before_proof:Callable
 var text_time:=0
 var menu:="main"
 var changed_since_save:=false
+var pending_sea_scrap:=""
 var timer_notice:=0
 var bottle
 var coast
@@ -455,7 +456,12 @@ func save_game()->bool:
 		ok=session.save_parcel.call(parcel)
 	else:ok=write_state()
 	if not ok:message(t("未能保存，请重试。","Save failed. Try again."))
-	else:changed_since_save=false
+	else:
+		changed_since_save=false
+		if not pending_sea_scrap.is_empty():
+			var recorded:bool=draft().get("shared_word","")==pending_sea_scrap
+			pending_sea_scrap=""
+			if recorded:keepsake_action.emit("Exchange","sea_scrap")
 	return ok
 
 func insert(id:String,at:Vector2,trace:=PackedVector2Array())->void:
@@ -1032,10 +1038,7 @@ func _reply_from_sea(key:String,word:String)->void:
 	# draft and its paper clipping together, without writing intermediate states.
 	close_coast()
 	_take_sea_sheet(key)
-	var is_new:=not draft().has("shared_word")
-	if is_new:
-		draft().shared_word=word
-		draft().word_attached=true
+	if not draft().has("shared_word"):
 		var material:String=folio.received_word(word)
 		var dims:Vector2=folio.clipping_size(material,folio.texture(material))
 		var rows:=0
@@ -1044,9 +1047,16 @@ func _reply_from_sea(key:String,word:String)->void:
 		if top+dims.y>PAGE.size.y-18:
 			page_change(1,true)
 			top=editor.position.y+22
+		var count:int=leaf().layers.size()
 		insert(material,Vector2(118,maxf(114,top+dims.y*.5)))
-	if save_game() and is_new:keepsake_action.emit("Exchange","sea_scrap")
+		if leaf().layers.size()>count:
+			draft().shared_word=word
+			draft().word_attached=true
+			pending_sea_scrap=word
+	# Picking up the pen clears old hints. Report a failed write afterwards
+	# and keep the clipping on the paper for the next successful save.
 	pick_tool("type")
+	save_game()
 
 func close_coast()->void:
 	remove_child(coast)
@@ -1146,18 +1156,59 @@ func keep(kind:String,details:Dictionary={})->bool:
 	return true
 
 func new_letter()->void:
-	if has_content() and not keep("draft"):return
-	state.draft={}
-	initialize();history.clear();future.clear()
-	back_to_edit();edited()
+	_open_mailbox_sheet({})
 
 func reply()->void:
-	var entry:Dictionary=state.archive[shelf_index]
-	back_to_edit();new_letter()
-	if has_content():return
-	draft().reply_to=entry.created
-	draft().recipient=entry.work.recipient
-	bind_page();edited()
+	_open_mailbox_sheet({},state.archive[shelf_index])
+
+func _needs_draft(document:Dictionary)->bool:
+	# Preserve even an unfinished collage or an addressed but unwritten letter.
+	var started:bool=not document.has("sea_source") and (document.myself or not document.recipient.strip_edges().is_empty())
+	for p in document.pages:
+		if p.has("legacy_piece") or not p.text.strip_edges().is_empty() or not p.layers.is_empty():
+			started=true
+			break
+	if not started:return false
+	for entry in state.get("archive",[]):
+		if entry.kind in ["draft","bottle"] and Shore.same_bottle_sheet(entry.work,document):return false
+	return true
+
+func _open_mailbox_sheet(document:Dictionary,answering:Dictionary={})->void:
+	# A private reply starts on personal paper. Only a saved sea draft
+	# can restore the independent bottle or its original incoming letter.
+	var key:="own"
+	if document.has("sea_source"):
+		var source:String=document.sea_source
+		key="sea_personal" if source.is_empty() else source
+		if key=="own" or Source.CASES.has(key):return
+	var previous:=state
+	var current:=active_letter()
+	# Stage the shelf, the displaced draft and the new paper in one write.
+	# Do not swap controls, switch the page or clear undo until it succeeds.
+	state=previous.duplicate()
+	state.shelved=previous.get("shelved",{}).duplicate()
+	state.shelved[current]=previous.draft
+	state.active_letter=key
+	state.draft=state.shelved.get(key,{}).duplicate()
+	state.shelved.erase(key)
+	initialize()
+	if _needs_draft(draft()):
+		state.archive=previous.get("archive",[]).duplicate()
+		state.archive.append({"kind":"draft","meta":{},"created":int(Time.get_unix_time_from_system()),"work":draft().duplicate(true)})
+	state.draft=document.duplicate(true)
+	initialize()
+	if not answering.is_empty():
+		draft().reply_to=answering.created
+		draft().recipient=answering.work.recipient
+	if not save_game():
+		state=previous
+		return
+	if current!=key:
+		load_page()
+	else:
+		history.clear();future.clear();text_time=0
+		status.hide()
+		back_to_edit()
 
 func archive()->void:
 	if not save_game():return
@@ -1185,16 +1236,13 @@ func archive()->void:
 
 func read_entry(i:int)->void:
 	close_modal()
+	if state.archive[i].kind=="draft":
+		_open_mailbox_sheet(state.archive[i].work)
+		return
 	reading=true;review=true;shelf_index=i;reading_page=0
 	folio.closed=true;folio.query.hide();folio.layout();bind_page()
 	if state.archive[i].kind in ["future","sealed"]:
 		show_seal(state.archive[i])
-	elif state.archive[i].kind=="draft":
-		var copy:Dictionary=work().duplicate(true)
-		back_to_edit()
-		if has_content() and not keep("draft"):return
-		state.draft=copy
-		history.clear();future.clear();bind_page();edited()
 	elif state.archive[i].kind=="bottle":
 		await RenderingServer.frame_post_draw
 		if is_inside_tree() and reading:open_bottle()
