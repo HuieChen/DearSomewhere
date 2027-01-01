@@ -29,26 +29,109 @@ func same_place(actual:Dictionary,expected:Dictionary)->bool:
 func control(id:String)->Control:
 	return desk.canvas.get_node_or_null(id) as Control
 
+func pointer(point:Vector2,press:=0,held:=false,canceled:=false)->void:
+	var event:InputEventMouse
+	if press==0:
+		event=InputEventMouseMotion.new()
+	else:
+		var button:=InputEventMouseButton.new()
+		button.button_index=MOUSE_BUTTON_LEFT
+		button.pressed=press>0
+		button.canceled=canceled
+		event=button
+	event.position=point
+	event.global_position=point
+	event.button_mask=MOUSE_BUTTON_MASK_LEFT if held or press>0 else 0
+	root.push_input(event,true)
+
 func click(id:String)->bool:
 	await RenderingServer.frame_post_draw
 	var item:=control(id)
 	if not check(is_instance_valid(item) and item.is_visible_in_tree(),"control "+id):return false
 	var point:=item.get_global_rect().get_center()
-	var move:=InputEventMouseMotion.new()
-	move.position=point
-	move.global_position=point
-	root.push_input(move,true)
-	for down:bool in [true,false]:
-		var event:=InputEventMouseButton.new()
-		event.position=point
-		event.global_position=point
-		event.pressed=down
-		event.button_index=MOUSE_BUTTON_LEFT
-		event.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
-		root.push_input(event,true)
-		await process_frame
+	pointer(point)
+	pointer(point,1)
+	await process_frame
+	pointer(point,-1)
+	await process_frame
 	await process_frame
 	return true
+
+func check_counter()->void:
+	var last:=control("ReadingList").get_global_rect()
+	for id in ["Resume","CatVolume"]:
+		var button:=control(id)
+		if button:
+			var box:=button.get_global_rect()
+			check(last.end.y<=box.position.y and box.end.y<745,"counter separation "+id)
+			last=box
+
+func check_put_back()->bool:
+	desk.go("indie")
+	await RenderingServer.frame_post_draw
+	var start:=control("SpineS06").get_global_rect().get_center()
+	pointer(start)
+	pointer(start,1)
+	pointer(start+Vector2(0,70),0,true)
+	if not check(desk.drag.get("moved",false),"pulled out"):return false
+	pointer(start+Vector2(0,3),0,true)
+	pointer(start+Vector2(0,3),-1)
+	await create_timer(.2).timeout
+	if not check(desk.route.screen=="indie" and desk.drag.is_empty(),"push back cancels pickup"):return false
+	check(not desk.lib.data.seen.has("shelf_pull") and control("PullHint").text==desk.w("hint.pull"),"putting back does not dismiss help")
+	if not await click("SpineS06"):return false
+	if not check(desk.route.screen=="inspect" and desk.route.id=="S06","tap still works"):return false
+	desk.request_close()
+	desk.request_close()
+	return check(desk.route.screen=="counter","back at counter")
+
+func check_rail(prefix:String)->bool:
+	var rail:=control("ReadProgress").get_global_rect()
+	var far:=Vector2(rail.end.x-4,rail.get_center().y)
+	var outside:=far-Vector2(0,66)
+	var count:int=desk.route.pages.size()
+	var place:Dictionary=desk.route.anchor.duplicate()
+	place.offset=1
+	if not check(desk.jump(place),"mark inside the current spread"):return false
+	await RenderingServer.frame_post_draw
+	var old_text:String=control("ReadPageNumber").text
+	var signature:String=desk.lib.signature
+	for stop in ["outside","escape","canceled","focus"]:
+		pointer(far)
+		pointer(far,1)
+		if not check(desk.drag.has("rail") and desk.route.p==1 and desk.lib.signature==signature,"preview only "+stop):return false
+		check(control("ReadPageNumber").text=="%d   /   %d"%[count,count],"preview number")
+		if stop=="outside":
+			await capture(prefix+"preview")
+			pointer(outside,0,true)
+		elif stop=="escape":
+			for down:bool in [true,false]:
+				var key:=InputEventKey.new()
+				key.keycode=KEY_ESCAPE
+				key.pressed=down
+				root.push_input(key,true)
+		elif stop=="focus":
+			desk.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+		pointer(outside if stop=="outside" else far,-1,false,stop=="canceled")
+		await process_frame
+		if not check(desk.route.screen=="reader" and desk.drag.is_empty() and desk.route.p==1,"cancel on "+stop):return false
+		check(control("ReadPageNumber").text==old_text and desk.lib.signature==signature and same_place(place,desk.route.anchor),"restore anchor "+stop)
+	var here:=Vector2(rail.position.x+3+298.*2/count,far.y)
+	pointer(far,1)
+	pointer(here,0,true)
+	pointer(here,-1)
+	check(desk.lib.signature==signature and same_place(place,desk.route.anchor),"back to same spread keeps precise mark")
+	pointer(here,1)
+	pointer(far,0,true)
+	pointer(far,-1)
+	await process_frame
+	if not check(desk.route.p==count-1,"release selects destination"):return false
+	var reloaded:=Desk.Library.new(desk.lib.path)
+	check(same_place(reloaded.data.anchors[desk.edition_key("S06")],desk.route.anchor),"released destination persisted")
+	pointer(here,1)
+	pointer(here,-1)
+	await process_frame
+	return check(desk.route.p==1,"single-click rail still jumps")
 
 func capture(name:String)->void:
 	await RenderingServer.frame_post_draw
@@ -77,6 +160,8 @@ func exercise(english:bool)->void:
 	var path:="user://book-return-"+Desk.Library.uid()+".json"
 	await reopen(english,path)
 	check(not control("Resume"),"no title on first visit")
+	check_counter()
+	if not await check_put_back():return
 	desk.go("left")
 	var title:="The Republic" if english else "理想国"
 	await search(title if english else "  《理想国》 ")
@@ -110,6 +195,7 @@ func exercise(english:bool)->void:
 	if not await click("Next"):return
 	await create_timer(.6).timeout
 	if not check(desk.route.screen=="reader" and desk.route.p==1,"turn one spread"):return
+	if not await check_rail(prefix):return
 	var first:Dictionary=desk.route.anchor.duplicate()
 	# Simulate an old save before per-language history existed.
 	var legacy:Dictionary=desk.lib.data.duplicate(true)
@@ -128,6 +214,7 @@ func exercise(english:bool)->void:
 	if not check(desk.route.get("p")==1,"second language, different title"):return
 	var next_place:Dictionary=desk.route.anchor.duplicate()
 	await reopen(english,path)
+	check_counter()
 	await capture(prefix+"counter")
 	if not await click("Resume"):return
 	check(desk.route.id=="S06" and desk.route.p==1 and same_place(desk.route.anchor,first),"legacy title and position survive language change")
