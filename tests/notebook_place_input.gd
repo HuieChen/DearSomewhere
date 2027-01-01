@@ -77,6 +77,34 @@ func without_seen(state:Dictionary)->String:
     snapshot.flags.erase("notebook_seen")
     return JSON.stringify(snapshot)
 
+func interrupt_turn(day:int,leaf:int)->void:
+    var j=host.campaign.journey
+    var bit:=1<<leaf
+    var label:="day %d interrupted turn "%day
+    verify(current()==leaf and node("JournalTurningPaper")!=null,label+"started")
+    verify((int(j.state.flags.get("notebook_seen",0)) & bit)==0,label+"not read on release")
+    var language:String=host.preferences.values.language
+    if day in [1,3,5]:
+        host.preferences.set_value("language","en" if language=="zh" else "zh")
+    else:
+        # Pick up the opposite corner before the first turn settles, then let go.
+        var edge:=node("JournalPrevious").get_global_rect().get_center()
+        await pointer(edge,MOUSE_BUTTON_LEFT,true)
+        await move_to(edge+Vector2(32,0))
+        await pointer(edge+Vector2(32,0),MOUSE_BUTTON_LEFT,false)
+        verify(node("GrandmaNotebookReader")._returning,label+"reverse pull cancelled")
+    await settle(.48)
+    verify(current()==leaf and node("JournalTurningPaper")==null,label+"paper settled")
+    verify(node("JournalLeafContent").get_meta("entry_id")==Notebook.entry_at(leaf).id,label+"correct ink")
+    var seen:=int(j.state.flags.get("notebook_seen",0))
+    verify((seen & bit)!=0,label+"read after settling")
+    var saved=load("res://scripts/campaign/five_day_state.gd").new()
+    saved.path=j.path
+    verify(saved.load_journey() and not saved.recovered_backup and int(saved.state.flags.get("notebook_seen",0))==seen,label+"read marks survive reload")
+    verify(Notebook.next_unread(j.state)==(leaf+1 if day==5 else -1),label+"only exposed entries count")
+    if language!=host.preferences.values.language:
+        host.preferences.set_value("language",language)
+
 func check_day(day:int)->bool:
     var j=host.campaign.journey
     j.state.day=day
@@ -103,10 +131,14 @@ func check_day(day:int)->bool:
     await pointer(start-Vector2(19,0),MOUSE_BUTTON_LEFT,false)
     await settle(.3)
     verify(current()==first and turns==before and node("JournalTurningPaper")==null,label+"pull back restores silently")
+    verify(Notebook.next_unread(j.state)==first+1,label+"preview leaves the next entry unread")
     await pointer(start,MOUSE_BUTTON_LEFT,true)
     await move_to(start-Vector2(165,5))
     await pointer(start-Vector2(185,2),MOUSE_BUTTON_LEFT,false)
-    await settle(.39)
+    if "--interrupt-turns" in OS.get_cmdline_user_args():
+        await interrupt_turn(day,first+1)
+    else:
+        await settle(.39)
     verify(current()==first+1 and turns==before+1,label+"corner drag turns once")
     var dragged:=current()
     if current()!=first+1:
@@ -138,9 +170,19 @@ func check_day(day:int)->bool:
         await click("JournalNext")
         await settle(.2)
     if day==5:
-        await key(KEY_PAGEDOWN)
+        if "--interrupt-turns" in OS.get_cmdline_user_args():
+            await wheel()
+            verify(current()==limit-1 and node("JournalTurningPaper")!=null,label+"turn before putting away")
+            await key(KEY_J)
+            await settle(.25)
+            verify(not is_instance_valid(host.modal) and Notebook.next_unread(j.state)==limit-1,label+"closing mid-turn leaves the entry unread")
+            if not await open_again():return false
+            verify(current()==limit-1 and Notebook.next_unread(j.state)==limit,label+"reopening credits the exposed bookmark")
+        else:
+            await key(KEY_PAGEDOWN)
         await key(KEY_PAGEDOWN)
         await settle(.3)
+        verify(not j.state.flags.get("farewell_page",false),label+"reading the last page before the suitcase cannot finish the farewell")
     before=turns
     await wheel()
     verify(current()==limit and turns==before,label+"no unlock or sound past boundary")
