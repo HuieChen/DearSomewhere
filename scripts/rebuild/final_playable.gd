@@ -916,6 +916,9 @@ func _stage_plan(id:String) -> Dictionary:
 		result.entrance=Vector2(810,818)
 	return result
 
+const SharingDesk=preload("res://scripts/sharing/desk.gd")
+const SharingWeek=preload("res://scripts/sharing/week.gd")
+
 func _chapter_select()->void:
 	if busy or view!="title":return
 	var journey=campaign.journey
@@ -934,12 +937,17 @@ func _chapter_select()->void:
 	if journey.active() and journey.state.finished:
 		var again:=UI.paper_action(board,_tr("重看片尾","Replay ending"),Rect2(38,810,236,62),_close_last_shift)
 		again.name="ReplayEnding"
+		var parcels:=UI.paper_action(board,_tr("重摆包裹","Repack parcels"),Rect2(294,810,246,62),SharingDesk.present.bind(self,"replay",""))
+		parcels.name="ReplaySharing"
+		UI.fit_action(parcels,24)
 		var close:=board.get_node("CloseChapters") as Button
 		var last=close.get_node(close.focus_previous)
 		last.focus_next=last.get_path_to(again)
 		again.focus_previous=again.get_path_to(last)
-		again.focus_next=again.get_path_to(close)
-		close.focus_previous=close.get_path_to(again)
+		again.focus_next=again.get_path_to(parcels)
+		parcels.focus_previous=parcels.get_path_to(again)
+		parcels.focus_next=parcels.get_path_to(close)
+		close.focus_previous=close.get_path_to(parcels)
 		last.focus_neighbor_right=last.focus_next
 		last.focus_neighbor_bottom=last.focus_next
 		again.focus_neighbor_left=again.focus_previous
@@ -2799,6 +2807,8 @@ func _open_workshop(kind:String)->void:
 	if kind=="seated":
 		overlay.set_meta("off_duty",campaign.in_town_visit())
 		overlay.sky_print=_recent_sky_print()
+		if SharingWeek.unlocked(campaign.journey.state) and not campaign.journey.state.sharing_week.ledger.has(str(int(campaign.journey.state.day))):
+			overlay.sharing_copy=SharingDesk.keep_print.bind(campaign.journey)
 	overlay.open(kind,preferences.values.language,int(campaign.journey.state.get("day",1)),campaign.free_visit() if campaign.active() else false,
 		campaign.round_postmarks() if kind=="seated" and campaign.active() else [],campaign.heard_round_visits() if kind=="seated" and campaign.active() else [])
 	if kind=="records":
@@ -3328,6 +3338,8 @@ func _collect_bag_entries()->Array[Dictionary]:
 			if str(id)==current_id or not progress.get("collected",false) or progress.get("done",false):continue
 			var label:String=_bag_mail_label(str(id),campaign.journey.event(str(id)))
 			entries.append({"kind":"campaign_letter","id":str(id),"label":label,"description":campaign.mailbag_note(str(id))})
+		if SharingWeek.unlocked(campaign.journey.state):
+			SharingDesk.append_bag(entries,campaign.journey.state,preferences.values.language=="en")
 		if campaign.journey.state.get("team_invited",false):
 			var posted:bool=campaign.journey.state.get("sandwich_team",{}).get("stage","")=="posted"
 			var line:=_tr("我们三个人的回函已经寄出去了。","We posted our answer together.") if posted else _tr("咸蛋黄和小浣熊在社区中心等我。","Yolk and Siri are at the Community Center.")
@@ -3393,6 +3405,7 @@ func _collect_bag_entries()->Array[Dictionary]:
 	return entries
 
 func _bag_entry_texture(entry:Dictionary,thumbnail:bool)->Texture2D:
+	if entry.get("kind")=="sharing":return SharingDesk.entry_texture(campaign.journey.state.sharing_week,entry.code)
 	var kind:String=str(entry.get("kind",""))
 	if kind=="photo":
 		var path:String=str(entry.get("path",""))
@@ -3523,6 +3536,7 @@ func _bag_open_selected()->void:
 	if _bag_selected_index<0 or _bag_selected_index>=_bag_entries.size():return
 	var entry:Dictionary=_bag_entries[_bag_selected_index]
 	match str(entry.get("kind","")):
+		"sharing":SharingDesk.present(self,"bag",entry.code)
 		"kept_letter":preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(self,str(entry.id),_bag.bind(str(entry.id),false,true))
 		"letter":
 			carried=str(entry.id);_refresh_selected_letter();_workbench(str(entry.id),BAG_PREVIEW)

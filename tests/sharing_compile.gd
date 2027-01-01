@@ -1,0 +1,22 @@
+extends SceneTree
+## A missing dependant can be reported as a script error even with an exit code of 0.
+func _initialize()->void:
+	var bad:=0
+	for dir in ["res://scripts/sharing/","res://tests/"]:
+		for file:String in DirAccess.get_files_at(dir):
+			if not file.ends_with(".gd") or (dir.ends_with("tests/") and not file.begins_with("sharing_")):continue
+			if file=="sharing_compile.gd":continue
+			var module=load(dir+file)
+			if module==null or not module.can_instantiate():
+				print("BROKEN ",file)
+				bad+=1
+	for file in ["campaign/five_day_state","campaign/five_day_campaign","rebuild/final_playable"]:
+		var script=load("res://scripts/"+file+".gd")
+		if script==null or not script.can_instantiate():bad+=1
+	var art=load("res://scripts/sharing/art.gd")
+	for k:String in art.ATLAS.data:
+		var item:Texture2D=art.texture(k)
+		if item==null or item.get_width()<1:bad+=1
+	print("SHARING_COMPILE bad=",bad)
+	quit(bad)
+

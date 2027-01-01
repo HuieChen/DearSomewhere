@@ -1,0 +1,773 @@
+{
+  "notice": [
+    "分享周 / 这几天邮局照常收信，也收送往邻镇阅读室、活动室和共享物资柜的东西。书、画材、游戏、音乐、未拆封的生活用品都可以。食品请先问餐车。最晚第四天下午送到邮局，别忘了把名字留在寄语上（匿名也行）。",
+    "Sharing Week / The post office is open as usual. We’re also collecting books, art supplies, games, music and unopened essentials for the neighbouring reading room, activity room and supply cupboard. Please check food donations with the food truck. Drop things off by the afternoon of Day 4. A name on your note is welcome, but optional."
+  ],
+  "intro": [
+    {
+      "speaker": "Mossner",
+      "zh": "你来得正好。今年的箱子还没装完。",
+      "en": "Good timing. We haven’t finished packing this year’s boxes."
+    },
+    {
+      "speaker": "Anne",
+      "zh": "每年都这么忙吗？",
+      "en": "Is it always this busy?"
+    },
+    {
+      "speaker": "Mossner",
+      "zh": "往年书多一点。今年连唱片都有了。先把这两本放好，剩下的我一会儿给你看。",
+      "en": "Usually it’s mostly books. This year we’ve got records as well. Let’s put these two away first. I’ll show you the rest later."
+    }
+  ],
+  "chat": {
+    "N01": {
+      "day": 1,
+      "turns": [
+        {
+          "speaker": "Mossner",
+          "zh": "这是我收藏里最小的一把。底座在这里，别把它当成箱子的垫脚。",
+          "en": "This is the smallest one in my collection. The stand’s here—please don’t use it to prop up the box."
+        }
+      ]
+    },
+    "N02": {
+      "day": 2,
+      "turns": [
+        {
+          "speaker": "Anne",
+          "zh": "你还有多大的？",
+          "en": "How big are the others?"
+        },
+        {
+          "speaker": "Mossner",
+          "zh": "如果把剩下的都拿出来，恐怕得先给邮局换个门。",
+          "en": "We’d probably need a new front door if I brought them all in."
+        }
+      ]
+    },
+    "N03": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "Mossner",
+          "zh": "你忙你的，我看会儿剧本。咖啡在那儿，想喝就自己倒。",
+          "en": "You get on with that. I’ll read for a bit. Coffee’s over there if you’d like some."
+        }
+      ]
+    },
+    "N04": {
+      "day": 1,
+      "turns": [
+        {
+          "speaker": "Maya",
+          "zh": "那本先别合上。我还没夹书签。……好，找到了。",
+          "en": "Leave that one open for a second. I haven't put the bookmark in. … There it is."
+        }
+      ]
+    },
+    "N05": {
+      "day": 2,
+      "turns": [
+        {
+          "speaker": "Maya",
+          "zh": "你上次说只拿一本。",
+          "en": "You said one book last time."
+        },
+        {
+          "speaker": "Mossner",
+          "zh": "确实，我一次只拿了一本。",
+          "en": "One at a time, yes."
+        },
+        {
+          "speaker": "Maya",
+          "zh": "你来回拿了四次。",
+          "en": "You came back four times."
+        }
+      ]
+    },
+    "N06": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "Maya",
+          "zh": "你那天翻的那本还在原来的位置。",
+          "en": "The book you were looking at is still where you left it."
+        },
+        {
+          "speaker": "Maya",
+          "zh": "今天不忙，你可以慢慢挑。",
+          "en": "It’s quiet today. Take your time."
+        }
+      ]
+    },
+    "N07": {
+      "day": 1,
+      "turns": [
+        {
+          "speaker": "BEETMAN",
+          "zh": "这罐别被颜色骗了，是甜的。至于旁边那罐，我自己都没吃明白。",
+          "en": "Don’t let the colour fool you. That one’s sweet. The one beside it? I still haven’t worked it out."
+        }
+      ]
+    },
+    "N08": {
+      "day": 2,
+      "turns": [
+        {
+          "speaker": "咸鱼",
+          "zh": "你真的打算把那个味道寄出去？",
+          "en": "Are you seriously sending that flavour?"
+        },
+        {
+          "speaker": "BEETMAN",
+          "zh": "我已经把最离谱的留下来了。",
+          "en": "I kept the weirdest one."
+        },
+        {
+          "speaker": "咸鱼",
+          "zh": "那我就放心一半。",
+          "en": "Well, that’s half a relief."
+        }
+      ]
+    },
+    "N09": {
+      "day": 2,
+      "turns": [
+        {
+          "speaker": "咸鱼",
+          "zh": "我昨晚又重开那条线了。",
+          "en": "I started that route over again last night."
+        },
+        {
+          "speaker": "夏透明",
+          "zh": "还没打完？",
+          "en": "Still haven’t finished?"
+        },
+        {
+          "speaker": "咸鱼",
+          "zh": "打完了，不满意。",
+          "en": "I did. Didn’t like the ending."
+        },
+        {
+          "speaker": "夏透明",
+          "zh": "等我一下，我先抢个专辑。",
+          "en": "Hang on, I’m trying to get this album."
+        }
+      ]
+    },
+    "N10": {
+      "day": 2,
+      "turns": [
+        {
+          "speaker": "Rae",
+          "zh": "这个粉色和你那件外套还挺配的。",
+          "en": "That pink would go rather well with your jacket."
+        },
+        {
+          "speaker": "闹闹",
+          "zh": "我不戴粉的。",
+          "en": "I don’t wear pink."
+        },
+        {
+          "speaker": "Rae",
+          "zh": "上次那个是谁拿走的？",
+          "en": "Who took the last one, then?"
+        },
+        {
+          "speaker": "闹闹",
+          "zh": "……那是紫粉。",
+          "en": "…That was lilac-pink."
+        }
+      ]
+    },
+    "N11": {
+      "day": 3,
+      "turns": [
+        {
+          "speaker": "闹闹",
+          "zh": "我今天带了紫的，免得你又说那个叫粉色。",
+          "en": "I brought a purple one today so you can’t call it pink again."
+        },
+        {
+          "speaker": "Rae",
+          "zh": "给我看看。这个倒是真紫。",
+          "en": "Let me see. All right, that one really is purple."
+        }
+      ]
+    },
+    "N12": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "Rae",
+          "zh": "这些别混着压，彩带会皱。画册可以随便翻，我已经看了好几遍。",
+          "en": "Don’t squash those together—the ribbons crease. Go ahead and look through the magazine. I’ve been through it plenty of times."
+        }
+      ]
+    },
+    "N13": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "闹闹",
+          "zh": "这套棋子是齐的。我数过。紫色那枚别跟棋子装一起，拿出来会勾住。",
+          "en": "All the stones are there. I counted them. Just keep the purple charm out of the box; it’ll catch on things."
+        }
+      ]
+    },
+    "N14": {
+      "day": 5,
+      "turns": [
+        {
+          "speaker": "Rae",
+          "zh": "你看这个配色。",
+          "en": "Look at those colours."
+        },
+        {
+          "speaker": "闹闹",
+          "zh": "……好吧，粉色有时候也行。",
+          "en": "…Fine. Pink works sometimes."
+        }
+      ]
+    },
+    "N15": {
+      "day": 3,
+      "turns": [
+        {
+          "speaker": "Xanni",
+          "zh": "唱片有点多，先随便放一张吧。你不必从第一首开始听。",
+          "en": "There are quite a few records. Put one on. You don’t have to start at track one."
+        }
+      ]
+    },
+    "N16": {
+      "day": 3,
+      "turns": [
+        {
+          "speaker": "Theo",
+          "zh": "你上次放的那个鼓点还在我脑子里。",
+          "en": "That beat you played last time is still stuck in my head."
+        },
+        {
+          "speaker": "Xanni",
+          "zh": "这次记住名字，下回不用哼给我听了。",
+          "en": "Remember the name this time. Saves you humming it at me again."
+        }
+      ]
+    },
+    "N17": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "Xanni",
+          "zh": "昨天你听了那张。我把另一张放旁边了，想听就听。",
+          "en": "You played that one yesterday. I’ve put another beside it if you fancy a listen."
+        }
+      ]
+    },
+    "N18": {
+      "day": 3,
+      "turns": [
+        {
+          "speaker": "Theo",
+          "zh": "这本还没写过。贴纸也给他们吧，我还有。",
+          "en": "This notebook’s still blank. They can have the stickers too. I’ve got more."
+        }
+      ]
+    },
+    "N19": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "Theo",
+          "zh": "你要是又见到那群海鸥，别跟它们赌石头剪刀布。",
+          "en": "If you see those gulls again, don’t play rock-paper-scissors with them for anything."
+        }
+      ]
+    },
+    "N20": {
+      "day": 3,
+      "turns": [
+        {
+          "speaker": "夏透明",
+          "zh": "这本我翻了很久。里头有些人特别爱找别人预言，最后还不是得自己做决定。",
+          "en": "I’ve had this one for ages. Some of the people in it keep asking for predictions and still have to make up their own minds."
+        }
+      ]
+    },
+    "N21": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "夏透明",
+          "zh": "今天想抽牌还是坐会儿？我刚把手机充上电。",
+          "en": "Cards today, or just a sit-down? I’ve only just put my phone on charge."
+        }
+      ]
+    },
+    "N22": {
+      "day": 3,
+      "turns": [
+        {
+          "speaker": "宇星晴",
+          "zh": "图左下角那颗我画得有点偏。反正晚上抬头看更好找。",
+          "en": "I’ve drawn that star in the bottom left a little off. Easier to find it by looking up at night anyway."
+        }
+      ]
+    },
+    "N23": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "宇星晴",
+          "zh": "坐吗？",
+          "en": "Want to sit?"
+        }
+      ]
+    },
+    "N24": {
+      "day": 3,
+      "turns": [
+        {
+          "speaker": "冥冥",
+          "zh": "贴纸放里边吧，放外面我怕折到。这个本我买重了，正好。",
+          "en": "Put the stickers inside so they don’t bend. I bought two of this notebook by mistake, so there you go."
+        }
+      ]
+    },
+    "N25": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "冥冥",
+          "zh": "你这个小人画了几遍？",
+          "en": "How many times have you drawn that little person?"
+        },
+        {
+          "speaker": "周晓六",
+          "zh": "不记得了，反正橡皮已经没了。",
+          "en": "Lost count. I’ve used up the eraser anyway."
+        },
+        {
+          "speaker": "冥冥",
+          "zh": "那先吃点东西吧。",
+          "en": "Let’s get something to eat first."
+        }
+      ]
+    },
+    "N26": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "周晓六",
+          "zh": "这张别看，画坏了。……算了，都已经夹进去了。",
+          "en": "Don’t look at that one. I messed it up. …Never mind, it’s already in there."
+        }
+      ]
+    },
+    "N27": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "尘缘",
+          "zh": "书看完了，挺好看的。最后一章我不说，你自己翻。",
+          "en": "Finished the book. Pretty good. I’m not telling you the last chapter, though."
+        }
+      ]
+    },
+    "N28": {
+      "day": 2,
+      "turns": [
+        {
+          "speaker": "cici",
+          "zh": "这两个猫发卡一对的。我差点把自己的那只也塞进去了。",
+          "en": "Those cat clips are a pair. I nearly put my own one in as well."
+        }
+      ]
+    },
+    "N29": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "cici",
+          "zh": "今天南星没拽着我跑。哦，刚说完。",
+          "en": "Star hasn’t dragged me down the street today. Oh. Spoke too soon."
+        }
+      ]
+    },
+    "N30": {
+      "day": 2,
+      "turns": [
+        {
+          "speaker": "南星",
+          "zh": "牙刷两支，毛巾两条，铅笔……还有我的照片。",
+          "en": "Two toothbrushes, two towels, pencils… and my photo."
+        },
+        {
+          "speaker": "cici",
+          "zh": "照片不是清单里的。",
+          "en": "The photo’s not on the list."
+        },
+        {
+          "speaker": "南星",
+          "zh": "现在是了。",
+          "en": "It is now."
+        }
+      ]
+    },
+    "N31": {
+      "day": 2,
+      "turns": [
+        {
+          "speaker": "小浣熊",
+          "zh": "薯条。",
+          "en": "Fries."
+        },
+        {
+          "speaker": "海鸥",
+          "zh": "面包。",
+          "en": "Bread."
+        },
+        {
+          "speaker": "小浣熊",
+          "zh": "两份，记我俩名字。",
+          "en": "Two donations. Put both our names down."
+        },
+        {
+          "speaker": "海鸥",
+          "zh": "面包是刚才从那儿叼的。",
+          "en": "I nicked the bread from over there."
+        },
+        {
+          "speaker": "小浣熊",
+          "zh": "不用写那么全。",
+          "en": "You don’t need to write all that."
+        }
+      ]
+    },
+    "N32": {
+      "day": 2,
+      "turns": [
+        {
+          "speaker": "咸鱼",
+          "zh": "那个给我吧，新的在这儿。薯条也换一份。别跟它们说是我给的，不然明天又来了。",
+          "en": "Give me that one. There’s a fresh loaf here. I’ll replace the fries too. Don’t tell them it was me, or they’ll be back tomorrow."
+        }
+      ]
+    },
+    "N33": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "老先生",
+          "zh": "骰子在小袋里，规则夹在盒盖下面。丢了倒也没什么，再拿纸写一张就是了。",
+          "en": "The dice are in the little bag. Rules under the lid. If they lose the sheet, they can always write another one."
+        }
+      ]
+    },
+    "N34": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "老先生",
+          "zh": "今天没给人添麻烦吧？",
+          "en": "Kept out of trouble today?"
+        },
+        {
+          "speaker": "小浣熊",
+          "zh": "我捐过东西了。",
+          "en": "I donated something."
+        },
+        {
+          "speaker": "老先生",
+          "zh": "那就好。",
+          "en": "Good."
+        }
+      ]
+    },
+    "N35": {
+      "day": 5,
+      "turns": [
+        {
+          "speaker": "Maya",
+          "zh": "那本有人借了？",
+          "en": "Someone borrowed that one?"
+        },
+        {
+          "speaker": "Mossner",
+          "zh": "信上是这么写的。",
+          "en": "That’s what the letter says."
+        },
+        {
+          "speaker": "Maya",
+          "zh": "我还以为会先借另一本。",
+          "en": "I thought they’d pick the other one first."
+        }
+      ]
+    },
+    "N36": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "cici",
+          "zh": "棉条和卫生巾的标签别贴反了，放同一批就行。",
+          "en": "Keep the tampon and pad labels straight. They can go in the same delivery."
+        }
+      ]
+    },
+    "N37": {
+      "day": 4,
+      "turns": [
+        {
+          "speaker": "Rae",
+          "zh": "这两盒棉条也带过去。",
+          "en": "These two boxes of tampons as well."
+        },
+        {
+          "speaker": "闹闹",
+          "zh": "我把杯子放另外一边了，说明书都在盒里。",
+          "en": "I put the cups on the other side. The instructions are inside."
+        }
+      ]
+    },
+    "N38": {
+      "day": 2,
+      "turns": [
+        {
+          "speaker": "咸鱼",
+          "zh": "这两包放生活用品那箱，没拆过。",
+          "en": "Those two packs go with the essentials. They’re unopened."
+        }
+      ]
+    }
+  },
+  "samples": [
+    [
+      "你好，我这几天在 Solmere 帮忙寄东西。这是我在这里拿到的一点小东西，希望你会喜欢。Anne",
+      "Hi, I’ve been helping with the post in Solmere this week. Here’s a little something I picked up while I was here. I hope you like it. — Anne"
+    ],
+    [
+      "你好，我是 Anne。这几天我在 Solmere 做邮差，想顺便写张卡片给你们。",
+      "Hi, I’m Anne. I’ve been working at the post office in Solmere this week, and thought I’d send you a card."
+    ]
+  ],
+  "notes": {
+    "G01": [
+      "底座在小袋里。剑拿下来以后也可以单独摆，记得别把底座弄丢了。",
+      "The stand is in the little bag. You can display the sword on its own, too. Just don’t lose the stand."
+    ],
+    "G02": [
+      "书签夹在哪本都行。我自己最喜欢第三本，封面其实不太好看。",
+      "Put the bookmarks in whichever books you like. The third one is my favourite, although the cover isn’t much to look at."
+    ],
+    "G03": [
+      "甜的和咸的分开了。那罐玉米是甜的，别拿去做汤。",
+      "Sweet and savoury are separated. The corn is sweet. I wouldn’t put it in soup."
+    ],
+    "G04": [
+      "粉色那个可以别在包上，扣子往上掀就开了。画册里我夹了一张自己喜欢的搭配。",
+      "The pink one goes on a bag; lift the clasp to open it. I’ve marked an outfit I like in the magazine."
+    ],
+    "G05": [
+      "棋子数过了，没少。紫的随便挂，别和棋子放一块。",
+      "I counted the stones. They're all there. Hang the purple charm wherever; just keep it out of the stone box."
+    ],
+    "G06": [
+      "四张都能放。有喜欢的可以多听几遍。封套别扔。",
+      "All four are playable. Give the ones you like another spin. Keep the sleeves."
+    ],
+    "G07": [
+      "食谱里有一道我自己也做失败过两次，你们可以试试。吃的另外装了。",
+      "There’s a recipe in here I’ve messed up twice myself. Have a go if you like. The food is packed separately."
+    ],
+    "G08": [
+      "骰子在袋里，说明在盒盖下面。先试一局再看规则也行。",
+      "Dice in the bag, rules under the lid. You can always try a round first."
+    ],
+    "G09": [
+      "东西已经点过一遍。另附照片一张。南星。",
+      "Everything’s been counted. One photograph enclosed. — Star South"
+    ],
+    "G10": [
+      "薯条和面包，两份。",
+      "Fries and bread. Two donations."
+    ],
+    "G11": [
+      "薯条和面包，两份。",
+      "Fries and bread. Two donations."
+    ],
+    "G12": [
+      "这个本是新的。贴纸不必按顺序贴。Theo",
+      "The notebook is new. Use the stickers in whatever order you want. — Theo"
+    ],
+    "G13": [
+      "我以前喜欢从后面往前翻。你们怎么读都行。",
+      "I used to read this one backwards, starting at the end. Read it however you like."
+    ],
+    "G14": [
+      "晴天的话可以把图拿到外面看看。",
+      "Take the chart outside if the sky is clear."
+    ],
+    "G15": [
+      "彩铅是齐的，小玩偶也一起给你们。",
+      "All the coloured pencils are there. The little toy is for you, too."
+    ],
+    "G16": [
+      "这些贴纸可以随便贴，手账还没用过。",
+      "Stick these wherever you want. The journal hasn’t been used."
+    ],
+    "G17": [
+      "最后一章挺好看。",
+      "The last chapter’s good."
+    ],
+    "G18": [
+      "小猫是成对的。帽子可以洗，晾干再戴就好。",
+      "The cat clips are a pair. You can wash the hat; just let it dry before wearing it."
+    ]
+  },
+  "parts": {
+    "R01": [
+      "小剑现在在窗边，底座还在。有人画了个城堡放在旁边，今天又给城堡加了个门。",
+      "The little sword’s by the window, stand and all. Someone drew a castle beside it and added a gate today."
+    ],
+    "R02": [
+      "书已经放到阅读角了。第一本被借走得最快，没想到还有人专门来问书签能不能一起借。",
+      "The books are in the reading corner. The first one went out almost immediately. Someone even asked if they could borrow the bookmark as well."
+    ],
+    "R03": [
+      "甜玉米那罐给下午的加餐用了。有人试了另一种口味，说没想过罐头还能是这个味道。",
+      "The sweetcorn went into our afternoon snack. Someone tried another flavour and said they’d never imagined a tin could taste like that."
+    ],
+    "R04": [
+      "有两枚徽章今天已经不在盒里了，一个挂在书包上，另一个夹在外套上。我们还收到一张画，画的人说那条彩带应该再长一点。",
+      "Two of the badges have already left their box—one on a school bag, one on a jacket. We got a drawing too. The artist thinks the ribbon ought to be even longer."
+    ],
+    "R05": [
+      "画册翻到有折角的那一页了。有人拿着纸照着画自己的衣服，画完又把鞋换了。",
+      "We found the turned-down page in the fashion book. Someone drew an outfit of their own, then changed the shoes."
+    ],
+    "R06": [
+      "五子棋昨天就玩起来了。有人连输了三局，第四局总算赢了一次，之后谁都不肯走。",
+      "We got the five-in-a-row set out yesterday. Someone lost three games, finally won the fourth, and then nobody wanted to leave."
+    ],
+    "R07": [
+      "紫色挂件已经有人选走了。说是刚好能配自己的包。",
+      "Someone picked the purple charm. It goes with their bag, apparently."
+    ],
+    "R08": [
+      "昨天下午整理活动室的时候放了你们的唱片。有人还问以后能不能自己带唱片来。",
+      "We played your records while tidying the activity room yesterday. Someone asked if they could bring in records of their own next time."
+    ],
+    "R09": [
+      "食谱先留在厨房了。我们挑了一道最简单的试，盐放得有点多，下回再改。",
+      "The cookbook’s in the kitchen. We tried the simplest recipe and used a little too much salt. We’ll do better next time."
+    ],
+    "R10": [
+      "规则纸还夹在盒盖下，骰子也没丢。昨天有人发明了一条新规则，今天又决定不用了。",
+      "The rules are still under the lid and the dice haven’t gone missing. Someone invented a new rule yesterday and decided against it today."
+    ],
+    "R11": [
+      "毛巾和牙刷都已经分放进柜子，铅笔放在活动桌旁边，谁需要就可以拿。那张南星的照片贴在箱子旁，暂时没想好要不要给它留个正式位置。",
+      "The towels and toothbrushes are in the supply cupboard. Pencils are beside the activity table for anyone who needs one. Star South’s photo is by the box; we haven’t decided if it deserves a permanent spot yet."
+    ],
+    "R12": [
+      "那天的薯条和面包在下午就分完了，面包还剩最后一小块，有人留给了来得最晚的同学。",
+      "The fries and bread were gone by the afternoon. There was one little piece of bread left; someone saved it for the last person to arrive."
+    ],
+    "R13": [
+      "空白本现在有好几页画过了，贴纸没按顺序贴，封底反而先贴满了。",
+      "The blank notebook already has drawings on several pages. The stickers went on in no particular order; the back cover filled up first."
+    ],
+    "R14": [
+      "故事集有人翻着念给旁边的人听。念到有人去问神谕那篇的时候，大家争了半天到底应该怎么回答。",
+      "Someone has been reading the stories aloud. They spent ages arguing over what the oracle ought to have said in one of them."
+    ],
+    "R15": [
+      "星图被展开贴在窗边，有人等着晴天，说要对照着找。",
+      "The star chart’s unfolded by the window. Someone’s waiting for a clear night to look for the stars."
+    ],
+    "R16": [
+      "彩铅打开就开始用了。素描本的第一张已经画满，第二张只画了一半。",
+      "The coloured pencils went straight into use. The first page of the sketchbook is full, the second only half done."
+    ],
+    "R17": [
+      "手账里已经夹了几张小纸片，胶带快被用掉半卷了。",
+      "A few scraps of paper are already tucked into the journal, and nearly half the tape is gone."
+    ],
+    "R18": [
+      "小玩具放在活动桌上了，书也进了借阅架。",
+      "The little toy is on the activity table, and the book’s on the borrowing shelf."
+    ],
+    "R19": [
+      "猫发卡有一对被夹在同一个包上。帽子和袜子已经放到可以自由领取的柜里。",
+      "A pair of cat clips ended up on the same bag. The hat and socks are in the cupboard where people can help themselves."
+    ],
+    "R20": [
+      "卫生用品补进公共储物柜了，包装和说明都留着。棉条、杯子和卫生巾各有自己的位置。以后不用先找人开口问了。",
+      "The period products are in the shared cupboard, still in their packaging with the instructions. Each kind has its own place. People can help themselves without having to ask first."
+    ],
+    "R21": [
+      "那些小贝壳和石头被摆在手工桌旁，有人挑了一颗画进自己的作品。",
+      "The little shells and stones are by the craft table. Someone picked one to draw in their picture."
+    ],
+    "R22": [
+      "卡片也收到了，有几张贴在活动室的夹板上。我们把其中一张小回卡放进了这封信。",
+      "The cards arrived too. A few are clipped up in the activity room. We’ve tucked a little card of our own into this letter."
+    ],
+    "R23": [
+      "你们另寄的小东西也分好了。有人选了自己喜欢的那件，带着走了。",
+      "We’ve sorted out the extra little things as well. Someone picked a favourite and took it with them."
+    ]
+  },
+  "extras": {
+    "C08": [
+      "你另送的那本书已经借出去了。",
+      "The extra book you sent has already been borrowed."
+    ],
+    "C09": [
+      "动物照片贴在活动室桌边，有人给照片里的家伙起了个名字。",
+      "The animal photo is up by the activity table. Someone’s given the little creature a name."
+    ],
+    "C11": [
+      "贴纸先被挑走了一张，剩下的还留在手工桌。",
+      "Someone picked one of the stickers; the rest are on the craft table."
+    ],
+    "C12": [
+      "另寄的徽章有人拿去别在自己的包上了。",
+      "Someone’s put your extra badge on a bag."
+    ],
+    "C13": [
+      "那卷胶带也收到了，昨天用它贴了几张图。",
+      "We got the tape too. We used it to put up a few pictures yesterday."
+    ],
+    "C14": [
+      "小玩偶现在坐在活动室的窗台，等着下一场游戏。",
+      "The little toy’s sitting on the activity-room windowsill, waiting for the next game."
+    ],
+    "C07": [
+      "那枚你做的书签夹进书里了，借书的人说下次也会带回来。",
+      "Your handmade bookmark is in a book. The borrower said they’ll bring it back next time."
+    ],
+    "C15": [
+      "纸卷打开了，已经和其他卡片放在一起。",
+      "We opened the rolled-up note and put it with the other cards."
+    ]
+  },
+  "opening": [
+    "给 Solmere 的大家：\n\n箱子这几天陆续到了。昨天我们才把最后一箱收进活动室，原本打算等周末再拆，可是有人从放学就一直问。下面这几张纸是他们自己留下来的，我就一块儿寄给你们了。",
+    "Dear everyone in Solmere,\n\nThe boxes have been arriving over the past few days. We brought the last one into the activity room yesterday. We meant to wait until the weekend to open it, but someone kept asking as soon as school was over. A few of the children left these notes and drawings, so I’m sending them along."
+  ],
+  "early": [
+    "昨天我们把已经到的几箱收进活动室。",
+    "Yesterday we took the boxes that had arrived into the activity room."
+  ],
+  "closing": [
+    "东西还有不少没拆完，等他们都用上了，说不定还会有新的纸条寄回来。先写到这里，活动室该关门了。\n\n下次见。邻镇阅读室和活动室",
+    "There are still things left to unpack. Perhaps there’ll be more notes when everyone’s had a chance to use them. I’ll leave it there for now; it’s time to close the activity room.\n\nSee you next time,\nThe neighbouring reading room and activity room"
+  ],
+  "waiting": [
+    "这批物资还在路上，等确认收到了再回信。",
+    "The delivery’s still on its way. We’ll write when it arrives."
+  ]
+}

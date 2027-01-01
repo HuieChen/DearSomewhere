@@ -4,6 +4,7 @@ extends "res://tests/five_day_playthrough.gd"
 const Closing=preload("res://scripts/campaign/closing_memories.gd")
 var answer:=""
 var heard_from:={}
+var direct_reply:=false
 var photographed:={}
 var posted:=false
 var included:=false
@@ -32,10 +33,22 @@ func explore(day:int)->bool:
         await settle(.7)
         verify(token==journey.token(),"camera returns to same task")
         print("EXCURSION ",day," ",token," ",host.view)
+    if token=="dog_gift:0" and journey.state.has("sharing_week") and journey.state.events.solmere.done and not posted and host.view=="post_office_room" and host.post_office_room_index==1:
+        if not await click("ToCounter"):return false
+        await settle(.65)
     if journey.state.events.solmere.done and not posted and host.view=="post_office_room" and is_instance_valid(node("TownLetter")) and node("TownLetter").is_visible_in_tree():
-        await click("TownLetter")
-        await click("KeptLetterNext")
-        await settle(.6)
+        if not await click("TownLetter"):return false
+        var draft:Dictionary=journey.event("solmere").steps[0]
+        var pages:Array=draft.letter_pages_en if host.preferences.values.language=="en" else draft.letter_pages
+        var doc:=node("KeptLetterDocument")
+        if not verify(doc!=null,"the posted letter opens to a readable sheet"):return false
+        var stack=doc.get_parent().get_parent()
+        if not verify(stack.leaves.size()==pages.size(),"the posted letter retains all the original sheets"):return false
+        for index in range(stack.current,pages.size()):
+            if index!=stack.current and not await click("KeptLetterNext"):return false
+            await wait_for_sheet(stack)
+            if not verify(stack.current==index and stack.documents[index].get_parsed_text()==pages[index],"posted sheet agrees with the original "+str(index)):return false
+        await settle(.3)
         if not verify(is_instance_valid(node("PinTownPrint")) and node("PinTownPrint").is_visible_in_tree(),"available photographs"):return false
         var reply:=node("TownReply")
         if day>1 and reply.choices.size()>1:await click("NextTownPrint")
@@ -58,6 +71,10 @@ func check_relay(language:String)->bool:
     var index:=int(journey.state.events.solmere.step)
     var task:String=journey.token()
     if index<2 or index>6 or task in heard_from:return true
+    if journey.state.has("sharing_week"):
+        var notes:Array=host.campaign.map_letter_notes()
+        direct_reply=verify(index==6 and journey.state.events.solmere.choices.keys()==["0"] and journey.state.sharing_week.seen.get("reply_read",false) and notes.size()==1 and ("noticeboard" if language=="en" else "公开栏") in notes[0],"the new reply goes to the noticeboard without inventing a witness")
+        return direct_reply
     if is_instance_valid(host.modal) or host.busy:return true
     var steps:Array=journey.event("solmere").steps
     var witness:Dictionary=steps[index-1]
@@ -122,5 +139,8 @@ func _process(_elapsed:float)->bool:
 func check_inserts()->void:
     print("COLLECTOR ",photographed.size()," shots; ",heard_from.size()," conversations; posted=",posted," included=",included)
     verify(photographed.size()==5,"the camera remains usable on all five days")
-    verify(heard_from.size()==5,"all five residents can be reviewed")
+    if host.campaign.journey.state.has("sharing_week"):
+        verify(direct_reply and heard_from.is_empty(),"the posted reply names no witnesses from the old route")
+    else:
+        verify(heard_from.size()==5,"all five residents can be reviewed")
     verify(posted and included,"a picture from play returns during the credits")

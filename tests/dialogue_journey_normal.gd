@@ -134,6 +134,11 @@ func pickup_second(token:String,other:String)->bool:
 
 func open_current()->bool:
     var token:String=host.campaign.journey.token()
+    # In the new route Arthur's first radio conversation is still on day
+    # four. Interrupt it in both languages instead of inventing a visit to
+    # the food truck for a reply that will not arrive until day five.
+    if host.campaign.journey.state.has("sharing_week") and "solmere:4" in stops:
+        stops[stops.find("solmere:4")]="radio:0"
     if SECOND_MAIL.has(token) and not prepared.has(token):
         if not await pickup_second(token,SECOND_MAIL[token]):
             await shot("pickup-failure")

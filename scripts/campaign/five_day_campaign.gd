@@ -276,7 +276,7 @@ func pick_desk_letter(id:String)->void:
     if not _morning_seen():
         open_desk()
         return
-    var batch:Array=DailyDesk.BATCHES[int(journey.state.day)-1]
+    var batch:Array=DailyDesk.batch_for(journey,int(journey.state.day))
     var location:=_location_snapshot()
     var desk:Control=host.modal
     if not is_instance_valid(desk):return
@@ -304,7 +304,7 @@ func pick_desk_letter(id:String)->void:
         host._close()
 
 func inspect_waiting_mail(id:String,from_bag:=false)->bool:
-    if not _morning_seen() or id not in DailyDesk.BATCHES[int(journey.state.day)-1]:return false
+    if not _morning_seen() or id not in DailyDesk.batch_for(journey,int(journey.state.day)):return false
     var exterior:Dictionary=journey.waiting_exterior(id)
     if exterior.is_empty():return false
     host._close()
@@ -320,7 +320,7 @@ func inspect_waiting_mail(id:String,from_bag:=false)->bool:
 func _awaiting_pickup()->bool:
     var id:String=journey.current_id()
     var progress:Dictionary=journey.state.events.get(id,{})
-    return id in DailyDesk.BATCHES[int(journey.state.day)-1] and not progress.get("collected",false) and int(progress.step)==0 and journey.work(id).is_empty()
+    return id in DailyDesk.batch_for(journey,int(journey.state.day)) and not progress.get("collected",false) and int(progress.step)==0 and journey.work(id).is_empty()
 
 func has_current_bag_item()->bool:
     if not _morning_seen():return false
@@ -378,6 +378,8 @@ func _counter_mail(day:int)->Array:
         4:
             return [{"speaker":"Mossner","zh":"你瞧，这戳都快看不清了。碰见写信的人，问一句，还寄不寄？还有这封，写着「Visible」的。咱们可以拆开核对。你看看他写给谁的。","en":"You can barely read that postmark. If you run into whoever wrote it, ask if they still want it sent. We can open the one marked ‘Visible’ to check the address. See who he’s writing to."}]
         5:
+            if Sharing.active(journey.state):
+                return [{"speaker":"Mossner","zh":"邻镇回信了，写给大伙儿的。待认领那格还剩张贺卡。","en":"The reading room wrote back. It’s for everyone. There’s a card in the unclaimed tray, too."}]
             return [{"speaker":"Mossner","zh":"待认领那格还剩张贺卡。","en":"There’s still a card in the unclaimed tray."}]
     return []
 
@@ -1299,7 +1301,7 @@ func prepare_desk(day:int)->void:
     var next:Dictionary={}
     # Retain tomorrow's covers across the change of date, including a direct
     # load into the office. Release yesterday's sheets only after this pass.
-    var paths:=DailyDesk.morning_art(day)
+    var paths:=DailyDesk.morning_art(day,journey)
     for role:String in DESK_PAPERS.get(day,[]):
         paths.append(AuthoredMail.stock_path(role))
     _desk_request_wanted=_desk_request in paths
@@ -1711,7 +1713,14 @@ func _office_room_changed(index:int)->void:
     _show_room_objects(index)
     _refresh_task_caption()
 
+const Sharing = preload("res://scripts/sharing/week.gd")
+const SharingDesk = preload("res://scripts/sharing/desk.gd")
+
+func open_sharing_book(book:String)->void:
+    if not host.busy and Sharing.unlocked(journey.state):SharingDesk.present(host,"book",book)
+
 func _show_room_objects(index:int)->void:
+    SharingDesk.mount(self,index)
     var mossner:=host.stage.find_child("TheoCounterLayer" if theo_at_counter() else "OpeningMossnerLayer",true,false) as Control
     if mossner!=null:mossner.visible=index==0
     _morning_prompt(index)
@@ -1783,7 +1792,8 @@ func refresh_stage_language()->void:
         notice.get_node("Caption").text=title
         notice.accessibility_name=title
     var posted:=host.stage.find_child("TownLetter",true,false) as Button
-    if posted!=null:posted.accessibility_name=host._tr("重读《致 Solmere》","Read the letter to Solmere again")
+    if posted!=null:
+        posted.accessibility_name=host._tr("重读来自邻镇的回信","Reread the reply from the next town") if Sharing.active(journey.state) else host._tr("重读《致 Solmere》","Read the letter to Solmere again")
     if host.view=="post_office_room":
         host._label_letter_office()
         var pile:=host.stage.get_node_or_null("CounterMailPile") as DailyDesk
@@ -2366,6 +2376,14 @@ func _exit_tree()->void:
         _loading_print=""
 
 func _open_paper(current:Dictionary)->void:
+    if journey.token()=="solmere:0" and Sharing.active(journey.state):
+        if journey.sharing_waiting():
+            SharingDesk.present(host,"recover")
+            return
+        if not journey.open_sharing_reply():
+            host._show_save_problem(host._tr("请先核对分享周的寄件底单。","Check the Sharing Week receipts first."))
+            return
+        current=journey.current_step()
     if journey.token()=="anonymous:0":
         host._map()
         return
@@ -3133,6 +3151,9 @@ func map_letter_notes()->Array[String]:
     if _flyer_reply_paused():return _heard_letter_notes()
     var notes:Array[String]=[]
     var index:int=int(journey.state.events.solmere.step)
+    if journey.current_id()=="solmere" and Sharing.active(journey.state) and index==6:
+        notes.append(host._tr("这封回信写给全镇，贴到邮局的公开栏。","This reply is for everyone. Pin it to the noticeboard in the post office."))
+        return notes
     if journey.current_id()=="solmere" and index>=2 and index<=6:
         var steps:Array=journey.event("solmere").steps
         for i in range(index-1,0,-1):
@@ -3267,6 +3288,7 @@ func map_letter_note()->String:
     # This letter is passed on by word of mouth. Recall the line Anne actually heard.
     if journey.current_id()=="solmere":
         var index := int(journey.state.events.solmere.step)
+        if index==6 and Sharing.active(journey.state):return host._tr("把邻镇的回信贴到邮局公开栏。","Pin the reply on the post office noticeboard.")
         if index>=2 and index<=6:
             var turns:Array = journey.event("solmere").steps[index-1].turns
             var lead:=_relay_line(turns)
@@ -4223,6 +4245,8 @@ func _observed_facts(id:String, english:bool)->Array:
         if draft.has("seen") or draft.get("case_verified",false):examined[current]=draft
     for saved_index:String in examined:
         var observation:Dictionary=observed.get(id+":"+saved_index,{})
+        if id=="solmere" and saved_index=="0":
+            observation=preload("res://scripts/sharing/reply.gd").inspection(journey.state,observation)
         var pages:Array=observation.get("pages",[])
         var answer:Dictionary=examined[saved_index]
         var observation_note:=preload("res://scripts/puzzles/folio.gd").finding(id+":"+saved_index,answer,english)
@@ -4411,7 +4435,7 @@ func carried_inspection()->bool:
     if field_mail():return journey.token()!="old_quarrel:2"
     if host.view!="post_office_room" or not _morning_seen():return false
     var id:String=journey.current_id()
-    if id not in DailyDesk.BATCHES[int(journey.state.day)-1]:return false
+    if id not in DailyDesk.batch_for(journey,int(journey.state.day)):return false
     var letter:Dictionary=journey.state.events[id]
     return int(letter.step)==0 and letter.get("collected",false) and journey.current_step().get("kind")=="inspect"
 
@@ -4436,6 +4460,11 @@ static func _remaining_source(work:Dictionary)->int:
 # never a finding. Give the next action without naming the matching row.
 func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
     var seen:Array=work.get("seen",[])
+    if token=="solmere:0" and Sharing.active(journey.state):
+        if work.get("reply_read",false) and not seen.is_empty():return host._tr("拿去张贴","Take to the board")
+        if not seen.is_empty() or (work.get("extracted",false) and not work.get("reply_read",false)):
+            return host._tr("接着读回信","Read on")
+        return host._tr("看公开栏的附签","Check the posting slip") if work.get("reply_read",false) else host._tr("读邻镇的回信","Read the reply")
     var page:=int(work.get("page",0))
     var first:=0 in seen or 0.0 in seen
     var second:=1 in seen or 1.0 in seen
@@ -4558,7 +4587,11 @@ func _counter_direction()->String:
 
 # Offer navigation in the existing tool slot. Never complete a step by
 # opening the task list or moving through the doorway.
+func sharing_due()->bool:
+    return Sharing.pending(journey.state) and journey.current_id().is_empty() and journey.day_complete()
+
 func task_room()->int:
+    if sharing_due():return -1
     if host.view!="post_office_room":return -1
     if not _counter_direction().is_empty():return 0
     if host.post_office_room_index!=0:return -1
@@ -4570,6 +4603,8 @@ func task_room()->int:
 # The town map has no upstairs stop. Only offer the next flight when
 # the same physical stairs are available and the task changes floors.
 func task_stairs()->String:
+    if sharing_due():
+        return "down" if host.view=="postal_loft" and journey.next_evening_object()==-1 and host.stage.has_node("PostalSecondFloor/LoftDownstairs") else ""
     var place:String=journey.current_step().get("place","")
     if journey.needs_case():
         if host.view=="postal_loft" or JourneyWords.collected(journey):return ""
@@ -4672,6 +4707,9 @@ func _short_task(full:String)->String:
     if Doubao.reminder(self):return Doubao.caption(self,true)
     var night:int=int(journey.state.day)
     if night>=1 and night<=EVENING_DIRECTIONS.size() and journey.current_id().is_empty() and journey.day_complete():
+        if sharing_due() and (host.view!="postal_loft" or journey.next_evening_object()==-1):
+            if host.view=="postal_loft":return host._tr("下楼寄箱子","Downstairs\nto post")
+            return host._tr("邮局托盘上\n还有包裹","Parcel on the\npost office tray")
         if host.view=="postal_loft":
             var next_item:int=journey.next_evening_object()
             if next_item>=0 and next_item<EVENING_DIRECTIONS[night-1].size():
@@ -4870,6 +4908,8 @@ func _task_summary()->String:
     if journey.state.get("finished",false) and journey.current_id().is_empty():
         return host._tr("最后一封信写好了。","Your letter is finished.")
     if int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():
+        if Sharing.pending(journey.state) and (host.view!="postal_loft" or journey.next_evening_object()==-1):
+            return host._tr("邮局托盘里还有今天要带走的箱子。","Today’s parcel is still on the post office tray.")
         if host.view=="postal_loft":
             return evening_lead(host.preferences.values.language=="en")
         if host.view=="post_office_room":
@@ -5290,7 +5330,7 @@ func _render_loft()->void:
     # Reading tonight's pages gives tomorrow's envelopes a head start.
     # An immediate bedtime still uses the regular scene handoff.
     prepare_desk(int(journey.state.day))
-    _queue_papers(DailyDesk.morning_art(_desk_day+1))
+    _queue_papers(DailyDesk.morning_art(_desk_day+1,journey))
     var loft:=preload("res://scripts/campaign/postal_loft.gd").new()
     UI.place(loft,host.stage,Rect2(0,0,1600,900));loft.configure(self)
     host._hud("postal_loft",false)
@@ -5298,6 +5338,9 @@ func _render_loft()->void:
 
 func _sleep()->void:
     if host.busy or host.view!="postal_loft" or is_instance_valid(host.modal) or not journey.can_sleep():return
+    if Sharing.pending(journey.state):
+        host._change_scene(func():await host._post_office_room(1,true))
+        return
     host._change_scene(func():
         var rejoining:bool=journey.chapter_available(int(journey.state.day)+1)
         if not journey.sleep():
@@ -5385,6 +5428,8 @@ func replay_recording()->void:
         host._tr("吉他演奏","Guitar recording"),host._tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"))
 
 func _process(delta:float)->void:
+    if Engine.get_process_frames() % 6 == 0:
+        preload("res://scripts/sharing/visits.gd").refresh(self)
     if not _desk_request.is_empty() or not _desk_queue.is_empty():
         _warm_mail()
     if not _strip_art.is_empty():

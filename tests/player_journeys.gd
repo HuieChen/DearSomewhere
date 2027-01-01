@@ -59,7 +59,9 @@ func travel(place:String)->bool:
         print("DETOUR ",leg," ",other," ",place)
         detours[leg]=other
         return verify(host.campaign.at(place) and host.campaign.journey.token()==leg,"return to unsent item at "+place)
-    if leg in ["solmere:2","solmere:3","solmere:4","solmere:5","solmere:6"] and not host.campaign.at(place):
+    if leg.begins_with("solmere:") and host.campaign.journey.state.has("sharing_week"):
+        if not verify(leg in ["solmere:0","solmere:6"] and place=="post_office","the reply stays at the post office"):return false
+    elif leg in ["solmere:2","solmere:3","solmere:4","solmere:5","solmere:6"] and not host.campaign.at(place):
         await wait_ready()
         if is_instance_valid(host.modal):await key(KEY_ESCAPE);await wait_ready()
         await key(KEY_M)
@@ -105,14 +107,23 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
     places.clear()
     var start_time:int=Time.get_ticks_msec()
     var ok:bool=await super.play_one_visit(language,quarrel_choice,check_map,toured)
+    if ok and before=="solmere:6" and state_owner.state.has("sharing_week"):
+        if not verify(which_day==5 and state_owner.state.events.solmere.done and state_owner.state.sharing_week.seen.get("reply_read",false),"pin the reply on the day it is read"):return false
+        if host.view=="post_office_room" and host.post_office_room_index==1 and not is_instance_valid(host.modal):
+            if not await click("ToCounter"):return false
+            await settle(.65)
+        await check_pin()
     print("PROFILE ",JSON.stringify({"token":before,"day":which_day,"kind":kind,"places":places,"hint":hint,"actions":controls,"clicks":presses-old_clicks,"ms":Time.get_ticks_msec()-start_time,"ok":ok}))
     if not ok:await shot("issue-"+before.replace(":","-"))
     return ok
 
 func finish_unsigned_round()->void:
     await super.finish_unsigned_round()
-    verify(wall_checks.has(5),"the chosen pin is seen the next day")
     var saved:Dictionary=host.campaign.journey.state
+    if saved.has("sharing_week"):
+        verify(wall_checks.has(5) and not wall_checks.has(4),"the chosen pin appears only after the day five posting")
+    else:
+        verify(wall_checks.has(5),"the chosen pin is seen the next day")
     verify(not saved.has("scenic_foldouts"),"no extra paper puzzle in a new journey")
     if play_style=="cautious":
         verify(detours.size()==3,"all three wrong stops recovered")

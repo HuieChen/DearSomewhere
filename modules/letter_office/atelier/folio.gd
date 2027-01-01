@@ -117,6 +117,7 @@ static func furniture(file:String)->Texture2D:
 	return furniture_cache[file]
 
 func eligible(id:String)->bool:
+	if get_meta("sharing_print",false) and not library.has(id):return false
 	return catalogue.has(id) and not catalogue[id].get("legacy",false)
 
 # CPU preparation uses two slots. Never pass a Control or a
@@ -426,6 +427,7 @@ func layout()->void:
 		var term:=query.text.strip_edges().to_lower()
 		for id:String in catalogue:
 			var info:Dictionary=catalogue[id]
+			if get_meta("sharing_print",false) and not library.has(id):continue
 			if info.get("legacy",false) or info.get("saved_only",false):continue
 			if not search_labels.has(id):
 				var search:String=info.title+" "+info.creator+" "+info.get("excerpt","")+" "+info.get("tags","")
@@ -512,7 +514,7 @@ func covers()->void:
 	# The translucent cloth sits on a pale board. Do not let the desk shadow bleed through.
 	draw_rect(Rect2(-134,-234,268,413),Color("e0faf2"))
 	draw_texture_rect_region(jacket,cover,Rect2(125,94,774,1404),Color("fff7e7"))
-	if office.session.sky_print and office.session.context=="personal_compose":
+	if office.session.sky_print and office.session.context=="personal_compose" and not get_meta("sharing_print",false):
 		_print_on_cover(office.session.sky_print)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 

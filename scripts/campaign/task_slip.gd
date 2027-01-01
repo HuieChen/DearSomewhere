@@ -687,7 +687,9 @@ static func _nearby(campaign:Node)->BaseButton:
     elif host.view=="post_office_room":
         var interior:=host.stage.get_node_or_null("PostOfficeInterior") as Control
         if interior==null or interior.transitioning:return null
-        if host.post_office_room_index==1:
+        if campaign.sharing_due():
+            target=host.stage.get_node_or_null("SharingTray") as BaseButton
+        elif host.post_office_room_index==1:
             if j.token()=="maya_truth:letter":target=host.stage.get_node_or_null("DeskMayaLetter") as BaseButton
             elif j.token()=="somewhere:0" and (not j.needs_case() or campaign.JourneyWords.collected(j)):
                 target=host.stage.get_node_or_null("OpenPostalDesk") as BaseButton
@@ -784,6 +786,8 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         rows.append(Reasoning.line(leaf,level,host.preferences.values.language=="en"))
         mail_ids.append("")
     var investigation:Dictionary=preload("res://data/campaign/inspection_pages.json").data.get(journey.token(),{})
+    if journey.token()=="solmere:0":
+        investigation=preload("res://scripts/sharing/reply.gd").inspection(journey.state,investigation)
     # Don't describe a hidden page or ask an already settled question.
     # Irene's envelope must stay closed during the address check.
     var step:Dictionary=journey.current_step()
@@ -1103,7 +1107,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             caption_text=rows[0]
         if nearby!=null:
             next_action=_follow_nearby.bind(campaign,root,nearby)
-            caption_text=rows[0]
+            caption_text=host._tr("看看托盘","Check tray") if nearby.name==&"SharingTray" else rows[0]
         action_row.accessibility_name=caption_text
         action_row.pressed.connect(next_action)
         # The optional suitcase hint can be constructed before the link.

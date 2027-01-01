@@ -1,0 +1,752 @@
+extends Control
+## One layer on the existing counter. Parcel changes stay local until a successful
+## save, and the chapter shelf never gets a reference to a live manifest.
+const UI=preload("res://scripts/ui/paper_ui.gd")
+const Wood=preload("res://scripts/campaign/daily_mail_desk.gd")
+const Week=preload("res://scripts/sharing/week.gd")
+const Art=preload("res://scripts/sharing/art.gd")
+const Library=preload("res://scripts/sharing/library.gd")
+const Cartons=preload("res://scripts/sharing/parcel_table.gd")
+const Paper=preload("res://scripts/sharing/paper_table.gd")
+const Titles={
+	"P01":["阅读角的两只箱子","Two boxes of books","reading_book"],
+	"P02":["窗前的陈列架","The window display","sheathed"],
+	"P03":["共享柜","The supply cupboard","towel"],
+	"P04":["露出地址的窗口","The address window","window_envelope"],
+	"P05":["Xanni 的唱片","Xanni’s records","sleeve_wave"],
+	"P06":["纸带下的收件人","Under the paper bands","folded_chart"],
+	"P06b":["谁帮忙带来的？","Who brought it in?","wrapped_book"],
+	"P07":["别针和彩带","Pins and ribbon","rosette_nao"],
+	"P08":["最后两只箱子","The last two boxes","pouch"]}
+const Books={"G04":"fashion","G06":"records","G07":"food","G13":"fables"}
+const Ink=Color("4a342d")
+const Teal=Color("20544f")
+const Mist=Color("fff0ce")
+var host
+var journey
+var english:=false
+var day:=0
+var w:Dictionary
+var mode:=""
+var view:=""
+var page:=0
+var key:=""
+var source:=""
+var row:Control
+var message:Label
+var table
+var reader
+var undo:Array[Dictionary]=[]
+var marked:Dictionary
+var queued:=false
+var error:Control
+var _after_save:Callable
+var typing:TextEdit
+# Only the open state of these objects is a second view. Inspection never
+# changes packing, the delivery manifest or the recipient’s copy of a note.
+const REVERSE={
+	"board_game":"open_game","cards":"card_fan","gomoku":"open_board",
+	"pencils":"open_pencils","planner":"open_planner","rosette_rae":"rosette_rae_back",
+	"rosette_nao":"rosette_nao_back","hat":"folded_hat","towel":"towel_folded",
+	"sword":"sheathed","disc_wave":"sleeve_wave","disc_lamp":"sleeve_lamp",
+	"disc_orange":"sleeve_orange","disc_night":"sleeve_night"}
+const SETS={
+	"G02":["reading_book","mountain","fish_book","bookmark","tassel"],
+	"G07":["treat_a","treat_b","treat_c","treat_d","food"],
+	"G18":["clip","clip_blue","hat","socks","winter_socks"]}
+
+static func picture(parent:Node,art:Texture2D,box:Rect2,angle:=0.0)->TextureRect:
+	var pic:=TextureRect.new()
+	pic.texture=art
+	pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.mouse_filter=MOUSE_FILTER_IGNORE
+	UI.place(pic,parent,box)
+	pic.pivot_offset=box.size*.5
+	pic.rotation_degrees=angle
+	return pic
+
+static func mount(controller,index:int)->void:
+	var game=controller.host
+	var previous=game.stage.get_node_or_null("SharingTray")
+	if previous!=null:
+		game.stage.remove_child(previous)
+		previous.queue_free()
+	var s:Dictionary=controller.journey.state
+	if not Week.unlocked(s) or game.view!="post_office_room":return
+	var open:bool=not s.sharing_week.ledger.has(str(int(s.day)))
+	var tab:=Wood.bare(Button.new())
+	tab.name="SharingTray"
+	tab.set_meta("owns_interaction_feedback",true)
+	tab.z_index=3
+	tab.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+	tab.accessibility_name=game._tr("分享周","Sharing Week") if open else game._tr("寄件底单","Postal receipt")
+	if int(s.day)==5 and open:tab.accessibility_name=game._tr("下次寄送","Next post")
+	UI.place(tab,game.stage,Rect2(232 if index==0 else 326,592,223,160))
+	picture(tab,Art.texture("tray" if open else "sent_tray"),Rect2(4,0,214,136))
+	var strip:=UI.paper_leaf(tab,Rect2(13,108,198,46))
+	var tag:=UI.label(strip,tab.accessibility_name,Rect2(3,3,192,40),21,Teal)
+	tag.autowrap_mode=TextServer.AUTOWRAP_OFF
+	tag.size=Vector2(192,40)
+	tag.mouse_filter=MOUSE_FILTER_IGNORE
+	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	tag.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	tab.pressed.connect(present.bind(game,"office",""))
+
+static func keep_print(id:String,packet:String,state)->bool:
+	if not Week.unlocked(state.state):return false
+	var draft:Dictionary=state.state.sharing_week.duplicate(true)
+	if not Week.pick(draft,id,"atelier",int(state.state.day),packet):return false
+	return state.commit_sharing(draft)
+
+static func append_bag(entries:Array[Dictionary],state:Dictionary,en:bool)->void:
+	var week:Dictionary=state.sharing_week
+	for code:String in week.bag:
+		var active:bool=code in week.packed
+		entries.append({"kind":"sharing","code":code,"id":"sharing/"+code,
+			"label":Week.Gifts.data[code].label[int(en)],
+			"description":("Set aside for the parcel." if en else "已经替今天的箱子留好了。") if active else Week.gift_origin(code,en)})
+
+static func entry_texture(week:Dictionary,code:String)->Texture2D:
+	if week.copies.has(code):return Week.Prints.texture(code,week.copies[code])
+	return Art.texture(Week.Gifts.data[code].items.keys()[0])
+
+static func present(game,kind:="office",id:="")->void:
+	var campaign=game.campaign
+	if game.busy or not campaign.active():return
+	if kind!="replay" and not Week.unlocked(campaign.journey.state):return
+	var desk=load("res://scripts/sharing/desk.gd").new()
+	game._close()
+	game.modal=desk
+	UI.place(desk,game,Rect2(0,0,1600,900))
+	desk.setup(game,kind,id)
+
+func setup(game,kind:String,id:String)->void:
+	host=game
+	journey=host.campaign.journey
+	mode=kind
+	source=id
+	day=int(journey.state.day)
+	english=host.preferences.values.language=="en"
+	w=Week.fresh() if mode=="replay" else journey.state.sharing_week.duplicate(true)
+	name="SharingCounter"
+	mouse_filter=MOUSE_FILTER_STOP
+	set_meta("owns_interaction_feedback",true)
+	Wood.counter(self,720 if mode=="replay" else int(host.core.state.minute))
+	_cue("paper")
+	match kind:
+		"book":_book(id)
+		"bag":_gift(id)
+		"replay":_shelf()
+		"recover":_receipts()
+		_:_home()
+
+func _tr(cn:String,en:String)->String:
+	return en if english else cn
+
+func _cue(kind:String)->void:
+	var sounds:={"paper_fold":"letter_fold","pin_clasp":"journal_clasp","page":"book_flip"}
+	host.sound.play(sounds.get(kind,kind))
+
+func _write()->bool:
+	if mode=="replay":return true
+	if day!=int(journey.state.day) or not journey.commit_sharing(w.duplicate(true)):return false
+	queued=false
+	return true
+
+func _store(next:Callable=Callable())->void:
+	if _write():
+		if next.is_valid():next.call()
+		return
+	_after_save=next
+	if is_instance_valid(error):return
+	error=Control.new()
+	error.name="SharingSaveProblem"
+	UI.place(error,self,Rect2(0,0,1600,900))
+	UI.paper_leaf(error,Rect2(422,286,757,299))
+	UI.label(error,_tr("还没存好。可以再试一次，或回到上次保存的位置。","That didn’t save. Try again, or return to the last saved arrangement."),Rect2(485,345,634,112),27,Ink)
+	UI.paper_action(error,_tr("上次存档","Last save"),Rect2(490,468,235,62),_revert)
+	var retry:=UI.paper_action(error,_tr("再试一下","Try again"),Rect2(845,468,235,62),_retry,true)
+	retry.name="SharingRetry"
+	retry.grab_focus()
+
+func _retry()->void:
+	if not _write():return
+	var go:=_after_save
+	_after_save=Callable()
+	remove_child(error)
+	error.queue_free()
+	if go.is_valid():go.call()
+
+func _revert()->void:
+	remove_child(error)
+	error.queue_free()
+	_after_save=Callable()
+	w=journey.state.sharing_week.duplicate(true)
+	queued=false
+	_exit()
+
+func _surface(id:String,title:String)->void:
+	if is_instance_valid(row):
+		remove_child(row)
+		row.queue_free()
+	view=id
+	row=Control.new()
+	UI.place(row,self,Rect2(0,0,1600,900))
+	var strip:=UI.paper_leaf(row,Rect2(463,19,674,75))
+	var heading:=UI.label(strip,title,Rect2(14,5,646,65),30,Teal)
+	UI.contain_caption(heading)
+	heading.size=Vector2(646,65)
+	heading.name="PackingHeading"
+	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	heading.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var back:=UI.paper_close(row,Rect2(1478,32,66,56),request_close)
+	back.name="CloseSharing"
+	message=UI.label(row,"",Rect2(54,802,718,90),22,Mist)
+	message.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	UI.contain_caption(message,2)
+	table=null
+	reader=null
+	typing=null
+
+func _btn(id:String,caption:String,box:Rect2,fn:Callable,primary:=false)->Button:
+	var b:=UI.paper_action(row,caption,box,fn,primary)
+	b.name=id
+	UI.fit_action(b,24,17)
+	return b
+
+func _tip(cn:String,en:String)->void:
+	if is_instance_valid(message):
+		message.text=_tr(cn,en)
+		message.size=Vector2(706,83)
+
+func _gift_line(id:String)->String:
+	if id=="G06":
+		return _tr("暖灯封套的最后一张唱片","The last record in the lamplight sleeve") if day==4 else _tr("三张唱片，暖灯那张明天寄","Three records today. The lamplight sleeve goes tomorrow.")
+	var gift:Dictionary=Week.Gifts.data[id]
+	return gift.label[int(english)]
+
+func _handle_tray()->void:
+	if mode=="office" and not Week.counter_opened(w,day):
+		w.seen["counter_"+str(day)]=true
+		queued=true
+		_delay()
+
+func _home()->void:
+	if mode=="replay":
+		_shelf()
+		return
+	if mode in ["book","bag"]:
+		_exit()
+		return
+	var sent:bool=w.ledger.has(str(day))
+	_surface("home",_tr("分享周    ·    第 %d 天","Sharing Week    /    Day %d")%day)
+	var stock:=UI.paper_leaf(row,Rect2(105,136,492,615))
+	UI.label(stock,_tr("寄件底单","Postal receipt") if sent else _tr("邻镇阅读室收","For the reading room"),Rect2(39,45,422,72),31,Teal)
+	if sent:
+		var receipt:Dictionary=w.ledger[str(day)]
+		var lines:PackedStringArray=[]
+		for id:String in receipt.via:
+			var gift:Dictionary=Week.Gifts.data[id]
+			lines.append(gift.name[int(english)]+"   ·   "+_gift_line(id))
+		if not str(receipt.note).is_empty():lines.append(receipt.note)
+		UI.body(stock,"\n\n".join(lines),Rect2(42,125,402,401),23)
+		picture(row,Art.texture("sent_tray"),Rect2(697,199,692,453))
+		_btn("PutAwayReceipt",_tr("收好","Put away"),Rect2(1092,676,282,62),_exit).grab_focus()
+		_tip("底单留在这里。","The receipt stays here.")
+		if day==5:_tip("已经留给下一班邮车。","Kept for the next collection.")
+		if day in [2,4]:
+			var aside:="N02" if day==2 else "N03"
+			if Week.can_talk(w,aside,day):
+				_btn("OfficeAside","Mossner",Rect2(697,676,290,62),_talk.bind(aside))
+		return
+	if day==5:
+		UI.body(stock,_tr("前四天的箱子已经交接完了。要是还有什么想捎过去，可以留在这里，等下一班邮车。","This week’s boxes have gone. If you’d like to send anything else, leave it here for the next post."),Rect2(42,118,404,209),25)
+		var manifest:PackedStringArray=[]
+		for id:String in w.packed:manifest.append(Week.Gifts.data[id].label[int(english)])
+		if w.post_note:manifest.append(w.note)
+		UI.body(stock,"\n".join(manifest),Rect2(42,340,404,215),23)
+		picture(row,Art.texture("tray"),Rect2(735,128,608,406))
+		_btn("SharingExtras",_tr("添一件东西","Add something"),Rect2(687,586,327,63),_extras.bind(0)).grab_focus()
+		_btn("SharingWrite",_tr("留张纸条","Leave a note"),Rect2(1052,586,335,63),_write_note.bind("Anne"))
+		if not manifest.is_empty():
+			_btn("SharingDispatch",_tr("留给下一班邮车","Leave for next post"),Rect2(951,682,436,63),_confirm,true)
+		return
+	if day==1:
+		var text:String=Week.Letters.data.notice[int(english)]
+		UI.body(stock,text.get_slice(" / ",1) if " / " in text else text,Rect2(42,119,407,314),23)
+		picture(stock,Art.texture("reading_book"),Rect2(60,445,146,121),-6)
+		var marker:=picture(stock,Art.texture("bookmark"),Rect2(192,456,46,86),8)
+		if not w.seen.has("bookmark_demo"):
+			marker.create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD).tween_property(marker,"position",Vector2(135,435),.28)
+			w.seen.bookmark_demo=true
+			queued=true
+			_delay()
+		else:marker.position=Vector2(135,435)
+		stock.move_child(marker,2)
+	else:
+		var tag:Array=[[],[],["今天餐车收鲜食。干粮封好，和生活用品分开放。","Fresh food goes to the kitchen today. Pack pantry goods separately from toiletries."],["内袋和封套都在这儿。想先听一会儿也行。","Here are the sleeves and jackets. You can listen before you pack."],["最后一趟了。别压着彩带。","Last collection. Mind the ribbons."]]
+		UI.body(stock,tag[day][int(english)],Rect2(42,132,399,168),26)
+		picture(stock,Art.texture(["","","towel_folded","sleeve_night","rosette_rae"][day]),Rect2(123,296,212,255),-7)
+	var first:Button
+	for i in 2:
+		var p:String=Week.TASKS[day][i]
+		var x:=666+429*i
+		var label:String=Titles[p][int(english)]
+		var obj:=_btn("Pack"+p,("✓  " if p in w.done else "")+label,Rect2(x,469,399,66),_start.bind(p))
+		if first==null:first=obj
+		var lift:=Button.new()
+		Wood.bare(lift)
+		lift.name="Pick"+p
+		lift.accessibility_name=label
+		lift.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+		UI.place(lift,row,Rect2(x,146,391,300))
+		var closed:bool=p in w.done
+		picture(lift,Art.texture("tied" if closed else "carton"),Rect2(4,60,382,242))
+		if not closed:
+			picture(lift,Art.texture(Titles[p][2]),Rect2(63,4,251,156),-6 if i==0 else 7)
+		lift.pressed.connect(_start.bind(p))
+	_btn("SharingDeposits",_tr("托盘与寄语","Items & notes"),Rect2(687,586,327,63),_deposits.bind(0))
+	_btn("SharingExtras",_tr("添一件东西","Add something"),Rect2(1052,586,335,63),_extras.bind(0))
+	_btn("SharingWrite",_tr("留张纸条","Leave a note"),Rect2(687,682,327,63),_write_note.bind("Anne"))
+	var send:=_btn("SharingDispatch",_tr("交给邮车","Send with the post"),Rect2(1052,682,335,63),_confirm,true)
+	if day==4:_btn("PackP06b",_tr("旧底单","Old slips"),Rect2(116,761,258,58),_start.bind("P06b"))
+	if Week.all_done(w,day):send.grab_focus()
+	else:first.grab_focus()
+	if day==1 and not w.seen.has("intro"):
+		_btn("SharingIntro","Mossner",Rect2(115,761,261,56),_talk.bind("intro"))
+	if day in [2,3,4]:
+		_btn("OpenLocalBook",["","","Recipes","Listen","Zine"][day] if english else ["","","翻翻食谱","听一张","翻画册"][day],Rect2(382,761,222,58),_book.bind(["","","food","records","fashion"][day]))
+
+
+func _shelf()->void:
+	_surface("shelf",_tr("重摆包裹","Repack parcels"))
+	var i:=0
+	for id:String in Titles:
+		var x:=158+433*(i%3)
+		var y:=128+211*int(i/3.0)
+		picture(row,Art.texture(Titles[id][2]),Rect2(x+115,y,162,111),-4)
+		var pick:=_btn("Pack"+id,Titles[id][int(english)],Rect2(x,y+119,390,58),_start.bind(id))
+		if i==0:pick.grab_focus()
+		i+=1
+	_tip("这里的摆放不会改变原来的寄件。","Your original deliveries stay as they were.")
+
+func _start(id:String)->void:
+	_handle_tray()
+	key=id
+	undo.clear()
+	_build_table()
+
+func _build_table()->void:
+	_surface("packing",Titles[key][int(english)])
+	table=Cartons.new() if key in Week.Boxes.BOXES else Paper.new()
+	UI.place(table,row,Rect2(50,100,1500,680))
+	table.hint.connect(_tip)
+	table.cue.connect(_cue)
+	table.changed.connect(_placement)
+	table.setup(key,english,w.drafts.get(key,{}))
+	marked=table.snapshot()
+	_btn("SharingUndo",_tr("撤销","Undo"),Rect2(769,804,132,59),_undo)
+	_btn("SharingReset",_tr("重摆","Reset"),Rect2(914,804,138,59),_reset)
+	_btn("SharingHelp",_tr("请 Mossner 帮忙","Ask Mossner"),Rect2(1065,804,252,59),table.assist)
+	_btn("SharingReady",_tr("收好","Finish"),Rect2(1332,804,212,59),_finish,true)
+	if key=="P05":_btn("PlaySelection",_tr("试听","Listen"),Rect2(144,26,223,55),_book.bind("records"))
+
+func _placement(data:Dictionary)->void:
+	if marked==data or not Week.valid_pose(key,data):return
+	_push_undo()
+	marked=data.duplicate(true)
+	w.drafts[key]=marked
+	w.done.erase(key)
+	queued=true
+	_delay()
+
+func _delay()->void:
+	# Coalesce a run of moves. A single plain-data snapshot is taken only when
+	# the hand comes to rest, never inside the motion or drawing code.
+	if not has_node("Settle"):return
+	get_node("Settle").start(.52)
+
+func _ready()->void:
+	var timer:=Timer.new()
+	timer.name="Settle"
+	timer.one_shot=true
+	add_child(timer)
+	timer.timeout.connect(_settled)
+
+func _settled()->void:
+	if not queued or is_instance_valid(error):return
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_delay()
+		return
+	_store()
+
+func _push_undo()->void:
+	undo.append({"draft":marked.duplicate(true),"finished":w.done.has(key)})
+	if undo.size()>60:undo.pop_front()
+
+func _undo()->void:
+	if table.cancel_drag() or undo.is_empty():return
+	var previous:Dictionary=undo.pop_back()
+	w.drafts[key]=previous.draft
+	if previous.finished and Week.valid_pose(key,previous.draft,true):w.done[key]=true
+	else:w.done.erase(key)
+	queued=true
+	_build_table()
+	_delay()
+
+func _reset()->void:
+	_push_undo()
+	w.drafts.erase(key)
+	w.done.erase(key)
+	queued=true
+	_build_table()
+	_delay()
+
+func _finish()->void:
+	if not table.ready_to_seal():
+		table.explain()
+		return
+	w.drafts[key]=table.snapshot()
+	w.done[key]=true
+	_cue("parcel_lid_close" if key in Week.Boxes.BOXES else "paper_stop")
+	_store(_home)
+
+func _book(id:String)->void:
+	var return_to_table:=view=="packing"
+	var return_to_deposits:=view=="deposits"
+	_surface("read","")
+	for control in row.get_children():
+		control.hide()
+	reader=Library.new()
+	UI.place(reader,row,Rect2(0,0,1600,900))
+	reader.cue.connect(_cue)
+	reader.changed.connect(_reading.bind(id))
+	var after:Callable=_build_table if return_to_table else (_deposits.bind(page) if return_to_deposits else _home)
+	reader.closed.connect(_store.bind(after))
+	var settings:Dictionary=w.books.get(id,{}).duplicate()
+	settings.day=day
+	settings.theo_seen="N16" in w.seen
+	settings.sorted="P05" in w.done
+	settings.remaining=w.drafts.get("P05",{}).get("sleeve",[-1,-1,-1]).count(-1)
+	reader.setup(host,english,id,settings)
+
+func _reading(data:Dictionary,id:String)->void:
+	w.books[id]=data.duplicate(true)
+	if id=="records" and int(data.get("played_day",0))==3 and not data.get("played_ids",[]).is_empty():
+		w.seen.played3=true
+	queued=true
+	_delay()
+
+func _deposits(index:int)->void:
+	_handle_tray()
+	var groups:=Week.groups(day)
+	page=posmod(index,groups.size())
+	key=groups[page]
+	var g:Dictionary=Week.Gifts.data[key]
+	_surface("deposits",_tr("托盘与寄语","Items & notes"))
+	var stock:=UI.paper_leaf(row,Rect2(903,159,537,533))
+	UI.label(stock,g.name[int(english)],Rect2(49,51,440,67),34,Teal)
+	UI.body(stock,_gift_line(key),Rect2(49,120,435,114),23)
+	var note_id:="G10" if key=="G11" else key
+	var note:String=w.edits.get(note_id,Week.Letters.data.notes.get(note_id,["",""])[int(english)])
+	UI.body(stock,note,Rect2(49,241,436,237),25)
+	var things:Array=SETS.get(key,g.items.keys())
+	if key=="G06":things=["disc_lamp"] if day==4 else ["disc_wave","disc_orange","disc_night"]
+	var width:=635.0/float(mini(3,things.size()))
+	for i in things.size():
+		var obj:String=things[i]
+		var x:=165+(i%3)*width
+		var h:=187 if things.size()>3 else 329
+		var y:float=(170.0 if things.size()>3 else 246.0)+int(i/3.0)*236.0
+		var hold:=Wood.bare(Button.new())
+		hold.name="Inspect_"+obj
+		hold.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+		hold.accessibility_name=_tr("细看","Inspect")+"  "+g.label[int(english)]+"  "+str(i+1)
+		UI.place(hold,row,Rect2(x,y,width-22,h))
+		picture(hold,Art.texture(obj),Rect2(9,7,width-40,h-14),-5 if i%2==0 else 6)
+		hold.pressed.connect(_look.bind(obj,false))
+		if not key in SETS and g.items[obj]>1:
+			UI.label(row,"× %d"%int(g.items[obj]),Rect2(x+width*.5-31,y+h,78,37),22,Mist)
+	_btn("PreviousDonation","◀",Rect2(58,345,78,77),_deposits.bind(page-1))
+	_btn("NextDonation","▶",Rect2(1466,345,78,77),_deposits.bind(page+1)).grab_focus()
+	if key in Books and not (key=="G06" and day==4):_btn("ReadDonation",_tr("试听","Listen") if key=="G06" else _tr("翻开看看","Open book"),Rect2(902,706,265,59),_book.bind(Books[key]))
+	if Week.permitted_edit(w,note_id):_btn("EditDonation",_tr("商量措辞","Review wording"),Rect2(902,706,265,59),_write_note.bind(note_id))
+	_btn("BackToTray",_tr("放回托盘","Back to tray"),Rect2(1193,706,245,59),_home)
+	_tip("我顺路带来的。" if key in w.offered else "已经送到邮局了。","I brought this in." if key in w.offered else "Dropped off at the post office.")
+	if key in ["G10","G11"]:_tip("餐车换了新的一份，今天直接送厨房。","A fresh portion goes straight from the truck to the kitchen today.")
+	elif key=="G06" and day==4:_tip("昨天留下的这一张，今天和保护垫一起装。","The record we held back yesterday goes with the pad today.")
+	var local:=Week.local_choices(w,"post_office_room",day)
+	for id:String in local:
+		if (id=="N01" and key=="G01") or (id in ["N02","N03"] and page==0):
+			_btn("OfficeAside",_tr("问问 Mossner","Ask Mossner"),Rect2(232,689,352,60),_talk.bind(id))
+			break
+
+func _look(obj:String,turned:bool)->void:
+	var g:Dictionary=Week.Gifts.data[key]
+	_surface("inspect",g.name[int(english)])
+	_cue("pin_clasp" if obj.begins_with("rosette") else "paper_touch")
+	var shown:String=REVERSE[obj] if turned else obj
+	var box:=Rect2(420,130,760,551)
+	if shown=="open_board":
+		box=Rect2(276,174,685,500)
+		picture(row,Art.texture("stones"),Rect2(977,262,327,266),5)
+	var item:=Wood.bare(Button.new())
+	item.name="Closeup"
+	item.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+	UI.place(item,row,box)
+	picture(item,Art.texture(shown),Rect2(Vector2.ZERO,box.size))
+	var back:=_btn("ReturnToNote",_tr("放回去","Put it back"),Rect2(854 if obj in REVERSE else 643,715,314,67),_return_item.bind(obj))
+	if obj in REVERSE:
+		var caption:=_tr("翻过来","Turn over")
+		if obj.begins_with("disc_"):caption=_tr("看唱片","See the record") if turned else _tr("看封套","See the sleeve")
+		elif obj.begins_with("rosette"):caption=_tr("看正面","See the front") if turned else _tr("看背扣","See the pin")
+		elif obj=="sword":caption=_tr("取下剑鞘","Remove sheath") if turned else _tr("合上剑鞘","Fit sheath")
+		elif obj in ["towel","hat"]:caption=_tr("展开","Unfold") if turned else _tr("折好","Fold")
+		else:caption=_tr("收好","Close") if turned else _tr("打开看看","Open it")
+		var flip:=_look.bind(obj,not turned)
+		item.accessibility_name=caption
+		item.pressed.connect(flip)
+		_btn("FlipItem",caption,Rect2(428,715,314,67),flip).grab_focus()
+	else:
+		back.grab_focus()
+		item.accessibility_name=back.text
+		item.pressed.connect(_return_item.bind(obj))
+
+func _return_item(obj:String)->void:
+	_deposits(page)
+	row.get_node("Inspect_"+obj).grab_focus()
+
+func _write_note(id:String)->void:
+	if id!="Anne" and not Week.permitted_edit(w,id):return
+	key=id
+	var own:=id=="Anne"
+	_surface("note",_tr("留张纸条","Leave a note") if own else _tr("商量措辞","Review the wording"))
+	UI.paper_leaf(row,Rect2(275,165,1050,512))
+	var old:String=w.note if own else w.get("joint_draft",w.edits.get(id,Week.Letters.data.notes[id][int(english)]))
+	UI.label(row,"Anne" if own else Week.Gifts.data[id].name[int(english)],Rect2(360,231,875,55),31,Teal)
+	typing=TextEdit.new()
+	typing.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
+	typing.add_theme_font_size_override("font_size",28)
+	typing.add_theme_color_override("font_color",Ink)
+	for state in ["normal","focus"]:typing.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	UI.place(typing,row,Rect2(360,311,871,273))
+	typing.text=old
+	typing.grab_focus()
+	var size_hint:=UI.label(row,"",Rect2(1012,600,193,50),20,Teal)
+	size_hint.name="NoteCount"
+	size_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	typing.text_changed.connect(_count_note.bind(size_hint))
+	_count_note(size_hint)
+	_btn("DiscardChanges",_tr("放弃改动","Discard edits"),Rect2(199,33,245,56),_discard_note)
+	if own:
+		_btn("SimpleNote",_tr("用一张普通卡片","Use a simple card"),Rect2(275,708,303,64),_sample)
+		_btn("KeepDraft",_tr("只存草稿","Keep as draft"),Rect2(602,708,282,64),_save_note.bind(false))
+	else:
+		_btn("KeepDraft",_tr("只存草稿","Keep as draft"),Rect2(275,708,303,64),_save_note.bind(false))
+	_btn("EncloseNote",_tr("随箱捎上","Send with parcel") if own else _tr("用这一版","Use this version"),Rect2(986,708,339,64),_save_note.bind(true),true)
+
+func _discard_note()->void:
+	if key=="Anne":_home()
+	else:_deposits(page)
+
+func _count_note(show:Label)->void:
+	var count:=typing.text.strip_edges().length()
+	show.text=str(count)+" / 420"
+	show.add_theme_color_override("font_color",Color("923f34") if count>420 else Teal)
+
+func _sample()->void:
+	if not typing.text.strip_edges().is_empty():
+		_tip("纸上已经写了字。","There’s already a note here.")
+		return
+	typing.text=Week.Letters.data.samples[1 if w.packed.is_empty() else 0][int(english)]
+	typing.grab_focus()
+
+func _save_note(include:bool)->void:
+	var text:=typing.text.strip_edges()
+	if text.length()>420 or (include and text.is_empty()):
+		_tip("纸条上能写 1 至 420 个字。","The note has room for 1–420 characters.")
+		return
+	if key=="Anne":
+		w.note=text
+		w.post_note=include
+		_store(_home)
+	else:
+		if include:
+			w.edits[key]=text
+			w.erase("joint_draft")
+		else:w.joint_draft=text
+		_store(_deposits.bind(page))
+
+func checkpoint_for_quit()->bool:
+	if mode=="replay":return true
+	if is_instance_valid(error):return false
+	if view=="note" and key=="G10" and is_instance_valid(typing) and typing.text.strip_edges()!=w.get("joint_draft",w.edits.get(key,Week.Letters.data.notes[key][int(english)])):
+		if typing.text.strip_edges().length()>420:
+			_tip("纸条最多写 420 个字。","The note has room for 420 characters.")
+			return false
+		w.joint_draft=typing.text.strip_edges()
+		queued=true
+	if view=="note" and key=="Anne" and is_instance_valid(typing) and typing.text.strip_edges()!=w.note:
+		var draft:=typing.text.strip_edges()
+		if draft.length()>420:
+			_tip("纸条上能写 1 至 420 个字。","The note has room for 1–420 characters.")
+			return false
+		w.note=draft
+		w.post_note=false
+		queued=true
+	return not queued or _write()
+
+func _extras(index:int)->void:
+	var list:Array=w.bag.keys()
+	for site:String in ["post_office_room","workbench"]:
+		for id:String in Week.local_choices(w,site,day):
+			if id.begins_with("C"):list.append(id)
+	if list.is_empty():
+		_tip("暂时没有想多寄的。","There’s nothing else to add just now.")
+		return
+	list.sort()
+	page=posmod(index,list.size())
+	_gift(list[page],list.size())
+
+func _gift(code:String,count:=1)->void:
+	key=code
+	var g:Dictionary=Week.Gifts.data[key]
+	_surface("gift",g.label[int(english)])
+	var packed:bool=key in w.packed
+	var mine:bool=key in w.bag
+	picture(row,entry_texture(w,key),Rect2(444,120,712,376),-4)
+	var origin:=UI.paper_leaf(row,Rect2(325,514,950,130))
+	UI.body(origin,Week.gift_origin(code,english),Rect2(47,22,854,88),23)
+	if count>1:
+		_btn("PreviousGift","◀",Rect2(265,327,88,78),_extras.bind(page-1))
+		_btn("NextGift","▶",Rect2(1245,327,88,78),_extras.bind(page+1))
+	var text:=_tr("取回","Take back") if packed else _tr("放进包裹","Add to parcel")
+	if not mine:text=_tr("放进邮袋","Keep in bag")
+	if not w.ledger.has(str(day)):
+		_btn("KeepOrSendGift",text,Rect2(822,667,350,67),_choose.bind(count),true).grab_focus()
+	_btn("KeepGift",_tr("返回","Back"),Rect2(420,667,342,67),_home)
+	if mine and g.copy:_tip("只寄这一份副本。","Only the copy will travel.")
+	if not mine:_tip("工作台旁可以取用的小东西。","A spare from the workroom.")
+
+func _choose(count:int)->void:
+	if key in w.bag:
+		if not Week.toggle(w,key):return
+		if w.packed.is_empty():
+			# Never rewrite a personal message. Only adjust an untouched
+			# sample that explicitly describes an enclosed gift.
+			for locale in 2:
+				if w.note==Week.Letters.data.samples[0][locale]:
+					w.note=Week.Letters.data.samples[1][locale]
+	else:
+		if not Week.pick(w,key,"post_office_room" if key=="C04" else "workbench",day):return
+	_cue("paper_touch")
+	_store(_gift.bind(key,count))
+
+
+func _talk(id:String)->void:
+	_surface("talk","Mossner")
+	var turns:Array=Week.Letters.data.intro if id=="intro" else Week.Letters.data.chat[id].turns
+	var text:PackedStringArray=[]
+	for line:Dictionary in turns:
+		text.append(line.speaker+("   " if english else "　")+_tr(line.zh,line.en))
+	var stock:=UI.paper_leaf(row,Rect2(683,160,735,518))
+	UI.body(stock,"\n\n".join(text),Rect2(65,74,610,369),27)
+	picture(row,Art.texture("sheathed" if id in ["N01","N02"] else "tray"),Rect2(113,261,521,348))
+	_btn("HeardMossner",_tr("收好","Back to the tray"),Rect2(1011,708,315,60),_heard.bind(id)).grab_focus()
+
+func _heard(id:String)->void:
+	w.seen[id]=true
+	_store(_home)
+
+func _receipts()->void:
+	_surface("receipts",_tr("寄件底单","Postal receipts"))
+	var slip:=UI.paper_leaf(row,Rect2(446,124,704,566))
+	UI.body(slip,Week.Letters.data.waiting[int(english)],Rect2(69,70,567,152),27)
+	var entries:PackedStringArray=[]
+	for i in range(1,5):
+		var lot:Dictionary=w.ledger.get(str(i),{})
+		if lot.is_empty():continue
+		var status:=_tr("退回邮局","Returned") if lot.get("returned",false) else _tr("等候签收","Unconfirmed")
+		entries.append(_tr("第 %d 天","Day %d")%i+"     ·     "+status)
+	UI.body(slip,"\n".join(entries),Rect2(71,238,565,242),25)
+	_btn("PutBackSlips",_tr("放回去","Put away"),Rect2(453,713,281,61),request_close).grab_focus()
+	_btn("RetryDelivery",_tr("按底单重新交接","Retry handover"),Rect2(780,713,361,61),_retry_delivery,true)
+
+func _retry_delivery()->void:
+	if not journey.retry_sharing_delivery():
+		_tip("没能重新交接。底单还在，可以再试一次。","Couldn’t hand these over. Your receipts are safe. Try again.")
+		return
+	_cue("stamp")
+	w=journey.state.sharing_week.duplicate(true)
+	_surface("receipts",_tr("寄件底单","Postal receipts"))
+	picture(row,Art.texture("sent_tray"),Rect2(454,165,682,398))
+	_btn("PutBackSlips",_tr("收好底单","Put away receipts"),Rect2(634,697,332,68),request_close).grab_focus()
+	_tip("签收的底单齐了。","The signed receipts are back.")
+
+func _confirm()->void:
+	if day!=5 and not Week.all_done(w,day):
+		for id:String in Week.TASKS[day]:
+			if id not in w.done:
+				_start(id)
+				return
+		return
+	_surface("confirm",_tr("留给下一班邮车？","Leave these for the next post?") if day==5 else _tr("这些东西现在寄出？","Send these now?"))
+	var stock:=UI.paper_leaf(row,Rect2(814,133,615,555))
+	var content:PackedStringArray=[]
+	for id:String in Week.groups(day)+w.packed:
+		var g:Dictionary=Week.Gifts.data[id]
+		var place:=_tr("    ·    当日厨房","    ·    Kitchen today") if id in ["G10","G11"] else ""
+		content.append(g.name[int(english)]+"    "+_gift_line(id)+place)
+	if w.post_note:content.append("Anne    "+w.note)
+	UI.body(stock,"\n\n".join(content),Rect2(62,60,495,424),23)
+	picture(row,Art.texture("sent_tray"),Rect2(146,231,582,356))
+	_btn("ReviewDispatch",_tr("再看看","Keep packing"),Rect2(806,714,303,65),_home).grab_focus()
+	_btn("SealSharingParcel",_tr("留下","Leave here") if day==5 else _tr("寄出","Send"),Rect2(1139,714,284,65),_seal,true)
+	_tip("还在邮袋里的东西会留下。","Anything you haven’t added stays in your bag.")
+
+func _seal()->void:
+	var copy:=w.duplicate(true)
+	if not Week.seal(copy,day):return
+	w=copy
+	_store(_sent)
+
+func _sent()->void:
+	_cue("stamp")
+	_home()
+	var paper:=row.get_node_or_null("PutAwayReceipt")
+	if paper:paper.grab_focus()
+
+func request_close()->void:
+	if is_instance_valid(error):return
+	if is_instance_valid(reader):
+		reader.request_close()
+		return
+	if is_instance_valid(table) and table.cancel_drag():return
+	if view=="inspect":
+		_deposits(page)
+		return
+	if view=="note" and key=="G10":
+		if typing.text.strip_edges()!=w.get("joint_draft",w.edits.get(key,Week.Letters.data.notes[key][int(english)])):_save_note(false)
+		else:_deposits(page)
+		return
+	if view=="note" and key=="Anne" and typing.text.strip_edges()!=w.note:
+		_save_note(false)
+		return
+	if view in ["shelf","home","receipts"] or mode=="bag":
+		if queued:_store(_exit)
+		else:_exit()
+	elif view=="packing":_store(_home)
+	else:_home()
+
+func _exit()->void:
+	var game=host
+	var origin:=mode
+	var id:=source
+	game._close(true)
+	if origin=="replay":game._chapter_select()
+	elif origin=="bag":game._bag("sharing/"+id,false,true)
+	elif game.view=="post_office_room":
+		game.campaign._refresh_task_caption()
+		mount(game.campaign,game.post_office_room_index)
+

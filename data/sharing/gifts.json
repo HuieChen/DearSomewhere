@@ -1,0 +1,588 @@
+{
+  "G01": {
+    "day": 1,
+    "donor": "Mossner",
+    "name": [
+      "Mossner",
+      "Mossner"
+    ],
+    "label": [
+      "收藏模型、剑鞘和展示座",
+      "Miniature, sheath & stand"
+    ],
+    "items": {
+      "sword": 1,
+      "sheath": 1,
+      "sword_base": 1
+    }
+  },
+  "G02": {
+    "day": 1,
+    "donor": "bookseller",
+    "name": [
+      "Maya",
+      "Maya"
+    ],
+    "label": [
+      "三本书和两枚手作书签",
+      "Three books and two bookmarks"
+    ],
+    "items": {
+      "reading_book": 3,
+      "bookmark": 2
+    }
+  },
+  "G03": {
+    "day": 1,
+    "donor": "BEETMAN",
+    "name": [
+      "BEETMAN",
+      "BEETMAN"
+    ],
+    "label": [
+      "甜玉米、豆子、番茄罐头各两罐",
+      "Two cans each of corn, beans and tomatoes"
+    ],
+    "items": {
+      "corn": 2,
+      "beans": 2,
+      "tomatoes": 2
+    }
+  },
+  "G04": {
+    "day": 4,
+    "donor": "lookout",
+    "name": [
+      "Rae",
+      "Rae"
+    ],
+    "label": [
+      "两枚徽章、两件挂饰、画册和两盒棉条",
+      "Two pins, two charms, zine and two boxes of tampons"
+    ],
+    "items": {
+      "rosette_rae": 1,
+      "badge2": 1,
+      "phone": 1,
+      "star": 1,
+      "fashion": 1,
+      "tampons": 2
+    }
+  },
+  "G05": {
+    "day": 4,
+    "donor": "Naonao",
+    "name": [
+      "闹闹",
+      "Naonao"
+    ],
+    "label": [
+      "紫徽章、星挂件、五子棋、两盒月经杯",
+      "Violet brooch, star, five-in-a-row, two boxes of menstrual cups"
+    ],
+    "items": {
+      "rosette_nao": 1,
+      "purple_star": 1,
+      "gomoku": 1,
+      "cups": 2
+    }
+  },
+  "G06": {
+    "day": 3,
+    "donor": "record_clerk",
+    "name": [
+      "Xanni",
+      "Xanni"
+    ],
+    "label": [
+      "四张唱片，各配内袋和封套",
+      "Four records in their own inner and outer sleeves"
+    ],
+    "items": {
+      "disc_wave": 1,
+      "disc_orange": 1,
+      "disc_night": 1,
+      "disc_lamp": 1
+    }
+  },
+  "G07": {
+    "day": 2,
+    "donor": "chef",
+    "name": [
+      "咸鱼",
+      "Xianyu"
+    ],
+    "label": [
+      "四份密封点心和美食大全",
+      "Four sealed snacks & a cookbook"
+    ],
+    "items": {
+      "food_pack": 4,
+      "food": 1
+    }
+  },
+  "G08": {
+    "day": 4,
+    "donor": "resident",
+    "name": [
+      "老先生",
+      "Arthur"
+    ],
+    "label": [
+      "盒装桌游和一副扑克",
+      "Board game and a pack of cards"
+    ],
+    "items": {
+      "board_game": 1,
+      "cards": 1
+    }
+  },
+  "G09": {
+    "day": 2,
+    "donor": "南星",
+    "name": [
+      "南星",
+      "Star South"
+    ],
+    "label": [
+      "毛巾、牙刷、本子各两份，笔盒和照片",
+      "Two each of towels, toothbrushes and notebooks, a pencil case & photo"
+    ],
+    "items": {
+      "towel": 2,
+      "toothbrush": 2,
+      "memo": 2,
+      "pencil_case": 1,
+      "portrait": 1
+    }
+  },
+  "G10": {
+    "day": 2,
+    "donor": "Siri",
+    "name": [
+      "小浣熊",
+      "Siri"
+    ],
+    "label": [
+      "餐车新做的一份薯条",
+      "Fresh fries from the truck"
+    ],
+    "items": {
+      "fries": 1
+    }
+  },
+  "G11": {
+    "day": 2,
+    "donor": "gull",
+    "name": [
+      "咸蛋黄",
+      "Gull"
+    ],
+    "label": [
+      "餐车新包的一份面包",
+      "Freshly wrapped bread from the truck"
+    ],
+    "items": {
+      "bread": 1
+    }
+  },
+  "G12": {
+    "day": 3,
+    "donor": "Theo",
+    "name": [
+      "Theo",
+      "Theo"
+    ],
+    "label": [
+      "创作小册和贴纸",
+      "Blank booklet and stickers"
+    ],
+    "items": {
+      "sketchbook": 1,
+      "stickers": 2
+    }
+  },
+  "G13": {
+    "day": 3,
+    "donor": "TarotGuest",
+    "name": [
+      "夏透明",
+      "Xia Touming"
+    ],
+    "label": [
+      "预言与梦：寓言故事选",
+      "Dreams and Oracles: Selected Fables"
+    ],
+    "items": {
+      "fables": 1
+    }
+  },
+  "G14": {
+    "day": 3,
+    "donor": "宇星晴",
+    "name": [
+      "宇星晴",
+      "Yu Xingqing"
+    ],
+    "label": [
+      "折叠星图和两张明信片",
+      "Folded star chart & two postcards"
+    ],
+    "items": {
+      "folded_chart": 1,
+      "star_card": 2
+    }
+  },
+  "G15": {
+    "day": 4,
+    "donor": "周晓六",
+    "name": [
+      "周晓六",
+      "Saturday"
+    ],
+    "label": [
+      "素描本、彩铅和小玩偶",
+      "Sketchbook, coloured pencils and a toy"
+    ],
+    "items": {
+      "sketchbook": 1,
+      "pencils": 1,
+      "toy": 1
+    }
+  },
+  "G16": {
+    "day": 3,
+    "donor": "grocer",
+    "name": [
+      "冥冥",
+      "Mingming"
+    ],
+    "label": [
+      "手账、两张贴纸和纸胶带",
+      "Planner, two sticker sheets and paper tape"
+    ],
+    "items": {
+      "planner": 1,
+      "stickers": 2,
+      "tape": 1
+    }
+  },
+  "G17": {
+    "day": 4,
+    "donor": "FoodTruckGuest",
+    "name": [
+      "尘缘",
+      "Chenyuan"
+    ],
+    "label": [
+      "小说和益智玩具",
+      "Novel and pocket puzzle"
+    ],
+    "items": {
+      "novel": 1,
+      "puzzle": 1
+    }
+  },
+  "G18": {
+    "day": 2,
+    "donor": "community",
+    "name": [
+      "cici",
+      "cici"
+    ],
+    "label": [
+      "两枚猫发卡、帽子、两双袜子",
+      "Two cat clips, hat and two pairs of socks"
+    ],
+    "items": {
+      "clip": 2,
+      "hat": 1,
+      "socks": 2
+    }
+  },
+  "G19": {
+    "day": 2,
+    "donor": "chef",
+    "name": [
+      "咸鱼",
+      "Xianyu"
+    ],
+    "label": [
+      "两包未拆封的卫生巾",
+      "Two sealed packs of pads"
+    ],
+    "items": {
+      "pads": 2
+    }
+  },
+  "G21": {
+    "day": 3,
+    "donor": "guitarist",
+    "name": [
+      "吉他手",
+      "Guitarist"
+    ],
+    "label": [
+      "一本空白谱本",
+      "Blank music notebook"
+    ],
+    "items": {
+      "memo": 1
+    }
+  },
+  "C01": {
+    "day": 1,
+    "donor": "Anne",
+    "name": [
+      "Anne",
+      "Anne"
+    ],
+    "label": [
+      "小贝壳",
+      "Shell"
+    ],
+    "source": "shore",
+    "items": {
+      "shell": 1
+    },
+    "copy": false
+  },
+  "C02": {
+    "day": 1,
+    "donor": "Anne",
+    "name": [
+      "Anne",
+      "Anne"
+    ],
+    "label": [
+      "圆滑彩石",
+      "Smooth pebble"
+    ],
+    "source": "shore",
+    "items": {
+      "stone": 1
+    },
+    "copy": false
+  },
+  "C03": {
+    "day": 1,
+    "donor": "Anne",
+    "name": [
+      "Anne",
+      "Anne"
+    ],
+    "label": [
+      "彩色亚克力片",
+      "Acrylic shard"
+    ],
+    "source": "shore",
+    "items": {
+      "acrylic": 1
+    },
+    "copy": false
+  },
+  "C04": {
+    "day": 1,
+    "donor": "Anne",
+    "name": [
+      "Anne",
+      "Anne"
+    ],
+    "label": [
+      "空白明信片",
+      "Blank postcard"
+    ],
+    "source": "office",
+    "items": {
+      "art_card": 1
+    },
+    "copy": false
+  },
+  "C05": {
+    "day": 1,
+    "donor": "Anne",
+    "name": [
+      "Anne",
+      "Anne"
+    ],
+    "label": [
+      "普通空白信纸",
+      "Spare paper"
+    ],
+    "source": "workbench",
+    "items": {
+      "card": 1
+    },
+    "copy": true
+  },
+  "C06": {
+    "day": 1,
+    "donor": "Anne",
+    "name": [
+      "Anne",
+      "Anne"
+    ],
+    "label": [
+      "拼贴副本",
+      "Collage copy"
+    ],
+    "source": "atelier",
+    "items": {
+      "collage": 1
+    },
+    "copy": true
+  },
+  "C07": {
+    "day": 1,
+    "donor": "Anne",
+    "name": [
+      "Anne",
+      "Anne"
+    ],
+    "label": [
+      "玩家书签",
+      "Bookmark"
+    ],
+    "source": "workbench",
+    "items": {
+      "bookmark": 1
+    },
+    "copy": false
+  },
+  "C08": {
+    "day": 1,
+    "donor": "Anne",
+    "name": [
+      "Anne",
+      "Anne"
+    ],
+    "label": [
+      "闲置书",
+      "Free book"
+    ],
+    "source": "bookstore",
+    "items": {
+      "reading_book": 1
+    },
+    "copy": false
+  },
+  "C09": {
+    "day": 1,
+    "donor": "Anne",
+    "name": [
+      "Anne",
+      "Anne"
+    ],
+    "label": [
+      "动物照片授权副本",
+      "Pet print"
+    ],
+    "source": "community",
+    "items": {
+      "cat": 1
+    },
+    "copy": true
+  },
+  "C10": {
+    "day": 1,
+    "donor": "Anne",
+    "name": [
+      "Anne",
+      "Anne"
+    ],
+    "label": [
+      "手绘卡副本",
+      "Drawn card copy"
+    ],
+    "source": "atelier",
+    "items": {
+      "drawing": 1
+    },
+    "copy": true
+  },
+  "C11": {
+    "day": 1,
+    "donor": "Anne",
+    "name": [
+      "Anne",
+      "Anne"
+    ],
+    "label": [
+      "原创贴纸小样",
+      "Sticker sheet"
+    ],
+    "source": "grocer",
+    "items": {
+      "stickers": 1
+    },
+    "copy": false
+  },
+  "C12": {
+    "day": 1,
+    "donor": "Anne",
+    "name": [
+      "Anne",
+      "Anne"
+    ],
+    "label": [
+      "小徽章副本",
+      "Spare pin"
+    ],
+    "source": "lookout",
+    "items": {
+      "badge": 1
+    },
+    "copy": false
+  },
+  "C13": {
+    "day": 1,
+    "donor": "Anne",
+    "name": [
+      "Anne",
+      "Anne"
+    ],
+    "label": [
+      "多余纸胶带",
+      "Spare tape"
+    ],
+    "source": "workbench",
+    "items": {
+      "tape": 1
+    },
+    "copy": false
+  },
+  "C14": {
+    "day": 1,
+    "donor": "Anne",
+    "name": [
+      "Anne",
+      "Anne"
+    ],
+    "label": [
+      "小玩偶",
+      "Spare toy"
+    ],
+    "source": "community",
+    "items": {
+      "toy": 1
+    },
+    "copy": false
+  },
+  "C15": {
+    "day": 1,
+    "donor": "Anne",
+    "name": [
+      "Anne",
+      "Anne"
+    ],
+    "label": [
+      "漂流瓶式寄语",
+      "Rolled note"
+    ],
+    "source": "atelier",
+    "items": {
+      "scroll": 1
+    },
+    "copy": true
+  }
+}

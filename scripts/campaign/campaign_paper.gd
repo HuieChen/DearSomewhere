@@ -100,6 +100,9 @@ var queued_loupe:=false
 var unfolded_music_card := true
 var last_save_notice := ""
 var manuscript_page := -1
+const SharingReply=preload("res://scripts/sharing/reply.gd")
+var public_reply:Dictionary={}
+var reply_drawings:SharingReply
 var facsimile_page := -1
 var card_player: AudioStreamPlayer
 var animate_card_turn := false
@@ -110,6 +113,17 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
     event_id=waiting_id if waiting_mail else controller.journey.current_id()
     expected_token=controller.journey.token(event_id)
     answer=controller.journey.work(event_id).get("answer",{}).duplicate(true)
+    if expected_token=="solmere:0":
+        public_reply=SharingReply.bundle(controller.journey.state)
+        if not public_reply.is_empty():
+            # Use the signed receipt, even on a copy reopened from the bag.
+            step=data.duplicate(true)
+            step.title="来自邻镇的回信"
+            step.title_en="A reply from the next town"
+            step.letter_pages=public_reply.zh
+            step.letter_pages_en=public_reply.en
+            if answer.get("extracted",false) and not answer.get("reply_put_back",false):
+                manuscript_page=_reply_bookmark()
     if expected_token=="old_quarrel:5":
         answer.ink_text=controller.journey.QUARREL_INK
     if step.has("card_cue_seconds") and answer.get("card_recording", "") != CARD_RECORDING_ID:
@@ -413,6 +427,7 @@ var turning_page := false
 
 func _clear_area()->void:
     turning_page = false
+    reply_drawings=null
     # The finish action lives outside the disposable leaf. A language change
     # or a return to the desk may remove the stack during its spring-back.
     if is_instance_valid(active_sheets) and active_sheets.lifted and is_instance_valid(finish_button):
@@ -487,6 +502,16 @@ func _build()->void:
     _letter_loupe(Rect2(Vector2.ZERO,area.size)).align_to_counter(self)
 
 func _build_contents()->void:
+    if expected_token=="solmere:0" and step.get("letter_pages",[]).is_empty():
+        # An unconfirmed shipment is never a thank-you letter. Closing leaves
+        # the event pending while the manifest can be checked again.
+        finish_button.hide()
+        title_label.hide()
+        var slip:=UI.paper_leaf(area,Rect2(193,115,650,230))
+        var wait_line:=UI.label(slip,SharingReply.Text.data.waiting[int(controller.host.preferences.values.language=="en")],Rect2(39,36,572,158),27)
+        wait_line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        wait_line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        return
     if step.has("pull_sheet"):
         if not controller.journey.may_extract(expected_token):
             finish_button.hide()
@@ -501,7 +526,9 @@ func _build_contents()->void:
             pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",
                 answer.get("flap_open",false),AuthoredMail.letter_tint(event_id),
                 Rect2((area.size.x-512)*.5,144,512,290) if expected_token=="war_letter:1" else pull.POCKET)
-            pull.mark_sheet(event_id)
+            if not public_reply.is_empty():
+                pull.mark_cover(["致 Solmere 的大家","To everyone in Solmere"])
+            else:pull.mark_sheet(event_id)
             if event_id in ["visible","last_letter"]:title_label.hide()
             if event_id=="visible":pull.mark_cover(["申请资料","Application papers"])
             elif event_id=="last_letter":pull.mark_cover(["Anne 亲启","For Anne"])
@@ -545,7 +572,9 @@ func _build_contents()->void:
                 var saved:bool=(await _persist_table()) if checkpoint else _persist()
                 if not is_inside_tree() or locked:return
                 if not saved:answer.erase("extracted")
-                else:sound.play("flip")
+                else:
+                    if not public_reply.is_empty():manuscript_page=0
+                    sound.play("flip")
                 _build()
                 if answer.get("extracted",false):_ease_in_leaf(Vector2(0,16),false))
             return
@@ -571,7 +600,9 @@ func _build_contents()->void:
             _music_card()
         "listen":_listening()
     if step.has("letter_pages"):
-        var read_letter:=UI.paper_action(area,_tr("读信","Read letter"),Rect2(776,385,202,48),_enclosure_page.bind(0))
+        var resume:bool=not public_reply.is_empty() and not answer.get("reply_read",false)
+        var first:=_reply_bookmark() if resume else 0
+        var read_letter:=UI.paper_action(area,_tr("接着读","Read on") if resume else _tr("读信","Read letter"),Rect2(776,385,202,48),_enclosure_page.bind(first))
         UI.fit_action(read_letter,25,20)
         read_letter.name="ReadEnclosedLetter"
         if event_id=="old_quarrel":
@@ -579,6 +610,17 @@ func _build_contents()->void:
             read_letter.size=Vector2(202,48)
 
 func _enclosure_page(index:int)->void:
+    if not public_reply.is_empty():
+        # A player can lift the letter again while the loupe finding is
+        # being committed. Honour that press once, unless the desk closed.
+        if index>=0 and table_saving:
+            var old_desk:=area.get_node_or_null("EvidenceDesk")
+            if not await wait_for_pending_save():return
+            if not is_inside_tree() or not is_instance_valid(old_desk) or old_desk.get_parent()!=area:return
+        if locked or table_saving:return
+        if is_instance_valid(reply_drawings) and reply_drawings.expanded():return
+        if is_instance_valid(reading_stack) and (reading_stack.lifted or reading_stack.held!=null):return
+        answer.reply_put_back=index<0
     manuscript_page=index
     notice.visible=index<0
     sound.play("flip")
@@ -588,6 +630,13 @@ func _enclosure_page(index:int)->void:
     else:
         var back:=area.get_node_or_null("EnclosureBack") as Button
         if back:back.grab_focus()
+        elif not public_reply.is_empty():
+            var read_again:=area.get_node_or_null("ReadEnclosedLetter") as Button
+            if finish_button.visible and not finish_button.disabled:finish_button.grab_focus()
+            elif read_again:read_again.grab_focus()
+
+func _reply_bookmark()->int:
+    return clampi(int(answer.get("reply_page",0)),0,maxi(0,public_reply.zh.size()-1))
 
 func _read_enclosure()->void:
     const Stroke=preload("res://scripts/campaign/manuscript_stroke.gd")
@@ -603,6 +652,26 @@ func _read_enclosure()->void:
         Stroke.print_redactions(reading_stack.documents,_labels("sentences"))
     var back:=UI.paper_action(area,_tr("放回信纸","Put back"),Rect2(788,385,209,48),_enclosure_page.bind(-1))
     back.name="EnclosureBack"
+    if not public_reply.is_empty():
+        reading_stack.page_actions.append(back)
+        reply_drawings=SharingReply.new()
+        UI.place(reply_drawings,area,Rect2(786,48,214,262))
+        reply_drawings.configure(controller.host,self,reading_stack,public_reply)
+        reading_stack.lift_changed.connect(_reply_page_landed)
+        _reply_page_landed(false)
+
+func _reply_page_landed(raised:bool)->void:
+    if raised or not is_instance_valid(reading_stack) or reading_stack.lifted:return
+    # A drag can reverse or turn two leaves in one continuous motion. Record
+    # only what settled on top. Do not make the reader turn back for a skipped
+    # leaf or mistake this bookmark for the separate mark under the loupe.
+    var index:int=reading_stack.current
+    manuscript_page=index
+    answer.reply_page=index
+    var seen:Array=answer.get("reply_seen",[])
+    if index not in seen and float(index) not in seen:seen.append(index)
+    answer.reply_seen=seen
+    if index==reading_stack.leaves.size()-1:answer.reply_read=true
 
 
 func _restore_letter_layout(pages:Array)->void:
@@ -725,7 +794,8 @@ func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false,
         if not next.disabled:pile.turn(1))
     pile.changed.connect(func(i:int):
         if original_war:facsimile_page=i
-        elif enclosure:manuscript_page=i
+        elif enclosure:
+            if public_reply.is_empty():manuscript_page=i
         else:
             if not await _record_page(pile,i):return
             var seen:Array=answer.seen
@@ -1104,6 +1174,8 @@ func _refresh_card_evidence()->void:
 func _inspection() -> void:
     var english: bool = controller.host.preferences.values.language == "en"
     var entry: Dictionary = InspectionPages.data[expected_token]
+    if not public_reply.is_empty():
+        entry=SharingReply.inspection(controller.journey.state,entry)
     var pages: Array = entry.pages
     page = clampi(int(answer.get("page", 0)), 0, pages.size() - 1)
     answer.page = page
@@ -1204,6 +1276,7 @@ func _inspection() -> void:
         if step.has("pull_sheet"):
             record.inside_sheet = step.pull_sheet
             record.inside_writer = event_id
+            if not public_reply.is_empty():record.inside_writer=""
             record.inside_tint = AuthoredMail.letter_tint(event_id,page)
         else:
             record.authored_mail = AuthoredMail.inspection(expected_token, page, record.material)
@@ -1392,6 +1465,9 @@ func _inspection() -> void:
     finish_button.text = _localized(step,"finish","Put away" if english else "收好")
     if not kept_letter and expected_token in controller.BAG_CHECKS:
         finish_button.text=_tr("收进邮袋","Put in mailbag")
+    if not public_reply.is_empty() and not waiting_mail:
+        finish_button.text=_tr("拿去张贴","Take to the board")
+        finish_button.visible=bool(answer.get("reply_read",false))
     finish_button.disabled = seen.size() < pages.size()
     notice.position=Vector2(306,745)-surface.position
     notice.size=Vector2(854,72)
@@ -1897,9 +1973,19 @@ func _dress_hand(hand:LetterHandling)->void:
     if event_id=="solmere":
         var public_letter:Dictionary = controller.journey.event("solmere").steps[0]
         var leaves:Array = public_letter.letter_pages_en if controller.host.preferences.values.language=="en" else public_letter.letter_pages
+        var receipt:=SharingReply.bundle(controller.journey.state)
+        if not receipt.is_empty():
+            leaves=receipt.en if controller.host.preferences.values.language=="en" else receipt.zh
+        if leaves.is_empty():return
         # The closing and signature identify the same public letter on the unfolded sheet.
         var paragraphs:PackedStringArray = str(leaves.back()).split("\n\n",false)
-        hand.public_signoff = "\n\n".join(paragraphs.slice(maxi(0,paragraphs.size()-2)))
+        if paragraphs.is_empty():return
+        if not receipt.is_empty():
+            # The full English staff signature is longer than the old closing.
+            # The pinning miniature carries the actual last paragraph only.
+            hand.public_signoff = str(paragraphs[-1])
+        else:
+            hand.public_signoff = "\n\n".join(paragraphs.slice(maxi(0,paragraphs.size()-2)))
     if event_id=="returned_mayor":
         var reply_id:String=controller.journey.state.flags.get("mayor_reply","")
         for option:Dictionary in controller.journey.event(event_id).steps[2].options:
@@ -2744,6 +2830,7 @@ func _cancel_packing_drag() -> void:
         hint.text=_application_hint()
 
 func _input(input: InputEvent) -> void:
+    if is_instance_valid(reply_drawings) and reply_drawings.expanded():return
     if is_instance_valid(office):return
     if is_instance_valid(case_page):return
     if is_instance_valid(repair_dialogue):return
@@ -3706,11 +3793,14 @@ func _show_draft_result(success:bool)->bool:
         if expected_token=="somewhere:0":_stop_draft_fade()
         last_save_notice=controller.localized_error(controller.journey.last_error)
         notice.text=last_save_notice
-        if expected_token in ["war_letter:1","last_letter:1","visible:0"] and area.has_node("DrawOutLetter"):
+        if (expected_token in ["war_letter:1","last_letter:1","visible:0"] and area.has_node("DrawOutLetter")) or (not public_reply.is_empty() and (area.has_node("DrawOutLetter") or manuscript_page>=0)):
             # Dark red ink disappears on bare wood. Keep the retry slip under
             # the pocket and clear of the close tab, only while a save failed.
             notice.position=Vector2(394,694)-surface.position
             notice.size=Vector2(812,60)
+            if manuscript_page>=0:
+                notice.position=Vector2(976,665)-surface.position
+                notice.size=Vector2(422,92)
             notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
             notice.add_theme_font_size_override("font_size",25)
             notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(16,6)))
@@ -3719,7 +3809,7 @@ func _show_draft_result(success:bool)->bool:
         notice.add_theme_color_override("font_color",Color("843f39") if step.kind=="sequence" else Color("a34c48"))
     elif not last_save_notice.is_empty():
         if notice.text==last_save_notice:notice.text=""
-        if expected_token in ["war_letter:1","last_letter:1","visible:0"]:
+        if expected_token in ["war_letter:1","last_letter:1","visible:0"] or not public_reply.is_empty():
             notice.remove_theme_stylebox_override("normal")
         last_save_notice=""
     if step.kind=="pack":_packing_note()
@@ -3755,6 +3845,9 @@ func checkpoint_for_quit()->bool:
         if work.finished:answer.exterior_restored=true
     return _persist()
 func request_close()->void:
+    if is_instance_valid(reply_drawings) and reply_drawings.expanded():
+        reply_drawings.put_back()
+        return
     if is_instance_valid(office):
         if not locked:office.request_close()
         return
@@ -3793,6 +3886,9 @@ func _submit()->void:
         return
     if locked or (table_saving and is_instance_valid(case_page)):return
     if is_instance_valid(active_sheets) and active_sheets.lifted:return
+    if not public_reply.is_empty() and not waiting_mail and not answer.get("reply_read",false):
+        _enclosure_page(_reply_bookmark())
+        return
     if expected_token=="old_quarrel:5" and not reviewing_ink and answer.get("strikes",[]).size()==step.sentences.size():
         reviewing_ink=true
         _build()

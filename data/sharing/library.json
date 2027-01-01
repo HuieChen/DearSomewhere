@@ -1,0 +1,165 @@
+{
+  "fables": {
+    "title": ["预言与梦：寓言故事选", "Dreams and Oracles: Selected Fables"],
+    "by": ["伊索", "Aesop"],
+    "opening": ["从旧寓言里选出的几则故事。", "A few stories selected from old fables."],
+    "entries": [
+      {
+        "title": ["预言家", "The Prophet"],
+        "plate": "R14",
+        "left": [
+          "集市上坐着一位预言家，谁肯付钱，他就给谁算命。\n\n忽然有人跑过来，气喘吁吁地喊：“快回去吧！你家进了贼，凡是搬得走的，都叫人搬走了！”",
+          "At his stall in the market a prophet would tell you your future for a fee.\n\nOne day a man came running up. “Quick, get home! Thieves have been through your house. They’ve taken everything they could carry!”"
+        ],
+        "right": [
+          "预言家跳起身来，一路揪着自己的头发，咒骂着那伙贼，往家奔去。\n\n赶集的人都笑了。有人说：“轮到咱们，他什么都算得出。轮到他自己，怎么一点儿也没算到呢？”",
+          "Up jumped the prophet. Off he ran, pulling at his hair and cursing the thieves.\n\nThe people at the stall began to laugh. “What a funny thing,” said one. “He sees what’s coming for every one of us. How did he miss what was coming for him?”"
+        ]
+      },
+      {
+        "title": ["无赖与神谕", "The Rogue and the Oracle"],
+        "plate": "096",
+        "left": [
+          "有个无赖和人打赌，说他只消问一句话，就能让德尔斐的神谕出错。\n\n到了约好的日子，他攥着一只小鸟，把手藏在斗篷底下，走进神庙。\n\n“请问，我手里这东西是死是活？”",
+          "A rogue made a bet. One question, he said, and he could catch the oracle at Delphi in a lie.\n\nOn the day of the wager he tucked his hand under his cloak and went into the temple. In his fist was a little bird.\n\n“Is the thing I’m holding dead or alive?”"
+        ],
+        "right": [
+          "他打算，神谕若说是死的，他就松手让鸟飞走。若说是活的，他就先把鸟掐死，再张开手。\n\n谁知神谕这样答道：“外乡人啊，你手里的小东西是死是活，得问问你自己。”",
+          "If the answer was dead, he would let the bird fly. If it was alive, he would kill the bird before he opened his hand.\n\nBut the oracle replied, “Stranger, the little creature in your fist will live or die as you choose.”"
+        ]
+      },
+      {
+        "title": ["旅人与幸运", "The Traveller and Fortune"],
+        "plate": "006",
+        "left": [
+          "一个旅人走了好远的路，累得脚都抬不动了。他在一口深井边坐下来，转眼就睡熟了。\n\n他睡得离井口那么近，身子稍稍一歪就要栽下去。",
+          "A traveller had come so far on foot that he could hardly take another step. He sat down on the rim of a deep well and fell fast asleep.\n\nThere he sat, nodding over the water. One more nod and in he’d go."
+        ],
+        "right": [
+          "这时，幸运女神来到井边，轻轻拍了拍他的肩膀。\n\n“先生，醒一醒，往旁边挪挪吧。您要是掉下去了，谁会说是您挑错了睡觉的地方？人人都会怪我这个管运气的。”",
+          "Just then Fortune came by and tapped him on the shoulder.\n\n“Wake up, sir! Do move back a little. If you fell in, who would think to blame you for picking such a silly place to sleep? They’d all blame me.”"
+        ]
+      },
+      {
+        "title": ["农夫与幸运", "The Farmer and Fortune"],
+        "plate": "R40",
+        "left": [
+          "农夫耕田，犁尖碰到了一只罐子。他掀开一看，满满一罐金币！\n\n农夫欢喜极了。从那天起，他天天都要带一份供品，到地母的神龛前道谢。",
+          "As a farmer ploughed his field, the blade turned up a pot. He lifted the lid. Gold coins, right to the brim!\n\nThe farmer was so delighted that every day after that he brought a gift to the shrine of Earth."
+        ],
+        "right": [
+          "幸运女神见了，心里可不痛快。\n\n“喂，送你这份礼物的是我，你怎么只谢地母呢？得了这笔钱，你一次也没想起我。哪天要是丢了它，我倒知道你会怪谁了！”",
+          "Fortune came to see him. She was cross.\n\n“I gave you that pot,” she said. “Why does Earth get all the thanks? A whole pot of gold and you never once thought of me. Yet if ever you lose it, I know just who’ll get the blame!”"
+        ]
+      }
+    ],
+    "credits": [
+      "伊索寓言四则\n\n据 V. S. Vernon Jones 1912 年英译本选编。中英文均为本册重述。\n\n原版书名\nÆsop’s Fables, A New Translation\nLondon · William Heinemann\nNew York · Doubleday, Page & Co.",
+      "Four fables by Aesop\n\nRetold in English and Chinese for this edition, after the 1912 English translation by V. S. Vernon Jones.\n\nÆsop’s Fables, A New Translation\nLondon · William Heinemann\nNew York · Doubleday, Page & Co."
+    ]
+  },
+  "fashion": {
+    "title": ["今天怎么穿", "What to Wear Today"],
+    "by": ["Rae 的画册", "Rae’s copy"],
+    "opening": ["粉、青，还有一点紫。", "Pink, aqua and a little violet."],
+    "entries": [
+      {
+        "title": ["换一种颜色", "A change of colour"],
+        "left": ["奶油色和粉色", "Cream and pink"],
+        "right": ["奶油色和青色", "Cream and aqua"],
+        "note": ["试试把其中一种颜色换掉。", "Try swapping out one of the colours."],
+        "looks": [["pink_top", "shorts", "hair_stars"], ["aqua_top", "shorts", "hair_stars"]]
+      },
+      {
+        "title": ["徽章和发卡", "Pins and clips"],
+        "left": ["别在包上", "On the bag"],
+        "right": ["夹在发梢", "In your hair"],
+        "note": ["彩带往外垂，别把它夹在拉链里。", "Let the ribbon hang loose. Keep it out of the zip."],
+        "looks": [["rosette_rae", "badge"], ["clip", "hair_stars", "clip_blue"]]
+      },
+      {
+        "title": ["一只扣环", "One little ring"],
+        "left": ["翻盖手机吊饰", "Flip-phone charm"],
+        "right": ["星星和小包", "A star for the zip"],
+        "note": ["一个扣环就够挂好几个小东西。", "One ring can hold quite a few little charms."],
+        "looks": [["phone", "star", "cd_charm"], ["sling_bag", "bolt", "star"]]
+      },
+      {
+        "title": ["衣柜里翻一翻", "At the back of the wardrobe"],
+        "left": ["宽外套", "Loose jacket"],
+        "right": ["牛仔布和两层短袖", "Denim and layered tees"],
+        "note": ["这套不必每件都买新的。", "Not everything in this outfit has to be new."],
+        "looks": [["loose_jacket", "badge"], ["denim", "layered_tee"]]
+      },
+      {
+        "title": ["紫粉", "Lilac pink"],
+        "left": ["黑、银、紫", "Black, silver, violet"],
+        "right": ["留一点浅粉", "A little pale pink"],
+        "note": ["紫色和粉色也可以放在一起。", "Purple and pink can work together."],
+        "looks": [["rosette_nao", "purple_star"], ["rosette_nao", "badge2"]]
+      },
+      {
+        "title": ["换双鞋", "A different pair"],
+        "left": ["厚底靴和格纹袜", "Boots and checked socks"],
+        "right": ["换双滑板鞋", "Try skate shoes"],
+        "note": ["鞋换一双，其他的也不用动。", "Change the shoes and leave the rest as it is."],
+        "looks": [["boots", "skirt", "sling_bag"], ["platforms", "skirt", "sling_bag"]]
+      }
+    ],
+    "credits": [
+      "画册编排与插图\n《Dear Somewhere》美术组\n\n衣物平铺、彩带徽章、手机吊饰、星形扣、发卡和小包均为分享周配图。\n\n仅供本游戏使用。未翻印商业杂志内页。",
+      "Art and layout\nDear Somewhere\n\nGarments, rosettes, phone charms, stars, clips and bags illustrated for Sharing Week.\n\nFor use in this game. No magazine scans are reproduced."
+    ]
+  },
+  "food": {
+    "title": ["美食大全", "The Big Cookbook"],
+    "by": ["石泳琪（咸鱼）", "Xianyu"],
+    "opening": ["餐车里夹着的几张食谱。", "Recipe leaves from the food truck."],
+    "entries": [
+      {
+        "title": ["玉米鸡蛋饭", "Corn and egg rice"],
+        "ingredients": ["熟米饭、熟玉米、鸡蛋、盐", "Cooked rice, cooked corn, egg, salt"],
+        "drawings": ["corn", "egg"],
+        "method": ["剩饭炒散，加入熟玉米和打散的鸡蛋，炒到蛋完全熟，少量盐。别一次倒太多水。", "Loosen the rice in a pan, add cooked corn and beaten egg, and cook until the egg is fully set. Season lightly. Don’t add too much water."]
+      },
+      {
+        "title": ["番茄豆子汤", "Tomato and bean soup"],
+        "ingredients": ["番茄、熟豆罐头、盐", "Tomatoes, cooked canned beans, salt"],
+        "drawings": ["tomato", "salt"],
+        "method": ["把切好的番茄煮软，加入已熟的罐装豆子，小火加热，尝过再放盐。", "Soften chopped tomatoes, add cooked canned beans and heat gently. Taste before adding salt."]
+      },
+      {
+        "title": ["烤面包", "Toast"],
+        "ingredients": ["面包、果酱或黄油", "Bread, jam or butter"],
+        "drawings": ["bread", "butter"],
+        "method": ["面包烤到边缘金黄，抹一点果酱或黄油。切完剩下的边也可以吃，别扔。", "Toast the bread until the edges are golden, then add a little jam or butter. The crusts are good too."]
+      },
+      {
+        "source": "kitchen_tomato_noodles",
+        "ingredients": ["番茄、面条、水，盐可不放", "Tomato, noodles, water, optional salt"],
+        "drawings": ["noodles", "tomato"],
+        "note": ["这道菜我有一次盐放多了，下一次记得少一点。", "I put too much salt in this once. Less next time."]
+      },
+      {
+        "title": ["蘑菇炒番茄", "Mushrooms with tomato"],
+        "ingredients": ["蘑菇、番茄、油", "Mushrooms, tomato, oil"],
+        "drawings": ["mushroom", "tomato"],
+        "method": ["蘑菇切片，锅里放一点油，先把蘑菇煎熟。\n\n番茄切块加进去。等番茄出了汁，用锅铲翻几下，趁热装盘。", "Slice the mushrooms. Heat a little oil in the pan and cook the mushrooms through.\n\nCut the tomato into chunks and add it. Once the juices run, turn everything over with the spatula and serve hot."]
+      },
+      {
+        "title": ["洋葱煎土豆", "Pan potatoes with onion"],
+        "ingredients": ["土豆、洋葱、油、盐", "Potato, onion, oil, salt"],
+        "drawings": ["potato", "onion"],
+        "method": ["土豆切薄片，洋葱切细。锅里放一点油，把土豆摊开。\n\n翻面时放洋葱。等土豆中间也软了，撒几粒盐，关火。", "Slice the potato thinly and chop the onion. Spread the potato slices in a little oil in the pan.\n\nAdd the onion when you turn the slices over. When the centres are tender, add a pinch of salt and turn off the heat."]
+      }
+    ],
+    "credits": [
+      "《美食大全》\n\n前三张是夹在本子里的家常食谱。番茄清汤面沿用餐车的示范页，后两张记的是餐车里的搭配。\n\n食材插图来自《Dear Somewhere》餐车。",
+      "The Big Cookbook\n\nThree home recipes tucked into the book, then the food truck’s own tomato noodle soup and two more combinations from its kitchen.\n\nIngredient illustrations from the Dear Somewhere food truck."
+    ]
+  },
+  "records": {
+    "title": ["试听架", "Listening shelf"],
+    "selection": [32102, 38055, 28219, 41411]
+  }
+}

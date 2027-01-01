@@ -6,6 +6,21 @@ func _initialize()->void:run.call_deferred()
 func check(value:bool,label:String)->void:
     checks+=1
     if not value:failures.append(label);push_error(label)
+
+# Recreate the original v1 writer before Sharing Week, then start from its
+# actual file. A new journey now has a manifest and a different public letter.
+# Do not unlock, sign or deliver anything to bypass the new evening checks.
+func load_classic_journey(game:State)->bool:
+    if not game.path.begins_with("user://qa/five-day-state/"):return false
+    game.state=game._first_morning()
+    game.record_location({})
+    if game.state.has("sharing_week") or not game.save():return false
+    game.state={}
+    if not game.load_journey() or game.recovered_backup:return false
+    return (not game.state.has("sharing_week") and game.token()=="grandmother:2"
+        and game.event("solmere").day==4 and game.event("solmere").after==["maya_private","visible"]
+        and game.event("rae").after==["solmere"] and game.event("dog_gift").after.is_empty())
+
 static func solve(step:Dictionary,variant:int=0)->Dictionary:
     # :1 writes the claim index and bag together. Legacy saves already on
     # :2 continue to solve the original shelf options below.
@@ -86,7 +101,7 @@ func check_round_order(state:State,variant:int)->void:
 func check_suspended_mail(stamp:String)->void:
     var game:=State.new()
     game.path="user://qa/five-day-state/"+stamp+"-chapters.json"
-    check(game.new_journey(),"create legacy chapter fixture")
+    check(load_classic_journey(game),"create legacy chapter fixture")
     var kitchen:=game._snapshot()
     kitchen.day=2
     kitchen.selected="recipe"
@@ -129,7 +144,7 @@ func check_suspended_mail(stamp:String)->void:
 func check_paw_receipt(stamp:String)->void:
     var game:=State.new()
     game.path="user://qa/five-day-state/paw-"+stamp+".json"
-    check(game.new_journey(),"fresh receipt test")
+    check(load_classic_journey(game),"fresh receipt test")
     for i in 15:
         if game.token()=="mayor:4":break
         var step:=game.current_step()
@@ -186,7 +201,7 @@ func check_naonao(stamp:String)->void:
     var game=State.new()
     game.path="user://qa/five-day-state/"+stamp+"-naonao.json"
     for old_step in [2,3,4,5]:
-        check(game.new_journey(),"prepare a v1 delivery")
+        check(load_classic_journey(game),"prepare a v1 delivery")
         game.state.day=2
         game.state.selected="cat_letter"
         var old:Dictionary=game.state.events.cat_letter
@@ -206,12 +221,17 @@ func check_naonao(stamp:String)->void:
 func run()->void:
     var alternate_post:bool="--qa-alternate-post" in OS.get_cmdline_user_args()
     var stamp:=str(Time.get_ticks_usec())
+    var new_game:=State.new()
+    new_game.path="user://qa/five-day-state/"+stamp+"-sharing.json"
+    check(new_game.new_journey() and new_game.load_journey() and not new_game.recovered_backup
+        and new_game.state.has("sharing_week") and new_game.event("solmere").day==5
+        and new_game.event("dog_gift").after==["solmere"],"new games start Sharing Week")
     check_paw_receipt(stamp)
     check_naonao(stamp)
     check_suspended_mail(stamp)
     for variant in 4:
         var state=State.new();state.path="user://qa/five-day-state/"+stamp+"-"+str(variant)+".json"
-        check(state.new_journey(),"create isolated journey")
+        check(load_classic_journey(state),"create isolated journey")
         check(not state.sleep(),"cannot sleep before finishing work")
         var loops:=0
         while not state.state.finished and loops<160:
@@ -377,6 +397,9 @@ func run()->void:
             check(not resumed.submit(expected,answer,current.place).is_empty(),"double completion blocked")
             state=resumed
         check(state.state.finished and int(state.state.day)==5,"all five days reach ending")
+        check(not state.state.has("sharing_week") and state.state.events.solmere.choices.size()==7,"classic save retains the five original referrals")
+        for day in range(1,5):
+            check(not state.state.chapter_saves[str(day)].has("sharing_week"),"no new manifest inserted in classic chapter "+str(day))
         var complete:=State.Keepsakes.read(state)
         check(complete.words.size()==9 and complete.order.size()==9 and complete.open,"nine before the flight, latch solved")
         check(State.Keepsakes.collected(state) and complete.origins.size()==9,"case discovered before sending")

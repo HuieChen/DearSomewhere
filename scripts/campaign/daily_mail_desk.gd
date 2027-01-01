@@ -18,6 +18,12 @@ const BATCHES := [
     ["music_home"]
 ]
 # Only the marks visible from the outside are written on the unstamped pile.
+static func batch_for(journey,day:int)->Array:
+    if preload("res://scripts/sharing/week.gd").active(journey.state):
+        if day==4:return ["old_quarrel","visible"]
+        if day==5:return ["solmere","music_home"]
+    return BATCHES[day-1]
+
 const LABELS := {
     "mayor":["回执附后","Receipt enclosed"],
     "offer":["红色广告单","Red flyer"], "returned_mayor":["退回件","Returned"],
@@ -195,10 +201,10 @@ static func bare(button:Button)->Button:
 
 # Only the unopened faces. Content, dust, handwriting and hit areas are
 # still composed by the actual desk using the current save and language.
-static func morning_art(day:int)->Array[String]:
+static func morning_art(day:int,journey=null)->Array[String]:
     var paths:Array[String]=[]
     if day<2 or day>BATCHES.size():return paths
-    for id:String in BATCHES[day-1]:
+    for id:String in (batch_for(journey,day) if journey!=null else BATCHES[day-1]):
         var role:=AuthoredMail.sealed_for(id)
         if role=="music_folded":continue # Preloaded moving card cover.
         var entry:Dictionary=AuthoredMail.CATALOG.data[role]
@@ -229,7 +235,7 @@ func _work_on_counter()->String:
 func refresh_room_pile()->bool:
     if not small or not has_node("CounterMagnifier") or _room_day!=controller.journey.state.day:return false
     if _room_language!=controller.host.preferences.values.language:return false
-    var batch:Array=BATCHES[_room_day-1]
+    var batch:Array=batch_for(controller.journey,_room_day)
     var pending:=_remaining(batch)
     var next:=_work_on_counter()
     if "mayor" in pending or next=="mayor:0":
@@ -336,7 +342,7 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
         UI.place(table,self,Rect2(712,641,498,160))
         table.pressed.connect(controller.approach_sorting_counter)
     var day:int=controller.journey.state.day
-    var batch:Array=BATCHES[day-1]
+    var batch:Array=batch_for(controller.journey,day)
     var pending:=_remaining(batch)
     _working_token=_work_on_counter()
     _work_stamp=_work_version(_working_token)
@@ -415,7 +421,7 @@ func _input(event:InputEvent)->void:
             get_viewport().set_input_as_handled()
 
 func pending_neighbour(id:String)->bool:
-    var letters:=_remaining(BATCHES[_room_day-1])
+    var letters:=_remaining(batch_for(controller.journey,_room_day))
     letters.erase(id)
     return not letters.is_empty()
 

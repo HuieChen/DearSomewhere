@@ -59,7 +59,13 @@ static func mount(host,room)->void:
     if not host.campaign.active():return
     var state:Dictionary=host.campaign.journey.state
     var photo_job:=int(state.day)==5
-    if not photo_job and (int(state.day)!=4 or int(state.events.solmere.step)<2):return
+    if not photo_job:
+        if int(state.day)!=4:return
+        # The public reply now arrives tomorrow. Mingming can still leave
+        # today's optional box after the counter has opened for the day.
+        if preload("res://scripts/sharing/week.gd").active(state):
+            if not preload("res://scripts/sharing/week.gd").unlocked(state):return
+        elif int(state.events.solmere.step)<2:return
     var key:="south_box" if photo_job else "school_box"
     if state.get(key,{}).get("phase","") in ["sent","sealed"]:return
     var text:String=host._tr("透明盒","Clear case") if photo_job else host._tr("冥冥的七巧板","Mingming’s tangram")

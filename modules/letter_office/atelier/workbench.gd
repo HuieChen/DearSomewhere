@@ -38,6 +38,49 @@ var bottle
 var coast
 var sea_button:Button
 var open_mail:Control
+const Prints=preload("res://scripts/sharing/atelier.gd")
+var sharing_print:=false
+var other_history:Array=[]
+var other_future:Array=[]
+
+# Keep the active private draft and its undo history intact. The printing
+# paper is a separate original in this same desk, never a resident's letter.
+func draft()->Dictionary:
+	return state.sharing_print if sharing_print else super.draft()
+
+func may_print()->bool:
+	if off_duty or session.context!="personal_compose" or active_letter()!="own":return false
+	var take=session.get("sharing_copy")
+	return take is Callable and take.is_valid()
+
+func switch_paper()->void:
+	if not may_print() or review or busy_save or is_instance_valid(modal) or unfinished_cut():return
+	if front.active or folio.held!="" or folio.corner!=0 or not save_game():return
+	if is_instance_valid(quill) and quill.held:quill.cancel()
+	if not sharing_print:
+		if not state.has("sharing_print"):
+			state.sharing_print={"pages":[fresh()],"current":0,"recipient":"","myself":false,"format_version":2}
+		if not state.sharing_print is Dictionary or not state.sharing_print.get("pages") is Array or state.sharing_print.pages.is_empty():return
+		state.sharing_print.current=clampi(int(state.sharing_print.get("current",0)),0,state.sharing_print.pages.size()-1)
+	sharing_print=not sharing_print
+	var previous:=history
+	history=other_history
+	other_history=previous
+	previous=future
+	future=other_future
+	other_future=previous
+	text_time=0
+	front.tool="type"
+	folio.set_meta("sharing_print",sharing_print)
+	folio.query.hide()
+	folio.closed=true
+	folio.layout()
+	front.cache.clear()
+	back.cache.clear()
+	status.hide()
+	bind_page()
+	editor.clear_undo_history()
+	audio.play("PAPER_SLIDE")
 # Use the same printed labels as the address slip on the last letter.
 # Changing the printed UI face never changes the player's handwriting.
 func button(parent:Node,caption:String,r:Rect2,action:Callable,quiet:=false)->Button:
@@ -166,6 +209,7 @@ func _draw()->void:
 	if review and not sealed:Tools.pen(self)
 	desk_tools()
 	if sealed:return
+	if sharing_print:return
 	var kraft:bool=work().get("envelope_stock","cream")=="kraft"
 	var name_on_proof:=controls.get_node_or_null("ProofRecipient") as Label if is_instance_valid(controls) else null
 	if name_on_proof:
@@ -267,7 +311,7 @@ func surface_tools()->void:
 	folio.query.focus_entered.connect(editor.release_focus)
 	folio.focus_entered.connect(editor.release_focus)
 	address.text_changed.connect(func(value):
-		if not reading:
+		if not reading and not sharing_print:
 			draft().recipient=value
 			edited())
 	if session.context=="personal_compose":
@@ -336,7 +380,8 @@ func undo(redo:=false)->void:
 	if src.is_empty() or reading:return
 	var dst:=history if redo else future
 	dst.append(draft().duplicate(true))
-	state.draft=src.pop_back()
+	if sharing_print:state.sharing_print=src.pop_back()
+	else:state.draft=src.pop_back()
 	text_time=0
 	bind_page();edited()
 
@@ -470,6 +515,7 @@ func save_game()->bool:
 
 func insert(id:String,at:Vector2,trace:=PackedVector2Array())->void:
 	if review:return
+	if sharing_print and not folio.eligible(id):return
 	var tex:Texture2D=folio.texture(id)
 	if not tex:return
 	var dims:Vector2=folio.clipping_size(id,tex)
@@ -663,9 +709,9 @@ func refresh()->void:
 	front.mouse_filter=Control.MOUSE_FILTER_IGNORE if review else Control.MOUSE_FILTER_STOP
 	address.editable=not review and not work().myself and (session.context!="farewell" or draft().get("to_kind","other")=="other")
 	sheet_frame.position=Vector2(223,111) if choosing() else PAGE.position
-	address.visible=not choosing()
+	address.visible=not choosing() and not sharing_print
 	folio.visible=not choosing() and not (review and session.context=="farewell")
-	if is_instance_valid(sea_button):sea_button.visible=not review
+	if is_instance_valid(sea_button):sea_button.visible=not review and not sharing_print
 	status.position=Vector2(149,30) if choosing() else Vector2(606,58)
 	queue_redraw()
 	if is_instance_valid(controls):controls.get_parent().remove_child(controls);controls.queue_free()
@@ -696,27 +742,38 @@ func refresh()->void:
 	quill.draw.connect(func():
 		Tools.pen(quill,quill.offset,quill.lift))
 	controls.add_child(quill)
-	action("PlacePostage","",Rect2(1298,441,56,51),stamps).accessibility_name=t("贴邮票","Add a stamp")
+	if not sharing_print:action("PlacePostage","",Rect2(1298,441,56,51),stamps).accessibility_name=t("贴邮票","Add a stamp")
 	if session.context=="farewell":
 		recipient_tags()
+	elif sharing_print:
+		var note:=label(controls,t("分享周用纸\n画一张卡、贴一页画，或写几句话。请不要留下姓名或地址。","Sharing Week paper\nDraw, paste or write here. Leave out names and addresses."),Rect2(1085,403,282,212),21,Color("53351f"))
+		note.name="SharingStock"
+		note.add_theme_stylebox_override("normal",StockUI.Fittings.stock("paper",StockUI.STOCK_TINT,Vector2(17,14)))
+		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		action("PrivatePaper",t("回到自己的信","Back to my letter"),Rect2(1086,643,285,53),switch_paper)
 	else:
 		row([["ForSelf","写给别人" if draft().myself else "写给自己","Someone" if draft().myself else "To myself",func():
 			record();draft().myself=not draft().myself;bind_page();edited()],["Stamps","邮票","Stamps",stamps]],599,1081,148,57 if session.context=="bookshop" else 113)
 	if session.context=="bookshop":
 		action("Bookmark",t("附上书签","Add bookmark"),Rect2(1075,659,310,51),attach_mark)
-	elif session.context=="personal_compose":
+	elif session.context=="personal_compose" and not sharing_print:
 		var incoming:=t("看回信","Read reply") if _pending_reply()>=0 else t("代写委托","Help write")
 		if off_duty:row([["Mail","私人信箱","My mail",archive]],653,1081,310,0)
 		else:row([["Mail","私人信箱","My mail",archive],["ResidentLetters",incoming,incoming,_read_incoming]],653,1081,148,0)
 		if active_letter()!="own":
 			action("PersonalLetter",t("写自己的信","My letter"),Rect2(1000,13,164,45),switch_letter.bind("own"))
-	if session.context=="personal_compose":
+		elif may_print():
+			var paper_key:=action("SharingPaper",t("分享周","Sharing Week"),Rect2(986,11,177,48),switch_paper)
+			paper_key.tooltip_text=t("另取一张纸，不会用到你的私信。","Use separate paper. Your letter stays private.")
+	if session.context=="personal_compose" and not sharing_print:
 		for tool in ["seal","spoon","candle","beads"]:
 			action("DeskSeal" if tool=="seal" else "Wax_"+tool,"",Tools.AREAS[tool],start_seal).accessibility_name=t("折信并盖火漆","Fold and seal")
 	row([["Undo","撤销","Undo",undo],["Redo","重做","Redo",undo.bind(true)],["SaveDraft","保存","Save",func():
 		if not unfinished_cut() and save_game():message(t("草稿已保存","Draft saved"))],["StationeryDrawer","换纸","Stationery",open_stationery]],735,49,118)
 	if session.context=="farewell":
 		action("FinishWriting",t("写好了","Finish writing"),Rect2(1087,729,284,58),preview_work)
+	elif sharing_print:
+		action("ProofSharing",t("看看这一页","Review this page"),Rect2(1087,729,284,58),preview_work)
 	elif draft().has("sea_source"):
 		action("CampaignFinish",t("装进漂流瓶","Put in bottle"),Rect2(1087,729,284,58),preview_work)
 	elif session.context=="bookshop":action("CampaignFinish",t("完成","Done"),Rect2(1128,731,202,54),preview_work)
@@ -765,13 +822,16 @@ func refresh()->void:
 
 
 func open_stationery()->void:
-	tray_panel(t("选择信封或信纸","Choose stationery"),Rect2(353,227,734,340))
+	var heading:=t("选择信纸","Choose paper") if sharing_print else t("选择信封或信纸","Choose stationery")
+	tray_panel(heading,Rect2(353,227,734,340))
 	modal.name="EnvelopeDrawer"
 	var options:=["cream","kraft","ivory_sheet","warm_sheet"]
 	var names:=[t("暖白信封","Cream"),t("牛皮信封","Kraft"),t("象牙白信纸","Ivory"),t("淡杏信纸","Apricot")]
 	for i in 4:
+		if sharing_print and i<2:continue
 		var stock:String=options[i]
-		var choice:=button(modal,"",Rect2(390+i*167,312,150,194),take_supply.bind(stock),true)
+		var slot:=i-1 if sharing_print else i
+		var choice:=button(modal,"",Rect2(390+slot*167,312,150,194),take_supply.bind(stock),true)
 		choice.name="Supply_"+stock
 		choice.accessibility_name=names[i]
 		choice.draw.connect(func():
@@ -909,6 +969,11 @@ func choose_recipient(kind:String)->void:
 
 func preview_work()->void:
 	if editor.has_ime_text() or address.has_ime_text() or review or unfinished_cut():return
+	if sharing_print:
+		if front.active or folio.held!="" or folio.corner!=0:return
+		if not may_print() or Prints.choices(leaf()).is_empty():
+			message(t("请在本页写字、画画或贴素材册里的画，别夹入私信剪条。","Add text, a drawing or a folio print. Leave out private clippings."))
+			return
 	if session.context=="farewell" and (answer().text.length()>2000 or draft().recipient.length()>80):
 		message(t("正文最多两千字，称呼最多八十字。","Limit the letter to 2,000 characters and the name to 80."))
 		if draft().recipient.length()>80:address.grab_focus()
@@ -977,6 +1042,9 @@ func route_card(id:String,title:String,detail:String,y:float,callback:Callable)-
 	b.mouse_exited.connect(b.queue_redraw)
 
 func destinations()->void:
+	if sharing_print:
+		Prints.destinations(self)
+		return
 	var heading:=label(controls,t("这封信，想寄去哪里？","Where should it go?"),Rect2(741,76,550,68),34,Color("ffeed2"))
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	route_card("Envelope",t("装进信封","Seal in an envelope"),t("折好信，盖上火漆","Fold the letter and seal it in wax"),168,pack)
@@ -987,6 +1055,7 @@ func destinations()->void:
 	Coast.paper(controls,t(Coast.OFFLINE,Coast.OFFLINE_EN),Rect2(806,729,394,45),17)
 
 func open_coast()->void:
+	if sharing_print:return
 	if is_instance_valid(coast) or is_instance_valid(modal) or is_instance_valid(packing) or busy:return
 	if editor.has_ime_text() or address.has_ime_text():return
 	if is_instance_valid(bottle) and (not bottle.at_sea or (bottle.released and bottle.distance<1)):return
@@ -1217,6 +1286,7 @@ func _open_mailbox_sheet(document:Dictionary,answering:Dictionary={})->void:
 		back_to_edit()
 
 func archive()->void:
+	if sharing_print:return
 	if not save_game():return
 	modal=Control.new();modal.name="PrivateMailbox";modal.size=Desk.SURFACE.size;add_child(modal)
 	modal.draw.connect(func():
@@ -1291,6 +1361,7 @@ func show_seal(entry:Dictionary)->void:
 	seal.pressed.connect(func():seal.disabled=true;touch.disabled=true)
 
 func start_seal()->void:
+	if sharing_print:return
 	if not ready_to_pack():return
 	preview_work()
 	if review:

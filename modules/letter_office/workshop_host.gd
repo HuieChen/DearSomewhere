@@ -8,6 +8,9 @@ var book_data:Dictionary={}
 var bookmarks:Dictionary={}
 var save_parcel:Callable
 var personal_mail:Callable
+# Only the story host can issue a copy ticket. Other uses of the desk
+# (commissions, the bookshop, the last letter and free visits) stay private.
+var sharing_copy:Callable
 var finish_letter:Callable
 var show_proof:Callable
 var loft_draft:=""

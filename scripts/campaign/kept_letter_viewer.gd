@@ -1,6 +1,8 @@
 extends Control
 ## A carried object, independent of the postal workbench and campaign checkpoints.
 const TownReply=preload("res://scripts/campaign/town_reply.gd")
+const SharingReply=preload("res://scripts/sharing/reply.gd")
+var enclosure_pocket:SharingReply
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Seal = preload("res://scripts/campaign/first_letter_seal.gd")
 const Sheet = preload("res://scripts/campaign/first_letter_sheet.gd")
@@ -78,7 +80,8 @@ func configure(game: Control, id: String) -> void:
     if not manuscripts.is_empty() and _pending_read():_restore_bookmark()
     if id=="solmere":
         var source:Dictionary=host.campaign.journey.event(id).steps[0]
-        original={"pages":source.letter_pages,"pages_en":source.letter_pages_en,"pull_sheet":source.pull_sheet}
+        var saved:=SharingReply.bundle(host.campaign.journey.state)
+        original={"pages":saved.get("zh",source.letter_pages),"pages_en":saved.get("en",source.letter_pages_en),"pull_sheet":source.pull_sheet}
         pages=original.pages_en if english else original.pages
         if get_parent().get_meta("reply_page",false):page=pages.size()-1
         phase=Phase.READING
@@ -191,6 +194,7 @@ func _reserve_fold()->void:
         add_child(_fold_target)
 
 func _build() -> void:
+    enclosure_pocket=null
     for child in area.get_children():
         if child is Sheet and not manuscripts.is_empty() and is_instance_valid(child.ink_view):
             _fold_target=child.ink_view
@@ -302,6 +306,11 @@ func _build() -> void:
             stack.page_actions.append(finish)
         var reply:Control
         if letter_id=="solmere":
+            var saved:=SharingReply.bundle(host.campaign.journey.state)
+            if not saved.get("attachments",[]).is_empty():
+                enclosure_pocket=SharingReply.new()
+                UI.place(enclosure_pocket,area,Rect2(150,287,226,263))
+                enclosure_pocket.configure(host,self,stack,saved)
             reply=TownReply.new()
             UI.place(reply,area,Rect2(1184,178,350,544))
             reply.configure(host,stack.leaves.back())
@@ -311,13 +320,26 @@ func _build() -> void:
             next.disabled=i==pages.size()-1
             if finish:finish.visible=next.disabled
         refresh.call(page)
-        if not manuscripts.is_empty():
+        var posted_reply:=letter_id=="solmere" and not SharingReply.bundle(host.campaign.journey.state).is_empty()
+        if posted_reply:
+            # A page can still spring back after a drag. Don't offer to pin
+            # a photograph, or switch the language anchor, at lift-off.
+            stack.lift_changed.connect(_land_posted.bind(stack,reply,refresh))
+        elif not manuscripts.is_empty():
             stack.lift_changed.connect(_land_manuscript.bind(stack,refresh))
         stack.changed.connect(func(i:int):
-            if manuscripts.is_empty():
+            if manuscripts.is_empty() and not posted_reply:
                 page=i
                 refresh.call(i)
             host.sound.play("sheet_turn",-3.0))
+
+func _land_posted(raised:bool,pile:Control,reply:Control,refresh:Callable)->void:
+    if pile!=stack or phase!=Phase.READING or host._modal_dismissing_id!=0:return
+    if raised:
+        if reply.visible:reply.reveal(false)
+        return
+    page=pile.current
+    refresh.call(page)
 
 # The stack selects a destination at lift-off. Keep the last readable paragraph
 # until landing, including when a quick reversal returns to the original page.
@@ -382,6 +404,7 @@ func _turn(direction: int) -> void:
     if is_instance_valid(stack):stack.turn(direction)
 
 func _input(event: InputEvent) -> void:
+    if is_instance_valid(enclosure_pocket) and enclosure_pocket.expanded():return
     if phase != Phase.READING or not is_instance_valid(host.modal) or get_parent()!=host.modal:return
     if host._modal_dismissing_id!=0:return
     if not is_instance_valid(stack) or not stack.is_visible_in_tree():return
@@ -401,6 +424,9 @@ func _input(event: InputEvent) -> void:
         get_viewport().set_input_as_handled()
 
 func request_close() -> void:
+    if is_instance_valid(enclosure_pocket) and enclosure_pocket.expanded():
+        enclosure_pocket.put_back()
+        return
     if get_parent() is PendingManuscript:
         if not _put_bookmark():
             host._show_save_problem(host.campaign.localized_error(host.campaign.journey.last_error))
@@ -417,7 +443,8 @@ static func post_town_letter(game:Control,room:Control)->void:
     pin.name="TownLetter"
     pin.flat=true
     pin.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-    pin.accessibility_name=game._tr("重读《致 Solmere》","Read the letter to Solmere again")
+    var receipt:=SharingReply.bundle(game.campaign.journey.state)
+    pin.accessibility_name=game._tr("重读《致 Solmere》","Read the letter to Solmere again") if receipt.is_empty() else game._tr("重读来自邻镇的回信","Reread the reply from the next town")
     for state:String in ["normal","hover","pressed","disabled","hover_pressed"]:
         pin.add_theme_stylebox_override(state,StyleBoxEmpty.new())
     pin.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff0d72c")))
@@ -459,7 +486,19 @@ static func post_town_letter(game:Control,room:Control)->void:
         writing.draw_circle(pivot+Vector2(1,1),7,Color("64383188"))
         writing.draw_circle(pivot-Vector2(0,1),6,Color("9d5448"))
         writing.draw_circle(pivot-Vector2(2,3),2,Color("e89e79")))
-    preload("res://scripts/campaign/letter_ink.gd").impression(writing,"pencils",Vector2(29,115),34,-5,.96)
+    if receipt.is_empty() or "R16" in receipt.parts:
+        preload("res://scripts/campaign/letter_ink.gd").impression(writing,"pencils",Vector2(29,115),34,-5,.96)
+    if not receipt.get("attachments",[]).is_empty():
+        var key:=str(receipt.attachments[0])
+        if key in SharingReply.DRAWINGS and key in SharingReply.Art.ATLAS.data:
+            var print_art:=TextureRect.new()
+            print_art.name="PostedEnclosure"
+            print_art.texture=SharingReply.Art.texture(key)
+            print_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+            print_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+            print_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+            UI.place(print_art,leaf,Rect2(53,82,54,54))
+            print_art.rotation_degrees=-7.0
     TownReply.update_wall(game,pin)
     var lean:=func(active:bool):
         var prior:Tween=leaf.get_meta("sway") if leaf.has_meta("sway") else null

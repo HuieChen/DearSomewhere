@@ -46,7 +46,14 @@ func save_with_mark(key: String) -> bool:
 var catalog:Dictionary = {}
 var _events_by_id:Dictionary = {}
 var mail_details:Dictionary = {}
-var state:Dictionary = {}
+const Week=preload("res://scripts/sharing/week.gd")
+const Reply=preload("res://scripts/sharing/reply.gd")
+var _classic_letter:Dictionary
+var _sharing_route:=false
+var state:Dictionary = {}:
+    set(value):
+        state=value
+        if not _events_by_id.is_empty():_route_mail()
 var path := "user://final_v2/five_days.json"
 var last_error := ""
 var recovered_backup := false
@@ -89,6 +96,80 @@ func mail_turns(turns:Array,new_details:Array[String],casual_speaker:="")->Array
     return spoken
 
 func active()->bool:return not state.is_empty()
+# Rearrange only a new journey. Keep seven slots for the historic public letter.
+# This runs for the worker's private copy as well as for chapter / backup loads.
+func _route_mail()->void:
+    var enabled:=Week.active(state)
+    if _sharing_route!=enabled:
+        var letter:=event("solmere")
+        if _classic_letter.is_empty():_classic_letter=letter.duplicate(true)
+        catalog.events.erase(letter)
+        letter=_classic_letter.duplicate(true)
+        _events_by_id["solmere"]=letter
+        if enabled:
+            letter.day=5
+            letter.minute=540
+            letter.after=[]
+            letter.title="来自邻镇的回信"
+            letter.title_en="A reply from the next town"
+            event("rae").after=["maya_private","visible"]
+            event("dog_gift").after=["solmere"]
+        else:
+            event("rae").after=["solmere"]
+            event("dog_gift").after=[]
+        catalog.events.insert(catalog.events.find(event("dog_gift" if enabled else "rae")),letter)
+        _sharing_route=enabled
+    if enabled:
+        var letter_page:Dictionary=event("solmere").steps[0]
+        var bundle:Dictionary=state.sharing_week.reply
+        letter_page.letter_pages=bundle.get("zh",[])
+        letter_page.letter_pages_en=bundle.get("en",[])
+
+func commit_sharing(draft:Dictionary)->bool:
+    if _letter_write!=null:_finish_letter(_letter_write)
+    if not Week.unlocked(state) or not Week.valid(draft,int(state.day)):return false
+    var original:Dictionary=state.sharing_week
+    state.sharing_week=draft
+    if not save():
+        state.sharing_week=original
+        return false
+    return true
+
+func open_sharing_reply()->bool:
+    if not Week.active(state) or int(state.day)!=5:return false
+    if not state.sharing_week.reply.is_empty():return true
+    var draft:Dictionary=state.sharing_week.duplicate(true)
+    var credits:=Week.credited(draft)
+    # Opening a letter cannot stand in for the post office's missing stamp.
+    if Reply._received(draft,credits).is_empty():return false
+    draft.reply=Reply.compose(draft,credits)
+    if draft.reply.is_empty() or not commit_sharing(draft):return false
+    _route_mail()
+    return true
+
+func sharing_waiting()->bool:
+    if not Week.active(state) or int(state.day)!=5 or not state.sharing_week.reply.is_empty():return false
+    var w:Dictionary=state.sharing_week
+    return Reply._received(w,Week.credited(w)).is_empty()
+
+func retry_sharing_delivery()->bool:
+    if not sharing_waiting():return false
+    var draft:Dictionary=state.sharing_week.duplicate(true)
+    if not Week.valid(draft,5):return false
+    # Only an explicit request from the receipts screen may re-hand over
+    # a returned parcel. Preserve its original ID, contents and sealed day.
+    for day in range(1,5):
+        var lot:Dictionary=draft.ledger.get(str(day),{})
+        if lot.is_empty():continue
+        lot.erase("returned")
+        lot.delivered_at=0
+        for item:Dictionary in lot.items:
+            item.erase("returned")
+            item.delivered_at=0
+        if not Week.receive(draft,day):return false
+    if Week.credited(draft).is_empty():return false
+    return commit_sharing(draft)
+
 func _first_morning()->Dictionary:
     var morning:={"format":FORMAT,"version":1,"day":1,"minute":540,"events":{},"flags":{},"evidence":{},"attic":{},"journal":[],"selected":"","finished":false,"location":"post_office","room":0}
     for event:Dictionary in catalog.events:
@@ -104,7 +185,9 @@ func _first_morning()->Dictionary:
 
 func new_journey(location:Dictionary={})->bool:
     var previous:=state
-    state=_first_morning()
+    var morning:=_first_morning()
+    morning.sharing_week=Week.fresh()
+    state=morning
     record_location(location)
     if save():return true
     state=previous
@@ -119,7 +202,7 @@ func _valid_chapter(day:int)->bool:
     var slots:Variant=state.get("chapter_saves",{})
     if not slots is Dictionary:return false
     var entry:Variant=slots.get(str(day))
-    return entry is Dictionary and entry.get("day")==day and _valid_save(entry)
+    return entry is Dictionary and entry.has("sharing_week")==state.has("sharing_week") and entry.get("day")==day and _valid_save(entry)
 
 func _snapshot()->Dictionary:
     var snapshot:=state.duplicate()
@@ -137,6 +220,9 @@ func select_chapter(day:int)->bool:
     slots[str(state.day)]=_snapshot()
     # Old saves have no earlier chapters. Day one is always reconstructible.
     state=slots[str(day)].duplicate(true) if _valid_chapter(day) else _first_morning()
+    if day==1 and previous.has("sharing_week") and not state.has("sharing_week"):
+        state.sharing_week=Week.fresh()
+        _route_mail()
     state["chapter_saves"]=slots
     if previous.has("private_sheet"):state.private_sheet=previous.private_sheet
     else:state.erase("private_sheet")
@@ -151,6 +237,8 @@ func event(id:String)->Dictionary:
 # These are Anne’s printed notes. Resolve them from the committed choice so an
 # older save and a language change describe the same journey, without rewriting it.
 func journal_note(id:String,english:bool,fallback:String="")->String:
+    if id=="solmere" and Week.active(state):
+        return "I pinned the reading room’s reply to the board." if english else "我把邻镇阅读室的回信贴到了邮局的公开栏。"
     if id=="somewhere" and state.events.somewhere.choices.get("0",{}).get("paper_flight",false):
         return "My last sheet of paper." if english else "我的最后一张信纸。"
     var item:=event(id)
@@ -714,6 +802,7 @@ func needs_last_page() -> bool:
 func submit(expected_token:String,answer:Dictionary,place:String,location_snapshot:Dictionary={})->String:
     var id:=current_id()
     if id.is_empty() or token(id)!=expected_token:return "这一步已经变化，请重新查看。"
+    if expected_token=="solmere:0" and Week.active(state) and (state.sharing_week.reply.is_empty() or not answer.get("reply_read",false)):return "请先读邻镇寄来的回信。"
     if expected_token=="somewhere:0" and (needs_case() or needs_last_page()):return "还有记录尚未核对，可以在本子里查看。"
     var step:=current_step(id)
     if step.kind=="retired":return "这一步已经变化，请重新查看。"
@@ -789,6 +878,9 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
     progress.step=int(progress.step)+1
     var item:=event(id)
     # Keep the photo at index 3 for existing saves and chapter snapshots.
+    if expected_token=="solmere:0" and Week.active(state):
+        state.sharing_week.seen.reply_read=bool(answer.get("reply_read",false))
+        progress.step=6
     if expected_token=="recipe:0":progress.step=3
     if expected_token=="cici_forward:0":progress.step=2
     # Keep the two retired slots in v1 saves. Only the addressee opens it.
@@ -1044,11 +1136,12 @@ func can_sleep()->bool:
     return active() and int(state.day)<5 and day_complete() and next_evening_object()==-1
 
 func sleep()->bool:
-    if not can_sleep():return false
+    if not can_sleep() or Week.pending(state):return false
     var next_day:=int(state.day)+1
     if _valid_chapter(next_day):return select_chapter(next_day)
     var before:=state.duplicate(true)
     if not state.has("chapter_saves"):state["chapter_saves"]={}
+    if Week.active(state):Week.receive(state.sharing_week,int(state.day))
     state.chapter_saves[str(state.day)]=_snapshot()
     state.day=int(state.day)+1;state.selected="";state.location="post_office";state.room=0;state["minute"]=540
     state["view"]="post_office_room"
@@ -1108,6 +1201,7 @@ func _valid_save(parsed:Variant)->bool:
     if not parsed is Dictionary or parsed.get("format")!=FORMAT or parsed.get("version")!=1:return false
     if bool(parsed.get("town_visit",false))!=path.ends_with(".town.json"):return false
     if not _index(parsed.get("day")) or parsed.day<1 or parsed.day>5:return false
+    if parsed.has("sharing_week") and (parsed.get("town_visit",false) or not Week.valid(parsed.sharing_week,int(parsed.day))):return false
     if not _index(parsed.get("room",0)) or not parsed.get("finished",false) is bool:return false
     if not parsed.get("flight_pending",false) is bool:return false
     if not _index(parsed.get("intro_turn",0)) or not parsed.get("intro_seen",false) is bool:return false

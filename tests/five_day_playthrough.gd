@@ -463,6 +463,24 @@ func open_current()->bool:
             await extract_sheet()
             verify(host.modal.answer.get("extracted",false),"Irene letter out on the desk")
         else:await extract_sheet()
+    if host.campaign.journey.token()=="solmere:0" and host.campaign.journey.state.has("sharing_week"):
+        if not verify(is_instance_valid(host.modal),"the reply stays on the counter"):return false
+        var stack=host.modal.reading_stack
+        if not verify(is_instance_valid(stack) and node("EnclosureBack")!=null,"the reading room reply opens at full size"):return false
+        var receipt:Dictionary=host.campaign.journey.state.sharing_week.reply
+        var sheets:Array=receipt.get(host.preferences.values.language,[])
+        if not verify(sheets.size()>1 and sheets.size()==stack.leaves.size(),"all delivered sheets on the desk"):return false
+        for leaf in range(stack.current,sheets.size()):
+            if leaf!=stack.current and not await click("EnclosureNext"):return false
+            await wait_for_sheet(stack)
+            var ink:RichTextLabel=stack.documents[leaf]
+            if not verify(stack.current==leaf and ink.is_visible_in_tree() and ink.get_parsed_text()==sheets[leaf],"turn the received paper "+str(leaf)):return false
+            if not verify(ink.get_content_height()<=ink.size.y+1 and not ink.scroll_active,"the whole reply fits sheet "+str(leaf)):return false
+        if not verify(host.modal.answer.get("reply_read",false) and host.modal.answer.get("reply_seen",[]).size()==sheets.size(),"reply reached its last sheet"):return false
+        if not await click("EnclosureBack"):return false
+        await settle(.32)
+        if not verify(host.modal.answer.get("reply_put_back",false) and node("InspectMark")!=null,"return to the posting slip"):return false
+        _route_log(str("SHARING_REPLY pages=",sheets.size()," enclosures=",receipt.attachments.size()))
     return true
 
 func open_stash_carton()->bool:
@@ -1034,6 +1052,33 @@ func wait_street_steps()->void:
     await settle(.28)
 
 
+func post_sharing(day:int)->bool:
+    var journey=host.campaign.journey
+    var help_requested:bool="--qa-sharing-help" in OS.get_cmdline_user_args()
+    if not await click("SharingTray"):return false
+    var tray=host.modal
+    if not verify(is_instance_valid(tray) and tray.name=="SharingCounter" and tray.view=="home" and tray.day==day,"today's sharing tray opens"):return false
+    for puzzle:String in preload("res://scripts/sharing/week.gd").TASKS[day]:
+        if not await click("Pack"+puzzle):return false
+        if not verify(host.modal==tray and tray.view=="packing" and tray.key==puzzle,"open packing table "+puzzle):return false
+        if help_requested:
+            if not await click("SharingHelp"):return false
+            await settle(.42)
+        else:
+            if not await preload("res://tests/sharing_gestures.gd").solve(tray.table,puzzle):
+                return verify(false,"complete by hand "+puzzle)
+        if not await click("SharingReady"):return false
+        if not verify(tray.view=="home" and journey.state.sharing_week.done.has(puzzle),"packing checked "+puzzle):return false
+        _route_log(str("SHARING_PACK ",day," ",puzzle," ","assisted" if help_requested else "manual"))
+    if not await click("SharingDispatch"):return false
+    if not verify(tray.view=="confirm" and not journey.state.sharing_week.ledger.has(str(day)),"reviewing the parcel does not send it"):return false
+    if not await click("SealSharingParcel"):return false
+    if not verify(tray.view=="home" and journey.state.sharing_week.ledger.has(str(day)),"sealing produces a receipt"):return false
+    if not await click("PutAwayReceipt"):return false
+    if not verify(not is_instance_valid(host.modal),"putting away the receipt returns to the post office"):return false
+    var lot:Dictionary=journey.state.sharing_week.ledger.get(str(day),{})
+    return verify(lot.get("delivery_id","")=="sharing/"+str(day) and lot.sent_at==day and lot.delivered_at==0 and not lot.items.is_empty(),"carrier has today's parcel but it has not arrived yet")
+
 func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:Array[int])->bool:
     var journey=host.campaign.journey
     var day_now:int=journey.state.day
@@ -1052,6 +1097,8 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
         if journey.current_id().is_empty():
             verify(host.campaign.map_letter_note()==host.campaign._task_summary() and not host.campaign.map_letter_note().is_empty(),"the return route follows tonight’s actual room on day "+str(journey.state.day))
         if not await travel("post_office"):return false
+        if preload("res://scripts/sharing/week.gd").pending(journey.state):
+            if not await post_sharing(day_now):return false
         # The second floor is reached through the postal interior's right room.
         if host.post_office_room_index==0:
             var room:Node=host.stage.get_node("PostOfficeInterior")
@@ -1084,6 +1131,14 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
             verify("Rest" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words and journey.state.day==4,"taking the paper under the pillow keeps Anne in the room")
         await click("CampaignSleep");await wait_ready()
         if not verify(int(journey.state.day)==day+1,"bed moves to next day"):return false
+        if journey.state.has("sharing_week"):
+            var week:Dictionary=journey.state.sharing_week
+            var lot:Dictionary=week.ledger.get(str(day),{})
+            if not verify(lot.get("delivered_at",0)==day and week.reply.is_empty() and journey.state.chapter_saves[str(day)].sharing_week.ledger[str(day)]==lot,"overnight mail arrives before the reply on night "+str(day)):return false
+            _route_log(str("SHARING_RECEIVED ",day," items=",lot.items.size()))
+            if day in [3,4]:
+                var pile:=host.stage.get_node_or_null("CounterMailPile") as Control
+                if not verify(pile!=null and pile.has_node("DeskLetter_visible" if day==3 else "DeskLetter_music_home") and pile.has_node("DeskLetter_solmere")==(day==4),"morning mail includes the reply only on day five"):return false
         var ledger:=preload("res://scripts/campaign/heirloom_words.gd").read(journey)
         _route_log(str("SUITCASE night=",day," count=",ledger.words.size()," ",ledger.words))
         verify(ledger.words.size()>=[3,6,7,8][day-1],"route supplies slips by night "+str(day))
@@ -1212,6 +1267,13 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
     # Inspect the stored step after every interaction, without changing live state.
     var resumed=await checked_continuation(journey.path,token)
     if not verify(resumed!=null and resumed.token()==journey.token(),"stored continuation "+token):return false
+    if resumed.state.has("sharing_week"):
+        if token=="visible:2":
+            if not verify(resumed.token()=="rae:0" and not resumed.available("solmere"),"Rae follows Visible without an early reply"):return false
+        elif token=="solmere:0":
+            if not verify(resumed.token()=="solmere:6" and resumed.state.sharing_week.seen.get("reply_read",false) and not resumed.available("dog_gift"),"reading takes the reply straight to the noticeboard"):return false
+        elif token=="solmere:6":
+            if not verify(resumed.token()=="dog_gift:0" and resumed.state.events.solmere.choices.size()==2,"one reading and one posting before Star South's parcel"):return false
     if "--qa-clue-led" in OS.get_cmdline_user_args():
         var lead:Dictionary=host.campaign.PASSING_WORDS.get(token,{})
         if not lead.is_empty():
@@ -1476,6 +1538,9 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                     var signoff:=node("PublicLetterSignoff") as Label
                     verify(signoff!=null and not signoff.text.is_empty(),"the posted town letter carries its original words")
                     if signoff!=null:
+                        if journey.state.has("sharing_week"):
+                            var delivered:Array=journey.state.sharing_week.reply[language]
+                            verify(signoff.text==str(delivered.back()).split("\n\n",false)[-1],"public copy carries the delivered reply's closing")
                         var page_rect:Rect2=preload("res://scripts/campaign/authored_mail.gd").stock_bounds(signoff.get_parent())
                         verify(page_rect.encloses(signoff.get_rect()) and signoff.get_line_count()*signoff.get_line_height()<=signoff.size.y,"the original closing fits entirely on the posted sheet")
                     await shot("town-letter")

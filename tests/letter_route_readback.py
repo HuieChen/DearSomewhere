@@ -19,6 +19,84 @@ def load(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def public_letter(before, after, actions, check):
+    """Slot 6 is still the board. Slots 1–5 are only used by the original letter."""
+    shared = "sharing_week" in after
+    answers = after["events"]["solmere"]["choices"]
+    check(answers["0"]["extracted"] and answers["6"]["actions"] == actions, "public letter not pinned")
+    for save in (before, after):
+        check(("sharing_week" in save) == shared, "edition changed after credits")
+        days = [row["day"] for row in save["journal"] if row["id"] == "solmere"]
+        check(days == [5 if shared else 4], "public letter on wrong day or duplicated")
+    if not shared:
+        check(set(answers) == set("0123456") and all(answers[str(i)]["heard"] for i in range(1, 6)),
+              "original public letter missing a visit")
+        check(not any("sharing_week" in row for row in after["chapter_saves"].values()),
+              "unexpected Sharing Week in classic chapters")
+        return ""
+
+    # The automated route packs the mandatory gifts, with no personal extras.
+    check(set(answers) == {"0", "6"}, "reply replayed an obsolete delivery")
+    week = after["sharing_week"]
+    check(week == before["sharing_week"] and week["version"] == 1, "changed Sharing Week after credits")
+    gifts = load(DATA.parent / "sharing" / "gifts.json")
+    ledger = week["ledger"]
+    check(set(ledger) == set("1234"), "expected four deliveries")
+    history, tasks = {}, {}
+    count = 0
+    for day in range(1, 5):
+        key = str(day)
+        lot = ledger[key]
+        check(lot["delivery_id"] == "sharing/" + key and lot["sent_at"] == lot["delivered_at"] == day
+              and not lot.get("returned") and not lot["extra"] and not lot["note"], f"batch {day}")
+        expected = {}
+        for group, gift in gifts.items():
+            if group.startswith("G"):
+                for item, n in gift["items"].items():
+                    delivery = 4 if (group, item) == ("G06", "disc_lamp") else gift["day"]
+                    if delivery != day:
+                        continue
+                    for index in range(n):
+                        expected[f"{group}/{item}/{index}"] = group, item, gift["donor"]
+        count += len(expected)
+        for obj in lot["items"]:
+            identity = obj["instance_id"]
+            check(expected.pop(identity, None) == (obj["group"], obj["item_id"], obj["donor_id"]),
+                  f"wrong or duplicate gift {identity}")
+            check(obj["batch_id"] == key and obj["sent_at"] == obj["delivered_at"] == day
+                  and not obj.get("returned") and obj["gift_policy"] == "in_trust", f"not delivered: {identity}")
+        check(not expected, f"missing gifts: {list(expected)}")
+        history[key] = lot
+        for n in (day * 2 - 1, day * 2):
+            code = f"P{n:02d}"
+            tasks[code] = True
+            draft = week["drafts"][code]
+            check(draft["kind"] == code and draft["schema"] == 1, f"missing packing state {code}")
+        snapshot = after["chapter_saves"][key]
+        check(snapshot["day"] == day and snapshot["events"]["solmere"]["step"] == 0
+              and not snapshot["events"]["solmere"]["choices"], f"premature public reply in day {day}")
+        chapter = snapshot["sharing_week"]
+        check(chapter["ledger"] == history and chapter["done"] == tasks and not chapter["reply"],
+              f"incorrect Sharing Week chapter {day}")
+    check(week["done"] == tasks and week["seen"].get("reply_read"), "packing or reading incomplete")
+    reply = week["reply"]
+    parts = "R02 R14 R18 R01 R15 R06 R10 R08 R04 R05 R07 R13 R16 R17 R03 R09 R12 R11 R19 R20".split()
+    check(reply["parts"] == parts, "incorrect acknowledgements")
+    check(reply["attachments"] == ["castle", "sky_drawing", "gomoku_drawing", "ribbon", "outfit"],
+          "incorrect reply enclosures")
+    text = load(DATA.parent / "sharing" / "letters.json")
+    paragraphs = [text["opening"], *(text["parts"][p] for p in parts), text["closing"]]
+    pages = len(reply["zh"])
+    check(pages == len(reply["en"]) > 1, "missing translated reply pages")
+    for i, lang in enumerate(("zh", "en")):
+        check("\n\n".join(reply[lang]) == "\n\n".join(row[i] for row in paragraphs), f"reply text {lang}")
+    record = answers["0"]
+    check(record.get("reply_read") and record.get("reply_put_back") and record.get("reply_page") == pages - 1
+          and record.get("reply_seen") == list(range(pages)),
+          "reply not read through the last sheet and returned")
+    return f", sharing=4 deliveries, {count} gifts, {pages} reply pages"
+
+
 def verify(before, after, choice, inserts):
     def check(value, message):
         if not value:
@@ -77,7 +155,9 @@ def verify(before, after, choice, inserts):
     check(answer("somewhere:0")["paper_flight"] and answer("somewhere:0")["text"].strip() and answer("somewhere:0")["workbench"]["pages"], "outgoing letter")
     check(answer("anonymous:0")["first"] == 2 and all(answer(f"anonymous:{i}")["heard"] for i in (1, 2, 3)),
           "post-credits deliveries")
-    return f"{len(ids)} events, {len(inspections)} inspections, {pages} pages, {choice}, inserts={inserts}"
+    actions = next(item for item in catalogue if item["id"] == "solmere")["steps"][6]["actions"]
+    suffix = public_letter(before, after, actions, check)
+    return f"{len(ids)} events, {len(inspections)} inspections, {pages} pages, {choice}, inserts={inserts}{suffix}"
 
 
 if __name__ == "__main__":
