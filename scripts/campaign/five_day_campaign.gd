@@ -1156,13 +1156,13 @@ func _refresh_task_caption()->void:
             _invitation_near=at(_invitation_stop)
         var step:Dictionary=journey.current_step()
         var place:=str(step.get("place",""))
-        if journey.token() in WALK_WITH or journey.token() in RETURN_VISITS or journey.token() in ["music_found:0","food_application:2","mayor:1","mayor:3","offer:1","portfolio:0","cover_letter:0"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
+        if journey.token() in WALK_WITH or journey.token() in RETURN_VISITS or journey.token() in ["music_found:0","food_application:2","mayor:1","mayor:3","offer:1","portfolio:0"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
             _slip_stop=str(WALK_WITH[journey.token()][0]) if journey.token() in WALK_WITH else place
             _slip_near=at(_slip_stop)
         elif token=="old_quarrel:2" or (token=="music_home:2" and _card_plan_heard()):
             _slip_stop="chess_stall"
             _slip_near=at(_slip_stop)
-        elif Doubao.reminder(self) and host._street_road.family=="residential":
+        elif token=="cover_letter:0" or (Doubao.reminder(self) and host._street_road.family=="residential"):
             _slip_stop="residential"
             _slip_near=at(_slip_stop)
         elif int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():
