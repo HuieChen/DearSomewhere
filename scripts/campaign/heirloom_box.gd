@@ -27,6 +27,7 @@ class Strip extends Button:
     var box
     var index:int
     var reverse:Control
+    var origin:PackedStringArray
     var plate_tween:Tween
     func _draw()->void:
         # A bent paper corner hints at turning the strip, without a new target.
@@ -200,24 +201,15 @@ func render(focus_index:=-1)->void:
         row.add_theme_font_size_override("font_size",26)
         UI.place(row,desk,Rect2(789,108+i*60,424,54))
         if have:
-            var info:=Words.back_of(state,row.text,host.preferences.values.language=="en")
             row.reverse=UI.paper_leaf(row,Rect2(Vector2.ZERO,row.size),Color("fff0ce"))
             row.reverse.name="WordBack"
-            var stamp:=P.text(row.reverse,info[0]+"  ·  "+row.text if not info[0].is_empty() else row.text,Rect2(16,1,393,22),16,Color("825744"))
-            var imprint:=P.text(row.reverse,info[1],Rect2(16,22,393,31),20,INK)
+            var stamp:=P.text(row.reverse,"",Rect2(16,1,393,22),16,Color("825744"))
+            var imprint:=P.text(row.reverse,"",Rect2(16,22,393,31),20,INK)
             stamp.name="SlipDate"
             imprint.name="SlipOrigin"
-            for label in [stamp,imprint]:
-                label.mouse_filter=Control.MOUSE_FILTER_IGNORE
-                label.autowrap_mode=TextServer.AUTOWRAP_OFF
-                label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-                var start:=16 if label==stamp else 20
-                for pt in range(start,13,-1):
-                    label.add_theme_font_size_override("font_size",pt)
-                    if label.get_theme_font("font").get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x<392:break
             row.reverse.hide()
-            row.accessibility_name=row.text+" · "+tr2("翻看","Turn over")
-            row.pressed.connect(turn_slip.bind(row,info))
+            _set_strip(row,row.text)
+            row.pressed.connect(turn_slip.bind(row))
         if i==focus_index:row.grab_focus()
     var guide:=UI.label(desk,(tr2("点纸角翻面","Click a strip to turn it over") if state.open else tr2("点一下翻面，拖动换位（Shift + ↑ / ↓）","Click to flip · Drag to move (Shift + ↑ / ↓)")),Rect2(780,113+state.order.size()*60,476,83),21,INK)
     guide.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -226,7 +218,25 @@ func render(focus_index:=-1)->void:
         if state.open:close.grab_focus()
         else:latch.grab_focus()
 
-func turn_slip(row:Strip,info:PackedStringArray)->void:
+func _set_strip(row:Strip,word:String)->void:
+    row.text=word
+    row.origin=Words.back_of(state,word,host.preferences.values.language=="en")
+    var stamp:=row.reverse.get_node("SlipDate") as Label
+    var imprint:=row.reverse.get_node("SlipOrigin") as Label
+    stamp.text=row.origin[0]+"  ·  "+word if not row.origin[0].is_empty() else word
+    imprint.text=row.origin[1]
+    for label in [stamp,imprint]:
+        label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        label.autowrap_mode=TextServer.AUTOWRAP_OFF
+        label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        var start:=16 if label==stamp else 20
+        for pt in range(start,13,-1):
+            label.add_theme_font_size_override("font_size",pt)
+            if label.get_theme_font("font").get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x<392:break
+    row.accessibility_name=word+" · "+tr2("翻看","Turn over")
+
+func turn_slip(row:Strip)->void:
+    var info:=row.origin
     var turning:bool=not row.reverse.visible
     for other in page.find_children("WordStrip*","Button",true,false):
         if other!=row and other is Strip and is_instance_valid(other.reverse) and other.reverse.visible:
@@ -315,7 +325,22 @@ func move_strip(a:int,b:int)->void:
         message.text=tr2("磁条没放好，再试一次。","Couldn’t save the order. Try again.")
         return
     host.sound.play("paper")
-    render(b)
+    # Keep the lock and all nine live drop
+    # targets, text metrics and keyboard order, refreshing both faces in place.
+    state=Words.read(host.campaign.journey)
+    for i in state.order.size():
+        var row:=page.find_child("WordStrip"+str(i+1),true,false) as Strip
+        if row.reverse.visible:
+            row.flip(false)
+            row.accessibility_name=row.text+" · "+tr2("翻看","Turn over")
+        if row.text!=state.order[i]:
+            _set_strip(row,state.order[i])
+            var wheel:=page.find_child("LetterWheel"+str(i+1),true,false) as Label
+            wheel.text=row.text.left(1)
+            wheel.accessibility_name=tr2("第 %d 个首字母","Initial %d")%(i+1)+" "+wheel.text
+        if i==b:row.grab_focus()
+    message.add_theme_font_size_override("font_size",22)
+    message.text=tr2("锁扣上还能看清「…HERE」。","I can still make out “…HERE” on the latch.")
 
 func try_latch()->void:
     if state.words.size()==9 and int(host.campaign.journey.state.day)<5:

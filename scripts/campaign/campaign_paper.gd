@@ -733,7 +733,7 @@ func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false,
 # Ordinary pages and the seven original scans use the same ordered bookmark.
 # A quick reverse may arrive while the first page is still being verified.
 func _record_page(pile:Control,index:int)->bool:
-    var checkpoint:=not waiting_mail and not kept_letter and expected_token in ["visible:0","war_letter:1"]
+    var checkpoint:=not waiting_mail and not kept_letter and expected_token in ["visible:0","war_letter:1","last_letter:1"]
     if checkpoint and table_saving:
         if not await wait_for_pending_save():return false
         if locked or not is_instance_valid(pile) or not pile.is_inside_tree():return false
