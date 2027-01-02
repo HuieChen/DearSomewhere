@@ -1,0 +1,186 @@
+{
+  "source": "70c6c150864da1a500d1b94d4fd4ef18e76785c5",
+  "base": "c7c0581a50ccf28ca2f36e6b599b66e2f56f8efb",
+  "renderer": "Godot 4.7.2 Windows OpenGL 3.3 NVIDIA 566.24, 60 FPS cap, normal clock, Dummy audio",
+  "groups": {
+    "grip-zh": {
+      "script": "res://tests/map_travel_grip.gd",
+      "checks": 75,
+      "failures": 0,
+      "exit": 0,
+      "process_seconds": 21.828,
+      "log_sha256": "21dab44da11805d9accf454dbb147d795edf82124c2838afef6623039fa35b05"
+    },
+    "grip-en": {
+      "script": "res://tests/map_travel_grip.gd",
+      "checks": 75,
+      "failures": 0,
+      "exit": 0,
+      "process_seconds": 18.422,
+      "log_sha256": "85739319b1d64ee348ec0a7da973ed58240011eaf6646fcc59af96dbe58e0d04"
+    },
+    "response": {
+      "script": "res://tests/map_response_20261209.gd",
+      "checks": 441,
+      "failures": 0,
+      "exit": 0,
+      "process_seconds": 28.937,
+      "log_sha256": "a81bffa22336978a57273b61c22fc5cc106cc046e7cdad250d14d54b49af82b7",
+      "measurements": [
+        {
+          "day": 1,
+          "first_hover_ms": 16.666,
+          "locale": "zh"
+        },
+        {
+          "day": 2,
+          "first_hover_ms": 16.674,
+          "locale": "zh"
+        },
+        {
+          "day": 3,
+          "first_hover_ms": 16.71,
+          "locale": "zh"
+        },
+        {
+          "day": 4,
+          "first_hover_ms": 16.666,
+          "locale": "zh"
+        },
+        {
+          "day": 5,
+          "first_hover_ms": 16.676,
+          "locale": "zh"
+        },
+        {
+          "day": 1,
+          "first_hover_ms": 16.874,
+          "locale": "en"
+        },
+        {
+          "day": 2,
+          "first_hover_ms": 16.714,
+          "locale": "en"
+        },
+        {
+          "day": 3,
+          "first_hover_ms": 16.682,
+          "locale": "en"
+        },
+        {
+          "day": 4,
+          "first_hover_ms": 16.68,
+          "locale": "en"
+        },
+        {
+          "day": 5,
+          "first_hover_ms": 16.656,
+          "locale": "en"
+        },
+        {
+          "arrival_ms": 1363.37,
+          "destination": "community_center"
+        },
+        {
+          "arrival_ms": 252.975,
+          "destination": "market"
+        }
+      ]
+    },
+    "soft": {
+      "script": "res://tests/map_soft_focus_20261108.gd",
+      "checks": 138,
+      "failures": 0,
+      "exit": 0,
+      "process_seconds": 42.782,
+      "log_sha256": "5acc825180c97fc4c76b6761e1b4528e14a2779f6b25491548518dc0c9f264e7",
+      "unintended_changes_per_stop": {
+        "bookstore": 0,
+        "bus_stop": 0,
+        "chess_stall": 0,
+        "community_center": 0,
+        "food_truck": 0,
+        "grocery": 0,
+        "lookout": 0,
+        "market": 0,
+        "post_office": 0,
+        "record_store": 0,
+        "residential": 0,
+        "statue": 0,
+        "tarot_shop": 0
+      },
+      "art_sha256": "3ace307814071c4bb8990a6eb52b28f70cfcbaa9806f9b20a167dd53cc67d815"
+    },
+    "reuse": {
+      "script": "res://tests/street_asset_reuse_20261108.gd",
+      "checks": 144,
+      "failures": 0,
+      "exit": 0,
+      "process_seconds": 6.969,
+      "log_sha256": "bf4a5b1a0a2a7b868c42137c997418a70c12bab862b85b5a2919b11aa56a28b6",
+      "construction_ms": {
+        "coastal": {
+          "cold_ms": 331.239,
+          "repeat_ms": 26.751
+        },
+        "community": {
+          "cold_ms": 944.784,
+          "repeat_ms": 21.656
+        },
+        "postal": {
+          "cold_ms": 481.581,
+          "repeat_ms": 15.619
+        },
+        "residential": {
+          "cold_ms": 437.921,
+          "repeat_ms": 24.589
+        }
+      }
+    }
+  },
+  "samples": {
+    "grip-zh/label-statue.jpg": {
+      "size": [
+        1280,
+        720
+      ],
+      "sha256": "89ead4a82dd51eb172a1e7e018d6bcde4e5cc74c312067dba6ece2ce968c5c43"
+    },
+    "grip-en/label-community_center.jpg": {
+      "size": [
+        960,
+        540
+      ],
+      "sha256": "2203f355320d1e102c3e681db92fc92d5c500ea71655769ac60c8d64e452810a"
+    },
+    "grip-en/label-bookstore.jpg": {
+      "size": [
+        960,
+        540
+      ],
+      "sha256": "6f1fe83cd24056538fe7a2e166effd0f817dc7242f091d2c9122f82ccd74d047"
+    },
+    "response/en-1280.png": {
+      "size": [
+        1280,
+        720
+      ],
+      "sha256": "b10ee1e8ecd1d793e4e90861e20c6d489f1bf61a0e74a2227fa388d44aa19f68"
+    },
+    "soft/hover_lookout.png": {
+      "size": [
+        1600,
+        900
+      ],
+      "sha256": "9141446cec072b16ba8759c70a8adbd422f4af9e27954359ed01827315d5ec47"
+    },
+    "reuse/residential.png": {
+      "size": [
+        1280,
+        720
+      ],
+      "sha256": "c22ea59c222ec57186dae86c77c2ea5ef5912577c7e5d1cb779c8bd76591f0a6"
+    }
+  },
+  "total": 873
+}
