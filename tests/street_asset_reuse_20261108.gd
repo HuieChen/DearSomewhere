@@ -52,8 +52,18 @@ func run():
  check(recording!=null and recording.loop,"Original ocean is ready to loop")
  if recording!=null:
   check(recording.data==FileAccess.get_file_as_bytes(Sea.PATH),"Shared ocean retains the supplied MP3 data")
+ var grass_refs:Dictionary={}
  for family:String in ["community","residential","postal","coastal"]:
   var a=make_road(family,view);await capture(view)
+  for parameter:String in ["foregrass_alpha","foregrass_backmap"]:
+   var layer:Texture2D=a.atmosphere_material.get_shader_parameter(parameter)
+   if family=="community":
+    check(layer!=null,"Community supplies "+parameter)
+    if layer!=null:grass_refs[parameter]=weakref(layer)
+   elif family=="residential":
+    check(grass_refs.has(parameter) and layer!=null and grass_refs[parameter].get_ref()==layer,"Sea Steps reuses the same "+parameter)
+   elif family=="postal":
+    check(grass_refs.has(parameter) and layer!=null and layer!=grass_refs[parameter].get_ref(),"Postal has independent "+parameter)
   var cache_texture:Texture2D=a.atmosphere_material.get_shader_parameter("foliage_clearance")
   if family=="community":
    first_mask=weakref(cache_texture)
@@ -101,11 +111,24 @@ func run():
   await process_frame
  check(first_mask!=null and first_mask.get_ref()==null,"Evicted family's masks release after its last road closes")
  check(first_patch!=null and first_patch.get_ref()==null,"Evicted family's runtime patch releases after its last road closes")
+ for key:String in grass_refs:
+  check(grass_refs[key].get_ref()==null,"Leaving both streets releases "+key)
  view.queue_free();await process_frame
  var deadline:=Time.get_ticks_msec()+1800
  var alive:=func(ref:WeakRef)->bool:return ref.get_ref()!=null
  while voices.any(alive) and Time.get_ticks_msec()<deadline:await process_frame
  check(not voices.is_empty() and not voices.any(alive),"Street playback retired after removing all eight roads")
+ # Also check asynchronous map arrivals, in the opposite order.
+ while not Cache.retire_for_film():await process_frame
+ await Cache.prepare_arrival(self,"residential")
+ await Cache.prepare_arrival(self,"community")
+ for suffix:String in ["alpha","backmap"]:
+  var path:="res://assets/authoring/street_motion_masks_20261103/community_foregrass_"+suffix+".png"
+  var stairs:Texture2D=Cache._families.get("residential",{}).get("auxiliary",{}).get(path)
+  var town:Texture2D=Cache._families.get("community",{}).get("auxiliary",{}).get(path)
+  check(stairs!=null and stairs==town,"Map arrival reuses "+suffix+" from Sea Steps")
+ check(Cache._families.size()==2 and Cache.sky_mask("community")!=null and Cache.sky_mask("residential")!=null and Cache.sky_mask("community")!=Cache.sky_mask("residential"),"Independent skies, two retained streets")
+ while not Cache.retire_for_film():await process_frame
  FileAccess.open(out+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"observed_entry_ms":observed,"method":"Actual Road repeated entry; source-mask byte identity, three framebuffer phases, shared immutable textures and two-family lifetime. Timings describe this QA process, not promised FPS."},"  "))
  print("STREET_ASSET_REUSE ",checks," checks / ",failures.size()," failures")
  quit(0 if failures.is_empty() else 1)

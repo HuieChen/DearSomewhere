@@ -23,6 +23,8 @@ const FADE_SECONDS:=0.16
 func _init()->void:set_meta("owns_interaction_feedback",true)
 const POST_OFFICE_HUB_COLOR:=Color("2c8f93")
 const POST_OFFICE_HUB_INK:=Color("f8efd9")
+const POST_LABEL_SIZE:=23
+const POST_LABEL_TEAL:=Color("246f76")
 const PET_REGIONS=[
 	["Paw","dog",Rect2(350,645,115,115)],
 	["FountainDog","dog",Rect2(958,462,160,155)],
@@ -64,6 +66,7 @@ var _last_pointer_position:=Vector2.INF
 var spread_mail:=false
 var _caption:Label
 var _name_hit:Button
+var _name_at_press:Button
 var _postal_hit:Button
 var _caption_alpha:=0.0
 var _caption_target:Button
@@ -146,6 +149,9 @@ var current_destination:=""
 var current_index:=0
 var target_index:=0
 var _hub_phase:=0.0
+var _hub_ring:Node2D
+var _landmarks:Array[Button]=[]
+var _departing:=false
 var _label_widths:Dictionary={}
 var _label_font:Font
 var _post_style:StyleBoxFlat
@@ -162,15 +168,19 @@ func _label_width(value:String,pt:int)->float:
 	return at_size[value]
 
 func _notification(what:int)->void:
-	if what==NOTIFICATION_THEME_CHANGED:_label_widths.clear()
+	if what==NOTIFICATION_THEME_CHANGED:
+		_label_widths.clear()
+		if is_node_ready():_refresh_layout.call_deferred()
 	if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		_pressed_destination=null
+		_name_at_press=null
 		_hovered_destination=null
 		_pointer_in_gap=false
 var route_progress:=0.0:
 	set(value):route_progress=value;queue_redraw()
 
 func _sync_pointer_hover(viewport_point:Vector2)->Button:
+	if _departing:return null
 	# Button enter/exit signals can arrive after the pointer has already crossed
 	# into another building. Resolve against the current screen position so a
 	# stale signal cannot restore the previous destination caption.
@@ -203,7 +213,28 @@ func _sync_pointer_hover(viewport_point:Vector2)->Button:
 	if changed:_show_destination(resolved)
 	return resolved
 
+# This runs only after the host accepts a trip. Keep the chosen name and
+# pin together until the street replaces the paper, even on a cold arrival.
+func mark_departure(place:String)->void:
+	var stop:=get_node_or_null("Map_"+place) as Button
+	if _departing or not is_instance_valid(stop):return
+	_departing=true
+	_name_at_press=null
+	_keyboard_navigation=false
+	_pointer_in_gap=false
+	_hovered_destination=null
+	_pressed_destination=null
+	_press_amount=0.0
+	_caption.add_theme_color_override("font_color",POST_OFFICE_HUB_INK)
+	_caption_target=stop
+	_caption_alpha=1.0
+	_update_caption()
+	queue_redraw()
+	set_process_input(false)
+	set_process(false)
+
 func _show_destination(destination:Button)->void:
+	if _departing:return
 	# Names and pins are input feedback, not tooltips. Resolve them in the same
 	# event as the pointer/focus change; movement must not keep resetting a dwell.
 	_caption_target=destination
@@ -211,8 +242,14 @@ func _show_destination(destination:Button)->void:
 	_update_caption()
 	queue_redraw()
 
+func _refresh_layout()->void:
+	if not is_inside_tree():return
+	if is_instance_valid(_postal_hit):_hub_ring.position=_post_center()
+	_update_caption()
+	queue_redraw()
+
 func _update_caption()->void:
-	if not is_instance_valid(_caption):return
+	if not is_inside_tree() or not is_instance_valid(_caption):return
 	if is_instance_valid(_caption_target):
 		var destination:=str(_caption_target.name).trim_prefix("Map_")
 		var names:Array=DESTINATION_NAMES.get(destination,[destination,destination])
@@ -233,13 +270,21 @@ func _update_caption()->void:
 
 func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	# The pulse is the only continuous animation on a resting map.
+	# Retain its arc separately instead of rebuilding the entire scroll.
+	_hub_ring=Node2D.new()
+	_hub_ring.name="PostalRing"
+	_hub_ring.modulate.a=.24
+	_hub_ring.draw.connect(_draw_ring)
+	_hub_ring.hide()
+	add_child(_hub_ring)
 	_caption=Label.new();_caption.name="MapDestinationCaption"
 	_caption.mouse_filter=Control.MOUSE_FILTER_IGNORE;_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;_caption.autowrap_mode=TextServer.AUTOWRAP_OFF
 	_caption.add_theme_font_size_override("font_size",28);_caption.add_theme_color_override("font_color",Color("554531"))
 	_caption.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	add_child(_caption);_caption.size=Vector2(168,40)
-	resized.connect(_layout_caption);_layout_caption()
+	resized.connect(_refresh_layout);_layout_caption()
 	_caption.modulate.a=0.0
 	set_meta("post_office_hub_marker",true)
 	get_viewport().gui_focus_changed.connect(_map_focus_changed)
@@ -247,26 +292,36 @@ func _ready()->void:
 func _layout_caption()->void:
 	if not is_instance_valid(_caption):return
 	var text_width:=_label_width(_caption.text,_caption.get_theme_font_size("font_size"))
-	_caption.size=Vector2(clampf(text_width+48.0,168.0,340.0),40)
+	_caption.size=Vector2(clampf(ceilf(text_width)+36.0,132.0,340.0),40)
 	var selected:=_caption_target
 	if is_instance_valid(selected):
-		_caption.position=Vector2(clampf(selected.position.x+selected.size.x*.5-_caption.size.x*.5,10,size.x-_caption.size.x-10),clampf(selected.position.y-_caption.size.y-12+2.0*_press_amount,8,size.y-_caption.size.y-8))
-		# The fountain's tall hit region extends above the dog. The usual
-		# margin would put its name directly on the community centre.
-		# The same clickable label appears when carrying just one letter.
-		# Keep it below the clock tower and above the dog's eyes in every mode.
-		if selected.name==&"Map_statue":
-			_caption.position.y=selected.position.y-_caption.size.y*.6
+		var anchor:=selected.get_rect().get_center()
+		var x:=anchor.x-_caption.size.x*.5
+		var y:=selected.position.y-_caption.size.y-12.0
+		# Use the neighbouring roofs on this print, not screen coordinates.
+		# Both the loose letter and the spread use this same clickable strip.
+		match selected.name:
+			&"Map_lookout":y=maxf(y,$Map_residential.get_rect().end.y+4.0)
+			&"Map_bus_stop":y=maxf(y,$Map_food_truck.get_rect().end.y+4.0)
+			&"Map_food_truck":y=maxf(y,$Map_grocery.get_rect().end.y+4.0)
+			&"Map_chess_stall":x=minf(x,$Map_post_office.position.x-_caption.size.x-5.0)
+			&"Map_tarot_shop":x=minf(x,$Map_record_store.position.x-_caption.size.x-5.0)
+			&"Map_bookstore":y=selected.position.y-_caption.size.y-5.0
+			&"Map_statue":
+				# Below the clock tower but above the fountain dog's eyes.
+				y=selected.position.y-_caption.size.y*.6
+		_caption.position=Vector2(clampf(x,10,size.x-_caption.size.x-10),clampf(y+2.0*_press_amount,8,size.y-_caption.size.y-8))
 	else:_caption.position=Vector2((size.x-_caption.size.x)*.5,42)
 
 func _focus_destination()->void:
 	# The host adds the hit regions after this map enters the tree.
 	if not is_inside_tree():return
-	var host:=_host()
 	var preferred:String="Map_"+current_destination
 	var first:Button
 	for child in get_children():
 		if child is Button and str(child.name).begins_with("Map_"):
+			# Frontmost building wins on overlapping corners, just as in GUI picking.
+			_landmarks.push_front(child)
 			child.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 			child.mouse_entered.connect(func():_sync_pointer_hover(get_viewport().get_mouse_position()))
 			child.mouse_exited.connect(func():_sync_pointer_hover(get_viewport().get_mouse_position()))
@@ -275,11 +330,17 @@ func _focus_destination()->void:
 			if first==null:first=child
 			if str(child.name)==preferred:_focused_destination=child
 	_name_hit=_label_hit("DestinationNameHit")
+	# A drag across roofs can move this same button. Never forward the
+	# release to a different stop than the one whose name was pressed.
+	_name_hit.button_down.connect(func():_name_at_press=_caption_target)
 	_name_hit.pressed.connect(func():
-		if is_instance_valid(_caption_target):_caption_target.pressed.emit())
+		if not _departing and is_instance_valid(_name_at_press) and _name_at_press==_caption_target:
+			_name_at_press.pressed.emit()
+		_name_at_press=null)
 	_postal_hit=_label_hit("PostalBadgeHit")
 	_postal_hit.pressed.connect(get_node("Map_post_office").pressed.emit)
-	_update_caption()
+	_hub_ring.show()
+	_refresh_layout()
 	if is_instance_valid(_focused_destination):_focused_destination.grab_focus()
 	elif first!=null:first.grab_focus()
 func _label_hit(node_name:String)->Button:
@@ -298,6 +359,7 @@ func _host()->Node:
 	while node!=null and not node.has_method("_tr"):node=node.get_parent()
 	return node
 func _map_focus_changed(control:Control)->void:
+	if _departing:return
 	_focused_destination=control if control is Button and control.get_parent()==self and str(control.name).begins_with("Map_") else null
 	if _keyboard_navigation:_show_destination(_focused_destination)
 	queue_redraw()
@@ -314,9 +376,14 @@ func _hotspot_at(viewport_point:Vector2)->Button:
 	# previous building while the pointer is already over another one.
 	# Prefer the actual laid-out controls: this includes the map's letterbox
 	# offset and any canvas scaling without another round of coordinate math.
-	for child in get_children():
-		if child is Button and str(child.name).begins_with("Map_") and child.get_global_rect().has_point(viewport_point):
-			return child
+	if not _landmarks.is_empty():
+		# The animal still responds to taps. A held letter goes to its site.
+		if has_node("Pet_FountainDog") and $Pet_FountainDog.get_rect().has_point(local_point):
+			return $Map_statue
+		for button in _landmarks:
+			if button.get_rect().has_point(local_point):return button
+		return null
+	# During setup the split-mail overlay asks before deferred focus runs.
 	var art:=map_texture()
 	if art==null:return null
 	var ratio:=minf(size.x/art.get_width(),size.y/art.get_height())
@@ -349,7 +416,6 @@ func _input(event:InputEvent)->void:
 		if event.position!=_last_pointer_position:
 			_last_pointer_position=event.position
 			_sync_pointer_hover(event.position)
-			queue_redraw()
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		_keyboard_navigation=false
 		if event.canceled or (not event.pressed and is_instance_valid(_pressed_destination) and not is_instance_valid(_hotspot_at(event.position))):
@@ -360,6 +426,9 @@ func _input(event:InputEvent)->void:
 		queue_redraw()
 func _process(delta:float)->void:
 	_hub_phase=fmod(_hub_phase+delta,TAU)
+	var pulse:=.5+.5*sin(_hub_phase)
+	_hub_ring.scale=Vector2.ONE*(1.0+.125*pulse)
+	_hub_ring.modulate.a=.18+.12*pulse
 	if _pointer_in_gap and is_instance_valid(_hovered_destination):
 		_pointer_gap_elapsed+=delta
 		if _pointer_gap_elapsed>=HOVER_GAP_GRACE:
@@ -367,13 +436,19 @@ func _process(delta:float)->void:
 			_pointer_in_gap=false
 			queue_redraw()
 	var selected:Button=_pressed_destination if is_instance_valid(_pressed_destination) else (_focused_destination if _keyboard_navigation else _hovered_destination)
+	var old_press:=_press_amount
+	_press_amount=move_toward(_press_amount,1.0 if is_instance_valid(_pressed_destination) else 0.0,delta/.08)
 	if is_instance_valid(selected):
-		if selected!=_caption_target:_show_destination(selected)
-	else:
+		if selected!=_caption_target:
+			_show_destination(selected)
+			return
+		if _press_amount==old_press:return
+	elif is_instance_valid(_caption_target):
 		_caption_alpha=move_toward(_caption_alpha,0.0,delta/FADE_SECONDS)
 		if _caption_alpha<=0.0:_caption_target=null
-	_press_amount=move_toward(_press_amount,1.0 if is_instance_valid(_pressed_destination) else 0.0,delta/.08)
-	_update_caption();queue_redraw()
+	else:return
+	_update_caption()
+	queue_redraw()
 
 func _draw()->void:
 	var art:=map_texture()
@@ -391,36 +466,45 @@ func _draw()->void:
 	if is_instance_valid(destination):
 		var opacity:=1.0 if _keyboard_navigation else _caption_alpha
 		if destination.name==&"Map_post_office":
-			if _keyboard_navigation or _pressed_destination==destination:
-				var hub:Vector2=destination.position+destination.size*Vector2(.78,.22)
+			if _departing or _keyboard_navigation or _pressed_destination==destination:
+				var hub:=_post_center()
 				draw_circle(hub,10.0,Color("ad7652"),true,-1,true)
 				draw_circle(hub,6.0,POST_OFFICE_HUB_INK,true,-1,true)
 		elif opacity>0:
 			var tip:Vector2=destination.get_rect().get_center()
+			if destination.name in [&"Map_bus_stop",&"Map_lookout"]:tip.y+=destination.size.y*.15
 			var cap:=tip-Vector2(0,14.0-2.0*_press_amount)
+			if _departing:draw_circle(cap,11,Color("246568"),true,-1,true)
 			var ink:=Color(Color.WHITE,opacity)
 			draw_colored_polygon(PackedVector2Array([cap-Vector2(6,0),cap+Vector2(6,0),tip]),ink)
 			draw_circle(cap,8,ink,true,-1,true)
 	if is_instance_valid(_caption) and _caption_alpha>0.0:
 		var p:=_caption.position;var w:=_caption.size.x;var h:=_caption.size.y
 		var edge:=PackedVector2Array([p+Vector2(2,2),p+Vector2(w*.34,0),p+Vector2(w*.69,2),p+Vector2(w-1,1),p+Vector2(w,h*.51),p+Vector2(w-3,h-1),p+Vector2(w*.64,h+1),p+Vector2(w*.3,h-1),p+Vector2(0,h),p+Vector2(1,h*.47)])
-		draw_colored_polygon(edge,Color(0.93,0.86,0.74,_caption_alpha))
+		draw_colored_polygon(edge,Color("246568") if _departing else Color(0.93,0.86,0.74,_caption_alpha))
 		edge.append(edge[0]);draw_polyline(edge,Color(0.69,0.56,0.38,.5*_caption_alpha),1.0,true)
 
-func _post_badge()->Rect2:
+func _post_center()->Vector2:
 	var post:=get_node("Map_post_office") as Control
-	var center:=post.position+Vector2(post.size.x*.78,post.size.y*.22)
+	var center:=post.position+post.size*Vector2(.78,.22)
+	# The 34 px badge and the ring share a centreline, below the fountain.
+	center.y=maxf(center.y,$Map_statue.get_rect().end.y+21.0)
+	return center
+
+func _draw_ring()->void:
+	_hub_ring.draw_arc(Vector2.ZERO,16,0.0,TAU,32,POST_OFFICE_HUB_COLOR,2.0,true)
+
+func _post_badge()->Rect2:
+	var center:=_post_center()
 	var host:=_host()
 	var label:String=host._tr("邮局","Post office") if host!=null else "邮局"
-	var width:=_label_width(label,20)
-	return Rect2(center+Vector2(18,-17),Vector2(maxf(84.0,width+28.0),34))
+	var width:=_label_width(label,POST_LABEL_SIZE)
+	return Rect2(center.x+18,center.y-17.0,maxf(92.0,width+22.0),34)
 
 func _draw_post_office_hub_marker()->void:
 	var post:=get_node_or_null("Map_post_office") as Control
 	if not is_instance_valid(post):return
-	var center:=post.position+Vector2(post.size.x*.78,post.size.y*.22)
-	var pulse:=0.5+0.5*sin(_hub_phase)
-	draw_arc(center,16.0+2.0*pulse,0.0,TAU,32,Color(POST_OFFICE_HUB_COLOR,0.18+0.12*pulse),2.0,true)
+	var center:=_post_center()
 	draw_circle(center,12.0,POST_OFFICE_HUB_COLOR)
 	draw_circle(center,8.5,POST_OFFICE_HUB_INK)
 	# The postal home is a permanent named landmark, distinct from hover labels.
@@ -430,21 +514,22 @@ func _draw_post_office_hub_marker()->void:
 	var host:=_host()
 	var label:String=host._tr("邮局","Post office") if host!=null else "邮局"
 	var font:=_caption.get_theme_font("font")
-	var text_width:=_label_width(label,20)
+	var text_width:=_label_width(label,POST_LABEL_SIZE)
 	var badge:=_post_badge()
 	if not _post_style:
 		_post_style=StyleBoxFlat.new()
-		_post_style.bg_color=POST_OFFICE_HUB_COLOR
+		_post_style.bg_color=POST_LABEL_TEAL
 		_post_style.border_color=POST_OFFICE_HUB_INK
 		_post_style.set_border_width_all(2);_post_style.set_corner_radius_all(10)
 	draw_style_box(_post_style,badge)
-	var baseline:=badge.position+Vector2((badge.size.x-text_width)*.5,(badge.size.y-font.get_height(20))*.5+font.get_ascent(20))
-	draw_string(font,baseline,label,HORIZONTAL_ALIGNMENT_LEFT,-1,20,POST_OFFICE_HUB_INK)
+	var baseline:=badge.position+Vector2((badge.size.x-text_width)*.5,(badge.size.y-font.get_height(POST_LABEL_SIZE))*.5+font.get_ascent(POST_LABEL_SIZE))
+	draw_string(font,baseline,label,HORIZONTAL_ALIGNMENT_LEFT,-1,POST_LABEL_SIZE,POST_OFFICE_HUB_INK)
 
 func has_post_office_hub_marker()->bool:
 	return bool(get_meta("post_office_hub_marker",false))
 
 func _active_destination()->Button:
+	if _departing:return _caption_target
 	if is_instance_valid(_pressed_destination):return _pressed_destination
 	if _keyboard_navigation:return _focused_destination
 	return _hovered_destination if is_instance_valid(_hovered_destination) else _focused_destination

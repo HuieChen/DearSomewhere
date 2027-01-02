@@ -113,6 +113,11 @@ func run()->void:
 		await press(at,false)
 		check(game.busy,"travel accepts "+destination+" release immediately")
 		if is_instance_valid(map):check(map._caption_target==button and map._caption.modulate.a>=.9,"selected destination remains visible during cold preparation "+destination)
+		# Moving while the street loads must not repaint a different name.
+		if is_instance_valid(map) and map.is_inside_tree():
+			await move(map.get_node("Map_grocery").get_global_rect().get_center())
+			if is_instance_valid(map) and map.is_inside_tree():
+				check(map._active_destination()==button and map._caption_target==button and map._departing,"accepted stop survives pointer drift "+destination)
 		# Rapid repeated input must not schedule a second trip.
 		await press(at,true);await press(at,false)
 		var deadline:=Time.get_ticks_msec()+30000

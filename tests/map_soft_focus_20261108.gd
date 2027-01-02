@@ -38,18 +38,25 @@ func frame(name:String="")->Image:
 	var pixels:=view.get_texture().get_image()
 	if not name.is_empty():pixels.save_png(out+name+".png")
 	return pixels
-func compare(a:Image,b:Image,area:Rect2,allowed:Rect2)->Dictionary:
+func pin_area(button:Button)->Rect2:
+	if button.name==&"Map_post_office":return Rect2()
+	var box:=button.get_global_rect()
+	var tip:=box.get_center()
+	if button.name in [&"Map_bus_stop",&"Map_lookout"]:tip.y+=box.size.y*.15
+	# Both the resting and 2 px pressed positions of the white pin.
+	return Rect2(tip-Vector2(10,24),Vector2(20,28))
+func compare(a:Image,b:Image,area:Rect2,allowed:Rect2,pin:=Rect2())->Dictionary:
 	var changed:=0;var outside:=0;var darker:=0;var total_lift:=0.0
 	for y:int in range(ceili(area.position.y),floori(area.end.y),3):
 		for x:int in range(ceili(area.position.x),floori(area.end.x),3):
 			# The independently authored transit-hub icon animates in this small area.
-			# All other source pixels still have to match outside the location caption.
+			# Other source pixels must match outside the caption and the white pin.
 			if hub_feedback_area.has_point(Vector2(x,y)):continue
 			var old:=a.get_pixel(x,y);var next:=b.get_pixel(x,y)
 			var difference:=Vector3(next.r-old.r,next.g-old.g,next.b-old.b)
 			if difference.length()<.008:continue
 			changed+=1;total_lift+=difference.x+difference.y+difference.z
-			if not allowed.has_point(Vector2(x,y)):outside+=1
+			if not allowed.has_point(Vector2(x,y)) and not pin.has_point(Vector2(x,y)):outside+=1
 			if difference.x+difference.y+difference.z<-.015:darker+=1
 	return {"changed_samples":changed,"outside_samples":outside,"darker_samples":darker,"total_lift":total_lift}
 func run()->void:
@@ -59,11 +66,12 @@ func run()->void:
 	game=Host.new();game.allow_display_changes=false;view.add_child(game);game.size=Vector2(1600,900);game.core.new_game();game._post_office_room();game._map();await settle(.4)
 	var map:Control=game.modal.find_child("Map_post_office",true,false).get_parent()
 	var post_rect:Rect2=map.get_node("Map_post_office").get_global_rect()
-	var hub_center:=post_rect.position+post_rect.size*Vector2(.78,.22)
-	hub_feedback_area=Rect2(hub_center-Vector2(21,21),Vector2(150,42))
-	var close:Button
-	for child:Node in game.modal.get_children():
-		if child is Button and child.text=="×":close=child
+	var hub_center:Vector2=map._hub_ring.global_position
+	var badge:Rect2=map._postal_hit.get_global_rect()
+	check(post_rect.has_point(hub_center) and is_equal_approx(badge.get_center().y,hub_center.y),"postal marker sits on its roof, level with the name")
+	check(not badge.intersects(map.get_node("Map_statue").get_global_rect()) and not badge.intersects(map.get_node("Map_residential").get_global_rect()),"postal badge leaves both neighbours free")
+	hub_feedback_area=Rect2(hub_center-Vector2(21,21),Vector2(42,42))
+	var close:=game.modal.get_node("ClosePaperMap") as Button
 	await move(Vector2(20,20));close.grab_focus();await settle()
 	var baseline:Image=await frame("neutral")
 	var postal_sample:=Vector2i(hub_center+Vector2(24,0))
@@ -74,10 +82,13 @@ func run()->void:
 		await move(button.get_global_rect().get_center());await settle()
 		var current:Image=await frame("hover_"+id)
 		var allowed:Rect2=map._caption.get_global_rect().grow(4.0)
-		var delta:=compare(baseline,current,map.get_global_rect(),allowed)
+		var pin:=pin_area(button)
+		if pin.has_area():
+			check(current.get_pixelv(Vector2i(pin.position+Vector2(10,10))).is_equal_approx(Color.WHITE),id+" has a white pin at its destination")
+		var delta:=compare(baseline,current,map.get_global_rect(),allowed,pin)
 		measurements[id]=delta
 		check(current.get_pixelv(postal_sample).is_equal_approx(baseline.get_pixelv(postal_sample)),id+" hover preserves permanent postal badge")
-		check(delta.outside_samples==0,id+" pixels outside the relocated caption stay unchanged on hover")
+		check(delta.outside_samples==0,id+" pixels outside the pin and caption stay unchanged on hover")
 		check(map.material==null,id+" no lighting shader is applied to the map")
 		check(map._caption.modulate.a==(0.0 if id=="post_office" else 1.0),id+" postal badge avoids duplicate captions; other locations retain feedback")
 		check(map._caption.text==Map.DESTINATION_NAMES[id][0],id+" caption names the exact landmark")
@@ -107,8 +118,8 @@ func run()->void:
 	var resting_caption_y:float=map._caption.position.y
 	await press(community.get_global_rect().get_center(),true);await settle(.10)
 	var pressed:Image=await frame("community_pressed")
-	var response:=compare(pressed,focused,map.get_global_rect(),map._caption.get_global_rect().grow(5))
-	check(response.outside_samples==0 and map._caption.position.y>resting_caption_y+1.5,"Held press moves only the paper caption while map pixels stay identical")
+	var response:=compare(pressed,focused,map.get_global_rect(),map._caption.get_global_rect().grow(5),pin_area(community))
+	check(response.outside_samples==0 and map._caption.position.y>resting_caption_y+1.5,"Held press moves only the name and pin")
 	await move(Vector2(20,20));await press(Vector2(20,20),false);close.grab_focus();await settle()
 	check(not game.busy,"Canceled press does not travel")
 	var faded:Image=await frame("neutral_after_release")
@@ -133,5 +144,5 @@ func run()->void:
 	check(map._active_destination()==map.get_node("Map_chess_stall") and map._caption.text=="Chess corner","Keyboard target and caption agree despite stationary community hover")
 	await key(KEY_ESCAPE);await settle();check(not is_instance_valid(game.modal),"Escape closes the complete focus surface")
 	game.sound.shutdown();await settle(.3);game.queue_free();await process_frame;view.queue_free();await process_frame
-	FileAccess.open(out+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"measurements":measurements,"source_map_sha256":ORIGINAL_SHA,"method":"Actual production Host offscreen GPU; unchanged source-art pixels during all hover/press states, real input and bilingual responsive captures. No OS-input or user aesthetic acceptance implied."},"  "))
+	FileAccess.open(out+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"measurements":measurements,"source_map_sha256":ORIGINAL_SHA,"method":"Actual production Host offscreen GPU; source-art pixels outside the name, marker and pin during hover/press, real input and bilingual responsive captures. No OS-input or user aesthetic acceptance implied."},"  "))
 	print("MAP_SOFT_FOCUS ",checks," checks / ",failures.size()," failures");quit(0 if failures.is_empty() else 1)
