@@ -138,7 +138,8 @@ func _type(tag:String,copy:String,r:Rect2,pt:int,ink:Color)->Label:
 
 func _vertical(tag:String,copy:String,x:int,y:int,pt:int,space:int,ink:Color)->void:
 	var text:="\n".join(copy.split(""))
-	_type(tag,text,Rect2(x-40,y,80,mini(space,ceili(TYPE.get_height(pt)*copy.length()+6))),pt,ink)
+	var column:=60 if tag=="CoverTitle" else 46
+	_type(tag,text,Rect2(x-column*.5,y,column,mini(space,ceili(TYPE.get_height(pt)*copy.length()+6))),pt,ink)
 
 func _draw()->void:
 	if key.is_empty():return

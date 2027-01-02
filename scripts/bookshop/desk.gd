@@ -2117,8 +2117,10 @@ func _mark_sync()->void:
 		canvas.get_node("LiftLegacy").visible=sketch.design.get("plate","") in Craft.LEGACY_ART
 	canvas.get_node("LiftSlip").visible=sketch.design.has("imprint")
 	canvas.get_node("ArtExport").tooltip_text=L("正反两面存成一张图","Save both sides in one image") if sketch.design.has("imprint") else L("保存这一面","Save this side")
-	canvas.get_node("Undo").disabled=sketch.before.is_empty()
-	canvas.get_node("Redo").disabled=sketch.after.is_empty()
+	for tag in ["Undo","Redo"]:
+		var entry:=canvas.get_node(tag) as Button
+		entry.disabled=sketch.before.is_empty() if tag=="Undo" else sketch.after.is_empty()
+		entry.visible=not entry.disabled
 	var words:=canvas.get_node("BookmarkText") as LineEdit
 	var content:String=sketch.design.words[sketch.face]
 	if words.text!=content:words.text=content
