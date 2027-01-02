@@ -233,7 +233,12 @@ func _five_days() -> void:
         if not verify(is_instance_valid(motion),token+" gesture"):return
         verify(motion.position.distance_to(rect.get_center())<first and motion.mouse_behavior_recursive==Control.MOUSE_BEHAVIOR_DISABLED,token+" travels without a hit target")
         if id in ["mayor","blank","music_home"]:await shot("10-"+id)
-        await settle(.41)
+        await settle(.12)
+        if is_instance_valid(motion) and motion.get_child_count()>0:
+            var mail:Control=motion.get_child(0)
+            for target:String in ["OpenCamera","OpenRecorder"]:
+                verify(not node(target).get_global_rect().intersects(mail.get_global_rect()),token+" stays below "+target)
+        await settle(.29)
         verify(rect==bag.get_global_rect() and j.state==before and node("FiledInBag")!=null,token+" unchanged save, hitbox and visible caption")
     verify(days.size()==5,"all five days have their own material")
     host.preferences.values.reduced_motion = true

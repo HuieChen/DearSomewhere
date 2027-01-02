@@ -35,7 +35,7 @@ func _attach(game: Control, destination: String, from: Vector2) -> bool:
     var local := bar.get_global_transform().affine_inverse()
     _start = local * from
     _end = local * _landing.get_global_rect().get_center()
-    if destination == "OpenBag": _end.y -= 12
+    if not _receipt and not _counter: _end.y += 10
     position = _start
     return true
 
@@ -84,7 +84,10 @@ func file(game: Control, sheet: Control) -> void:
 func _pose(t: float) -> void:
     var travel := smoothstep(.035, 1.0, t)
     var bend := sin(PI * travel)
-    position = _start.lerp(_end, travel) + Vector2(34, -68) * bend
+    # Come up to the satchel from below its flap, without crossing the
+    # recorder or camera. Keep the bend for a receipt and for counter mail.
+    var arc := Vector2(34,-68) if _receipt or _counter else Vector2(-56,64)
+    position = _start.lerp(_end, travel) + arc * bend
     rotation = -.15 * bend + .055 * travel
     var tucked := smoothstep(0.0, 1.0, t)
     scale = Vector2.ONE * lerpf(1.0, .16 if _receipt else .13, tucked)
