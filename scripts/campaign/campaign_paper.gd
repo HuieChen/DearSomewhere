@@ -443,6 +443,41 @@ func _clear_area()->void:
 
 const CaseLeaf=preload("res://scripts/puzzles/folio.gd")
 var case_page:Control
+var reading_album:Control
+var album_page:=-1
+var album_marks:=[-1,-1,-1]
+
+func _archive_tab(desk:Desk)->void:
+    # Only alongside an uncertain address at the post office. Never on
+    # the road, in a private letter, or over a return-filing docket.
+    if kept_letter or expected_token not in ["mayor:0","offer:0","cat_letter:0","war_letter:0","cici_forward:0","anonymous:0"]:return
+    if not is_instance_valid(desk.tool_tag) or is_instance_valid(desk.pencil_tag) or is_instance_valid(desk.comparison_tab):return
+    var box:=desk.tool_tag.get_rect()
+    box.position.y+=box.size.y+11
+    var tab:=UI.paper_action(desk,_tr("旧邮册","Postal album"),box,_open_album.bind(desk))
+    tab.name="PostalAlbumTab"
+    UI.fit_action(tab,22)
+
+func _open_album(desk:Desk)->void:
+    if locked or table_saving or is_instance_valid(reading_album) or not is_instance_valid(desk):return
+    if desk.pointer_down:return
+    if desk.lens.visible:desk._return_lens(false)
+    if album_page<0:album_page=mini(2,int(controller.journey.state.day)-1)
+    var book:=preload("res://scripts/campaign/reading_album.gd").new()
+    reading_album=book
+    UI.place(book,self,Rect2(0,0,1600,900))
+    surface.hide()
+    book.has_message_form=expected_token=="war_letter:0"
+    book.guesses=album_marks
+    book.put_away.connect(func():
+        album_page=book.index
+        reading_album=null
+        surface.show()
+        if is_instance_valid(desk) and desk.has_node("PostalAlbumTab"):
+            desk.get_node("PostalAlbumTab").grab_focus()
+        sound.play("paper"),CONNECT_ONE_SHOT)
+    book.open(controller.host.preferences.values.language=="en",sound.play,album_page)
+
 var case_tab:Button
 
 # Called once when a player takes out an object. Rebuilding a page (including
@@ -498,6 +533,7 @@ func _build()->void:
     for object:Node in area.get_children():
         if object is Desk:
             object.align_to_counter(self)
+            if step.kind=="inspect":_archive_tab(object)
             return
     _letter_loupe(Rect2(Vector2.ZERO,area.size)).align_to_counter(self)
 
@@ -2830,6 +2866,7 @@ func _cancel_packing_drag() -> void:
         hint.text=_application_hint()
 
 func _input(input: InputEvent) -> void:
+    if is_instance_valid(reading_album):return
     if is_instance_valid(reply_drawings) and reply_drawings.expanded():return
     if is_instance_valid(office):return
     if is_instance_valid(case_page):return
@@ -3280,7 +3317,17 @@ func _strikes()->void:
         var words:String=leaves[page][row][1]
         var box:=Rect2(paper.position+Vector2(46,34+row*leading),Vector2(width,leading))
         if reviewing_ink or id<0 or id==sentences.size():
-            if id in strikes:continue
+            if id in strikes:
+                # The reader sees the very same ink. Keep no underlying
+                # text, active pen target or tooltip on a covered line.
+                var band:=Control.new()
+                band.name="PreviewInk_%d_%d"%[id,row]
+                band.mouse_filter=Control.MOUSE_FILTER_IGNORE
+                band.accessibility_name=_tr("已涂黑","Blacked out")
+                var span:=ceilf(font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x)+4.0
+                UI.place(band,area,Rect2(box.position-Vector2(2,0),Vector2(span,leading)))
+                band.draw.connect(Stroke.paint_band.bind(band,0.0,span,pt))
+                continue
             var label:=_caption(area,words,box,pt,tint)
             label.add_theme_font_override("font",font)
             if id==sentences.size():label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -3869,6 +3916,9 @@ func checkpoint_for_quit()->bool:
         if work.finished:answer.exterior_restored=true
     return _persist()
 func request_close()->void:
+    if is_instance_valid(reading_album):
+        reading_album._close()
+        return
     if is_instance_valid(reply_drawings) and reply_drawings.expanded():
         reply_drawings.put_back()
         return

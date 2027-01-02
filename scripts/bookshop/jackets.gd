@@ -108,7 +108,7 @@ func set_type(book:Dictionary,en:bool,year:int,language:String,sold:bool)->void:
 				top=368
 				image_rect=Rect2(36,21,466,330)
 		var ink:=SOOT if art in [Art.SHOUT,Art.PASTURE,Art.WATER] else CREAM
-		var lines:=parts[0]
+		var lines:=parts[0].replace("’","'") if en else parts[0]
 		if lines.length()>7:
 			var pivot:=ceili(lines.length()*.5)
 			if en:
@@ -206,8 +206,8 @@ func _draw()->void:
 		for j in 3:_box(92+j*8,346+j*5,356-j*16,2,foil)
 		_shape([251,582,270,571,289,582,270,593],foil)
 	elif art==Art.ORBIT:
-		for j in 4:draw_arc(Vector2(270,404),169+16*j,0,TAU,128,Color(foil,.59),1.6,true)
-		for j in 9:_disk(Vector2(270,404)+Vector2.from_angle(j*.698)*201,4+j%4,foil)
+		for j in 4:draw_arc(Vector2(270,404),139+15*j,0,TAU,128,Color(foil,.59),1.6,true)
+		for j in 9:_disk(Vector2(270,404)+Vector2.from_angle(j*.698)*169,4+j%4,foil)
 		_box(108,582,324,89,cloth)
 		_rule(118,593,304,69,foil)
 	elif art==Art.GARDEN:

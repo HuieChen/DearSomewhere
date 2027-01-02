@@ -19,7 +19,12 @@ var local_read_failed := false
 func length() -> float:
 	var result := 0.0
 	for clip in clips:
-		result = maxf(result, clip.start + clip.length)
+		# A rhythm can end with rests. Keep them in the render without
+		# stretching the sound, inventing a recording, or changing the fade.
+		var span := float(clip.length)
+		if clip.has("beat_span") and valid_number(clip.beat_span):
+			span = maxf(span, clampf(float(clip.beat_span), 0.0, 4.0))
+		result = maxf(result, float(clip.start) + span)
 	return minf(result, 60.0)
 
 func add_sample(item: Dictionary, track: int, at: float) -> int:
@@ -42,6 +47,9 @@ func split(index: int, at: float) -> bool:
 		return false
 	var other := clip.duplicate(true)
 	other.start = at
+	if clip.has("beat_span") and valid_number(clip.beat_span):
+		other.beat_span = float(clip.beat_span) - offset
+		clip.erase("beat_span")
 	other.length = float(clip.length) - offset
 	# Phase is independent of trim bounds so splitting a loop remains seamless.
 	other.phase = float(clip.get("phase", 0.0)) + offset * float(clip.speed)
@@ -72,11 +80,14 @@ func remove_range(begin: float, end: float, track: int) -> void:
 		if float(clip.start) < begin:
 			var left := clip.duplicate(true)
 			left.length = begin - float(clip.start)
+			left.erase("beat_span")
 			left.fade_out = 0.0
 			result.append(left)
 		if finish > end:
 			var right := clip.duplicate(true)
 			right.start = end
+			if clip.has("beat_span") and valid_number(clip.beat_span):
+				right.beat_span = float(clip.beat_span) - (end - float(clip.start))
 			right.length = finish - end
 			right.phase = float(clip.get("phase", 0.0)) + (end - float(clip.start)) * float(clip.speed)
 			right.fade_in = 0.0

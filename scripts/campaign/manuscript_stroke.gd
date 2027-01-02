@@ -255,13 +255,34 @@ func _paint_blackout()->void:
     var right_edge:=from_right!=marked
     var left:=lerpf(span.y,span.x,fraction) if right_edge else span.x
     var right:=span.y if right_edge else lerpf(span.x,span.y,fraction)
-    var mid:=size.y*.5
-    var half:=minf(size.y*.42,get_theme_font_size("font_size")*.7)
-    # Two feathered edges around a single opaque core. The committed line
-    # has no text behind it, even when enlarged through the desk loupe.
-    blackout.draw_rect(Rect2(left,mid-half,right-left,half*2),Color("201d1b"))
-    blackout.draw_line(Vector2(left+1,mid-half+.8),Vector2(right,mid-half-1),Color("292520"),3,true)
-    blackout.draw_line(Vector2(left,mid+half),Vector2(right-1,mid+half-1),Color("252321"),3,true)
+    paint_band(blackout,left,right,get_theme_font_size("font_size"))
+
+static func paint_band(surface:Control,left:float,right:float,pt:int)->void:
+    var mid:=surface.size.y*.5
+    var half:=minf(surface.size.y*.42,pt*.7)
+    # The underlying sentence was already removed. Keep the same three
+    # passes of the nib while dragging, after a turn and in the preview.
+    var width:=right-left
+    if width<=.01:return
+    var taper:=minf(width*.16,half*.48)
+    var ink:=PackedVector2Array()
+    for i in 3:
+        var reach:=taper*([.8,.1,.45][i] as float)
+        var y:=mid+(i-1)*half*.48
+        var radius:=half*.38
+        ink.clear()
+        for edge in [1,-1]:
+            for step in 15:
+                var u:float=step/14.0 if edge==1 else 1.0-step/14.0
+                var x:=lerpf(left+reach,right-taper+reach,u)
+                var tooth:=sin(1.4*step+3.1*i+edge)*.37
+                var bend:=sin(4.5*u+i*2.2)*half*.076+(.5-u)*half*.13
+                var tip:float=1.0 if step>0 and step<14 else .63
+                ink.append(Vector2(x+edge*taper*.16,y+bend+(radius*tip+tooth)*edge))
+        surface.draw_colored_polygon(ink,[Color("47352e"),Color("302624"),Color("392b27")][i])
+    if width>half*4:
+        surface.draw_line(Vector2(left+taper*3,mid-half*.78),Vector2(right-taper*2,mid-half*.96),Color("47332aaa"),1.3,true)
+        surface.draw_line(Vector2(left+taper,mid+half*.86),Vector2(left+width*.62,mid+half*.79),Color("48342a99"),1.2,true)
 
 # Scrub the page strings before the player can reopen or turn the letter.
 # The sentinel is expanded only after LetterInk escapes user-authored brackets.
