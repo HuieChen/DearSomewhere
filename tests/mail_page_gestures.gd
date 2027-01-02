@@ -477,7 +477,7 @@ func read_both_ways(id:String,paper:Control,pile:Control,enclosure:bool)->void:
                 verify(paper.answer==original,id+" reading a sheet adds no external clue")
             else:
                 var saved:=saved_paper(id)
-                verify(saved.get("page",-1)==target and target in saved.get("seen",[]),id+" saves the sheet in view")
+                verify(saved.get("page",-1)==target and float(target) in saved.get("seen",[]),id+" saves the sheet in view")
             if n==last-1 and side==1:await frame(id+"-last")
     observations[id+"_round_trip"]=visits
 
@@ -513,7 +513,7 @@ func fast_stack(id:String)->void:
     var stored:=saved_paper(id)
     observations[id+"_swipes"]=turns.duplicate()
     if not verify(turns==[1,end] and paper.page==end and pile.current==end and not pile.lifted
-            and stored.get("page",-1)==end and 1 in stored.get("seen",[]),id+" two separate swipes land and save in order"):return
+            and stored.get("page",-1)==end and 1.0 in stored.get("seen",[]),id+" two separate swipes land and save in order"):return
     verify(moving==[pile.leaves[0],pile.leaves[1]],id+" each swipe moves the actual sheet in hand")
     verify(pile.get_child(-1)==pile.leaves[end] and pile.leaves[end].scale==Vector2.ONE,id+" the current sheet is topmost at full size")
     turns.clear()

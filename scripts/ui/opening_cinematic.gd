@@ -718,7 +718,9 @@ func _write_anne(remaining_hold:float=0.0)->void:
 	ink_label.add_theme_constant_override("line_spacing",6)
 	ink_label.visible_characters_behavior=TextServer.VC_CHARS_AFTER_SHAPING
 	ink_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	for pt in range(47,21,-1):
+	# Start at the fitted size of each manuscript. Avoid shaping oversized copies on the title frame.
+	var fitted_size := 35 if en else 45
+	for pt in range(fitted_size,21,-1):
 		ink_label.add_theme_font_size_override("font_size",pt)
 		if ink_label.get_line_count()*(ink_label.get_line_height()+6)<=page.size.y:break
 		# Measure one candidate per draw during the existing title hold.
@@ -757,7 +759,8 @@ func _write_anne(remaining_hold:float=0.0)->void:
 	_scene_cut.tween_property(_end_title,"modulate:a",0.0,.45)
 	_scene_cut.tween_property(table,"modulate:a",1.0,.6).set_delay(.12)
 	if not reduce_desk_motion:_scene_cut.tween_property(stock,"position:y",25.0,.62).from(44.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	if is_instance_valid(feedback):feedback.play("paper",-8.0)
+	# These three paper recordings peak near -22 dB. Keep this single arrival just under the pencil.
+	if is_instance_valid(feedback):feedback.play("paper",11.0)
 	await _wait_for_motion(_scene_cut)
 	if _skip_requested:return
 	_pen_ready=true

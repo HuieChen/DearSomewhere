@@ -28,6 +28,9 @@ func run()->void:
     advance_to("future_self:0")
     # The state-only setup bypasses the morning conversation.
     j.state.briefings={"1":true,"2":true,"3":true}
+    # Resume the same way a player does so the completed counter handover
+    # restores Grandma’s notebook even without the optional quit exercise.
+    if not verify(j.save() and j.load_journey() and not j.recovered_backup and j.state.evidence.has("notebook"),"resume the day-three fixture with the counter notebook"):quit(1);return
     if not errors.is_empty():quit(1);return
     verify("future_self" not in Desk.BATCHES[2],"no personal papers on public sorting counter")
     host.campaign._build_loft()
