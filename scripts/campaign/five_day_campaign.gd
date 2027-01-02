@@ -2412,6 +2412,7 @@ func _open_paper(current:Dictionary)->void:
                 host._window_close_deferred=false
                 host._show_save_problem(host._tr("回信还没存好，请再打开一次。","Couldn’t save the reply. Open it again to retry."),journey.last_error)
                 return
+            host._clear_save_problem()
             if host._window_close_deferred and not was_busy:
                 host._close_window_after_save.call_deferred()
                 return

@@ -450,6 +450,40 @@ func _recovery(source: State) -> void:
 	var loaded := _slot("invalid-route-backup")
 	check(loaded.load_journey() and loaded.recovered_backup and loaded.state.sharing_week == source.state.sharing_week, "invalid pickup route recovers the intact backup")
 
+class ReplyCounter extends Control:
+	var busy := false
+	var _window_close_deferred := false
+	var notice := ""
+	var closed := 0
+	func _tr(_zh: String, en: String) -> String: return en
+	func _show_save_problem(text: String, _diagnostic: String) -> void: notice = text
+	func _clear_save_problem() -> void: notice = ""
+	func _close_window_after_save() -> void: closed += 1
+
+func _retry_at_counter(s: State) -> bool:
+	var counter := ReplyCounter.new()
+	var campaign = load("res://scripts/campaign/five_day_campaign.gd").new()
+	campaign.host = counter
+	campaign.journey = s
+	campaign.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(counter)
+	counter.add_child(campaign)
+	var primary := s.path
+	var intact := FileAccess.get_sha256(primary)
+	var before := s.state.duplicate(true)
+	s.path = primary.path_join("not-a-directory/reply.json")
+	counter._window_close_deferred = true
+	await campaign._open_paper(s.current_step())
+	s.path = primary
+	check(not counter.busy and not counter.notice.is_empty() and not counter._window_close_deferred and counter.closed == 0, "show the failure and let the player retry before closing")
+	check(before == s.state and not intact.is_empty() and FileAccess.get_sha256(primary) == intact, "failed reply stays sealed, with the pickup intact")
+	counter._window_close_deferred = true
+	await campaign._open_paper(s.current_step())
+	await process_frame
+	check(not counter.busy and counter.notice.is_empty() and counter.closed == 1, "clear failure and honor a close request once after verified retry")
+	counter.free()
+	return not s.state.sharing_week.reply.is_empty()
+
 func _reply(s: State, extras: bool) -> bool:
 	if not check(s.token() == "solmere:0" and not s.available("dog_gift"), "open reply before Star South"):
 		return false
@@ -465,14 +499,7 @@ func _reply(s: State, extras: bool) -> bool:
 	var step := early.current_step()
 	check(not early.submit(early.token(), Smoke.solve(step), step.place).is_empty(), "cannot file a reply that was never opened")
 	_fail_write(s, s.open_sharing_reply, "opening the reply")
-	var primary := s.path
-	var intact := FileAccess.get_sha256(primary)
-	var before := s.state.duplicate(true)
-	s.path = primary.path_join("not-a-directory/reply.json")
-	var denied := not await s.file_sharing_reply(self)
-	s.path = primary
-	check(denied and before == s.state and not intact.is_empty() and FileAccess.get_sha256(primary) == intact, "failed reply stays sealed, with the pickup intact")
-	if not check(await s.file_sharing_reply(self), "compose only on day five"):
+	if not check(await _retry_at_counter(s), "compose only on day five"):
 		return false
 	var w: Dictionary = s.state.sharing_week.duplicate(true)
 	var snapshot: Dictionary = w.reply
