@@ -306,7 +306,11 @@ func _on_the_round(stock:Control,code:String)->void:
 	var ink:Array=Week.Letters.data.notes.get(code,[])
 	if not ink.is_empty() and code not in ["G10","G11"]:
 		var sentence:String=ink[int(english)]
-		if sentence.length()>(47 if english else 26):
+		# Keep the part of the sender's note that goes with the pictured
+		# tin, rather than dropping it after the first full stop.
+		if code=="G03":
+			sentence=sentence.split(". " if english else "。",false,1)[-1]
+		elif sentence.length()>(47 if english else 26):
 			sentence=sentence.get_slice(". " if english else "。",0)
 			if english and not sentence.ends_with("."):sentence+="."
 		description=sentence
@@ -400,7 +404,10 @@ func _home()->void:
 			["面包和薯条今天送厨房\n密封点心另有一箱","Bread and fries for the kitchen today\nSealed snacks in a separate box"],
 			["今天寄三张唱片去活动室\n暖灯那张等明天的护垫","Three records for the hall\nLamplight goes with the padding tomorrow"],
 			["昨天那张暖灯有护垫了\n徽章上的彩带怕压","Padding for Lamplight is here\nThe ribbons crease easily"]]
-		var line:=UI.body(stock,tag[day][int(english)],Rect2(40,124,412,166),25)
+		var instruction:String=tag[day][int(english)]
+		if day==4 and "P07" in w.done:
+			instruction=instruction.get_slice("\n",0)
+		var line:=UI.body(stock,instruction,Rect2(40,124,412,166),25)
 		line.name="RoutingNote"
 		if held:
 			_on_the_round(stock,brought[0])
