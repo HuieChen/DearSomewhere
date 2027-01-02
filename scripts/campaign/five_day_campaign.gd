@@ -5464,6 +5464,10 @@ func _sleep()->void:
         host.core.state.location="post_office"
         # sleep() already saved the new day and the office location. Keep
         # the previous night as the rollback point until the next action.
+        # Keep the fade opaque while the completed save and the next
+        # morning's counter construction land on separate frames.
+        await get_tree().process_frame
+        if not is_inside_tree() or not is_instance_valid(host):return
         await host._post_office_room(0,true)
         # The envelopes have drawn. Use the existing covered frame before
         # uncovering the counter, and never wait for an unfinished decode.

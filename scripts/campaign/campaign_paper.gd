@@ -1266,7 +1266,11 @@ func _inspection() -> void:
         hand.configure("rae",0,_tr("把折好的信纸放回信封","Return the folded letter"),_tr,sound)
         hand.handled.connect(func():
             answer.enclosure_returned=true
-            if not _persist():answer.erase("enclosure_returned")
+            # The folded sheet stays in the envelope while the checkpoint
+            # commits. Inspection and its observation still start afterwards.
+            var saved:bool=(await _persist_table()) if not waiting_mail and not kept_letter else _persist()
+            if not is_inside_tree() or locked:return
+            if not saved:answer.erase("enclosure_returned")
             _build.call_deferred(),CONNECT_ONE_SHOT)
         hand.from_piece.grab_focus()
         return
