@@ -23,6 +23,8 @@ func _check_all()->int:
 	for file in ["campaign/five_day_state","campaign/five_day_campaign","rebuild/final_playable"]:
 		var script=load("res://scripts/"+file+".gd")
 		if script==null or not script.can_instantiate():bad+=1
+	var route=load("res://tests/five_day_draw_intervals.gd")
+	if route==null or not route.can_instantiate():bad+=1
 	var art=load("res://scripts/sharing/art.gd")
 	for k:String in art.ATLAS.data:
 		var item:Texture2D=art.texture(k)
