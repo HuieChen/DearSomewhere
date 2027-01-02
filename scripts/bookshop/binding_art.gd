@@ -1,6 +1,6 @@
 extends Control
 ## The fold stays at x=800 across reading, register and craft views.
-const OPEN_BOOK=preload("res://assets/faefever_v2/props/handbook_open.png")
+const OPEN_BOOK=preload("res://assets/authoring/bindery_0102/spread.png")
 const Jacket=preload("res://scripts/bookshop/jackets.gd")
 const FIBRE=preload("res://scripts/ui/paper_fibre.gd").MASK
 const Kind=Jacket.Art
@@ -95,6 +95,19 @@ func curvature()->float:
 
 func apply_stock(target:Control,n:int,flat:=true)->void:
 	if simple:return
+	if ledger:
+		# The shop's stationery carries the same light grain as the writing
+		# desk. Do not run the antique paper, fray and fold pass over it.
+		var skin:=TextureRect.new()
+		skin.name="PaperFibre"
+		skin.mouse_filter=MOUSE_FILTER_IGNORE
+		skin.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		skin.texture=FIBRE
+		skin.position=Vector2(151,66)
+		skin.size=Vector2(1298,745)
+		skin.self_modulate.a=.19
+		target.add_child(skin)
+		return
 	var mat:=ShaderMaterial.new()
 	mat.shader=preload("res://scripts/bookshop/page_stock.gdshader")
 	var layer:=ColorRect.new()
@@ -109,12 +122,12 @@ func apply_stock(target:Control,n:int,flat:=true)->void:
 		layer.size=Vector2((800-edge)*2,852-top*1.59+curvature())
 	target.add_child(layer)
 	mat.set_shader_parameter("fibre",FIBRE)
-	mat.set_shader_parameter("age",age)
+	mat.set_shader_parameter("age",age*.18)
 	mat.set_shader_parameter("salt",float(grain%65521)/65521.)
 	mat.set_shader_parameter("pitch",pitch)
 	mat.set_shader_parameter("stock",finish)
 	mat.set_shader_parameter("leaf",float(n))
-	mat.set_shader_parameter("strength",strength)
+	mat.set_shader_parameter("strength",strength*.38)
 	mat.set_shader_parameter("sheet",layer.size)
 	mat.set_shader_parameter("flat_sheet",flat)
 	mat.set_shader_parameter("curl",curvature())
@@ -126,8 +139,10 @@ func header_width()->int:
 	return 312 if kind in [Kind.THREAD,Kind.ORBIT] else 405
 
 func _draw()->void:
-	var bottom:=852-top*.59
-	var gutter:=float(edge-49)
-	var width:=(800.-gutter)*2.
-	var spread:=Rect2(gutter,top-23,width,(bottom-top+52.)*1.066)
-	draw_texture_rect(OPEN_BOOK,spread,false,Color.WHITE if simple else Color.WHITE.lerp(paper,.37))
+	# Keep the binding over the same fold at all reading sizes. Both the
+	# bottom lines and the title should sit inside the uneven paper edges.
+	var spread:=Rect2(91,4,1418,881)
+	if not ledger:
+		var left:=float(edge-66)
+		spread=Rect2(left,0,(800.-left)*2.,890)
+	draw_texture_rect(OPEN_BOOK,spread,false,Color.WHITE if simple or ledger else Color.WHITE.lerp(paper,.26))

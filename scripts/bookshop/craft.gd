@@ -35,7 +35,23 @@ const TYPES=["灯塔","自行车","邮局","车站柠檬树","小浣熊","海鸥
 const NAMES=["Lighthouse","Bicycle","Post office","Lemon tree","Raccoon","Seagull","Retriever","Pig","Ginkgo","Flowers","Fern","Leaf","Geometry","Lines","Ink","Doodle","Stamp","Envelope","Postmark","Ticket","Blank","Checks","Stripes","Type"]
 const STOCK=["dbae72","fae8c3","e1d8c4","e6f1db99","f7d9ca","c8ddd5"]
 const INKS=["89432e","34665b","64526b","3f3941"]
-const ART=["045","099","077","039","073","R50"]
+# Do not reinterpret a player's existing print as a different picture.
+const LEGACY_ART=["045","099","077","039","073","R50"]
+const ART=["Parasol","Lamplit","Post","Fountain","Laundry","Sunset"]
+# Original street pixels, in source coordinates. The postal street is already
+# resident when the player walks into the shop. No new copy of a panorama.
+const Street=preload("res://scripts/rebuild/street_texture_cache.gd")
+const VIEWS={
+	"Parasol":[1,Rect2(4950,207,355,356),"海边的红伞","Red parasol"],
+	"Lamplit":[3,Rect2(3692,80,492,493),"书店的灯","Bookshop at night"],
+	"Post":[0,Rect2(2068,14,559,559),"早班邮局","Morning post"],
+	"Fountain":[1,Rect2(5292,32,529,529),"喷泉","The fountain"],
+	"Laundry":[0,Rect2(270,66,506,506),"晒被子的早晨","Washing day"],
+	"Sunset":[2,Rect2(3346,81,493,493),"黄昏的树","At sundown"]}
+const TOOLS=preload("res://assets/authoring/bindery_0102/tools.png")
+const TOOL_CUTS=[Rect2(61,52,325,362),Rect2(445,78,338,328),Rect2(856,85,367,291),
+	Rect2(45,506,342,292),Rect2(418,455,399,339),Rect2(901,457,279,338)]
+const HAND=preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf")
 const BLOCKS=["flower","feather","building-lighthouse","mail"]
 const Plates=preload("res://scripts/bookshop/plates.gd")
 const Cuts=preload("res://scripts/bookshop/engravings.gd")
@@ -64,8 +80,19 @@ static func line_from(part:String,en:bool)->String:
 	return ""
 
 func plate(id:String)->Texture2D:
-	if id not in ART:return null
-	if not prints.has(id):prints[id]=Plates.load_plate(id)
+	if prints.has(id):return prints[id]
+	if id in LEGACY_ART:
+		prints[id]=Plates.load_plate(id)
+		return prints[id]
+	if not VIEWS.has(id):return null
+	var periods:=Street.acquire("postal",Street.paths_for("postal"),int(VIEWS[id][0]))
+	if periods.is_empty():return null
+	for view:String in ART:
+		var print_view:=AtlasTexture.new()
+		print_view.atlas=periods[VIEWS[view][0]]
+		print_view.region=VIEWS[view][1]
+		print_view.filter_clip=true
+		prints[view]=print_view
 	return prints[id]
 
 func mount_print(id:String)->void:
@@ -273,7 +300,7 @@ func line(points:Array,color:Color,width:=3.0)->void:
 # Every layer uses paper coordinates, also when printing a high-resolution copy.
 func lettering(copy:String,box:Rect2,pt:int,c:Color)->void:
 	if copy.is_empty():return
-	var face_font:=Type.FACE
+	var face_font:Font=HAND if design.get("plate","") in ART else Type.FACE
 	var flags:=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
 	var extent:=face_font.get_multiline_string_size(copy,HORIZONTAL_ALIGNMENT_CENTER,box.size.x,pt,-1,flags)
 	while pt>10 and (extent.y>box.size.y or extent.x>box.size.x+1):
@@ -329,7 +356,6 @@ func _draw()->void:
 	if picture:
 		var mount:=Rect2(16,49,148,124 if credit!="" else 173)
 		if effect=="mount":mount.position.y-=12.*amount
-
 		draw_texture_rect_region(picture,mount,Plates.crop(picture,mount.size,false,design.plate))
 	if credit in [SUMMER,WINTER]:
 		if face==0:
@@ -357,12 +383,12 @@ func _draw()->void:
 				if path.is_empty() and not marks.is_empty() and marks[-1].tool=="stamp":
 					var hit:Array=marks[-1].points[0]
 					target=Vector2(hit[0],hit[1])
-				draw_texture_rect(preload("res://modules/letter_office/wax_stamp.png"),Rect2(target-Vector2(19,53),Vector2(38,61)),false,Color(1,1,1,1. if not path.is_empty() else amount))
+				draw_texture_rect_region(TOOLS,Rect2(target-Vector2(25,56),Vector2(50,61)),TOOL_CUTS[5],Color(1,1,1,1. if not path.is_empty() else amount))
 			else:print_block(target,block,Color(Color(INKS[ink]),.44))
 		elif tool=="hole":
 			draw_texture_rect(Cuts.icon("circle"),Rect2(hover-Vector2(11,11),Vector2(22,22)),false,Color(c,.7))
 		elif tool=="eraser":
-			draw_texture_rect(Cuts.icon("eraser"),Rect2(hover-Vector2(6,21),Vector2(32,32)),false,Color(c,.76))
+			draw_texture_rect_region(TOOLS,Rect2(hover-Vector2(5,25),Vector2(31,30)),TOOL_CUTS[1],Color(1.,1.,1.,.90))
 		elif tool=="cut":
 			var y:=hover.y if path.is_empty() else float(path[0][1])
 			if cut_allowed(y) and not path.any(func(q):return absf(q[1]-y)>24):

@@ -48,6 +48,8 @@ func fits(board:Control,id:String)->void:
 		if not child is Label:continue
 		var l:=child as Label
 		var box:=l.get_rect()
+		var ink:=l.get_theme_font("font").get_multiline_string_size(l.text,HORIZONTAL_ALIGNMENT_LEFT,-1,l.get_theme_font_size("font_size"))
+		check(ink.x<=box.size.x+1,id+" "+l.name+" full width")
 		check(l.get_visible_line_count()==l.get_line_count() and Rect2(Vector2.ZERO,board.size).encloses(box),id+" "+l.name+" fits")
 		for area in occupied:check(not area.intersects(box),id+" "+l.name+" separate type")
 		if board is Desk.Binding.Jacket and board.plate!=null:
@@ -78,6 +80,11 @@ func run()->void:
 		await RenderingServer.frame_post_draw
 		var board:=shop.canvas.get_node("PressJacket" if local else "EditionJacket") as Control
 		fits(board,id)
+		if not local:
+			var jacket:=board as Desk.Binding.Jacket
+			check(jacket.plate!=null and jacket.image_rect.position.x>=94,id+" plate clear of decorated spine")
+			check(jacket.get_node("CoverTitle").position.x>=92,id+" text off the cloth hinge")
+			if id=="090":check(jacket.board==1 and jacket.plate==Desk.Binding.Jacket.Plates.load_plate("090"),"Alice keeps her red cloth and original print")
 		var printed:=""
 		for name in ["Prefix","CoverTitle","Subtitle"]:
 			if board.has_node(name):printed+=board.get_node(name).text
@@ -98,6 +105,7 @@ func run()->void:
 			if id=="S06":await photo("back-S06")
 		total+=1
 	shop.go("index",{"group":"all","q":shop.volume("090").title})
+	check(shop.canvas.has_node("ShopRegister/PaperFibre"),"shop stationery uses the shared light fibre")
 	await photo("index")
 	var tiny:=shop.canvas.find_child("CoverThumbnail",true,false)
 	check(tiny!=null and tiny.get_child(0).key=="090","matching miniature")
