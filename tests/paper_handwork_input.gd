@@ -181,11 +181,13 @@ func run()->void:
     verify(node("KeptLetterObject").page==1,"turn the loose page on the loft desk")
     await shot("turned-pages")
     host._close()
-    host._post_office_room(1)
+    await host._post_office_room(1)
+    await wait_ready()
     await settle(.5)
+    await shot("right-before-chair")
     await click("WindowWritingChair")
     await settle(.4)
-    if not verify(is_instance_valid(host.modal),"desk opens from the chair"):quit(1);return
+    if not verify(is_instance_valid(host.modal) and node("WritingWorkbench")!=null,"desk opens from the chair, clear of the sharing tray"):quit(1);return
     var desk=host.modal.desk
     var requests:=node("ResidentLetters")
     if not verify(is_instance_valid(requests),"resident letters in the current desk controls"):quit(1);return

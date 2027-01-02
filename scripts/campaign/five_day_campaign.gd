@@ -1447,6 +1447,10 @@ func mount(spread_arrival:bool=false)->void:
         _mount_supplied_actor()
         if host._street_road.family=="residential" and Doubao.available(journey):
             _queue_papers([Doubao.Beam.CAT,Doubao.Beam.ICON,Doubao.PACKET,Doubao.TROT])
+        # The counter and the open folder share this print. Queue it on
+        # the way back, retaining the office fallback for direct restores.
+        if journey.token()=="portfolio:1":
+            _queue_papers([Paper.PORTFOLIO_PRINT])
     if host.view=="world" and host._street_road.family=="postal" and int(journey.state.day)>=2:
         if journey.state.events.radio.done:
             host._street_road.field_sound.enable_arthur_radio()
