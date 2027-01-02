@@ -247,7 +247,7 @@ func wait_ready()->void:
 func shot(label:String)->void:
     if DisplayServer.get_name()=="headless":return
     await RenderingServer.frame_post_draw
-    if "--qa-no-captures" not in OS.get_cmdline_user_args():
+    if "--qa-no-captures" not in OS.get_cmdline_user_args() or label.begins_with("intake-"):
         var frame:=root.get_texture().get_image()
         var err:=frame.save_jpg(evidence+label+".jpg",.93) if "--qa-jpeg" in OS.get_cmdline_user_args() else frame.save_png(evidence+label+".png")
         verify(err==OK,"capture "+label)
@@ -840,6 +840,8 @@ func run()->void:
         var prior:String=host.campaign.journey.token()
         var step_ok:bool=await play_one_visit(language,quarrel_choice,check_map,toured)
         if not verify(step_ok,"visit %d should complete at %s"%[rounds,prior]):break
+        if "--qa-postal-intake" in OS.get_cmdline_user_args():
+            if not await _collect_en_route(prior):break
         if "--qa-round-pockets" in OS.get_cmdline_user_args():
             if prior=="mayor:0" and not await check_early_flyer():break
             if prior=="mayor:3":
@@ -1084,6 +1086,36 @@ func _handle_postcard(tray:Control,day:int)->bool:
     _route_log("SHARING_CARD C04 collected=1" if day==1 else "SHARING_CARD C04 packed=4")
     return verify(tray.view=="home","return from the postcard to the same tray")
 
+# Exercise real stopping places, no injected mail or simulated signatures.
+func _collect_en_route(prior:String)->bool:
+    var points:={"mayor:4":"G03","returned_mayor:2":"G18","anonymous:1":"G14","radio:3":"G08"}
+    if not points.has(prior):return true
+    var code:String=points[prior]
+    var j=host.campaign.journey
+    var same:String=j.token()
+    if prior=="mayor:4" and not await travel("market"):return false
+    await wait_ready()
+    for i in 20:
+        if node("HandoffItem")!=null:break
+        await process_frame
+    await shot("intake-street-"+code)
+    var tab:=node("SharingVisit") as Button
+    print("HANDOFF ",code," ",prior," ",host.view," ",j.token()," ",tab.get_meta("offering","-") if tab else "-")
+    if not verify(is_instance_valid(tab) and tab.visible and tab.get_meta("offering","")==code,"outgoing object after "+prior):return false
+    if not await click("SharingVisit"):return false
+    await shot("intake-offer-"+code)
+    if code=="G18":
+        if not await click("LeaveForLater"):return false
+        await wait_ready()
+        if not verify(j.state.sharing_week.seen.has("later_"+code) and not j.state.sharing_week.offered.has(code),"defer without pretending to collect"):return false
+    else:
+        if not await click("Visit_"+code):return false
+        await shot("intake-receipt-"+code)
+        if not verify(j.state.sharing_week.offered.has(code) and not j.state.sharing_week.bag.has(code),"entrusted parcel never becomes personal"):return false
+        if not await click("CloseVisit"):return false
+        await wait_ready()
+    return verify(j.token()==same and not is_instance_valid(host.modal),"continue same mail after intake "+code)
+
 func post_sharing(day:int)->bool:
     var journey=host.campaign.journey
     var help_requested:bool="--qa-sharing-help" in OS.get_cmdline_user_args()
@@ -1115,6 +1147,10 @@ func post_sharing(day:int)->bool:
     if not await click("PutAwayReceipt"):return false
     if not verify(not is_instance_valid(host.modal),"putting away the receipt returns to the post office"):return false
     var lot:Dictionary=journey.state.sharing_week.ledger.get(str(day),{})
+    if "--qa-postal-intake" in OS.get_cmdline_user_args():
+        var expected:Array=[[],["G03","market"],["G18","office"],["G14","lookout"],["G08","chess_stall"]][day]
+        if not verify(lot.via.get(expected[0])==expected[1],"true intake route "+str(expected)):return false
+        await shot("intake-docket-"+str(day))
     var sent_card:=_postcard_route and day==4
     if day==4:
         var games:Array=lot.items.filter(func(item:Dictionary):return item.group=="G08")

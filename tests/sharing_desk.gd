@@ -145,6 +145,9 @@ func _run()->void:
 	game.size=Vector2(1600,900)
 	game.campaign={"journey":letter}
 	if "--lang=en" in OS.get_cmdline_user_args():game.preferences.values.language="en"
+	# This fixture starts after the first signed delivery.
+	letter.state.events.mayor.step=letter.event("mayor").steps.size()
+	letter.state.events.mayor.done=true
 	for day in range(1,5):
 		letter.state.day=day
 		letter.state["briefings"]={str(day):true}

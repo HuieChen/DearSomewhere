@@ -152,6 +152,15 @@ func _fifth_morning() -> void:
 func _play(day: int) -> bool:
 	letter.state.day=day
 	letter.state.briefings={str(day):true}
+	if day==1:
+		await _open()
+		check(desk.row.has_node("BackToMail") and not desk.row.has_node("SharingDispatch"),"notice before the first delivery")
+		check(not desk.w.seen.has("counter_1") and desk.w.offered.is_empty(),"reading is not receiving")
+		await _shot("notice")
+		game.remove_child(desk)
+		desk.queue_free()
+		letter.state.events.mayor.step=letter.event("mayor").steps.size()
+		letter.state.events.mayor.done=true
 	if day==5:_fifth_morning()
 	await _open()
 	await _shot("day%d"%day)

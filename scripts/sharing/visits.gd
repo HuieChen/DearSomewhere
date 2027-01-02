@@ -124,7 +124,7 @@ static func _nearby(c: Node, site: String, id: String) -> bool:
 	var w: Dictionary = c.journey.state.sharing_week
 	var minute := int(c.journey.state.get("minute", 540))
 	var day := int(c.journey.state.day)
-	if not Week.can_talk(w, id, day) or w.offered.has(HANDOFF.get(id, "")):
+	if not Week.can_talk(w, id, day) or Week.on_counter(w,HANDOFF.get(id, "")):
 		return false
 	if Week.counter_opened(w, day) and (id in HANDOFF or id in ["N31", "N37"]):
 		return false
@@ -157,7 +157,7 @@ static func _nearby(c: Node, site: String, id: String) -> bool:
 		"N28","N36": return _here(c,"community")
 		"N29","N30": return _here(c,"community") and _here(c,"南星")
 		"N31","N32":
-			return _here(c,"chef") and not w.offered.has("G10") and not w.offered.has("G11") and int(c.journey.state.events.food_application.step) >= 2
+			return _here(c,"chef") and not Week.on_counter(w,"G10") and not Week.on_counter(w,"G11") and int(c.journey.state.events.food_application.step) >= 2
 		"N33": return c.chess_guest() == "resident"
 		"N34": return c.chess_guest() == "resident" and (w.offered.has("G10") or w.ledger.get("2",{}).get("via",{}).has("G10"))
 		"N38": return _here(c,"chef")
@@ -189,7 +189,7 @@ static func _choices(c: Node, site: String) -> Array:
 			continue
 		if item.begins_with("N") and not _nearby(c,site,item):
 			continue
-		if item in ["G10","G11"] and (not c.shop_open("food_truck") or (w.seen.has("N31") and not w.seen.has("N32"))):
+		if item in ["G10","G11"] and (int(state.events.food_application.step)<2 or not c.shop_open("food_truck") or (w.seen.has("N31") and not w.seen.has("N32"))):
 			continue
 		result.append(item)
 	var shelf := _book(site,day)
@@ -197,6 +197,66 @@ static func _choices(c: Node, site: String) -> Array:
 		result.append(shelf)
 	return result
 
+
+# A signed object is still collectable without its sender. Highlight it only
+# after the corresponding real errand or after hearing the offer. Never start
+# a conversation, place an object in the bag, or consume the next mail action.
+static func _along_route(s: Dictionary, site: String, options: Array) -> String:
+	var w: Dictionary = s.sharing_week
+	for chat: String in HANDOFF:
+		var id: String = HANDOFF[chat]
+		if w.seen.has(chat) and id in options and not w.seen.has("later_"+id):
+			return id
+	var events: Dictionary = s.events
+	var preferred: Array = []
+	match int(s.day):
+		1:
+			if events.get("mayor",{}).get("done",false) or events.get("offer",{}).get("done",false):
+				preferred = ["G02","G03"]
+		2:
+			if site=="community_center" and int(events.get("returned_mayor",{}).get("step",0))>=3:
+				preferred = ["G18","G09"]
+			elif site=="food_truck" and (events.get("food_application",{}).get("done",false) or w.seen.has("N32")):
+				preferred = ["G07","G10","G11","G19"]
+		3:
+			# Anonymous enquiries can be completed in either order.
+			var answers: Dictionary = events.get("anonymous",{}).get("choices",{})
+			if site=="lookout" and answers.has("1"):preferred=["G14"]
+			if site=="community_center" and answers.has("3"):preferred=["G13"]
+			if site=="record_store" and w.seen.has("N15"):preferred=["G06"]
+		4:
+			if site=="lookout" and events.get("rae",{}).get("done",false):preferred=["G04"]
+			if site=="chess_stall" and events.get("radio",{}).get("done",false):preferred=["G08"]
+	for code: String in preferred:
+		if w.seen.has("later_"+code) or Week.on_counter(w,code):return ""
+		if code in options:return code
+	return ""
+
+static func _prompt(tab: Button, site: String, lang: int, code: String) -> void:
+	var previous:=tab.get_node_or_null("HandoffItem")
+	if previous:
+		tab.remove_child(previous)
+		previous.queue_free()
+	tab.set_meta("offering",code)
+	if code.is_empty():
+		tab.text=LABELS[site][lang]
+		tab.accessibility_name=tab.text
+		tab.tooltip_text=["看看这里有什么","Look around"][lang]
+	else:
+		var g: Dictionary=Week.Gifts.data[code]
+		var icon:=Control.new()
+		icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		UI.place(icon,tab,Rect2(0,0,218,62))
+		Art.picture(icon,Art.texture(g.items.keys().front()),Rect2(14,8,50,46))
+		icon.name="HandoffItem"
+		# Leave the surrounding HUD tools and the current delivery target alone.
+		tab.text=""
+		var caption:=UI.label(icon,["待寄件","Outgoing"][lang],Rect2(66,4,140,54),23,Color("305e53"))
+		caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		tab.accessibility_name=["顺路收件","Collect mail"][lang]+" · "+g.name[lang]+" · "+g.label[lang]
+		tab.tooltip_text=tab.accessibility_name
+	UI.fit_action(tab,23)
 
 static func refresh(c: Node) -> void:
 	var host: Control = c.host
@@ -219,7 +279,8 @@ static func refresh(c: Node) -> void:
 	var state: Dictionary = c.journey.state
 	var week: Dictionary = state.sharing_week
 	var stamp := [site, english, int(state.day), int(state.get("minute", 540)), c.journey.token(),
-		week.seen.size(), week.offered.size(), week.bag.size(), week.ledger.size(), week.reply.size()]
+		week.seen.size(), week.offered.size(), week.bag.size(), week.ledger.size(), week.reply.size(),
+		state.events.get("anonymous",{}).get("choices",{}).size()]
 	if tab and tab.visible and tab.get_meta("shown",[]) == stamp:
 		return
 	var options := _choices(c,site)
@@ -236,10 +297,7 @@ static func refresh(c: Node) -> void:
 		tab.focus_mode = Control.FOCUS_ALL
 	tab.set_meta("shown",stamp)
 	tab.set_meta("site",site)
-	tab.text = LABELS[site][english]
-	tab.accessibility_name = tab.text
-	tab.tooltip_text = host._tr("看看这里有什么", "Look around")
-	UI.fit_action(tab,23)
+	_prompt(tab,site,english,_along_route(state,site,options))
 	tab.show()
 
 static func _open(c: Node, stage: Control) -> void:
@@ -255,10 +313,34 @@ static func _open(c: Node, stage: Control) -> void:
 	var options := _choices(c,site)
 	if options.is_empty():
 		return
+	var priority:=_along_route(c.journey.state,site,options)
+	if priority!=tab.get_meta("offering",""):
+		tab.hide()
+		return
+	if not priority.is_empty():
+		options.erase(priority)
+		options.push_front(priority)
 	tab.hide()
 	var page: Control = h._overlay(true,0.16,true)
 	page.name = "SharingAtStop"
 	page.set_meta("site",site)
+	page.set_meta("offering",priority)
+	_fill(c,page,site,options if priority.is_empty() else [priority])
+	if not priority.is_empty() and options.size()>1:
+		var slip:=page.get_node("VisitSlip") as Control
+		var more:=UI.paper_action(slip,LABELS[site][int(h.preferences.values.language=="en")],Rect2(291,22,162,53),_browse.bind(c,page,site))
+		more.name="OtherAtStop"
+		UI.fit_action(more,21)
+
+static func _browse(c: Node,page: Control,site: String)->void:
+	var h: Control=c.host
+	if h.modal!=page or h.busy or h._modal_dismissing_id!=0 or _site(c)!=site:return
+	var options:=_choices(c,site)
+	if options.is_empty():return
+	var strip:=page.get_node("VisitSlip")
+	page.remove_child(strip)
+	strip.queue_free()
+	page.set_meta("offering","")
 	_fill(c,page,site,options)
 
 static func _name(c: Node, speaker: String) -> String:
@@ -313,7 +395,9 @@ static func _fill(c: Node, page: Control, site: String, options: Array) -> void:
 	var span := Vector2(510 * cols + 48, 129 * rows + 149)
 	var sheet := UI.stationery(page, Rect2((Vector2(1600,900) - span) * 0.5, span))
 	sheet.name = "VisitSlip"
-	var title := UI.paper_heading(sheet,LABELS[site][locale],Rect2(41,20,span.x-144,53),30)
+	var priority: String=page.get_meta("offering","")
+	var heading: String=LABELS[site][locale] if priority.is_empty() else h._tr("顺路收件","Outgoing mail")
+	var title := UI.paper_heading(sheet,heading,Rect2(41,20,span.x-144,53),30)
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var close := UI.paper_close(sheet,Rect2(span.x - 85,24,53,47),h._dismiss_modal.bind(true))
 	close.name = "CloseVisit"
@@ -323,10 +407,20 @@ static func _fill(c: Node, page: Control, site: String, options: Array) -> void:
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	UI.contain_caption(status)
+	if not priority.is_empty():
+		var later:=UI.paper_action(sheet,h._tr("稍后再取","Not now"),Rect2(span.x-220,span.y-68,177,53),_later.bind(c,page,site,priority))
+		later.name="LeaveForLater"
+		UI.fit_action(later,22)
+		status.size=Vector2(290,60)
+		status.position.y=span.y-72
+		status.text=h._tr("没空就让他们送到邮局。","They can bring it to the post office.")
+		UI.contain_caption(status,2)
 	var first: Button
 	for i in options.size():
 		var id: String = options[i]
 		var row := _ticket(c,id)
+		if id==priority:
+			row[0]=h._tr("收下","Accept")+" · "+Week.Gifts.data[id].name[locale]
 		var bounds := Rect2(33 + 510 * (i % cols), 84 + 129 * floori(i / float(cols)), 492, 115)
 		var take := UI.paper_action(sheet,"",bounds,_use.bind(c,page,site,id))
 		take.name = "Visit_" + id
@@ -342,6 +436,18 @@ static func _fill(c: Node, page: Control, site: String, options: Array) -> void:
 			first = take
 	if first:
 		first.grab_focus()
+
+static func _later(c: Node, page: Control, site: String, id: String) -> void:
+	var h: Control=c.host
+	if h.busy or h.modal!=page or h._modal_dismissing_id!=0 or _site(c)!=site:return
+	if page.get_meta("offering","")!=id or id not in _choices(c,site):return
+	var next: Dictionary=c.journey.state.sharing_week.duplicate(true)
+	next.seen["later_"+id]=true
+	if not c.journey.commit_sharing(next):
+		_save_error(h)
+		return
+	h._clear_save_problem()
+	h._dismiss_modal(true)
 
 static func _use(c: Node, page: Control, site: String, id: String) -> void:
 	var h: Control = c.host
@@ -368,9 +474,17 @@ static func _use(c: Node, page: Control, site: String, id: String) -> void:
 		status.text = h._tr("还没收好，点原件再试一次。","Not saved. Pick up the item to try again.")
 		return
 	h._clear_save_problem()
-	status.text = h._tr("已放在捐赠托盘","Added to donation tray") if id.begins_with("G") else h._tr("已放进背包","Added to bag")
+	if strip.has_node("LeaveForLater"):
+		var later:=strip.get_node("LeaveForLater") as Button
+		later.disabled=true
+		later.hide()
+		status.size.x=strip.size.x-68
+		status.position.y=strip.size.y-72
+		page.set_meta("offering","")
+	status.text = h._tr("已收件，回邮局装箱。","Collected. Pack it at the post office.") if id.begins_with("G") else h._tr("已放进背包","Added to bag")
 	if id in ["G10","G11"]:
 		status.text = h._tr("已交给今天的厨房","Sent to the kitchen for today")
+	if h.sound.has_method("play"):h.sound.play("paper")
 	_receipt(page,id,status.text,int(h.preferences.values.language == "en"))
 	var next := _choices(c,site)
 	var destination: Button

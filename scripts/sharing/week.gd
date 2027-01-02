@@ -72,9 +72,46 @@ static func batch_day(group:String,item:String)->int:
 	if not group.begins_with("G") or not Gifts.data.has(group) or not Gifts.data[group].items.has(item):return 0
 	return 4 if group=="G06" and item=="disc_lamp" else int(Gifts.data[group].day)
 
+# Each task handles only the consignments actually on its surface.
+# Other residents can still hand over their parcels before final review.
+const ON_TABLE := {
+	"P01":["G02"], "P02":["G01"], "P03":["G09","G19"], "P04":["G18"],
+	"P05":["G06"], "P06":["G12","G13","G14"], "P07":["G04","G05"],
+	"P08":["G04","G05","G08","G17"]
+}
+
+static func accepting_parcels(s:Dictionary)->bool:
+	if not unlocked(s):return false
+	var w:Dictionary=s.sharing_week
+	if int(s.day)!=1 or counter_opened(w,1):return true
+	# Do not move a returning player's partially handled contents back to town.
+	if not w.drafts.is_empty() or w.seen.has("tray_G01"):return true
+	for id:String in ["mayor","offer"]:
+		if s.events.get(id,{}).get("done",false):return true
+	return false
+
+static func on_counter(w:Dictionary,code:String)->bool:
+	return w.seen.has("tray_"+code) or w.offered.has(code)
+
+static func register_tray(w:Dictionary,day:int,codes:Array)->bool:
+	if day<1 or day>4 or counter_opened(w,day):return false
+	var changed:=false
+	for code:String in codes:
+		# The fourth sleeve is already in the post office from yesterday.
+		if not code in Gifts.data or int(Gifts.data[code].day)!=day:continue
+		var mark:="tray_"+code
+		if not w.seen.has(mark):
+			w.seen[mark]=true
+			changed=true
+	return changed
+
 static func counter_opened(w:Dictionary,day:int)->bool:
 	if day<1 or day>5:return false
 	if w.seen.has("counter_"+str(day)) or w.ledger.has(str(day)):return true
+	# Old saves only knew about a complete intake. New saves reserve individual
+	# groups even when the player leaves a puzzle half finished.
+	for key:String in w.seen:
+		if key.begins_with("tray_") and int(Gifts.data.get(key.substr(5),{}).get("day",0))==day:return false
 	# A saved placement is also proof the tray was unpacked, including a
 	# checkpoint written before the counter flag was introduced.
 	for puzzle:String in TASKS[day]:
@@ -129,7 +166,8 @@ static func pick(w:Dictionary,id:String,site:String,day:int,print_copy:String=""
 		if id not in ["C06","C10","C15"] or not Prints.valid(id,print_copy):return false
 	elif not print_copy.is_empty() or id not in TRAY.get(site,[]):return false
 	if id.begins_with("G"):
-		if Gifts.data[id].day!=day or w.offered.has(id) or counter_opened(w,day):return false
+		if Gifts.data[id].day!=day or on_counter(w,id) or counter_opened(w,day):return false
+		w.seen.erase("later_"+id)
 		w.offered[id]=site
 		return true
 	if w.bag.has(id) or owner_item(id).is_empty():return false
@@ -301,6 +339,9 @@ static func _memories(w:Dictionary,day:int)->bool:
 			if not w.reply.get("attachments") is Array or "ribbon" not in w.reply.attachments:return false
 		elif key=="played3":
 			if day<3:return false
+		elif key.begins_with("tray_") or key.begins_with("later_"):
+			var code:=key.get_slice("_",1)
+			if not code.begins_with("G") or not Gifts.data.has(code) or key.count("_")!=1 or Gifts.data[code].day>day:return false
 		elif key.begins_with("counter_"):
 			if key not in ["counter_1","counter_2","counter_3","counter_4","counter_5"] or int(key.right(1))>day:return false
 		elif key not in ["intro","bookmark_demo"]:
@@ -459,7 +500,7 @@ static func local_choices(w:Dictionary,site:String,day:int)->Array:
 	if day<=5 and not w.ledger.has(str(day)):
 		for id:String in TRAY.get(site,[]):
 			if id.begins_with("G"):
-				if int(Gifts.data[id].day)==day and not w.offered.has(id) and not counter_opened(w,day):list.append(id)
+				if int(Gifts.data[id].day)==day and not on_counter(w,id) and not counter_opened(w,day):list.append(id)
 			elif not w.bag.has(id):
 				var taken:=false
 				for lot:Dictionary in w.ledger.values():

@@ -108,6 +108,7 @@ static func mount(controller,index:int)->void:
 	tab.z_index=3
 	tab.mouse_default_cursor_shape=CURSOR_POINTING_HAND
 	tab.accessibility_name=game._tr("分享周","Sharing Week") if open else game._tr("寄件底单","Postal receipt")
+	if not Week.accepting_parcels(s):tab.accessibility_name=game._tr("分享周告示","Sharing notice")
 	if int(s.day)==5 and open:tab.accessibility_name=game._tr("下次寄送","Next post")
 	UI.place(tab,game.stage,Rect2(232 if index==0 else 326,592,223,160))
 	picture(tab,Art.texture("tray" if open else "sent_tray"),Rect2(4,0,214,136))
@@ -255,9 +256,8 @@ func _gift_line(id:String)->String:
 	var gift:Dictionary=Week.Gifts.data[id]
 	return gift.label[int(english)]
 
-func _handle_tray()->void:
-	if mode=="office" and not Week.counter_opened(w,day):
-		w.seen["counter_"+str(day)]=true
+func _handle_tray(codes:Array)->void:
+	if mode=="office" and Week.register_tray(w,day,codes):
 		queued=true
 		_delay()
 
@@ -303,12 +303,17 @@ func _home()->void:
 		var lines:PackedStringArray=[]
 		for id:String in receipt.via:
 			var gift:Dictionary=Week.Gifts.data[id]
-			lines.append(gift.name[int(english)]+"   ·   "+_gift_line(id))
+			var route: String=receipt.via[id]
+			var origin: String=_tr("顺路收件","On the round") if route not in ["office","Anne","post_office_room"] else _tr("柜台","Counter")
+			if route=="Anne":origin=_tr("随寄","Enclosed")
+			lines.append(gift.name[int(english)]+"   ·   "+origin+"\n"+_gift_line(id))
 		if not str(receipt.note).is_empty():lines.append(receipt.note)
-		UI.body(stock,"\n\n".join(lines),Rect2(42,125,402,401),23)
+		var record:=UI.body(stock,"\n\n".join(lines),Rect2(42,125,402,401),23)
+		record.name="PostalManifest"
+		UI.page_edges(stock,record,Rect2(295,536,135,58),english)
 		picture(row,Art.texture("sent_tray"),Rect2(697,199,692,453))
 		_btn("PutAwayReceipt",_tr("收好","Put away"),Rect2(1092,676,282,62),_exit).grab_focus()
-		_tip("底单留在这里。","The receipt stays here.")
+		_tip("邮车已经收件，底单留在这里。","Collected by the mail van. The receipt stays here.")
 		if day==5:_tip("已经留给下一班邮车。","Kept for the next collection.")
 		if day in [2,4]:
 			var aside:="N02" if day==2 else "N03"
@@ -345,6 +350,14 @@ func _home()->void:
 		var tag:Array=[[],[],["今天餐车收鲜食。干粮封好，和生活用品分开放。","Fresh food goes to the kitchen today. Pack pantry goods separately from toiletries."],["内袋和封套都在这儿。想先听一会儿也行。","Here are the sleeves and jackets. You can listen before you pack."],["最后一趟了。别压着彩带。","Last collection. Mind the ribbons."]]
 		UI.body(stock,tag[day][int(english)],Rect2(42,132,399,168),26)
 		picture(stock,Art.texture(["","","towel_folded","sleeve_night","rosette_rae"][day]),Rect2(123,296,212,255),-7)
+	# A notice can be read from the start. Do not present a packing checklist
+	# before Anne has had a chance to deliver her first letter.
+	if day==1 and not Week.accepting_parcels(journey.state):
+		picture(row,Art.texture("tray"),Rect2(698,173,672,402))
+		var slip:=UI.paper_leaf(row,Rect2(691,573,681,115))
+		UI.body(slip,_tr("先送信吧。有人顺路托寄，就带回来放在这儿。","Deliver the mail first. If anyone has a parcel for us, bring it back to this tray."),Rect2(33,20,615,82),25)
+		_btn("BackToMail",_tr("收起告示","Put away"),Rect2(1052,704,317,62),_exit).grab_focus()
+		return
 	var first:Button
 	var resume:=false
 	var pending:=""
@@ -402,7 +415,8 @@ func _shelf()->void:
 	_tip("这里的摆放不会改变原来的寄件。","Your original deliveries stay as they were.")
 
 func _start(id:String)->void:
-	_handle_tray()
+	if mode=="office" and not Week.accepting_parcels(journey.state):return
+	_handle_tray(Week.ON_TABLE.get(id,[]))
 	key=id
 	undo.clear()
 	_build_table()
@@ -517,10 +531,17 @@ func _reading(data:Dictionary,id:String)->void:
 	_delay()
 
 func _deposits(index:int)->void:
-	_handle_tray()
 	var groups:=Week.groups(day)
+	# Bring the parcels Anne took in on her round to the front. Browsing one
+	# person's note must never collect every remaining parcel in town.
+	var brought:Array[String]=[]
+	for id:String in groups:
+		if w.offered.has(id) and Week.Gifts.data[id].day==day:brought.append(id)
+	for id:String in brought:groups.erase(id)
+	groups=brought+groups
 	page=posmod(index,groups.size())
 	key=groups[page]
+	_handle_tray([key])
 	var g:Dictionary=Week.Gifts.data[key]
 	_surface("deposits",_tr("托盘与寄语","Items & notes"))
 	var stock:=UI.paper_leaf(row,Rect2(903,159,537,533))
@@ -914,6 +935,9 @@ func _show_layer(tray:Control,layers:Array,cm:float,index:int)->void:
 
 func _confirm()->void:
 	if day!=5 and not Week.all_done(w,day):return
+	# The remaining signed deposits reach the counter by this collection.
+	# Reviewing them does not send anything or claim a conversation.
+	if day!=5:_handle_tray(Week.groups(day))
 	_surface("confirm",_tr("留给下一班邮车？","Leave these for the next post?") if day==5 else _tr("这些东西现在寄出？","Send these now?"))
 	var boxes:=Dispatch.plan(w,day)
 	_dispatch_preview(boxes)

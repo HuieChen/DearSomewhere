@@ -191,6 +191,7 @@ func _run() -> void:
 		var c := Controller.new()
 		root.add_child(c)
 		c.host.preferences.values.language = language
+		_on_round(language)
 		_reach(c,language)
 		_customers(c)
 		_books(c)
@@ -513,3 +514,56 @@ func _lookout(c: Controller) -> void:
 	h.modal.get_node("LeaveLookout").pressed.emit()
 	await create_timer(0.25).timeout
 	check(h.modal == null and s.sharing_week.seen.has("N23"),"ordinary close returns to the lookout")
+
+func _on_round(language:String)->void:
+	var c:=Controller.new()
+	root.add_child(c)
+	var j:=c.journey
+	var h:=c.host
+	h.preferences.values.language=language
+	c.stop="market"
+	j.state.briefings={"1":true}
+	j.state.events.mayor={"done":false}
+	Visits.refresh(c)
+	var tab:=h.stage.get_node("SharingVisit") as Button
+	check(not tab.has_node("HandoffItem"),"ordinary post comes first")
+	j.state.events.mayor.done=true
+	h.busy=true
+	Visits.refresh(c)
+	check(not tab.visible,"no competing click during the handover")
+	h.busy=false
+	Visits.refresh(c)
+	check(tab.has_node("HandoffItem") and not h.modal,"offer stays in the street")
+	tab.pressed.emit()
+	var sheet:=h.modal.get_node("VisitSlip")
+	var later:=sheet.get_node("LeaveForLater") as Button
+	j.reject=true
+	later.pressed.emit()
+	check(not h.warning.is_empty() and j.state.sharing_week.seen.is_empty(),"decline write rolls back")
+	j.reject=false
+	later.pressed.emit()
+	Visits.refresh(c)
+	check(Week.valid(j.state.sharing_week,1) and j.state.sharing_week.offered.is_empty() and not tab.has_node("HandoffItem"),"decline keeps signed parcel available")
+	tab.pressed.emit()
+	var pick:=h.modal.get_node("VisitSlip/Visit_G03") as Button
+	j.reject=true
+	pick.pressed.emit()
+	check(j.state.sharing_week.offered.is_empty() and not pick.disabled,"intake can be retried")
+	j.reject=false
+	pick.pressed.emit()
+	pick.pressed.emit()
+	var w:Dictionary=j.state.sharing_week
+	check(j.writes==2 and w.offered=={"G03":"market"} and not w.seen.has("later_G03"),"second tap does not duplicate mail")
+	check(Week.register_tray(w,1,["G01"]),"Mossner leaves his own parcel")
+	w.drafts.P02=Week.Boxes.solution("P02")
+	var loaded:Dictionary=JSON.parse_string(JSON.stringify(w))
+	check(Week.valid(loaded,1) and not Week.pick(loaded,"G01","post_office_room",1),"one item cannot exist at two stops")
+	check(Week.pick(loaded,"G02","bookstore",1),"Maya can still hand over her books")
+	loaded.drafts.P01=Week.Boxes.solution("P01")
+	loaded.done={"P01":true,"P02":true}
+	check(Week.seal(loaded,1) and loaded.ledger["1"].via=={"G01":"office","G02":"bookstore","G03":"market"},"actual routes survive dispatch")
+	check(Week.credited(loaded).is_empty(),"no reply for an unreceived box")
+	check(Week.receive(loaded,1) and Week.credited(loaded).get("G03/corn")==2,"both cans arrive once")
+	check(not Week.receive(loaded,1) and not Week.seal(loaded,1),"signature and dispatch are final")
+	h._close()
+	c.free()
