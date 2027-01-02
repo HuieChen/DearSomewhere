@@ -379,7 +379,11 @@ func _counter_mail(day:int)->Array:
             return [{"speaker":"Mossner","zh":"你瞧，这戳都快看不清了。碰见写信的人，问一句，还寄不寄？还有这封，写着「Visible」的。咱们可以拆开核对。你看看他写给谁的。","en":"You can barely read that postmark. If you run into whoever wrote it, ask if they still want it sent. We can open the one marked ‘Visible’ to check the address. See who he’s writing to."}]
         5:
             if Sharing.active(journey.state):
-                return [{"speaker":"Mossner","zh":"邻镇回信了，写给大伙儿的。待认领那格还剩张贺卡。","en":"The reading room wrote back. It’s for everyone. There’s a card in the unclaimed tray, too."}]
+                # The community centre call is about Star South. It is not proof
+                # that the separate consignment to the reading room arrived.
+                if _waiting_at_roll_call():
+                    return [{"speaker":"Mossner","zh":"这几趟都没见签收。咱们对对底单。待认领那格还剩张贺卡。","en":"No signatures back yet. Let’s check the receipts. There’s a card in the unclaimed tray, too."}]
+                return [{"speaker":"Mossner","zh":"阅读室寄来一封信，写给大伙儿的。待认领那格还剩张贺卡。","en":"The reading room wrote back. It’s for everyone. There’s a card in the unclaimed tray, too."}]
             return [{"speaker":"Mossner","zh":"待认领那格还剩张贺卡。","en":"There’s still a card in the unclaimed tray."}]
     return []
 
@@ -411,6 +415,12 @@ func _counter_reply(day:int)->Array:
             return [
                 {"speaker":"Mossner","zh":"嗯，一直没人来领。","en":"Yes. Nobody’s come for it yet."}]
     return []
+
+# A recovered delivery must not rewrite what Anne heard that morning.
+func _waiting_at_roll_call()->bool:
+    if journey.state.get("briefings",{}).get("5",false):
+        return journey.state.flags.get("morning_receipts_pending",false)
+    return journey.sharing_waiting()
 
 func _morning_words(day:int)->Array:
     var turns:=_counter_exchange(day).duplicate()
@@ -480,6 +490,8 @@ func _finish_briefing(asked:bool=false,heard_tip:bool=false,taking_book:bool=fal
         journey.state.flags.notebook_handover=true
         journey.state.evidence.notebook=journey.event("grandmother").steps[3].gives.notebook
     if asked:journey.state.flags[question_key]=true
+    if int(journey.state.day)==5 and journey.sharing_waiting():
+        journey.state.flags.morning_receipts_pending=true
     var morning:="morning:%d"%int(journey.state.day)
     if heard_tip and morning in PASSING_WORDS:journey.state.flags[morning]=true
     if not journey.save_with_mark("briefing"):
@@ -4587,6 +4599,21 @@ func _counter_direction()->String:
 
 # Offer navigation in the existing tool slot. Never complete a step by
 # opening the task list or moving through the doorway.
+# Called during task refresh. Leave the full pose validation to dispatch.
+func _tray_task(brief:bool)->String:
+    var upstairs:bool=host.view=="postal_loft"
+    var completed:Dictionary=journey.state.sharing_week.done
+    for job:String in Sharing.TASKS[int(journey.state.day)]:
+        if job in completed:continue
+        if brief:
+            if upstairs:return host._tr("下楼装箱","Downstairs\nto pack")
+            return host._tr("邮局托盘\n装箱","Pack at the\npost office tray")
+        return host._tr("下楼看看托盘，还有东西没装好。","Finish packing at the tray downstairs.") if upstairs else host._tr("邮局的托盘上还有东西没装好。","Finish packing at the post office tray.")
+    if brief:
+        if upstairs:return host._tr("下楼寄箱子","Downstairs\nto post")
+        return host._tr("邮局托盘\n寄出包裹","Send from the\npost office tray")
+    return host._tr("箱子装好了。下楼核对清单，交给邮车。","All packed. Check the list downstairs and send the parcel.") if upstairs else host._tr("箱子装好了。去邮局托盘核对清单，交给邮车。","All packed. Check the list at the post office tray and send the parcel.")
+
 func sharing_due()->bool:
     return Sharing.pending(journey.state) and journey.current_id().is_empty() and journey.day_complete()
 
@@ -4708,8 +4735,7 @@ func _short_task(full:String)->String:
     var night:int=int(journey.state.day)
     if night>=1 and night<=EVENING_DIRECTIONS.size() and journey.current_id().is_empty() and journey.day_complete():
         if sharing_due() and (host.view!="postal_loft" or journey.next_evening_object()==-1):
-            if host.view=="postal_loft":return host._tr("下楼寄箱子","Downstairs\nto post")
-            return host._tr("邮局托盘上\n还有包裹","Parcel on the\npost office tray")
+            return _tray_task(true)
         if host.view=="postal_loft":
             var next_item:int=journey.next_evening_object()
             if next_item>=0 and next_item<EVENING_DIRECTIONS[night-1].size():
@@ -4909,7 +4935,7 @@ func _task_summary()->String:
         return host._tr("最后一封信写好了。","Your letter is finished.")
     if int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():
         if Sharing.pending(journey.state) and (host.view!="postal_loft" or journey.next_evening_object()==-1):
-            return host._tr("邮局托盘里还有今天要带走的箱子。","Today’s parcel is still on the post office tray.")
+            return _tray_task(false)
         if host.view=="postal_loft":
             return evening_lead(host.preferences.values.language=="en")
         if host.view=="post_office_room":

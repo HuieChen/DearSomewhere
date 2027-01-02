@@ -229,6 +229,8 @@ func _surface(id:String,title:String)->void:
 	heading.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	var back:=UI.paper_close(row,Rect2(1478,32,66,56),request_close)
 	back.name="CloseSharing"
+	# The rotary phone beneath the close tab can be as dark as the printed cross.
+	back.add_theme_stylebox_override("normal",UI.label_stock(UI.STOCK_TINT,Vector2(9,4)))
 	message=UI.label(row,"",Rect2(54,802,718,90),22,Mist)
 	message.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	UI.contain_caption(message,2)
@@ -258,6 +260,29 @@ func _handle_tray()->void:
 		w.seen["counter_"+str(day)]=true
 		queued=true
 		_delay()
+
+func _note_title()->String:
+	if w.post_note:return _tr("随箱纸条","Note in parcel")
+	if not w.note.is_empty():return _tr("纸条草稿","Note draft")
+	return _tr("留张纸条","Leave a note")
+
+# Only the art moves. A pointer resting at the edge must not lose its target.
+class ParcelPick extends Button:
+	var face:=Control.new()
+	var motion:Tween
+	func _ready()->void:
+		face.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		add_child(face)
+		mouse_entered.connect(_lift.bind(-9.0))
+		mouse_exited.connect(_lift.bind(0.0))
+		button_down.connect(_lift.bind(2.0))
+		button_up.connect(_release)
+	func _release()->void:
+		_lift(-9.0 if is_hovered() else 0.0)
+	func _lift(y:float)->void:
+		if motion and motion.is_valid():motion.kill()
+		motion=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		motion.tween_property(face,"position:y",y,.095)
 
 func _home()->void:
 	if mode=="replay":
@@ -298,50 +323,65 @@ func _home()->void:
 		UI.body(stock,"\n".join(manifest),Rect2(42,340,404,215),23)
 		picture(row,Art.texture("tray"),Rect2(735,128,608,406))
 		_btn("SharingExtras",_tr("添一件东西","Add something"),Rect2(687,586,327,63),_extras.bind(0)).grab_focus()
-		_btn("SharingWrite",_tr("留张纸条","Leave a note"),Rect2(1052,586,335,63),_write_note.bind("Anne"))
+		_btn("SharingWrite",_note_title(),Rect2(1052,586,335,63),_write_note.bind("Anne"))
 		if not manifest.is_empty():
-			_btn("SharingDispatch",_tr("留给下一班邮车","Leave for next post"),Rect2(951,682,436,63),_confirm,true)
+			_btn("SharingDispatch",_tr("留给下一班邮车","Leave for next post"),Rect2(951,682,436,63),_confirm,true).grab_focus()
 		return
 	if day==1:
 		var text:String=Week.Letters.data.notice[int(english)]
-		UI.body(stock,text.get_slice(" / ",1) if " / " in text else text,Rect2(42,119,407,314),23)
-		picture(stock,Art.texture("reading_book"),Rect2(60,445,146,121),-6)
-		var marker:=picture(stock,Art.texture("bookmark"),Rect2(192,456,46,86),8)
+		var notice:=UI.body(stock,text.get_slice(" / ",1) if " / " in text else text,Rect2(38,111,416,375 if english else 314),23)
+		notice.name="CollectionNotice"
+		if english:notice.add_theme_constant_override("line_separation",3)
+		picture(stock,Art.texture("reading_book"),Rect2(60,491 if english else 445,146,104 if english else 121),-6)
+		var marker:=picture(stock,Art.texture("bookmark"),Rect2(192,502 if english else 456,46,86),8)
 		if not w.seen.has("bookmark_demo"):
-			marker.create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD).tween_property(marker,"position",Vector2(135,435),.28)
+			marker.create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD).tween_property(marker,"position",Vector2(135,484 if english else 435),.28)
 			w.seen.bookmark_demo=true
 			queued=true
 			_delay()
-		else:marker.position=Vector2(135,435)
+		else:marker.position=Vector2(135,484 if english else 435)
 		stock.move_child(marker,2)
 	else:
 		var tag:Array=[[],[],["今天餐车收鲜食。干粮封好，和生活用品分开放。","Fresh food goes to the kitchen today. Pack pantry goods separately from toiletries."],["内袋和封套都在这儿。想先听一会儿也行。","Here are the sleeves and jackets. You can listen before you pack."],["最后一趟了。别压着彩带。","Last collection. Mind the ribbons."]]
 		UI.body(stock,tag[day][int(english)],Rect2(42,132,399,168),26)
 		picture(stock,Art.texture(["","","towel_folded","sleeve_night","rosette_rae"][day]),Rect2(123,296,212,255),-7)
 	var first:Button
+	var resume:=false
+	var pending:=""
 	for i in 2:
 		var p:String=Week.TASKS[day][i]
 		var x:=666+429*i
 		var label:String=Titles[p][int(english)]
 		var obj:=_btn("Pack"+p,("✓  " if p in w.done else "")+label,Rect2(x,469,399,66),_start.bind(p))
-		if first==null:first=obj
-		var lift:=Button.new()
+		if p not in w.done and (first==null or (not resume and w.drafts.has(p))):
+			first=obj
+			pending=p
+			resume=w.drafts.has(p)
+		var lift:=ParcelPick.new()
 		Wood.bare(lift)
 		lift.name="Pick"+p
 		lift.accessibility_name=label
 		lift.mouse_default_cursor_shape=CURSOR_POINTING_HAND
 		UI.place(lift,row,Rect2(x,146,391,300))
 		var closed:bool=p in w.done
-		picture(lift,Art.texture("tied" if closed else "carton"),Rect2(4,60,382,242))
+		picture(lift.face,Art.texture("tied" if closed else "carton"),Rect2(4,60,382,242))
 		if not closed:
-			picture(lift,Art.texture(Titles[p][2]),Rect2(63,4,251,156),-6 if i==0 else 7)
+			picture(lift.face,Art.texture(Titles[p][2]),Rect2(63,4,251,156),-6 if i==0 else 7)
+		lift.pressed.connect(_cue.bind("paper"))
 		lift.pressed.connect(_start.bind(p))
 	_btn("SharingDeposits",_tr("托盘与寄语","Items & notes"),Rect2(687,586,327,63),_deposits.bind(0))
 	_btn("SharingExtras",_tr("添一件东西","Add something"),Rect2(1052,586,335,63),_extras.bind(0))
-	_btn("SharingWrite",_tr("留张纸条","Leave a note"),Rect2(687,682,327,63),_write_note.bind("Anne"))
-	var send:=_btn("SharingDispatch",_tr("交给邮车","Send with the post"),Rect2(1052,682,335,63),_confirm,true)
+	_btn("SharingWrite",_note_title(),Rect2(687,682,327,63),_write_note.bind("Anne"))
+	# Keep the shortcut and keyboard focus on the same unfinished parcel.
+	var action:=_tr("核对寄件","Check parcel")
+	var next:Callable=_confirm
+	if first!=null:
+		var begun:bool=resume or Week.TASKS[day].any(func(id:String)->bool:return id in w.done)
+		action=_tr("接着装箱","Keep packing") if begun else _tr("开始装箱","Start packing")
+		next=_start.bind(pending)
+	var send:=_btn("SharingDispatch",action,Rect2(1052,682,335,63),next,true)
 	if day==4:_btn("PackP06b",_tr("旧底单","Old slips"),Rect2(116,761,258,58),_start.bind("P06b"))
-	if Week.all_done(w,day):send.grab_focus()
+	if first==null:send.grab_focus()
 	else:first.grab_focus()
 	if day==1 and not w.seen.has("intro"):
 		_btn("SharingIntro","Mossner",Rect2(115,761,261,56),_talk.bind("intro"))
@@ -613,7 +653,8 @@ func _sample()->void:
 	if not typing.text.strip_edges().is_empty():
 		_tip("纸上已经写了字。","There’s already a note here.")
 		return
-	typing.text=Week.Letters.data.samples[1 if w.packed.is_empty() else 0][int(english)]
+	typing.select_all()
+	typing.insert_text_at_caret(Week.Letters.data.samples[1 if w.packed.is_empty() else 0][int(english)])
 	typing.grab_focus()
 
 func _save_note(include:bool)->void:
@@ -872,12 +913,7 @@ func _show_layer(tray:Control,layers:Array,cm:float,index:int)->void:
 		printout.name="Packed%d_%s"%[i,piece.id]
 
 func _confirm()->void:
-	if day!=5 and not Week.all_done(w,day):
-		for id:String in Week.TASKS[day]:
-			if id not in w.done:
-				_start(id)
-				return
-		return
+	if day!=5 and not Week.all_done(w,day):return
 	_surface("confirm",_tr("留给下一班邮车？","Leave these for the next post?") if day==5 else _tr("这些东西现在寄出？","Send these now?"))
 	var boxes:=Dispatch.plan(w,day)
 	_dispatch_preview(boxes)
@@ -900,7 +936,10 @@ func _confirm()->void:
 	UI.page_edges(stock,manifest,Rect2(374,31,129,56),english)
 	_btn("ReviewDispatch",_tr("再看看","Keep packing"),Rect2(946,728,260,65),_home).grab_focus()
 	_btn("SealSharingParcel",_tr("留下","Leave here") if day==5 else _tr("寄出","Send"),Rect2(1226,728,268,65),_seal,true)
-	_tip("还在邮袋里的东西会留下。","Anything you haven’t added stays in your bag.")
+	if not w.note.is_empty() and not w.post_note:
+		_tip("草稿留在邮局，不随箱寄出。","Your draft stays here at the post office.")
+	else:
+		_tip("还在邮袋里的东西会留下。","Anything you haven’t added stays in your bag.")
 
 func _seal()->void:
 	var copy:=w.duplicate(true)
