@@ -29,6 +29,33 @@ func enter(first:bool)->void:
     verify(cover!=null and cover.cover==Bitmap.textures.get(JACKET) and cover.cover!=null,"the actual jacket is cached")
     verify(deck!=null and deck.back==Bitmap.textures.get(CARDS) and deck.back!=null,"the deck uses the cached back")
 
+func check_wall()->void:
+    var wall:=node("AuthoredShopInterior") as TextureRect
+    var print_art:=wall.texture as ImageTexture
+    verify(print_art.get_size()==Vector2(2528,1685),"odd wall height keeps the painted window aligned")
+    verify(print_art==host._room_prints.get("tarot_shop"),"the return visit keeps the original texture reference")
+    verify(Bitmap.textures[JACKET].get_size()==Vector2(1122,1402),"the answer book keeps every cover pixel")
+    verify(Bitmap.textures[CARDS].get_image().has_mipmaps(),"the cards keep their zoom levels")
+    var window:=host.get_window() as Window
+    var extent:=window.size
+    if extent.x>1496 or extent.y>842:
+        verify(not print_art.has_meta(&"full_wall"),"full size on a large display")
+        return
+    verify(print_art.has_meta(&"full_wall"),"small window can restore the full painting")
+    if not print_art.has_meta(&"full_wall"):return
+    var original:Image=print_art.get_meta(&"full_wall")
+    var small:=print_art.get_image()
+    verify(small.get_size()==Vector2i(1264,842),"upload starts at the first lower level")
+    verify(small.get_data()==original.get_data().slice(original.get_mipmap_offset(1)),"every lower level uses unmodified source texels")
+    window.size=Vector2i(1600,900)
+    await settle(.3)
+    verify(window.size.y>842 and wall.texture==print_art,"a larger window keeps the same wall")
+    verify(not print_art.has_meta(&"full_wall") and print_art.get_image().get_data()==original.get_data(),"enlargement restores the full original and releases the spare copy")
+    await shot("enlarged")
+    window.size=extent
+    await settle(.3)
+    verify(wall.texture==print_art and print_art.get_size()==Vector2(2528,1685),"shrinking again preserves the wall and hit areas")
+
 func run()->void:
     var seed_path:=""
     for arg:String in OS.get_cmdline_user_args():
@@ -39,6 +66,13 @@ func run()->void:
     var saved:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(seed_path))
     var chapters:Dictionary=saved.chapter_saves
     root.unfocusable=true
+    if "--qa-wall-window" in OS.get_cmdline_user_args():
+        root.mode=Window.MODE_WINDOWED
+        root.position=Vector2i(-10000,-10000)
+        root.size=Vector2i(960,540) if "--english" in OS.get_cmdline_user_args() else Vector2i(1280,720)
+        await process_frame
+        await process_frame
+        verify(root.size==(Vector2i(960,540) if "--english" in OS.get_cmdline_user_args() else Vector2i(1280,720)),"the comparison uses the requested physical window")
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     host=Host.new()
@@ -88,6 +122,8 @@ func run()->void:
     await enter(false)
     verify(Bitmap.textures.get(JACKET)==front and Bitmap.textures.get(CARDS)==back,"reuse the same textures")
     await shot("return")
+    if "--qa-wall-scale" in OS.get_cmdline_user_args():
+        await check_wall()
     host.sound.shutdown()
     host.queue_free()
     await process_frame
