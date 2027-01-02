@@ -34,28 +34,28 @@ var _dragging := false
 var _damaged := false
 
 const ISSUES := {
-	"wide":["这张纸还有一截露在信封外。","The letter is still wider than the envelope."],
-	"outside":["还没把信装进窗口信封。","The letter is still outside its envelope."],
-	"address":["地址还没露出来。","The address isn’t showing yet."],
-	"lift":["得先拿开信封。","Lift off the envelope first."],
-	"face":["翻回寄语那一面，才能沿折痕往里折。","Turn the note face up to fold along the creases."],
-	"inner":["还有唱片没装进内袋。","There’s still a record without an inner sleeve."],
-	"jacket":["内袋还没全装进封套。","A sleeve still needs its jacket."],
-	"catalogue":["有张唱片的厂牌或编号和目录对不上。","A label or number doesn’t match the catalogue."],
-	"take_out":["先从封套里拿出内袋。","Take the sleeve out of its jacket first."],
-	"occupied":["这里已经放了一件。","There’s something here already."],
-	"diameter":["袋口大小不合适。","The opening is the wrong size."],
-	"empty":["这只内袋还是空的。","This sleeve is empty."],
-	"together":["还有材料没配上存根。","A parcel still needs its slip."],
-	"proof":["这只纸套可能用过。里面的原签或托盘底单上应该有号码。","This wrapper may have been reused. Check the original label or the tray copy."],
-	"mismatch":["这张标签和物件对不上。","This label doesn’t match the item."],
-	"loose":["有枚徽章还没放到背卡上。","A badge is still off its backing."],
-	"holes":["针扣两头没对上卡上的孔。","The ends of a clasp don’t line up with the holes."],
-	"short":["这条彩带够不到固定带。","The ribbon doesn’t reach the tabs."],
-	"long":["彩带伸出了保护边。","The ribbon sticks out past the tabs."],
-	"back":["针扣还朝上。把徽章翻过来再扣。","The clasp is facing up. Turn the badge over to fasten it."],
-	"damaged":["没能还原桌上的摆放。原来的记录还在。","I couldn’t lay out the saved pieces. The original record is intact."],
-	"invalid":["先把手上的东西放回去。","Put the piece back first."]}
+	"wide":["纸还露着一截","The letter is still wider than the envelope."],
+	"outside":["信纸还在信封外","The letter is still outside its envelope."],
+	"address":["窗口里看不见地址","The address isn’t showing yet."],
+	"lift":["信封压着纸","Lift off the envelope first."],
+	"face":["写着寄语的一面朝上，沿折痕往里折","Turn the note face up to fold along the creases."],
+	"inner":["还有唱片没套内袋","There’s still a record without an inner sleeve."],
+	"jacket":["还有内袋没装进封套","A sleeve still needs its jacket."],
+	"catalogue":["有张唱片的厂牌或编号跟目录不符","A label or number doesn’t match the catalogue."],
+	"take_out":["内袋还在封套里","Take the sleeve out of its jacket first."],
+	"occupied":["这里已经有一件了","There’s something here already."],
+	"diameter":["袋口大小不合","The opening is the wrong size."],
+	"empty":["这只内袋是空的","This sleeve is empty."],
+	"together":["还有寄件没配上存根","A parcel still needs its slip."],
+	"proof":["纸套可能用过，原签或托盘底单上有号码","This wrapper may have been reused. Check the original label or the tray copy."],
+	"mismatch":["标签跟实物对不上","This label doesn’t match the item."],
+	"loose":["还有徽章没上背卡","A badge is still off its backing."],
+	"holes":["针扣两头没对上孔","The ends of a clasp don’t line up with the holes."],
+	"short":["彩带还没够到固定带","The ribbon doesn’t reach the tabs."],
+	"long":["彩带超出了护边","The ribbon sticks out past the tabs."],
+	"back":["针扣朝上了，翻过来才能扣住","The clasp is facing up. Turn the badge over to fasten it."],
+	"damaged":["没能照原样摆好，记录还在","I couldn’t lay out the saved pieces. The original record is intact."],
+	"invalid":["手里的还没放下","Put the piece back first."]}
 
 func setup(puzzle:String, en:bool, saved:Dictionary) -> void:
 	_kind = puzzle
@@ -124,26 +124,26 @@ func _guide() -> void:
 		"P04":
 			if _data.window:
 				if _data.fold in ["LR","RL"]:
-					hint.emit("从窗口看看，露出的是地址吗？","Look through the window. Can you read the address?")
+					hint.emit("从窗口能看清地址吗？","Look through the window. Can you read the address?")
 				else: _issue("wide")
-			elif _data.back: hint.emit("现在看的是背面。","You’re looking at the back of the note.")
+			elif _data.back: hint.emit("寄语在另一面","You’re looking at the back of the note.")
 			elif _data.fold in ["LR","RL"]:
-				hint.emit("把信封套上，看看窗口。","Slip on the envelope to see what shows.")
-			else: hint.emit("把两边往中间折。窗口里只能露出地址。","Fold the sides in. Only the address should show.")
+				hint.emit("套上信封，看看地址露出来没有","Slip on the envelope to see what shows.")
+			else: hint.emit("两边往里折，窗口里只露出地址","Fold the sides in. Only the address should show.")
 		"P05":
 			if _picked.begins_with("Disc"):
-				hint.emit("选一只大小合适的内袋。","Choose a sleeve that fits.")
+				hint.emit("内袋大小得合适","Choose a sleeve that fits.")
 			elif _picked.begins_with("Inner"):
-				hint.emit("放入封套，或再点内袋取出唱片。","Choose a jacket, or tap the sleeve again to take the record out.")
-			elif -1 not in _data.sleeve: hint.emit("照着目录核对盘标、内袋和封套。","Check each record, sleeve and jacket against the catalogue.")
-			else: hint.emit("唱片先放进内袋，再连袋装进封套。","Slip each record into a sleeve, then tuck it into a jacket.")
+				hint.emit("连袋装进封套，想取出唱片就再点内袋","Choose a jacket, or tap the sleeve again to take the record out.")
+			elif -1 not in _data.sleeve: hint.emit("对着目录查盘标、内袋和封套","Check each record, sleeve and jacket against the catalogue.")
+			else: hint.emit("唱片先进内袋，再套封套","Slip each record into a sleeve, then tuck it into a jacket.")
 		"P06","P06b":
-			if _picked != "": hint.emit("放在存根上。再点一次可以取回。","Lay it on a slip. Tap it again to take it back.")
-			elif _kind == "P06b": hint.emit("纸带上写的是代交人。纸套不一定是原来的。","The bands say who handed them in. A wrapper may have been reused.")
-			else: hint.emit("把材料放到相应的登记存根上。","Place each parcel on its registration slip.")
+			if _picked != "": hint.emit("放在存根上，再点一次取回","Lay it on a slip. Tap it again to take it back.")
+			elif _kind == "P06b": hint.emit("纸带上写的是代交人，纸套可能是旧的","The bands say who handed them in. A wrapper may have been reused.")
+			else: hint.emit("寄件放在各自的存根上","Place each parcel on its registration slip.")
 		"P07":
-			if _picked == "Pin2": hint.emit("把保护片盖在样稿上，对着孔眼看。","Lay the clear guard over a badge to compare the openings.")
-			else: hint.emit("翻看针扣，让两根彩带都落在固定带下。","Check the clasps. Both tails should reach the tabs without folding.")
+			if _picked == "Pin2": hint.emit("保护片盖上去，孔眼该对得上","Lay the clear guard over a badge to compare the openings.")
+			else: hint.emit("针扣在背面，两条彩带都得压在固定带下","Check the clasps. Both tails should reach the tabs without folding.")
 
 func _build(focus_key:="") -> void:
 	if is_instance_valid(_stage):
@@ -169,7 +169,7 @@ func _change(op:String, i:=-1, j:=-1, at:=Vector2.ZERO, focus_key:="") -> void:
 		cue.emit("paper_stop")
 		return
 	if response.state == _data:
-		if op == "check": hint.emit("这几份已经核过了。","Those slips have already been checked.")
+		if op == "check": hint.emit("这几份核过了","Those slips have already been checked.")
 		return
 	var previous := _data
 	_data = response.state
@@ -177,7 +177,7 @@ func _change(op:String, i:=-1, j:=-1, at:=Vector2.ZERO, focus_key:="") -> void:
 	elif op in ["flip","rotate","place"]: _picked = "Pin%d" % i
 	_build(focus_key)
 	_animate(op,i,j,previous)
-	if op == "check": hint.emit("放在存根上的这几份都对得上。","The parcels on the slips all match.")
+	if op == "check": hint.emit("这几份跟存根都对得上","The parcels on the slips all match.")
 	else: _guide()
 	if _kind == "P05" and op == "disc": cue.emit("letter_slide")
 	elif _kind == "P05" and op == "sleeve": cue.emit("needle_land")

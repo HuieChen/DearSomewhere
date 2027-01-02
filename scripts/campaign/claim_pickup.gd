@@ -355,7 +355,7 @@ func _row_conflict(item:Transfer.Source)->String:
     if not is_instance_valid(item) or active_tag==int(item.get_meta("row")):return ""
     var marked:String=Book.CELLS[paper.event_id][active_tag][0][0]
     var label:String=Book.TICKETS[item.get_meta("claim")]
-    return paper._tr("%s 和 %s 对不上。换一件，或再点本行取消。","%s vs %s. Switch items or tap the row to clear.")%[marked,label]
+    return paper._tr("%s 和 %s 对不上，可换件或再点这行取消","%s vs %s. Switch items or tap the row to clear.")%[marked,label]
 
 func _refresh()->void:
     for tab in tabs:tab.queue_redraw()
@@ -382,11 +382,11 @@ func _refresh()->void:
         else:
             caption.text=Book.LINES.radio[row][locale]
     elif active_tag>=0:
-        caption.text=paper._tr("找同件号的信封。","Find the envelope with that number.") if envelopes else paper._tr("核对寄件方，找同件号的包裹。","Check the sender and match the parcel number.")
+        caption.text=paper._tr("信封上的件号得跟这行一致","Find the envelope with that number.") if envelopes else paper._tr("寄件方和件号都得对得上","Check the sender and match the parcel number.")
     elif envelopes:
-        caption.text=paper._tr("找出姑妈寄给 Theo 的信。","Find the letter from Theo’s aunt.")
+        caption.text=paper._tr("Theo 等的是姑妈寄来的信","Find the letter from Theo’s aunt.")
     else:
-        caption.text=paper._tr("核对寄件方，找出 Arthur 的包裹。","Check the sender to find Arthur’s parcel.")
+        caption.text=paper._tr("Arthur 的包裹，按寄件方核对","Check the sender to find Arthur’s parcel.")
 
 func _pack_selection()->void:
     _put_away(chosen)

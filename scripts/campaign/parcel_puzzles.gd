@@ -252,7 +252,7 @@ func _ready()->void:
         journey.state[key()]=prior.duplicate(true)
         if not journey.save():
             journey.state.erase(key())
-            status=words("还没能记下摆法。挪动后再试一次。","Couldn’t save this layout. Moving a piece will try again.")
+            status=words("这次没存上，挪动一块再试","Couldn’t save this layout. Moving a piece will try again.")
     table=Control.new()
     UI.place(table,self,Rect2(0,0,1600,900))
     if not photo:
@@ -297,7 +297,7 @@ func clear_hint()->void:
 func edge_hint()->void:
     if phase!="play" or held>=0:return
     if picked<0:
-        status=words("先选一块。按 Tab 也能从下面找出来。","Choose a piece. Tab also picks up pieces underneath.")
+        status=words("按 Tab 也能选到压在底下的那块","Choose a piece. Tab also picks up pieces underneath.")
         sync()
         return
     if hint_piece!=picked:clear_hint()
@@ -306,31 +306,31 @@ func edge_hint()->void:
     if hint_level>4:
         clear_hint()
     elif fits():
-        status=words("都放平了。再看一眼，就可以合盖了。","Everything lies flat. One last look, then close the lid.")
+        status=words("都铺平了，盒盖能合上了","Everything lies flat. One last look, then close the lid.")
         hint_level=4
     elif photo:
         match hint_level:
             1:
-                status=words("先找直边和断开的笔画。拿不准的，先搁在右边盖子上。","Look for flat edges and broken strokes. Set spare pieces on the lid.")
+                status=words("直边和断笔最好认，拿不准的搁在右边盒盖上","Look for flat edges and broken strokes. Set spare pieces on the lid.")
             2:
-                if picked>=15:status=words("这一片带着地址。试着把字转正，看看哪一笔能接上。","Turn the writing upright. Look for a stroke that continues across the edge.")
+                if picked>=15:status=words("把字转正，看看哪一笔能接上","Turn the writing upright. Look for a stroke that continues across the edge.")
                 elif picked<5:status=words("红横幅两端的那道金线，可以接起来。","Follow the gold stripe on the red banner.")
-                elif picked%5 in [0,4]:status=words("这一块有条直边。贴着盒沿试试。","This piece has a flat side. Try it against the rim.")
+                elif picked%5 in [0,4]:status=words("这条直边能贴着盒沿","This piece has a flat side. Try it against the rim.")
                 else:status=words("留心耳朵和屋檐交界的颜色。","Look where the ears meet the roofline.")
             3:
                 var n:int=(4-int(tiles[picked].angle))%4
-                status=words("方向对了。沿着这行找相邻的边。","Right way up. Look along the row for a matching edge.") if n==0 else words("这片再顺时针转 %d 次就正了。","Turn this piece clockwise %d more time(s).")%n
-            4:status=words("铜线圈出这片在盒底的位置。仍由你来放。","The brass outline marks just this piece. Place it when you’re ready.")
+                status=words("方向对了，沿这一行拼","Right way up. Look along the row for a matching edge.") if n==0 else words("再顺时针转 %d 次就正了","Turn this piece clockwise %d more time(s).")%n
+            4:status=words("盒底的铜线正好勾出这片的形状","This piece fits the brass outline on the base.")
     else:
         match hint_level:
-            1:status=words("七块正好铺满盒底。先看看两块最大的三角形。","The seven pieces fill the base. Start with the two biggest triangles.")
+            1:status=words("七块正好铺满盒底，两块大三角最占地方","The seven pieces fill the base. Start with the two biggest triangles.")
             2:status=words("大三角形的长边，和盒子的一条边一样长。","The longest side of either large triangle spans one whole side of the box.")
             3:
-                if picked==6:status=words("斜着的这块，翻面才会换方向。旋转不会。","Flip the slanted piece to reverse its slope. Turning it won’t do that.")
+                if picked==6:status=words("斜边要换个方向，得翻面","Flip the slanted piece to reverse its slope. Turning it won’t do that.")
                 elif picked in [0,1]:status=words("试着把这块的直角朝向盒子正中。","Try putting its right angle at the centre of the box.")
                 elif picked==3:status=words("让小正方形的一个角碰到盒子中心。","Try touching one corner of the square to the centre.")
                 else:status=words("可以让小三角形和方块共用一条边。","A little triangle can share an edge with the square.")
-            4:status=words("铜线是一种摆法里的位置，别的拼法也可以。","The brass outline is one possibility. Other arrangements work too.")
+            4:status=words("铜线标的是其中一种摆法","The brass outline is one possibility. Other arrangements work too.")
     sync()
 
 func draw_clue()->void:
@@ -792,15 +792,15 @@ func sync()->void:
     actions[2].disabled=history.is_empty()
     go.text={"check":words("取出清点","Take out"),"lid":words("打开盖子","Lift lid"),"play":words("看地址","Read") if photo else words("检查","Check"),"read":words("合盖","Close lid") if photo else words("合盖寄出","Seal & post"),"sealed":words("带上","Take it"),"sent":words("收好","Done")}[phase]
     UI.fit_action(go,22,17)
-    var line:=words("在左边盒里拼，右边暂放。右键或 R 旋转，Tab 换片。","Assemble inside the left case. Rest pieces on the right. R rotates, Tab selects.") if photo else words("拖进盒里。右键或 R 旋转，F 翻面，Tab 换块。","Drag into the box. Right-click or R turns, F flips, Tab selects.")
+    var line:=words("左边拼图，右边暂放　右键或 R 旋转，Tab 换片","Assemble inside the left case. Rest pieces on the right. R rotates, Tab selects.") if photo else words("拖进盒里　右键或 R 旋转，F 翻面，Tab 换块","Drag into the box. Right-click or R turns, F flips, Tab selects.")
     if phase=="check":line=words("先把木片取出来，数一数。","Take out the wooden pieces and count them.")
-    elif phase=="read":line=words("看清收件人后，把透明盖合好。","Read the address, then close the lid.") if photo else words("七块都平放进去了。","All seven lie flat.")
-    elif phase=="sealed":line=words("盖紧了。路上想再看地址，就从邮袋里拿出来。","The lid fits. You can check the address in your bag.")
+    elif phase=="read":line=words("收件人看清了就能合盖","Read the address, then close the lid.") if photo else words("七块都铺平了","All seven lie flat.")
+    elif phase=="sealed":line=words("盖好了，地址在邮袋里还能看","The lid fits. You can check the address in your bag.")
     elif phase=="sent":line=words("寄给学校的七巧板已经放进发信格。","The school’s tangram is in the outgoing tray.")
     if photo:
         inscription.text=words("收件人的名字写在这几片上。","The name runs across several pieces.")
         if phase=="play" and picked>=0 and members(picked).size()>1:
-            inscription.text=words("已经连在一起了。试着整块挪一挪。","They fit. I can move them together now.")
+            inscription.text=words("这几片连上了，能一起挪","They fit. I can move them together now.")
         if phase in ["read","sealed"]:
             inscription.text=words("原来是给南星的。","It’s for Star South.")
     else:

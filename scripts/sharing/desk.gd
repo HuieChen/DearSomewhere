@@ -133,7 +133,7 @@ static func append_bag(entries:Array[Dictionary],state:Dictionary,en:bool)->void
 		var active:bool=code in week.packed
 		entries.append({"kind":"sharing","code":code,"id":"sharing/"+code,
 			"label":Week.Gifts.data[code].label[int(en)],
-			"description":("Set aside for the parcel." if en else "已经替今天的箱子留好了。") if active else Week.gift_origin(code,en)})
+			"description":("Set aside for today’s post" if en else "放在今天的寄件里") if active else Week.gift_origin(code,en)})
 
 static func entry_texture(week:Dictionary,code:String)->Texture2D:
 	if week.copies.has(code):return Week.Prints.texture(code,week.copies[code])
@@ -192,7 +192,7 @@ func _store(next:Callable=Callable())->void:
 	error.name="SharingSaveProblem"
 	UI.place(error,self,Rect2(0,0,1600,900))
 	UI.paper_leaf(error,Rect2(422,286,757,299))
-	UI.label(error,_tr("还没存好。可以再试一次，或回到上次保存的位置。","That didn’t save. Try again, or return to the last saved arrangement."),Rect2(485,345,634,112),27,Ink)
+	UI.label(error,_tr("这次没存上，可以重试或回到上次保存的位置","That didn’t save. Try again, or return to the last saved arrangement."),Rect2(485,345,634,112),27,Ink)
 	UI.paper_action(error,_tr("上次存档","Last save"),Rect2(490,468,235,62),_revert)
 	var retry:=UI.paper_action(error,_tr("再试一下","Try again"),Rect2(845,468,235,62),_retry,true)
 	retry.name="SharingRetry"
@@ -252,7 +252,7 @@ func _tip(cn:String,en:String)->void:
 
 func _gift_line(id:String)->String:
 	if id=="G06":
-		return _tr("暖灯封套的最后一张唱片","The last record in the lamplight sleeve") if day==4 else _tr("三张唱片，暖灯那张明天寄","Three records today. The lamplight sleeve goes tomorrow.")
+		return _tr("昨天留下的暖灯唱片","The last record in the lamplight sleeve") if day==4 else _tr("三张唱片，暖灯那张明天寄","Three records today. The lamplight sleeve goes tomorrow.")
 	var gift:Dictionary=Week.Gifts.data[id]
 	return gift.label[int(english)]
 
@@ -295,9 +295,9 @@ func _home()->void:
 		_receipts()
 		return
 	var sent:bool=w.ledger.has(str(day))
-	_surface("home",_tr("分享周    ·    第 %d 天","Sharing Week    /    Day %d")%day)
+	_surface("home",_tr("分享周","Sharing Week"))
 	var stock:=UI.paper_leaf(row,Rect2(105,136,492,615))
-	UI.label(stock,_tr("寄件底单","Postal receipt") if sent else _tr("邻镇阅读室收","For the reading room"),Rect2(39,45,422,72),31,Teal)
+	UI.label(stock,_tr("寄件底单","Postal receipt") if sent else _tr("寄往邻镇","For the next town"),Rect2(39,45,422,72),31,Teal)
 	if sent:
 		var receipt:Dictionary=w.ledger[str(day)]
 		var lines:PackedStringArray=[]
@@ -313,15 +313,15 @@ func _home()->void:
 		UI.page_edges(stock,record,Rect2(295,536,135,58),english)
 		picture(row,Art.texture("sent_tray"),Rect2(697,199,692,453))
 		_btn("PutAwayReceipt",_tr("收好","Put away"),Rect2(1092,676,282,62),_exit).grab_focus()
-		_tip("邮车已经收件，底单留在这里。","Collected by the mail van. The receipt stays here.")
-		if day==5:_tip("已经留给下一班邮车。","Kept for the next collection.")
+		_tip("邮车已收件","Collected by the mail van")
+		if day==5:_tip("等下一班邮车","For the next collection")
 		if day in [2,4]:
 			var aside:="N02" if day==2 else "N03"
 			if Week.can_talk(w,aside,day):
 				_btn("OfficeAside","Mossner",Rect2(697,676,290,62),_talk.bind(aside))
 		return
 	if day==5:
-		UI.body(stock,_tr("前四天的箱子已经交接完了。要是还有什么想捎过去，可以留在这里，等下一班邮车。","This week’s boxes have gone. If you’d like to send anything else, leave it here for the next post."),Rect2(42,118,404,209),25)
+		UI.body(stock,_tr("这周的箱子都寄走了\n还有要捎的，留给下一班邮车","This week’s boxes have gone.\nAnything else goes with the next post."),Rect2(42,118,404,209),25)
 		var manifest:PackedStringArray=[]
 		for id:String in w.packed:manifest.append(Week.Gifts.data[id].label[int(english)])
 		if w.post_note:manifest.append(w.note)
@@ -347,16 +347,14 @@ func _home()->void:
 		else:marker.position=Vector2(135,484 if english else 435)
 		stock.move_child(marker,2)
 	else:
-		var tag:Array=[[],[],["今天餐车收鲜食。干粮封好，和生活用品分开放。","Fresh food goes to the kitchen today. Pack pantry goods separately from toiletries."],["内袋和封套都在这儿。想先听一会儿也行。","Here are the sleeves and jackets. You can listen before you pack."],["最后一趟了。别压着彩带。","Last collection. Mind the ribbons."]]
+		var tag:Array=[[],[],["薯条和面包今天送厨房\n点心和日用品分箱","Fries and bread for the kitchen today\nPack snacks apart from toiletries"],["四张唱片今天寄三张\n暖灯那张留到明天","Three records go today\nThe lamplight one goes tomorrow"],["徽章上的彩带怕压，别折了","The ribbons crease easily"]]
 		UI.body(stock,tag[day][int(english)],Rect2(42,132,399,168),26)
 		picture(stock,Art.texture(["","","towel_folded","sleeve_night","rosette_rae"][day]),Rect2(123,296,212,255),-7)
 	# A notice can be read from the start. Do not present a packing checklist
 	# before Anne has had a chance to deliver her first letter.
 	if day==1 and not Week.accepting_parcels(journey.state):
 		picture(row,Art.texture("tray"),Rect2(698,173,672,402))
-		var slip:=UI.paper_leaf(row,Rect2(691,573,681,115))
-		UI.body(slip,_tr("先送信吧。有人顺路托寄，就带回来放在这儿。","Deliver the mail first. If anyone has a parcel for us, bring it back to this tray."),Rect2(33,20,615,82),25)
-		_btn("BackToMail",_tr("收起告示","Put away"),Rect2(1052,704,317,62),_exit).grab_focus()
+		_btn("BackToMail",_tr("收起告示","Put away"),Rect2(876,630,317,62),_exit).grab_focus()
 		return
 	var first:Button
 	var resume:=false
@@ -412,7 +410,7 @@ func _shelf()->void:
 		var pick:=_btn("Pack"+id,Titles[id][int(english)],Rect2(x,y+119,390,58),_start.bind(id))
 		if i==0:pick.grab_focus()
 		i+=1
-	_tip("这里的摆放不会改变原来的寄件。","Your original deliveries stay as they were.")
+	_tip("原底单留着，只重摆这箱","The original receipt stays on file")
 
 func _start(id:String)->void:
 	if mode=="office" and not Week.accepting_parcels(journey.state):return
@@ -579,9 +577,9 @@ func _deposits(index:int)->void:
 	if key in Books and not (key=="G06" and day==4):_btn("ReadDonation",_tr("试听","Listen") if key=="G06" else _tr("翻开看看","Open book"),Rect2(902,706,265,59),_book.bind(Books[key]))
 	if Week.permitted_edit(w,note_id):_btn("EditDonation",_tr("商量措辞","Review wording"),Rect2(902,706,265,59),_write_note.bind(note_id))
 	_btn("BackToTray",_tr("放回托盘","Back to tray"),Rect2(1193,706,245,59),_home)
-	_tip("我顺路带来的。" if key in w.offered else "已经送到邮局了。","I brought this in." if key in w.offered else "Dropped off at the post office.")
-	if key in ["G10","G11"]:_tip("餐车换了新的一份，今天直接送厨房。","A fresh portion goes straight from the truck to the kitchen today.")
-	elif key=="G06" and day==4:_tip("昨天留下的这一张，今天和保护垫一起装。","The record we held back yesterday goes with the pad today.")
+	_tip("顺路收件" if key in w.offered else "柜台收件","Collected on the round" if key in w.offered else "Left at the counter")
+	if key in ["G10","G11"]:_tip("当天送厨房，不跟点心装在一起","For the kitchen today, separate from the boxed snacks.")
+	elif key=="G06" and day==4:_tip("昨天留下的那张唱片，旁边要垫好","The record we held back yesterday goes with the pad today.")
 	var local:=Week.local_choices(w,"post_office_room",day)
 	for id:String in local:
 		if (id=="N01" and key=="G01") or (id in ["N02","N03"] and page==0):
@@ -672,7 +670,7 @@ func _count_note(show:Label)->void:
 
 func _sample()->void:
 	if not typing.text.strip_edges().is_empty():
-		_tip("纸上已经写了字。","There’s already a note here.")
+		_tip("纸条上已经有字了","There’s already a note here.")
 		return
 	typing.select_all()
 	typing.insert_text_at_caret(Week.Letters.data.samples[1 if w.packed.is_empty() else 0][int(english)])
@@ -681,7 +679,7 @@ func _sample()->void:
 func _save_note(include:bool)->void:
 	var text:=typing.text.strip_edges()
 	if text.length()>420 or (include and text.is_empty()):
-		_tip("纸条上能写 1 至 420 个字。","The note has room for 1–420 characters.")
+		_tip("纸条限 1 至 420 字","The note has room for 1–420 characters.")
 		return
 	if key=="Anne":
 		w.note=text
@@ -699,14 +697,14 @@ func checkpoint_for_quit()->bool:
 	if is_instance_valid(error):return false
 	if view=="note" and key=="G10" and is_instance_valid(typing) and typing.text.strip_edges()!=w.get("joint_draft",w.edits.get(key,Week.Letters.data.notes[key][int(english)])):
 		if typing.text.strip_edges().length()>420:
-			_tip("纸条最多写 420 个字。","The note has room for 420 characters.")
+			_tip("纸条最多 420 字","The note has room for 420 characters.")
 			return false
 		w.joint_draft=typing.text.strip_edges()
 		queued=true
 	if view=="note" and key=="Anne" and is_instance_valid(typing) and typing.text.strip_edges()!=w.note:
 		var draft:=typing.text.strip_edges()
 		if draft.length()>420:
-			_tip("纸条上能写 1 至 420 个字。","The note has room for 1–420 characters.")
+			_tip("纸条限 1 至 420 字","The note has room for 1–420 characters.")
 			return false
 		w.note=draft
 		w.post_note=false
@@ -719,7 +717,7 @@ func _extras(index:int)->void:
 		for id:String in Week.local_choices(w,site,day):
 			if id.begins_with("C"):list.append(id)
 	if list.is_empty():
-		_tip("暂时没有想多寄的。","There’s nothing else to add just now.")
+		_tip("邮袋里没有可随寄的东西","Nothing in the bag to enclose")
 		return
 	list.sort()
 	page=posmod(index,list.size())
@@ -742,8 +740,8 @@ func _gift(code:String,count:=1)->void:
 	if not w.ledger.has(str(day)):
 		_btn("KeepOrSendGift",text,Rect2(822,667,350,67),_choose.bind(count),true).grab_focus()
 	_btn("KeepGift",_tr("返回","Back"),Rect2(420,667,342,67),_home)
-	if mine and g.copy:_tip("只寄这一份副本。","Only the copy will travel.")
-	if not mine:_tip("工作台旁可以取用的小东西。","A spare from the workroom.")
+	if mine and g.copy:_tip("寄副本，原件留下","Only the copy will travel.")
+	if not mine:_tip("工作台备用","A spare from the workroom.")
 
 func _choose(count:int)->void:
 	if key in w.bag:
@@ -785,27 +783,27 @@ func _receipt_state(lot:Dictionary)->String:
 func _receipts()->void:
 	_surface("receipts",_tr("寄件底单","Postal receipts"))
 	var slip:=UI.paper_leaf(row,Rect2(446,124,704,566))
-	UI.body(slip,Week.Letters.data.waiting[int(english)],Rect2(69,70,567,152),27)
+	UI.body(slip,_tr("还有回执没收到","Still waiting for a signature"),Rect2(69,70,567,152),27)
 	var entries:PackedStringArray=[]
 	for i in range(1,5):
 		var lot:Dictionary=w.ledger.get(str(i),{})
 		if lot.is_empty():continue
 		var status:=_receipt_state(lot)
-		entries.append(_tr("第 %d 天","Day %d")%i+"     ·     "+status)
+		entries.append(_tr(["周一","周二","周三","周四"][i-1],["Mon","Tue","Wed","Thu"][i-1])+"     ·     "+status)
 	UI.body(slip,"\n".join(entries),Rect2(71,238,565,242),25)
 	_btn("PutBackSlips",_tr("放回去","Put away"),Rect2(453,713,281,61),request_close).grab_focus()
-	_btn("RetryDelivery",_tr("按底单重新交接","Retry handover"),Rect2(780,713,361,61),_retry_delivery,true)
+	_btn("RetryDelivery",_tr("凭底单补寄","Send again"),Rect2(780,713,361,61),_retry_delivery,true)
 
 func _retry_delivery()->void:
 	if not journey.retry_sharing_delivery():
-		_tip("没能重新交接。底单还在，可以再试一次。","Couldn’t hand these over. Your receipts are safe. Try again.")
+		_tip("没寄成，底单还在","Couldn’t hand these over. Your receipts are safe. Try again.")
 		return
 	_cue("stamp")
 	w=journey.state.sharing_week.duplicate(true)
 	_surface("receipts",_tr("寄件底单","Postal receipts"))
 	picture(row,Art.texture("sent_tray"),Rect2(454,165,682,398))
 	_btn("PutBackSlips",_tr("收好底单","Put away receipts"),Rect2(634,697,332,68),request_close).grab_focus()
-	_tip("签收的底单齐了。","The signed receipts are back.")
+	_tip("回执都收齐了","The signed receipts are back.")
 
 const BOX_LABELS={
 	"reading_room":["阅读室书箱","Reading room"],"workshop":["手工材料箱","Craft supplies"],
@@ -938,21 +936,21 @@ func _confirm()->void:
 	# The remaining signed deposits reach the counter by this collection.
 	# Reviewing them does not send anything or claim a conversation.
 	if day!=5:_handle_tray(Week.groups(day))
-	_surface("confirm",_tr("留给下一班邮车？","Leave these for the next post?") if day==5 else _tr("这些东西现在寄出？","Send these now?"))
+	_surface("confirm",_tr("留给下一班邮车？","Leave these for the next post?") if day==5 else _tr("寄件清单","Packing list"))
 	var boxes:=Dispatch.plan(w,day)
 	_dispatch_preview(boxes)
 	var stock:=UI.paper_leaf(row,Rect2(946,118,548,590))
 	stock.name="DispatchList"
 	var total:=0
 	for box:Dictionary in boxes:total+=_box_count(box)
-	var heading:=_tr("寄件清单  ·  %d 件","Packing list  ·  %d items")%total
-	if total==1:heading=_tr("寄件清单  ·  1 件","Packing list  ·  1 item")
+	var heading:=_tr("共 %d 件","%d items")%total
+	if total==1:heading=_tr("共 1 件","1 item")
 	if total==0:heading=_tr("随寄纸条","Your note")
 	UI.paper_heading(stock,heading,Rect2(44,31,320,56),25)
 	var content:PackedStringArray=[]
 	for id:String in Week.groups(day)+w.packed:
 		var g:Dictionary=Week.Gifts.data[id]
-		var place:=_tr("    ·    当日厨房","    ·    Kitchen today") if id in ["G10","G11"] else ""
+		var place:=_tr("    ·    今天送厨房","    ·    Kitchen today") if id in ["G10","G11"] else ""
 		content.append(g.name[int(english)]+"    "+_gift_line(id)+place)
 	if w.post_note:content.append("Anne    "+w.note)
 	var manifest:=UI.body(stock,"\n\n".join(content),Rect2(44,102,460,442),23)
@@ -961,9 +959,9 @@ func _confirm()->void:
 	_btn("ReviewDispatch",_tr("再看看","Keep packing"),Rect2(946,728,260,65),_home).grab_focus()
 	_btn("SealSharingParcel",_tr("留下","Leave here") if day==5 else _tr("寄出","Send"),Rect2(1226,728,268,65),_seal,true)
 	if not w.note.is_empty() and not w.post_note:
-		_tip("草稿留在邮局，不随箱寄出。","Your draft stays here at the post office.")
-	else:
-		_tip("还在邮袋里的东西会留下。","Anything you haven’t added stays in your bag.")
+		_tip("草稿留在这里，不随箱寄","Draft note stays here")
+	elif w.bag.size()>w.packed.size():
+		_tip("没装箱的还在邮袋里","Unpacked items stay in your bag")
 
 func _seal()->void:
 	var copy:=w.duplicate(true)

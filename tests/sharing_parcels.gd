@@ -337,7 +337,7 @@ func _reading() -> void:
 	var middle := desk.snapshot()
 	_drag("reading_cards", target)
 	check(desk.snapshot() == middle and history.size() == 1, "blocked release restores exact state")
-	check(latest == ("It won’t fit here." if english else "这里放不下。"), "localized rejection")
+	check(latest == ("It won’t fit here." if english else "这个空隙放不下"), "localized rejection")
 	await _open("P01", JSON.parse_string(JSON.stringify(middle)))
 	check(desk.snapshot() == middle, "mid-pack restore")
 	_action("ParcelBack")

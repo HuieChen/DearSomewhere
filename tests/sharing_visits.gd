@@ -552,6 +552,10 @@ func _on_round(language:String)->void:
 	await process_frame
 	var take:Button=sheet.get_node("Visit_G03")
 	check(take.get_global_rect().encloses(take.get_node("Caption").get_global_rect()),"parcel description stays on the slip")
+	var sender:=take.get_node("Sender") as Label
+	var caption_width:=sender.get_theme_font("font").get_string_size(sender.text,HORIZONTAL_ALIGNMENT_LEFT,-1,sender.get_theme_font_size("font_size")).x
+	check("BEETMAN" in sender.text and caption_width<=sender.size.x,"sender and handover fit the same line")
+	check(sheet.get_node("VisitReceipt").text.contains("post office" if language=="en" else "邮局"),"the sender can take it to the counter instead")
 	await _collect_frame(language+"-accept")
 	var later:=sheet.get_node("LeaveForLater") as Button
 	j.reject=true

@@ -86,7 +86,7 @@ static func _remember_shelf(c: Node) -> void:
 		host._clear_save_problem()
 
 static func _save_error(host: Control) -> void:
-	host._show_save_problem(host._tr("这次没有记下来。可以再试一次。", "That didn’t save. You can try again."))
+	host._show_save_problem(host._tr("这次没存上，再试一次", "That didn’t save. You can try again."))
 
 static func _displaced(c: Node, person: String, site: String) -> bool:
 	var step: Dictionary = c.journey.current_step()
@@ -264,7 +264,7 @@ static func _prompt(tab: Button, site: String, lang: int, code: String) -> void:
 		var caption:=_caption(icon,["待寄件","Outgoing"][lang],Rect2(66,4,140,54),23,1,Color("305e53"))
 		caption.name="OutgoingCaption"
 		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		tab.accessibility_name=["顺路收件","Collect mail"][lang]+" · "+g.name[lang]+" · "+g.label[lang]
+		tab.accessibility_name=["寄往邻镇","Collect mail"][lang]+" · "+g.name[lang]+" · "+g.label[lang]
 		tab.tooltip_text=tab.accessibility_name
 	UI.fit_action(tab,23)
 
@@ -408,7 +408,7 @@ static func _fill(c: Node, page: Control, site: String, options: Array) -> void:
 	var span := Vector2(510 * cols + 48, 129 * rows + 149 + extra)
 	var sheet := UI.stationery(page, Rect2((Vector2(1600,900) - span) * 0.5, span))
 	sheet.name = "VisitSlip"
-	var heading: String=LABELS[site][locale] if priority.is_empty() else h._tr("顺路收件","Outgoing mail")
+	var heading: String=LABELS[site][locale] if priority.is_empty() else h._tr("寄往邻镇","Parcel slip")
 	var title := UI.paper_heading(sheet,heading,Rect2(41,20,span.x-144,53),30)
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var close := UI.paper_close(sheet,Rect2(span.x - 85,24,53,47),h._dismiss_modal.bind(true))
@@ -420,19 +420,19 @@ static func _fill(c: Node, page: Control, site: String, options: Array) -> void:
 	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	UI.contain_caption(status)
 	if not priority.is_empty():
-		var later:=UI.paper_action(sheet,h._tr("稍后再取","Not now"),Rect2(span.x-220,span.y-68,177,53),_later.bind(c,page,site,priority))
+		var later:=UI.paper_action(sheet,h._tr("先放这儿","Not now"),Rect2(span.x-220,span.y-68,177,53),_later.bind(c,page,site,priority))
 		later.name="LeaveForLater"
 		UI.fit_action(later,22)
 		status.size=Vector2(290,60)
 		status.position.y=span.y-72
-		status.text=h._tr("也可以请对方送到邮局。","They can drop it off.")
+		status.text=h._tr("对方也可以送到邮局","They can bring it to the post office")
 		UI.contain_caption(status,2)
 	var first: Button
 	for i in options.size():
 		var id: String = options[i]
 		var row := _ticket(c,id)
 		if id==priority:
-			row[0]=h._tr("收下","Accept")+" · "+Week.Gifts.data[id].name[locale]
+			row[0]=h._tr("替 %s 捎上","Collect from %s") % Week.Gifts.data[id].name[locale]
 		var bounds := Rect2(33 + 510 * (i % cols), 84 + 129 * floori(i / float(cols)), 492, 115 + extra)
 		var take := UI.paper_action(sheet,"",bounds,_use.bind(c,page,site,id))
 		take.name = "Visit_" + id
@@ -481,7 +481,7 @@ static func _use(c: Node, page: Control, site: String, id: String) -> void:
 	if not Week.pick(draft,id,source,int(state.day)):
 		return
 	if not c.journey.commit_sharing(draft):
-		status.text = h._tr("没存好，请再点一次。","Not saved. Try again.")
+		status.text = h._tr("没存上，再点一次","Not saved. Try again.")
 		return
 	h._clear_save_problem()
 	if strip.has_node("LeaveForLater"):
@@ -491,9 +491,9 @@ static func _use(c: Node, page: Control, site: String, id: String) -> void:
 		status.size.x=strip.size.x-68
 		status.position.y=strip.size.y-72
 		page.set_meta("offering","")
-	status.text = h._tr("已收件，回邮局装箱。","Collected. Pack it at the post office.") if id.begins_with("G") else h._tr("已放进背包","Added to bag")
+	status.text = h._tr("已收件","Collected") if id.begins_with("G") else h._tr("已放进背包","Added to bag")
 	if id in ["G10","G11"]:
-		status.text = h._tr("已交给今天的厨房","Sent to the kitchen for today")
+		status.text = h._tr("今天送厨房","For the kitchen today")
 	if h.sound.has_method("play"):h.sound.play("paper")
 	_receipt(page,id,status.text,int(h.preferences.values.language == "en"))
 	var next := _choices(c,site)

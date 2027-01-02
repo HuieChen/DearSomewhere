@@ -988,7 +988,7 @@ func _show_help() -> void :
 	_reading_bullets(stock, [
 		"%d 种材料收在冰箱和奇物架里。拖动冰箱侧面的把手或滚动查看，按 TAB 可搜索。" % session.active_ingredients().size(),
 		"点击拿取，再点击放下；台面上的食材也可以拖拽。",
-		"每件取出后原位留空。未加工原料和调料瓶可拖回原位，瓶内余量保留。"])
+		"原料没动过就能放回空位，调料瓶里剩的也留着"])
 	var cutting := _reading_section(content, "02  切配与入锅")
 	_reading_bullets(cutting, [
 		"把食材放在固定的右侧菜板上。按住刀柄，沿箭头让刀刃标记从食材一侧划到另一侧；落刀位置决定薄片厚度，提刀返回不会切。",
@@ -998,7 +998,7 @@ func _show_help() -> void :
 	_reading_bullets(heat, [
 		"在灶台选火力，观察变色、焦边与沸腾；每块食材独立受热。",
 		"拿起铲子推拌。调料瓶口对准锅，按住出料，松开停止。",
-		"把铲子伸到煎蛋底下。想翻面，手腕往上一挑。想装盘，就慢慢端过去，到了盘子上方再松手。",
+		"铲到蛋底下，往上一挑就能翻面。装盘时慢慢端到盘子上方再松手",
 		"锅里的东西会占空间，太满就会洒出来。空手按 R，可以把锅慢慢扶正、放回灶台。"])
 	var craft := _reading_section(content, "04  留下你的招牌")
 	_reading_bullets(craft, [
@@ -1132,7 +1132,7 @@ func _interact(action: String, payload: String = "") -> void :
 					return
 				_return_broth_to_pan()
 				world.return_to_pan()
-				_notify("菜已回锅。落稳后，转动炉灶旋钮开小火。" if is_instance_valid(truck_room) else "料理已回锅。食材落稳后，再点灶台开火。")
+				_notify("菜回锅了，等它落稳再转旋钮开小火" if is_instance_valid(truck_room) else "菜回锅了，落稳后点灶台开火")
 			else:
 				session.set_heating( not session.heating)
 				_notify(session.last_notice)
@@ -1174,7 +1174,7 @@ func _interact(action: String, payload: String = "") -> void :
 			_notify(payload)
 		"burner_extinguished":
 			session.set_heating(false)
-			_notify("火被水浇灭了。等火口干一会儿，再转旋钮点火。")
+			_notify("水浇灭了火，等炉头干了再转旋钮点火")
 			_update_hud()
 		"truck_charred":
 			_persist_achievements(true)
@@ -1256,13 +1256,13 @@ func _serving_warning(snapshot: Dictionary) -> String:
 		if is_instance_valid(service):
 			var note: String = service.raw_note()
 			if not note.is_empty(): return note
-		return "里面还没熟。回锅再煮一会儿。"
+		return "中间没熟，回锅再煮一会儿"
 	if snapshot.burnt or not _cool_order(): return ""
 	var physical: Dictionary = preload("res://modules/restaurant/domain/customer_review.gd").compose(snapshot, session.current_customer, session._catalog, 0)
 	if physical.reason == "seasoning": return ""
 	if float(snapshot.water_ml) >= GuestRequests.SOUP_TASTE_ML:
-		return "汤凉了。客人想喝热汤。"
-	return "客人想吃热菜。这份已经凉了。"
+		return "汤凉了，回锅热一下"
+	return "客人要的热菜已经凉了"
 
 func _first_dish_step() -> String:
 	var truck := is_instance_valid(truck_room)
@@ -1304,7 +1304,7 @@ func _first_dish_step() -> String:
 			if feedback.severity >= 2:
 				var burnt: bool = session.dish.any(preload("res://modules/restaurant/domain/food_thermal.gd").is_scorched)
 				if session.heating and (burnt or feedback.get("charring",false)): return _word(feedback.risk)
-				if burnt: return _word("已经焦了。想重做，按住清空台面。")
+				if burnt: return _word("已经焦了，按住「清空台面」可以重做")
 		# A fully absorbed portion leaves the pan as a separate body but
 		# remains on the food. Do not ask for more oil when that happens.
 		var seasoned := false
@@ -1326,7 +1326,7 @@ func _first_dish_step() -> String:
 			# Show both choices without counting the unserved broth as served.
 			if session.current_customer.get("brief_kind") == "comfort" and world.pan.on_stove() and world.pan.water_ml >= GuestRequests.SOUP_TASTE_ML:
 				if not cool and world.pan.water_heat < GuestRequests.WARM_C:
-					return _word("菜热了，汤还凉。做汤要再热一会儿。")
+					return _word("菜热了，汤还得再热一会儿")
 				if cool and world.pan.water_heat >= GuestRequests.WARM_C:
 					return _word("汤热了，可以盛汤，或继续热菜。")
 			if cool:
@@ -1446,7 +1446,7 @@ func _change_heat(level: String) -> void :
 	if level == "off":
 		session.set_heating(false, can_preheat)
 	elif world.plated:
-		_notify("料理已装盘。先点击平底锅回锅，再调整火力。")
+		_notify("菜在盘里，点平底锅能回锅加热")
 		return
 	elif session.set_heat_level(level):
 		session.set_heating(true, can_preheat)
@@ -1593,7 +1593,7 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 	var id := str(entry.get("id", ""))
 	if id.is_empty() or id in Session.BLOCKED_INGREDIENT_IDS: return
 	if not bool(_stock.get(id, true)):
-		_notify("这件%s已取走，请使用台面上的那一件。" % entry.get("name", "食材"))
+		_notify("%s 已经拿出来了" % entry.get("name", "食材"))
 		return
 	var success := false
 	if _stock_bodies.has(id) and is_instance_valid(_stock_bodies[id]):
@@ -1640,10 +1640,11 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		else:
 			_notify("点台面放下。", true)
 	else:
+		var reason := "台面放满了，腾点地方再拿" if world._foods.get_child_count() >= 64 else "先放下手里的东西"
 		if modal.visible:
-			_text("请先把手里的物品放下；台面最多保留 64 个实体。", 17, ACCENT)
+			_text(reason, 17, ACCENT)
 		else:
-			_notify("先把手里的物品放到台面。台面最多保留 64 个实体。")
+			_notify(reason)
 
 func _can_restock(body: RigidBody2D) -> bool:
 	if body.has_meta("confetti_piece") or body.get_meta("overflow", false): return false
@@ -1713,10 +1714,10 @@ func _dispense_plating_sauce(id: String, requested_ml: float) -> float:
 
 func _serve_problem() -> String:
 	if not world.plated:
-		return "请先把实际做好的食物装进餐具，再交给客人。"
+		return "菜还没装盘"
 	for body in world._foods.get_children():
 		if body.get_meta("enrolled", false) and not body.get_meta("plated", false) and not body.is_queued_for_deletion():
-			return "还有食物没装盘。点击餐具，把本单料理装好后再出餐。"
+			return "还有菜没盛完，点餐具接着装"
 	if session.phase != "service":
 		return "开始营业后才可以给客人出餐。" if session.phase == "prep" else "已经收班了。"
 	if session.current_customer.is_empty():
@@ -1879,7 +1880,7 @@ func _show_recipe_editor(record: Dictionary = {}, illustrated: bool = false) -> 
 	_author_input=desk.author_input
 	_notes_input=desk.notes_input
 	_editor_status=desk.status
-	if _recipe_drafts.has(_active_recipe_draft_key): _editor_status.text=_word("接着写刚才那一页。收进菜谱后会永久保存。")
+	if _recipe_drafts.has(_active_recipe_draft_key): _editor_status.text=_word("这页还是草稿，收进菜谱就存好了")
 	var actions := _row(modal_body)
 	_paper_action(actions,"保存修改" if not _editing_recipe_id.is_empty() else "收进我的菜谱",_save_recipe,"book",220)
 	if not _editing_recipe_id.is_empty(): _paper_action(actions,"另存为新菜谱",func(): _save_recipe(true),"book",220)
@@ -1939,7 +1940,7 @@ func _import_collage_photo(canvas) -> void :
 		else:
 			var previous_count: int = canvas.stickers.size()
 			canvas.add_photo(ImageTexture.create_from_image(source))
-			_editor_status.text = _word("图片已加入。可移动、缩放、旋转或剪成形状。" if canvas.stickers.size() > previous_count else "未加入图片：纸面最多 32 个素材，请删除一些或换一张较小的图。")
+			_editor_status.text = _word("贴好了，能挪、能转，也能缩放或裁剪" if canvas.stickers.size() > previous_count else "没贴上，试试小一点的图，每页最多贴 32 张")
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered(Vector2i(1000, 640))
@@ -1949,7 +1950,7 @@ func _add_dish_photo(canvas) -> void :
 		_editor_status.text = _word("先做一道菜，再拍摄料理；也可以导入自己的图片。")
 		return
 	if _photo.is_empty() or not _photo_is_plating or _plating_photo_revision != _plating_revision:
-		_editor_status.text = _word("请先到装盘台摆好实际食物，选择“拍照并加入菜谱”。")
+		_editor_status.text = _word("装盘后就能选「拍照并加入菜谱」")
 		return
 	if not is_instance_valid(canvas): return
 	if _photo.is_empty():
@@ -1960,7 +1961,7 @@ func _add_dish_photo(canvas) -> void :
 		if is_instance_valid(_recipe_canvas) and canvas == _recipe_canvas: _recipe_photo = _photo
 		var previous_count: int = canvas.stickers.size()
 		canvas.add_photo(ImageTexture.create_from_image(source))
-		_editor_status.text = _word("实拍照片已加入纸面，可以继续剪贴。" if canvas.stickers.size() > previous_count else "纸面已满，最多 32 个素材；请先删除不需要的内容。")
+		_editor_status.text = _word("照片贴好了" if canvas.stickers.size() > previous_count else "这页贴满 32 张了，取下一张再贴")
 
 func _capture_photo() -> void :
 	await _snapshot_photo()
@@ -2116,7 +2117,7 @@ func _show_cookbook() -> void :
 	_paper_action(list, "番茄清汤面（厨房示范）", func(): _view_recipe(RecipeMethod.starter(str(context.get("locale","zh")))))
 	_label(list, "我的菜谱（%d 页）" % recipes.size(), Vector2.ZERO, 21, ACCENT)
 	if recipes.is_empty():
-		var empty: = _label(list, "还没有写下自己的菜谱。\n\n做好一道菜、拍张照片，\n把今天的做法记在这里。", Vector2.ZERO, 21, MUTED)
+		var empty: = _label(list, "这本菜谱还是空的\n\n装盘后拍张照，\n旁边留着写做法", Vector2.ZERO, 21, MUTED)
 		empty.custom_minimum_size.y = 210
 	for record in recipes:
 		var button: = _button(list, "", func(): _view_recipe(record))
@@ -2209,7 +2210,7 @@ func _view_recipe(record: Dictionary) -> void :
 	follow.name = "FollowRecipe"
 	var retired_ingredient := _recipe_has_retired_ingredient(record)
 	follow.disabled = sequence.is_empty() or session.phase == "closed" or retired_ingredient
-	follow.tooltip_text = "这道旧菜谱含已下架的米饭，仍可翻阅和分享。" if retired_ingredient else ("收班后可翻阅，重新进入厨房后再跟做。" if session.phase == "closed" else "按真实切配、入锅和熟度推进；不会替你做菜。")
+	follow.tooltip_text = "这份菜谱用到的米饭已经不供应了，还能看，也能分享" if retired_ingredient else ("收班了，下回开灶还能照着做" if session.phase == "closed" else "边做边翻，切法和火候都在这页上")
 	if not record.get("reference", false):
 		if not retired_ingredient:
 			_paper_action(row, "继续 DIY", func(): _show_recipe_editor(record), "book", 180)
@@ -2413,7 +2414,7 @@ func _publish_poster(tags: Array) -> void :
 	session.apply_poster(tags)
 	poster_published.emit(_poster_data.duplicate(true))
 	_close_modal()
-	_notify("海报已贴出。有空、路过看见并感兴趣的客人才会来。")
+	_notify("海报贴好了，路过的人能看见")
 
 func _show_settlement_save_problem(message: String) -> void:
 	if _modal_kind == "result" and _settlement_save_problem == message:
@@ -2579,7 +2580,7 @@ func _plating_changed() -> void :
 func _set_serving_vessel(vessel: String) -> void:
 	if vessel not in ["plate", "bowl"]: return
 	if vessel == "plate" and float(session.presentation.get("broth_ml", 0.0)) > 0.001:
-		_plating_canvas.status.emit("碗里还有汤；请先倒回锅，再换平盘。")
+		_plating_canvas.status.emit("碗里还有汤，倒回锅里才能换盘子")
 		return
 	session.presentation["vessel"] = vessel
 	world.plate.queue_redraw()
@@ -2790,9 +2791,9 @@ func _show_plating(review_before_serving := false) -> void :
 		_plating_canvas.sauce_id = str(sauces.get_item_metadata(first_available_sauce))
 	sauce_action.disabled = first_available_sauce < 0
 	sauces.disabled = sauce_action.disabled
-	sauce_action.tooltip_text = _word("轻点落一滴，拖动淋线。盐和胡椒可以撒开。")
+	sauce_action.tooltip_text = _word("点一下滴一滴，拖着淋酱，盐和胡椒可以撒")
 	rack.tooltip_text = _word("去架上取调料。摆好的菜会留在盘里。")
-	sauces.tooltip_text = _word("轻点落一滴，拖动淋线。盐和胡椒可以撒开。")
+	sauces.tooltip_text = _word("点一下滴一滴，拖着淋酱，盐和胡椒可以撒")
 	sauces.item_selected.connect(func(index:int):
 		_plating_canvas.stop_gesture()
 		_plating_canvas.sauce_id = str(sauces.get_item_metadata(index))
@@ -2840,7 +2841,7 @@ func _show_plating(review_before_serving := false) -> void :
 	_plating_canvas.changed.connect(show_actions)
 	_plating_canvas.jar_cancelled.connect(show_actions)
 	show_actions.call()
-	_plating_canvas.accessibility_description = "%s\n%s" % [_word("拖动食物，按钮或滚轮旋转。"), _word("轻点落一滴，拖动淋线。盐和胡椒可以撒开。")]
+	_plating_canvas.accessibility_description = "%s\n%s" % [_word("拖动食物，按钮或滚轮旋转。"), _word("点一下滴一滴，拖着淋酱，盐和胡椒可以撒")]
 	var request_hint := GuestRequests.plating_hint(session.current_customer)
 	if is_instance_valid(service):
 		var raw: String = service.raw_note()

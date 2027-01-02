@@ -50,27 +50,27 @@ const LABELS := {
 	"empty": ["空箱", "Empty box"]
 }
 const NOTES := {
-	"P01": ["阅读室和活动室的东西要分箱。", "Pack the reading room and art supplies separately."],
-	"P02": ["把剑收进鞘里，底座另放。", "Slide the sword into its scabbard. Pack the stand separately."],
-	"P03": ["可以点箱边的层签，把东西分层放。", "Use the tabs on the box to pack in layers."],
-	"P08": ["护边垫贴着唱片放，其余的装另一箱。", "Lay the pad against the record. The rest go in the other box."]
+	"P01": ["阅读室一箱，活动室一箱", "One box for the reading room, one for the activity hall"],
+	"P02": ["剑入鞘，底座另放", "Slide the sword into its scabbard. Pack the stand separately."],
+	"P03": ["点箱边的纸签换层", "Use the tabs on the box to pack in layers."],
+	"P08": ["护垫贴着唱片，其余的另装一箱", "Lay the pad against the record. The rest go in the other box."]
 }
 const OBSTACLES := {
-	"overhang": ["边上露出来了。", "It sticks out over the edge."],
-	"overlap": ["这里放不下。", "It won’t fit here."],
-	"lid": ["叠得太高了。试试同层并排放。", "Too tall. Try placing them side by side."],
-	"mixed": ["同一箱里有两处地方要收的东西。", "These items are going to different places."],
-	"weight": ["这箱太重了。", "This box is too heavy."],
-	"tray": ["桌上还有东西。", "There are still things on the desk."],
-	"mouth": ["剑尖没对着鞘口。", "The tip isn’t lined up with the opening."],
-	"loose": ["模型还没收进鞘里。", "The model is still out of its scabbard."],
-	"case": ["彩带露在外面了。", "The ribbons are still exposed."],
-	"gap": ["护边垫要和唱片放同一层，紧贴一边。", "Lay the pad alongside the record on the same layer."],
-	"food": ["食品已经单独装好了。", "The food is packed separately."],
-	"manifest": ["摆放记录有出入。重摆前请先留好原记录。", "The packing slip doesn’t match. Keep a copy before resetting."],
-	"outside": ["放回桌上，或放进箱子里。", "Set it on the desk or in the box."],
-	"nested": ["模型还在鞘里。", "The model is still in its scabbard."],
-	"fixed": ["这件不能折。", "This one doesn’t fold."]
+	"overhang": ["有一截伸出箱外了", "It sticks out over the edge."],
+	"overlap": ["这个空隙放不下", "It won’t fit here."],
+	"lid": ["箱盖合不上，试试并排放", "Too high for the lid to close. Try side by side."],
+	"mixed": ["这箱里混了两个地址的寄件", "These items are going to different places."],
+	"weight": ["这箱超重了", "This box is too heavy."],
+	"tray": ["桌上还剩东西", "There are still things on the desk."],
+	"mouth": ["剑尖偏离了鞘口", "The tip isn’t lined up with the opening."],
+	"loose": ["剑还在鞘外", "The model is still out of its scabbard."],
+	"case": ["彩带露在外头了", "The ribbons are still exposed."],
+	"gap": ["护垫和唱片同层，贴着边放", "Lay the pad alongside the record on the same layer."],
+	"food": ["食品另装了一箱", "The food is packed separately."],
+	"manifest": ["摆法跟底单对不上，原记录先留着", "The packing slip doesn’t match. Keep a copy before resetting."],
+	"outside": ["只能放在桌面或箱里", "Set it on the desk or in the box."],
+	"nested": ["剑还在鞘里", "The model is still in its scabbard."],
+	"fixed": ["这件折不了", "This one doesn’t fold."]
 }
 const DELTA := {
 	KEY_LEFT: Vector2i.LEFT, KEY_RIGHT: Vector2i.RIGHT,
@@ -394,7 +394,7 @@ func _text(zh: String, en: String) -> String:
 func _note() -> void:
 	var text: Array = NOTES[_kind]
 	if Rules.can_seal(_kind, _data):
-		hint.emit("可以封箱。", "Ready to seal.")
+		hint.emit("能合盖了", "Ready to seal.")
 	else:
 		hint.emit(text[0], text[1])
 
@@ -724,7 +724,7 @@ func _set_tools() -> void:
 	_return.visible = pose.parent != "tray" and not _keyboard
 	_return.position.x = 1256.0 if _modify.visible else 1075.0
 	_fit_slip(_identity, 23)
-	_identity.tooltip_text = accessibility_name + "\n" + _text("数字键换层，方向键选位置，回车放下。", "Number keys change layers. Arrows move. Enter places.")
+	_identity.tooltip_text = accessibility_name + "\n" + _text("数字键换层　方向键移动　回车放下", "Number keys change layers. Arrows move. Enter places.")
 
 func _fit_slip(label: Label, size_hint: int) -> void:
 	var font := label.get_theme_font("font")

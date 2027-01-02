@@ -71,7 +71,7 @@ static func steps(record: Dictionary, catalog: Array, locale := "zh") -> Array:
 		var detail := "锅放在炉灶上，开中火；留意变色，不要烧焦。全部食材做好后再关火。"
 		if item.softness > 0.1: detail = "把水烧开，保持水量；等面条吸水、散开变软。"
 		result.append({"kind":"cook", "target":item, "title":title + " · " + state, "detail":detail, "art":"cook"})
-	result.append({"kind":"plate", "title":"关火，慢慢装盘", "detail":"点击盘子打开摆盘，选择汤碗，把做好的食材和锅里的热汤实际盛进去。" if water >= 80 else "点击盘子打开摆盘，把做好的食材装进去；拍下这一餐，也可以直接出餐。", "art":"plate", "water_ml":water})
+	result.append({"kind":"plate", "title":"关火，慢慢装盘", "detail":"点盘子换成汤碗，连菜带汤一起盛" if water >= 80 else "点盘子盛菜，拍照或直接出餐", "art":"plate", "water_ml":water})
 	for item in materials:
 		if item.garnish:
 			result.append({"kind":"garnish", "target":item, "title":"淋上" + name_of(item.id, catalog), "detail":"在摆盘页选择对应的酱，按住鼠标淋到盘里。", "art":"plate"})
