@@ -515,6 +515,16 @@ func _lookout(c: Controller) -> void:
 	await create_timer(0.25).timeout
 	check(h.modal == null and s.sharing_week.seen.has("N23"),"ordinary close returns to the lookout")
 
+func _collect_frame(tag:String)->void:
+	if DisplayServer.get_name()=="headless":return
+	for option in OS.get_cmdline_user_args():
+		if option.begins_with("--qa-out="):
+			var folder:=option.trim_prefix("--qa-out=")
+			if not folder.is_absolute_path() or not DirAccess.dir_exists_absolute(folder):return
+			await RenderingServer.frame_post_draw
+			check(root.get_texture().get_image().save_jpg(folder.path_join(tag+".jpg"),.92)==OK,"capture "+tag)
+			return
+
 func _on_round(language:String)->void:
 	var c:=Controller.new()
 	root.add_child(c)
@@ -542,6 +552,7 @@ func _on_round(language:String)->void:
 	await process_frame
 	var take:Button=sheet.get_node("Visit_G03")
 	check(take.get_global_rect().encloses(take.get_node("Caption").get_global_rect()),"parcel description stays on the slip")
+	await _collect_frame(language+"-accept")
 	var later:=sheet.get_node("LeaveForLater") as Button
 	j.reject=true
 	later.pressed.emit()
@@ -559,7 +570,10 @@ func _on_round(language:String)->void:
 	pick.pressed.emit()
 	pick.pressed.emit()
 	await process_frame
+	await create_timer(0.20).timeout
+	await _collect_frame(language+"-stub")
 	var stub:Control=h.modal.get_node("TrayReceipt")
+	check(stub.find_child("Contents",true,false).text=="BEETMAN","short receipt names the sender")
 	for part in ["Heading","Contents"]:
 		check(stub.get_global_rect().encloses(stub.find_child(part,true,false).get_global_rect()),"receipt ink stays within paper "+part)
 	var w:Dictionary=j.state.sharing_week
