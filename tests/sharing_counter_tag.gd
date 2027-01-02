@@ -30,6 +30,10 @@ func run() -> void:
         for width in [960,1280]:
             root.size=Vector2i(width,width*9/16)
             for side in 2:
+                if host.post_office_room_index!=side:
+                    if not await click("ToWorkroom" if side==1 else "ToCounter"):return
+                    await settle(.55)
+                verify(host.post_office_room_index==side,"real room behind tray")
                 for i in 4:
                     # Only vary the read-only view state. No ledger fixture is saved.
                     j.state=before.duplicate(true)
@@ -54,6 +58,12 @@ func run() -> void:
                     verify(paper.encloses(rect) and rect.get_center().distance_to(paper.get_center())<1.0,name+" on tag")
                     verify(ink.x<=rect.size.x and ink.y<=rect.size.y and tag.get_line_count()==1,name+" full line")
                     verify(tab.get_global_rect().encloses(paper) and tag.mouse_filter==Control.MOUSE_FILTER_IGNORE,name+" same target")
+                    if side==1:
+                        for target in ["WindowWritingChair","OpenPostalDesk","WindowWritingDesk","LetterOfficeSign","DeskMayaLetter","ParcelJob"]:
+                            var control:=node(target) as Control
+                            if is_instance_valid(control) and control.is_visible_in_tree():
+                                verify(not tab.get_global_rect().intersects(control.get_global_rect()),name+" clear of "+target)
+                        verify(not tab.get_global_rect().intersects(Rect2(644,693,198,113)) and not tab.get_global_rect().intersects(Rect2(1074,754,130,57)),name+" clear of both parcels")
                     if (side==0 and i==0) or (side==1 and i==2):
                         await shot(name)
         j.state=before

@@ -1,9 +1,9 @@
 extends RefCounted
 ## Prefer the authored pixels. Postal layers and walking poses rely on their
 ## original alpha, before Godot processes edges and generates import mipmaps.
-static func read(path:String)->Image:
-	if FileAccess.file_exists(path):
-		var bytes:=FileAccess.get_file_as_bytes(path)
+static func read(path:String,source:=PackedByteArray())->Image:
+	if not source.is_empty() or FileAccess.file_exists(path):
+		var bytes:=source if not source.is_empty() else FileAccess.get_file_as_bytes(path)
 		if bytes.is_empty():return null
 		var image:=Image.new()
 		var status:=ERR_FILE_UNRECOGNIZED

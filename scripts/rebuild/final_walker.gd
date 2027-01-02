@@ -185,12 +185,20 @@ static func finish_preparation()->void:
 	_preparing=null
 
 static func _read_pose(path:String,cleanup:Dictionary)->Image:
-	var pixels:=preload("res://scripts/rebuild/raw_art.gd").read(path)
+	var walk:=path.contains("/courier_walk_20261110/")
+	# Decode and verify the same authored file. Imported-only poses still
+	# follow RawArt's normal fallback and get no source-only cleanup.
+	var source:=FileAccess.get_file_as_bytes(path) if walk and FileAccess.file_exists(path) else PackedByteArray()
+	var pixels:=preload("res://scripts/rebuild/raw_art.gd").read(path,source)
 	if pixels==null:return null
 	# Filter colour and coverage together: straight-alpha mipmaps pull the
 	# transparent black movie matte into the hair/skin outline.
-	if path.contains("/courier_walk_20261110/"):
-		var verified:bool=FileAccess.file_exists(path) and cleanup.get("source_sha256","")==FileAccess.get_sha256(path)
+	if walk:
+		var verified:=false
+		if not source.is_empty():
+			var digest:=HashingContext.new()
+			if digest.start(HashingContext.HASH_SHA256)==OK and digest.update(source)==OK:
+				verified=cleanup.get("source_sha256","")==digest.finish().hex_encode()
 		if verified:
 			for span:Array in cleanup.get("clear_spans",[]):
 				pixels.fill_rect(Rect2i(int(span[0]),int(span[1]),int(span[2]),1),Color.TRANSPARENT)

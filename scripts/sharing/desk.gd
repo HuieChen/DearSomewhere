@@ -111,7 +111,10 @@ static func mount(controller,index:int)->void:
 	tab.accessibility_name=game._tr("分享周托盘","Sharing tray") if open else game._tr("寄件底单","Postal receipt")
 	if not Week.accepting_parcels(s):tab.accessibility_name=game._tr("分享周告示","Sharing notice")
 	if int(s.day)==5 and open:tab.accessibility_name=game._tr("下次寄送","Next post")
-	UI.place(tab,game.stage,Rect2(232 if index==0 else 326,592,223,160))
+	# In the workroom, use the gap on the table between the parcel
+	# and Maya's envelope, below the sorting slots and clear of the chair.
+	var corner:=Vector2(232,592) if index==0 else Vector2(847,645)
+	UI.place(tab,game.stage,Rect2(corner,Vector2(223,160)))
 	picture(tab,Art.texture("tray" if open else "sent_tray"),Rect2(4,0,214,136))
 	var strip:=UI.paper_leaf(tab,Rect2(13,108,198,46))
 	# Set a single line before the first measurement. A wrapped caption

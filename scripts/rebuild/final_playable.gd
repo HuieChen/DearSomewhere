@@ -206,7 +206,9 @@ func _warm_arrival_art()->void:
 	preload("res://scripts/campaign/task_slip.gd").prepare_clipped()
 	await get_tree().process_frame
 	if not is_inside_tree():return
-	await AuthoredQuickbar.prepare_first_room(self,func():return _priming_intro)
+	# The cover lift already uploads one seal layer per frame. Yield
+	# only the optional toolbar uploads, never the press or the letter.
+	await AuthoredQuickbar.prepare_first_room(self,func():return _priming_intro or _title_action_pending)
 	if not is_inside_tree():return
 	await get_tree().process_frame
 	if not is_inside_tree():return
@@ -1061,10 +1063,11 @@ func _play_arrival()->void:
 	await get_tree().process_frame
 	if not is_inside_tree() or not is_instance_valid(opening):return
 	_priming_intro=false
-	campaign.prepare_desk(1)
 	if _window_close_deferred:opening.close_for_quit()
 	elif campaign._awaiting_invitation():
 		_prepare_opening_gate()
+	else:
+		campaign.prepare_desk(1)
 	await opening.start_sequence(fade,_arrive_after_film,campaign.journey.state.flags.get("anne_on_resume",false))
 
 func _prepare_opening_gate()->void:
@@ -1075,6 +1078,9 @@ func _prepare_opening_gate()->void:
 	if not is_inside_tree():return
 	await get_tree().process_frame
 	if is_inside_tree():await _prepare_street_arrival("postal",true)
+	# Street uploads are finished. Queue the desk under the same film,
+	# never joining its texture requests at the door or on an early Skip.
+	if is_inside_tree() and not _window_close_deferred:campaign.prepare_desk(1)
 	_preparing_gate=false
 	gate_prepared.emit()
 
