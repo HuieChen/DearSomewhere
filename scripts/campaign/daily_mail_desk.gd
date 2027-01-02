@@ -528,6 +528,10 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null,working:=fa
             controller.open_desk()
             return
         lifting=true
+        var previous:=get_node_or_null("ReturningPost")
+        if previous:previous.cancel()
+        # The 150/167 ms fingertip samples finish with the lift.
+        controller.host.sound.play("paper_touch",-2.0)
         if id=="war_letter":controller.prepare_irene_stock(btn)
         var home:=btn.position
         var angle:=btn.rotation
@@ -544,18 +548,46 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null,working:=fa
         await controller.pick_desk_letter(id)
         # A rejected write leaves this very same desk on screen. Restore its
         # original slot immediately so repeated attempts cannot drift upwards.
-        if is_inside_tree() and controller.host.modal==self and is_instance_valid(btn):
+        if is_inside_tree() and controller.host.modal==self and is_instance_valid(btn) and btn.is_inside_tree():
             btn.position=home
             btn.rotation=angle
             btn.z_index=0
             btn.picked_up=false
-            btn.rest_pose())
+            btn.rest_pose()
+            controller.host.sound.play("paper_stop",-3.0))
     if small:btn.focus_mode=Control.FOCUS_NONE
     return btn
 
+# Keep the other pieces in their physical slots. In particular the nearest
+# neighbour can be a claim book or a parcel, not just another envelope.
+func next_piece(id:String)->Button:
+    var taken:=get_node_or_null("DeskLetter_"+id) as DeskLetter
+    if small or not taken:return null
+    var nearest:Button
+    var best:=INF
+    for piece in get_children():
+        if piece is not DeskLetter or piece==taken or piece.disabled or not piece.visible:continue
+        var gap:float=absf(piece.get_rect().get_center().x-taken.get_rect().get_center().x)
+        if gap<best:
+            best=gap
+            nearest=piece
+    return nearest
+
+func retire_piece(id:String,neighbour:Button)->void:
+    var taken:=get_node("DeskLetter_"+id) as DeskLetter
+    var follow:=taken.has_focus()
+    remove_child(taken)
+    taken.queue_free()
+    _keyboard_pickup_available_at=Time.get_ticks_msec()+180
+    if follow:neighbour.grab_focus()
+
 func invite(id:String)->void:
     var letter := get_node_or_null("DeskLetter_"+id) as DeskLetter
-    if not is_instance_valid(letter) or letter.picked_up or letter.is_hovered() or letter.has_focus():return
+    if not is_instance_valid(letter) or letter.picked_up or lifting or controller.host.modal!=self:return
+    # Preserve the envelope indicated from the room. A subsequent Enter
+    # picks up this sheet, never the first sibling in the row.
+    if not letter.has_focus():letter.grab_focus()
+    if letter.is_hovered() or letter.has_focus(true):return
     if letter.hover_motion:letter.hover_motion.kill()
     var nudge := create_tween().set_trans(Tween.TRANS_SINE)
     letter.hover_motion = nudge

@@ -1501,6 +1501,8 @@ func _inspection() -> void:
     finish_button.text = _localized(step,"finish","Put away" if english else "收好")
     if not kept_letter and expected_token in controller.BAG_CHECKS:
         finish_button.text=_tr("收进邮袋","Put in mailbag")
+        if waiting_mail and return_to_bag and controller.journey.work(event_id).get("pocketed",false):
+            finish_button.text=_tr("放回邮袋","Back to bag")
     if not public_reply.is_empty() and not waiting_mail:
         finish_button.text=_tr("拿去张贴","Take to the board")
         finish_button.visible=bool(answer.get("reply_read",false))
@@ -3944,7 +3946,11 @@ func _close_recorded()->void:
         if controller.host.view=="private_letter":
             controller.host._title()
             return
-        controller.host._close(true)
+        var set_aside:=waiting_mail and not return_to_bag
+        # The signed pickup already moved this envelope out of the pile.
+        # Leaving the inspection must not say that the mark was checked.
+        if set_aside:controller.mail_kept(event_id,null,true)
+        controller.host._close(not set_aside)
         # Reading can change the next action (sealed, flap lifted, pages out)
         # without advancing the event. Refresh only after saving and closing.
         if not kept_letter and step.kind in ["inspect","sort","read"]:
@@ -3973,12 +3979,19 @@ func _submit()->void:
         if not controller.journey.checked_outside(event_id,answer):
             notice.text=_tr("还没看清这张纸上的记号。","There’s still a mark to check.")
             return
-        if not controller.journey.pocket_outside(event_id,answer):
+        var old:Dictionary=controller.journey.work(event_id)
+        var filed:bool=old.get("pocketed",false) and old.get("answer",{})==answer
+        if not filed and not controller.journey.pocket_outside(event_id,answer):
             controller.host._show_save_problem(controller.journey.last_error)
             return
-        controller.host._close(true)
-        controller.mail_kept(event_id)
-        if return_to_bag:controller.host._bag(event_id,false,true)
+        if return_to_bag:
+            # The letter is already going back to its own visible slot.
+            controller.host._close()
+            sound.play("paper_touch",-2.0)
+            controller.host._bag(event_id,false,true)
+        else:
+            controller.mail_kept(event_id)
+            controller.host._close()
         return
     if step.has("desk_work") and not _check_work():return
     if expected_token=="returned_mayor:0" and not _check_return_disposition():return

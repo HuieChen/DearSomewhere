@@ -21,6 +21,8 @@ var paw: TextureRect
 var reviewing := false
 var accepted := false
 var stamped := false
+var arrival: Tween
+var recipient: Label
 
 func configure(value: Control, record: Dictionary, review_day := 0) -> void:
     reviewing = review_day > 0
@@ -73,7 +75,7 @@ func configure(value: Control, record: Dictionary, review_day := 0) -> void:
         var caption := _ink(item, Rect2(43, 244, 231, 31), 24, PENCIL)
         caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _ink(_tr("签收人", "Received by"), Rect2(311, 108, 250, 31), 23, PENCIL)
-    var recipient := _ink(_local(record, "recipient"), Rect2(311, 141, 277 if event=="mayor" else 362, 47), 34, INK)
+    recipient = _ink(_local(record, "recipient"), Rect2(311, 141, 277 if event=="mayor" else 362, 47), 34, INK)
     recipient.name = "DeliveryRecipient"
     var writing=preload("res://scripts/rebuild/character_handwriting.gd")
     var signer:String=writing.identity(str(record.get("signer",record.recipient)))
@@ -132,7 +134,7 @@ func configure(value: Control, record: Dictionary, review_day := 0) -> void:
     put_away.grab_focus()
 
     paper.position.y += 14
-    var arrival := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+    arrival = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
     arrival.tween_property(paper, "position:y", CARD.position.y, .19)
     if event!="mayor":
         # Reveal the signature before the existing stamp lands. The paw has
@@ -165,7 +167,8 @@ func _stamp() -> void:
             continue
         var ink_at:=impression.position
         impression.position.y-=3.0
-        var settle := create_tween().set_parallel(true)
+        # The ink follows this impression even when the receipt is put away immediately.
+        var settle := impression.create_tween().set_parallel(true)
         settle.tween_property(impression, "modulate:a", 1.0, .09)
         settle.tween_property(impression, "position", ink_at, .15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
@@ -256,6 +259,10 @@ func _acknowledge() -> void:
     if accepted:
         return
     accepted = true
-    if not reviewing: _stamp()
+    if not reviewing:
+        if arrival: arrival.kill()
+        recipient.visible_ratio = 1.0
+        _stamp()
+        preload("res://scripts/campaign/mail_handoff.gd").new().file(host, paper)
     acknowledged.emit()
 

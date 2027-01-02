@@ -265,6 +265,7 @@ func _show_pile(take_loupe:=false,approached_letter:="")->void:
     DailyDesk.counter(desk,int(host.core.state.minute))
     desk.configure(self)
     var tool:=Paper.Desk.new()
+    tool.name="CounterReader"
     UI.place(tool,desk,Rect2(Vector2.ZERO,desk.size))
     tool.configure_reader(host.preferences.values.language=="en",DailyDesk.MAIL_SURFACE,DailyDesk.LOUPE_REST)
     tool.tool_lifted.connect(func():host.sound.play("tool"))
@@ -294,13 +295,22 @@ func pick_desk_letter(id:String)->void:
         return
     host._clear_save_problem()
     if host._window_close_deferred:host._close_window_after_save.call_deferred()
-    host.sound.play("paper")
     mount()
     if not journey.available(id):
-        if not inspect_waiting_mail(id):_show_pile()
+        if inspect_waiting_mail(id):return
+        # A sealed packet can travel now, but its contents must wait. Do not
+        # reset the loupe or rebuild the rest of the batch after taking it.
+        var neighbour:Button=desk.next_piece(id) if desk is DailyDesk else null
+        if neighbour:
+            mail_kept(id,desk)
+            desk.retire_piece(id,neighbour)
+        else:
+            mail_kept(id)
+            host._close()
         return
     if at(journey.current_step().place):open_current()
     else:
+        mail_kept(id)
         host._close()
 
 func inspect_waiting_mail(id:String,from_bag:=false)->bool:
@@ -1114,6 +1124,11 @@ func mailbag_note(id:String="")->String:
     if id.is_empty():id=journey.current_id()
     if id=="cici_forward" and journey.token(id)=="cici_forward:2" and _visit_paused(id):
         return _cici_return_note()
+    if id in State.ROUND_EXTERIORS and not journey.waiting_exterior(id).is_empty():
+        # A pencilled address can be reread even while another delivery is
+        # pending. Don't manufacture a destination for an unopened letter.
+        var found:=_observed_facts(id,host.preferences.values.language=="en")
+        if not found.is_empty():return str(found.front())
     if not has_mail_to_present(id):return ""
     var notes:=PackedStringArray()
     var facts:=carried_observations(id)
@@ -1206,6 +1221,12 @@ func at(place:String)->bool:
 
 func _task_hud_completed(key:String)->void:
     if key=="step:somewhere:0":return
+    # Taking an extra item does not cross off the current appointment.
+    # The saved pickup mark remains in the book. Its paper already travels
+    # to the bag, so avoid a second, delayed completion and pencil sound.
+    if key.begins_with("pickup:") and host.modal is DailyDesk and key.get_slice(":",1)!=journey.current_id():
+        _refresh_task_caption()
+        return
     # Cross off what actually happened, never a guess about whom to ask.
     var delivered:bool=key.begins_with("step:") and not journey.delivery_record(key.trim_prefix("step:")).is_empty()
     # A conversation or a look inside the same letter changes the note in
@@ -4038,8 +4059,14 @@ func _after_committed_step(expected:String,world_saved:=false)->void:
         mail_kept(expected.get_slice(":",0))
     var finished_event := expected.get_slice(":",0)
     var quiet_story:=finished_event in CLOSING_STORY_EVENTS or finished_event=="war_letter"
-    if not quiet_story and expected not in ["grandmother:2","offer:1"]:
-        host.sound.play("paper")
+    # A voice, a bone or the stamp that's about to land already has its
+    # own sound. Don't turn every change of story state into a sheet turn.
+    if not quiet_story and expected not in BAG_CHECKS and not State.DELIVERY_MILESTONES.has(expected):
+        var index:=expected.get_slice(":",1)
+        if index.is_valid_int():
+            var kind:String=journey.event(finished_event).steps[int(index)].kind
+            if kind in ["read","inspect","strike","sort"]:
+                host.sound.play("letter_return")
     sync_time()
     if expected=="somewhere:0":
         if world_saved:
@@ -4346,21 +4373,27 @@ func evening_lead(english:bool)->String:
 # Morning mail can already be in the bag when another errand ends.
 # This does not move the claim book, held items or unread mail off the counter.
 const BAG_CHECKS := ["mayor:0","offer:0","cat_letter:0","food_application:0","blank:0","old_quarrel:0","solmere:0","cici_forward:0","music_home:1"]
-func mail_kept(id:String)->void:
-    # The slip belongs to the stage, never the input layer. Only show it
-    # after the checked save succeeds, even when the addressee isn't due.
-    var old:Node=host.stage.get_node_or_null("FiledInBag")
-    if old!=null:
-        host.stage.remove_child(old)
-        old.queue_free()
+func mail_kept(id:String,desk:Control=null,paused:=false)->void:
+    # This is a local bookmark, not a route selection or a new save field.
+    # Leave it behind when Anne moves on to another room or another errand.
+    host.stage.set_meta("pocketed_mail",{"id":id,"token":journey.token(),"day":journey.state.day})
+    host.sound.play("paper_stop" if paused else "letter_slide",-2.0)
+    var surface:Control=desk if desk!=null else host.stage
+    for key:String in ["FiledInBag","SetAsideMail"]:
+        var old:=surface.get_node_or_null(key)
+        if old!=null:
+            surface.remove_child(old)
+            old.queue_free()
     var item:String=host._bag_mail_label(id,journey.event(id))
     match id:
         "mayor":item=host._tr("粉色公函","Pink letter")
         "cat_letter":item=host._tr("给豆包家的信","Letter for Doubao’s family")
         "offer":item=host._tr("红色广告单","Red flyer")
     var text:String=host._tr("%s收进邮袋了。","In the bag · %s")%item.replace("\n"," ").strip_edges()
-    var slip:=UI.label(host.stage,text,Rect2(478,780,644,58),24,UI.INK)
-    slip.name="FiledInBag"
+    if paused:
+        text=host._tr("%s放在邮袋里，待会儿接着看。","%s · Back in the bag for later")%item
+    var slip:=UI.label(surface,text,Rect2(478,780,644,58),24,UI.INK)
+    slip.name="SetAsideMail" if paused else "FiledInBag"
     slip.autowrap_mode=TextServer.AUTOWRAP_OFF
     slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
     slip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -4371,6 +4404,15 @@ func mail_kept(id:String)->void:
     slip.size=Vector2(width,58)
     slip.position.x=roundf(800.0-width*.5)
     slip.z_index=12
+    var origin:=Vector2(740,440)
+    var face:Control
+    if host.modal is Paper and is_instance_valid(host.modal.area):
+        var inspection:=host.modal.area.get_node_or_null("EvidenceDesk") as Paper.Desk
+        if is_instance_valid(inspection):origin=inspection.get_global_transform()*inspection.key_rect.get_center()
+    elif host.modal is DailyDesk:
+        face=host.modal.get_node_or_null("DeskLetter_"+id+"/LetterFace") as Control
+        if face:origin=face.get_global_transform()*(face.size*.5)
+    preload("res://scripts/campaign/mail_handoff.gd").new().tuck(host,id,slip,origin,desk,face)
     var fade:=slip.create_tween()
     fade.tween_interval(2.1)
     fade.tween_property(slip,"modulate:a",0.0,.32)
