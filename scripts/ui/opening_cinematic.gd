@@ -171,7 +171,12 @@ func _ready() -> void:
 	_reading_music=AudioStreamPlayer.new()
 	_reading_music.name="OpeningReadingMusic"
 	# This independent looping cue isn't needed until the original score's tail.
-	_reading_task=WorkerThreadPool.add_task(_prepare_bed)
+	# The envelope normally warmed this exact recording. Pass only the
+	# immutable resource to the job; the intro still owns a private loop.
+	var recorded:AudioStreamWAV
+	if is_instance_valid(feedback) and is_instance_valid(feedback.emotional_music):
+		recorded=feedback.emotional_music.stream as AudioStreamWAV
+	_reading_task=WorkerThreadPool.add_task(_prepare_bed.bind(recorded))
 	_reading_music.bus=_music.bus
 	_reading_music.volume_linear=0.0
 	add_child(_reading_music)
@@ -255,7 +260,10 @@ func _ready() -> void:
 	grab_focus.call_deferred()
 
 
-func _prepare_bed()->void:
+func _prepare_bed(recorded:AudioStreamWAV=null)->void:
+	if recorded:
+		_bed=recorded.duplicate() as AudioStreamWAV
+		if _bed:return
 	if FileAccess.file_exists(AudioFeedback.EMOTIONAL_TRACK):
 		_bed=AudioStreamWAV.load_from_file(AudioFeedback.EMOTIONAL_TRACK)
 	if not _bed and ResourceLoader.exists(AudioFeedback.EMOTIONAL_TRACK):

@@ -228,6 +228,8 @@ func _assign_loop(player: AudioStreamPlayer, file: String) -> bool:
 	else:
 		loop.loop = true
 	player.stream = loop
+	if file == "sea_bed.ogg" and loop is AudioStreamMP3:
+		preload("res://scripts/ui/street_sea_recording.gd").share_loop(loop)
 	return true
 
 

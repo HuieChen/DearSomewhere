@@ -496,7 +496,9 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null,working:=fa
         UI.place(shadow,btn,Rect2(2,4,w,h))
         shadow.mouse_filter=Control.MOUSE_FILTER_IGNORE
     if small:
-        if prepared==null and not working:
+        # The actual face of a returned letter determines its size. Only
+        # reuse an empty surface, never another letter's ink or input.
+        if prepared==null and not ledger and not materials:
             prepared=CounterProjection.room_target(controller,index,physical_size)
         if ledger and prepared==null:
             prepared=controller.host.stage.get_node_or_null("ClaimPageTarget") as SubViewport

@@ -20,12 +20,30 @@ const WALK_POSES_PER_STRIDE := 4
 const RETURN_TURN_SECONDS := 0.24
 static var _prepared_textures: Dictionary = {}
 static var _registration: Dictionary = {}
+static var _registration_task := -1
+static var _decoded_frames: Dictionary = {}
+
+# Parse the immutable walk manifest during the private letter. Only publish
+# the worker's dictionary after it has joined; old saves keep lazy loading.
+static func prime_registration() -> void:
+	if _registration_task < 0 and _registration.is_empty():
+		_registration_task = WorkerThreadPool.add_task(_read_registration)
+
+static func _read_registration() -> void:
+	var path := "res://assets/authoring/courier_walk_20261110/runtime_registration.json"
+	if FileAccess.file_exists(path):
+		var data:Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if data is Dictionary:_decoded_frames = data.get("frames",{})
+
 static func _runtime_registration() -> Dictionary:
+	if _registration_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_registration_task)
+		_registration_task = -1
+	elif _registration.is_empty():
+		_read_registration()
 	if _registration.is_empty():
-		var path:="res://assets/authoring/courier_walk_20261110/runtime_registration.json"
-		if FileAccess.file_exists(path):
-			var data:Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
-			if data is Dictionary:_registration=data.get("frames",{})
+		_registration = _decoded_frames
+		_decoded_frames = {}
 	return _registration
 # CPU-only work for the supplied walk poses. At most two workers decode, with
 # one texture upload per frame on entry and the ordinary lazy path for old saves.
@@ -161,6 +179,7 @@ static func _prepare_materials(tree:SceneTree)->void:
 	viewport.queue_free()
 
 static func finish_preparation()->void:
+	if _registration_task >= 0:_runtime_registration()
 	if _preparing!=null and _preparing.task>=0:
 		WorkerThreadPool.wait_for_group_task_completion(_preparing.task)
 	_preparing=null

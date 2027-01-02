@@ -6,6 +6,12 @@ const PATH := "res://assets/audio/foley/gentle_ocean_cc0.mp3"
 static var _stream: AudioStreamMP3
 static var _job := -1
 
+# The cover already uses this recording. Reuse only its read-only
+# looping resource, never the player, its offset, bus or gain.
+static func share_loop(sample: AudioStreamMP3) -> void:
+	if _job < 0 and _stream == null and sample != null and sample.loop:
+		_stream = sample
+
 static func queue_load() -> void:
 	if _job < 0 and _stream == null:
 		_job = WorkerThreadPool.add_task(_read)

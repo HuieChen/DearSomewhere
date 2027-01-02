@@ -42,6 +42,7 @@ var reader
 var undo:Array[Dictionary]=[]
 var marked:Dictionary
 var queued:=false
+var sealing:=false
 var error:Control
 var _after_save:Callable
 var typing:TextEdit
@@ -189,6 +190,9 @@ func _store(next:Callable=Callable())->void:
 	if _write():
 		if next.is_valid():next.call()
 		return
+	_save_problem(next)
+
+func _save_problem(next:Callable)->void:
 	_after_save=next
 	if is_instance_valid(error):return
 	error=Control.new()
@@ -468,7 +472,7 @@ func _ready()->void:
 	timer.timeout.connect(_settled)
 
 func _settled()->void:
-	if not queued or is_instance_valid(error):return
+	if sealing or not queued or is_instance_valid(error):return
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_delay()
 		return
@@ -497,13 +501,30 @@ func _reset()->void:
 	_delay()
 
 func _finish()->void:
+	if view!="packing" or sealing or is_instance_valid(error):return
 	if not table.ready_to_seal():
 		table.explain()
 		return
 	w.drafts[key]=table.snapshot()
 	w.done[key]=true
 	_cue("parcel_lid_close" if key in Week.Boxes.BOXES else "paper_stop")
-	_store(_home)
+	if mode=="replay":
+		_home()
+		return
+	# Keep the actual table in view during the verified write. Nothing in
+	# the next tray can be selected before its receipt is on disk.
+	get_node("Settle").stop()
+	sealing=true
+	row.process_mode=Node.PROCESS_MODE_DISABLED
+	row.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_DISABLED
+	var ok:bool=await journey.file_packing(get_tree(),day,w)
+	sealing=false
+	if not is_inside_tree():return
+	if ok:
+		queued=false
+		_home()
+	else:
+		_save_problem(_home)
 
 func _book(id:String)->void:
 	var return_to_table:=view=="packing"
@@ -697,6 +718,7 @@ func _save_note(include:bool)->void:
 
 func checkpoint_for_quit()->bool:
 	if mode=="replay":return true
+	if sealing:return journey.finish_packing()
 	if is_instance_valid(error):return false
 	if view=="note" and key=="G10" and is_instance_valid(typing) and typing.text.strip_edges()!=w.get("joint_draft",w.edits.get(key,Week.Letters.data.notes[key][int(english)])):
 		if typing.text.strip_edges().length()>420:
@@ -979,7 +1001,7 @@ func _sent()->void:
 	if paper:paper.grab_focus()
 
 func request_close()->void:
-	if is_instance_valid(error):return
+	if sealing or is_instance_valid(error):return
 	if is_instance_valid(reader):
 		reader.request_close()
 		return

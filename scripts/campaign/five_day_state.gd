@@ -58,9 +58,16 @@ var path := "user://final_v2/five_days.json"
 var last_error := ""
 var recovered_backup := false
 
-func _init()->void:
+# Keep the unmodified story once per script. Each worker and each journey
+# gets its own events, including the classic and Sharing Week variants.
+static var _story_source:Dictionary=_load_story()
+
+static func _load_story()->Dictionary:
     var parsed:Variant=JSON.parse_string(FileAccess.get_file_as_string(CATALOG))
-    if parsed is Dictionary:catalog=parsed
+    return parsed if parsed is Dictionary else {}
+
+func _init()->void:
+    catalog=_story_source.duplicate(true)
     for story:Dictionary in catalog.get("events",[]):
         _events_by_id[story.id]=story
         for step:Dictionary in story.steps:
@@ -1475,6 +1482,8 @@ class LetterWrite:
                 saved=copy.sort_unsigned(message.index,message.destination)
             "sharing_reply":
                 saved=copy.open_sharing_reply()
+            "packing":
+                saved=copy.commit_sharing(message)
             "pickup":
                 saved=copy.collect_mail(event_id,message.batch,location)
             "unfold","handoff","seal","flyer","conversation","filing":
@@ -1519,7 +1528,7 @@ func _finish_letter(job:LetterWrite)->void:
                 if job.observed:
                     state.heirloom=job.snapshot.heirloom
                     slip_earned.emit("Observe")
-        "sharing_reply":
+        "sharing_reply","packing":
             state.sharing_week=job.snapshot.sharing_week
             _route_mail()
         "draft":
@@ -1624,6 +1633,22 @@ func file_unsigned(tree:SceneTree,expected:String,index:int,destination:String)-
     job.message={"index":index,"destination":destination}
     return await _file_step(tree,job,{})
 
+# Finish a box with the same checked write as a direct counter save.
+# The desk holds its pieces still until this exact transaction settles.
+func file_packing(tree:SceneTree,day:int,draft:Dictionary)->bool:
+    if _letter_write!=null:_finish_letter(_letter_write)
+    if not Week.unlocked(state) or int(state.day)!=day:return false
+    var job:=LetterWrite.new()
+    job.operation="packing"
+    job.message=draft.duplicate(true)
+    return await _file_step(tree,job,{})
+
+func finish_packing()->bool:
+    var job:=_letter_write
+    if job==null or job.operation!="packing":return false
+    _finish_letter(job)
+    return job.saved
+
 func file_sharing_reply(tree:SceneTree)->bool:
     while _letter_write!=null:
         await tree.process_frame
@@ -1646,7 +1671,7 @@ func file_pickup(tree:SceneTree,id:String,batch:Array,location:Dictionary)->bool
 
 # Each counter action commits together with its location.
 # Use the normal validation and backup path on a detached journey.
-const COUNTER_WRITES:={"grandmother:2":"unfold",
+const COUNTER_WRITES:={"grandmother:2":"unfold","grandmother:3":"filing",
     "offer:0":"flyer","returned_mayor:0":"filing",
     "blank:1":"filing",
     "future_self:0":"filing","maya_truth:letter":"filing",

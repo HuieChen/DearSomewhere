@@ -662,7 +662,21 @@ func _desk_prints() -> void:
 	check(campaign._desk_papers.is_empty() and campaign._desk_queue.is_empty(), "title releases the day's stock")
 	campaign.free()
 
+func _check_catalogs() -> void:
+	var original: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(State.CATALOG))
+	var legacy := State.new()
+	var active := State.new()
+	active.state = {"sharing_week": Week.fresh()}
+	check(active.event("solmere").day == 5 and active.event("dog_gift").after == ["solmere"], "new route in a private catalog")
+	active.event("solmere").steps[0].letter_pages.append(SENTINEL)
+	active.event("rae").after.clear()
+	active.mail_details.radio.turn.zh = SENTINEL
+	check(legacy.catalog == original and State.new().catalog == original, "editing a route cannot reach the previous or next journey")
+	active.state = {}
+	check(active.catalog == original, "returning to a classic route restores the original story")
+
 func _run() -> void:
+	_check_catalogs()
 	_sources()
 	await _desk_prints()
 	await _journey("no-extras", true, false)

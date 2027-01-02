@@ -340,6 +340,8 @@ func _apply_display_preferences() -> void:
 			var factor:=minf(1.0,minf(float(area.x-40)/pixels.x,float(area.y-60)/pixels.y))
 			var client:=Vector2i(Vector2(pixels)*factor)
 			if window.size!=client:window.size=client
+	# A fixed virtual resolution can change without resizing the window.
+	_restore_bookshop_wall()
 
 
 func _notification(what:int) -> void:
@@ -1015,6 +1017,7 @@ func _begin_private_letter()->void:
 	# Give the first letter its own draw before preparing the office.
 	await get_tree().create_timer(1.0).timeout
 	if is_inside_tree() and view=="private_letter":
+		Walker.prime_registration()
 		preload("res://modules/letter_office/atelier/folio.gd").prime()
 
 func _play_arrival()->void:
@@ -1860,16 +1863,61 @@ func _restore_tarot_wall()->void:
 		var front:=stage.get_node_or_null("CounterForeground") as Polygon2D
 		if front and front.texture==wall:front.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 
-static func _bookshop_print(pixels:Image)->Image:
+# Only the wall sampler uses mipmaps. Keep the full-resolution wood in
+# front of Maya, padded beyond all eight vertices for linear filtering.
+const BOOK_WOOD:=Rect2i(512,672,1024,576)
+const BOOK_SIZE:=Vector2i(2560,1440)
+
+func _fits_bookshop_mip()->bool:
+	var window:=get_window()
+	if view=="bookshop_free" or window==null:return false
+	var extent:=window.content_scale_size if window.content_scale_mode==Window.CONTENT_SCALE_MODE_VIEWPORT else window.size
+	return extent.x>0 and extent.y>0 and extent.x<=1280 and extent.y<=720
+
+static func _bookshop_print(pixels:Image,small:bool)->Image:
 	var shadow:=Bookshop.Cat.clear_floor(pixels)
 	_shop_print(pixels)
+	if small and shadow!=null and pixels.get_size()==BOOK_SIZE:
+		var wood:=pixels.get_region(BOOK_WOOD)
+		preload("res://scripts/rebuild/authored_bitmap.gd").prepare_mipmaps(pixels)
+		if pixels.has_mipmaps():
+			var wall:=pixels.duplicate() as Image
+			wall.shrink_x2()
+			shadow.set_meta(&"book_wall",wall)
+			shadow.set_meta(&"book_wood",wood)
 	return shadow
+
+func _restore_bookshop_wall()->void:
+	if _interior_id!="bookstore" or _fits_bookshop_mip():return
+	var wall:=_interior_texture as ImageTexture
+	if wall==null or not wall.has_meta(&"book_source"):return
+	var original:Image=wall.get_meta(&"book_source")
+	wall.set_image(original)
+	wall.remove_meta(&"book_source")
+	# The mounted foreground already uses the original texels at all sizes.
+	wall.remove_meta(&"book_wood")
+
+func _bookshop_wood(front:Polygon2D,wood:Texture2D)->void:
+	var uv:=front.uv
+	for i in uv.size():uv[i]-=Vector2(BOOK_WOOD.position)
+	front.uv=uv
+	front.texture=wood
+	# The lamp centres and radii in room_light are relative to the whole
+	# painting. Use a separate material with the same clock, in crop space.
+	RoomLight.attach(front,"bookstore",int(core.state.minute))
+	var mat:=front.material as ShaderMaterial
+	var lamps:Array=RoomLight.BULBS["bookstore"]
+	for i in lamps.size():
+		var lamp:Vector4=lamps[i]
+		var center:=(Vector2(lamp.x,lamp.y)*Vector2(BOOK_SIZE)-Vector2(BOOK_WOOD.position))/Vector2(BOOK_WOOD.size)
+		var radius:=Vector2(lamp.z,lamp.w)*Vector2(BOOK_SIZE)/Vector2(BOOK_WOOD.size)
+		mat.set_shader_parameter("bulb_a" if i==0 else "bulb_b",Vector4(center.x,center.y,radius.x,radius.y))
 
 func _queue_interior(place:String)->void:
 	const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
 	if place!=_interior_id and not _room_prints.has(place):
 		var prepare:=Callable()
-		if place=="bookstore":prepare=_bookshop_print
+		if place=="bookstore":prepare=_bookshop_print.bind(_fits_bookshop_mip())
 		elif place=="tarot_shop":prepare=_tarot_mip if _fits_tarot_mip() else _shop_print
 		elif place=="record_store" and _fits_record_mip():prepare=_record_mip
 		Bitmap.prepare_image(SHOP_ART+place+".webp",true,Rect2i(),prepare)
@@ -1883,11 +1931,13 @@ func _queue_interior(place:String)->void:
 func _interior_for(place:String)->Texture2D:
 	if place==_interior_id:
 		if place=="tarot_shop":_restore_tarot_wall()
+		elif place=="bookstore":_restore_bookshop_wall()
 		return _interior_texture
 	if _room_prints.has(place):
 		_interior_id=place
 		_interior_texture=_room_prints[place]
 		if place=="tarot_shop":_restore_tarot_wall()
+		elif place=="bookstore":_restore_bookshop_wall()
 		return _interior_texture
 	var path:=SHOP_ART+place+".webp"
 	var job:=preload("res://scripts/rebuild/authored_bitmap.gd").take_prepared(path,true,Rect2i(),Bookshop.Cat.clear_floor if place=="bookstore" else Callable())
@@ -1898,8 +1948,19 @@ func _interior_for(place:String)->Texture2D:
 		Bookshop.Cat.shade=ImageTexture.create_from_image(job.detail) if job.detail!=null else null
 	var small:=place=="record_store" and job.detail!=null and _fits_record_mip()
 	var small_wall:=place=="tarot_shop" and job.detail!=null and _fits_tarot_mip()
-	var print_art:=ImageTexture.create_from_image(job.detail if small or small_wall else job.pixels)
+	var backing:Image=job.detail if small or small_wall else job.pixels
+	var wood:ImageTexture
+	if place=="bookstore" and job.detail!=null and job.detail.has_meta(&"book_wall") and _fits_bookshop_mip():
+		wood=ImageTexture.create_from_image(job.detail.get_meta(&"book_wood"))
+		if wood!=null:backing=job.detail.get_meta(&"book_wall")
+	var print_art:=ImageTexture.create_from_image(backing)
 	_interior_texture=print_art
+	if wood!=null and print_art!=null:
+		print_art.set_size_override(BOOK_SIZE)
+		print_art.set_meta(&"book_source",job.pixels)
+		print_art.set_meta(&"book_wood",wood)
+		if not get_window().size_changed.is_connected(_restore_bookshop_wall):
+			get_window().size_changed.connect(_restore_bookshop_wall)
 	if small_wall and print_art!=null:
 		# Preserve the odd source height for the painted window and hit areas.
 		print_art.set_size_override(job.pixels.get_size())
@@ -2158,7 +2219,9 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> Text
 		# level, including the antialiased edge of the counter.
 		if place=="record_store" or (place=="tarot_shop" and art.texture.has_meta(&"full_wall")):
 			front.texture_filter=art.texture_filter
-		front.material=art.material
+		if place=="bookstore" and art.texture.has_meta(&"book_wood"):
+			_bookshop_wood(front,art.texture.get_meta(&"book_wood"))
+		else:front.material=art.material
 	return portrait
 
 func _street_family(location:String)->String:

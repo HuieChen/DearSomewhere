@@ -29,6 +29,13 @@ func tap(id:String)->void:
 	var control:Button=desk.row.get_node_or_null(id)
 	check(is_instance_valid(control) and control.is_visible_in_tree() and not control.disabled,id)
 	if is_instance_valid(control):control.pressed.emit()
+	if id=="SharingReady":
+		desk._finish()
+		if desk.key=="P02":
+			check(desk.checkpoint_for_quit(),"close joins the in-flight save")
+		var deadline:=Time.get_ticks_msec()+3000
+		while desk.sealing and Time.get_ticks_msec()<deadline:await process_frame
+		check(not desk.sealing,"finish settled")
 	await process_frame
 func snap(title:String)->void:
 	await process_frame
@@ -224,7 +231,18 @@ func _run()->void:
 			await tap("SharingReset")
 			await tap("SharingUndo")
 			check(desk.table.ready_to_seal(),"undo "+id)
-			await tap("SharingReady")
+			if id=="P03":
+				var slot:=letter.path
+				var prior:=FileAccess.get_sha256(slot)
+				letter.path=slot.path_join("blocked.json")
+				await tap("SharingReady")
+				check(desk.view=="packing" and is_instance_valid(desk.error) and not letter.state.sharing_week.done.has(id),"failed finish keeps the box and withholds the receipt")
+				check(not desk.checkpoint_for_quit() and FileAccess.get_sha256(slot)==prior,"blocked finish cannot change the primary file")
+				letter.path=slot
+				if is_instance_valid(desk.error):desk.error.get_node("SharingRetry").pressed.emit()
+				await process_frame
+			else:
+				await tap("SharingReady")
 			check(desk.view=="home" and letter.state.sharing_week.done.has(id),"ready "+id)
 		await tap("Pack"+str(jobs[0]))
 		await tap("SharingReset")

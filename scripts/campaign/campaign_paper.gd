@@ -583,7 +583,10 @@ func _build_contents()->void:
                 number.add_theme_font_size_override("font_size",19)
                 UI.place(number,pull,Rect2(pull.bounds.position+pull.bounds.size*Vector2(.064,.447),Vector2(140,28)))
                 number.rotation=-.031
-            var checkpoint:bool=not waiting_mail and not kept_letter and expected_token in ["war_letter:1","last_letter:1","visible:0"]
+            # The flap and extraction each need a verified save before
+            # the reply can replace its envelope, even on a fast pull.
+            var checkpoint:bool=not waiting_mail and not kept_letter and (
+                expected_token in ["war_letter:1","last_letter:1","visible:0"] or not public_reply.is_empty())
             pull.unsealed.connect(func():
                 answer.flap_open=true
                 var saved:bool=(await _persist_table()) if checkpoint else _persist()
