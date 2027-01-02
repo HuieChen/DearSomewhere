@@ -25,6 +25,19 @@ func check(value:bool,key:String)->void:
 		errors+=1
 		print("DESK_FAIL ",key)
 	else:passed+=1
+func _check_packing_slot(id:String)->void:
+	# Read the primary immediately, before any other routine can write it again.
+	var loaded:=State.new()
+	loaded.path=letter.path
+	var ok:=loaded.load_journey() and not loaded.recovered_backup
+	check(ok,"primary slot after closing "+id)
+	if not ok:return
+	var week:Dictionary=loaded.state.sharing_week
+	check(week.done.has(id) and not week.ledger.has(str(desk.day)),"completed without sending "+id)
+	var expected:Variant=JSON.parse_string(JSON.stringify(desk.w.drafts[id]))
+	check(week.drafts.get(id)==expected,"exact arrangement on disk "+id)
+	check(letter.state.sharing_week.done.has(id) and int(loaded.state.day)==desk.day,"in-memory journey matches "+id)
+
 func tap(id:String)->void:
 	var control:Button=desk.row.get_node_or_null(id)
 	check(is_instance_valid(control) and control.is_visible_in_tree() and not control.disabled,id)
@@ -33,6 +46,7 @@ func tap(id:String)->void:
 		desk._finish()
 		if desk.key=="P02":
 			check(desk.checkpoint_for_quit(),"close joins the in-flight save")
+			_check_packing_slot("P02")
 		var deadline:=Time.get_ticks_msec()+3000
 		while desk.sealing and Time.get_ticks_msec()<deadline:await process_frame
 		check(not desk.sealing,"finish settled")
@@ -241,6 +255,7 @@ func _run()->void:
 				letter.path=slot
 				if is_instance_valid(desk.error):desk.error.get_node("SharingRetry").pressed.emit()
 				await process_frame
+				_check_packing_slot("P03")
 			else:
 				await tap("SharingReady")
 			check(desk.view=="home" and letter.state.sharing_week.done.has(id),"ready "+id)

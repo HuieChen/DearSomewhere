@@ -918,7 +918,7 @@ func checked_continuation(slot:String,previous:String):
         var other=preload("res://scripts/campaign/five_day_state.gd").new()
         var now:=Time.get_ticks_usec()
         other.path=slot
-        if other.load_journey():result.loaded=other
+        if other.load_journey() and not other.recovered_backup:result.loaded=other
         result.catalogue=now-began
         result.reload=Time.get_ticks_usec()-now
     var task:=WorkerThreadPool.add_task(check,false,"QA: reload saved journey")
