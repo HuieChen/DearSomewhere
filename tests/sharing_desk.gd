@@ -132,14 +132,18 @@ func _check_visible_layers()->void:
 	var board:Control=desk.table
 	var gestures=preload("res://tests/sharing_gestures.gd")
 	var pose:Dictionary=board.snapshot().duplicate(true)
+	var deadline:=Time.get_ticks_msec()+2500
+	while desk.queued and Time.get_ticks_msec()<deadline:
+		await process_frame
 	var digest:=FileAccess.get_sha256(letter.path)
+	check(not desk.queued and not digest.is_empty() and not is_instance_valid(desk.error),"placement committed before switching inserts")
 	for slot:String in ["a","a2","a3"]:
 		var tab:=board.find_child("PackingLayer_"+slot,true,false) as Button
 		if not check_tab(tab,slot):return
 		var point:Vector2=tab.get_global_transform_with_canvas()*(tab.size*0.5)
 		await gestures._gesture(self,point,point)
 		check(tab.get_meta("selected",false) and board.ready_to_seal(),"current layer stays ready "+slot)
-		check(board.snapshot()==pose and FileAccess.get_sha256(letter.path)==digest,"no extra changes on layer "+slot)
+		check(not desk.queued and board.snapshot()==pose and FileAccess.get_sha256(letter.path)==digest,"no extra changes on layer "+slot)
 		for id:String in Week.Boxes.MANIFEST.P03:
 			var piece:=board.find_child("Parcel_"+id,true,false) as Control
 			check(is_instance_valid(piece) and piece.is_visible_in_tree()==(pose.items[id].parent==slot),"only the active layer "+slot+" "+id)
