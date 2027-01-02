@@ -113,8 +113,11 @@ static func mount(controller,index:int)->void:
 	UI.place(tab,game.stage,Rect2(232 if index==0 else 326,592,223,160))
 	picture(tab,Art.texture("tray" if open else "sent_tray"),Rect2(4,0,214,136))
 	var strip:=UI.paper_leaf(tab,Rect2(13,108,198,46))
-	var tag:=UI.label(strip,tab.accessibility_name,Rect2(3,3,192,40),21,Teal)
-	tag.autowrap_mode=TextServer.AUTOWRAP_OFF
+	# Set a single line before the first measurement. A wrapped caption
+	# measured at zero width can otherwise grow past the painted tag.
+	var tag:=UI.label(strip,"",Rect2(3,3,192,40),22,Teal)
+	UI.contain_caption(tag)
+	tag.text=tab.accessibility_name
 	tag.size=Vector2(192,40)
 	tag.mouse_filter=MOUSE_FILTER_IGNORE
 	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
