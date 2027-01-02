@@ -3,27 +3,25 @@ extends Control
 ## resident's file, the inspection record, or a delivery condition.
 signal put_away
 const UI = preload("res://scripts/ui/paper_ui.gd")
+const PAPER=preload("res://assets/faefever_v2/props/handbook_open.png")
 const SHEETS := [
     [8, "Valley City", "Valley City", "New York", "Dakota",
-        "右上角的圆戳写着 New York，收件栏只有 Valley City。下面那枚淡蓝色的章说，没写州名。",
-        "The postmark says New York. The last line reads Valley City. A faint blue stamp notes that no state was given.",
-        "背页写着 Valley City, Dakota。圆戳记下了这封信从哪儿寄出，当时达科他还没分成两个州。",
-        "The back reads Valley City, Dakota. New York was where the letter started. Dakota had yet to split into two states."],
-    [4, "被划掉的地名", "A city crossed out", "Washington, D.C.", "Boston",
-        "Ashburton Place 还在，Washington 和 D.C. 上面各有一道线。信封下沿还能看见退回补址的戳。",
-        "Ashburton Place remains. Two strokes run through Washington and D.C. The stamp at the foot asks for a better address.",
-        "背页只补了 Boston, Mass.，街名和门牌都沿用了信封上那一行。",
-        "Just Boston, Mass. on the back. The number and street were already there, above the crossed-out city."],
-    [6, "纸角的校名", "In the corner", "Ithaca", "Cornell, Iowa",
-        "收件栏写着 Cornell，下面是 Iowa。再看看信封左下角，小字写的是 Cornell University。",
-        "Cornell, with Iowa underneath. Down in the left corner, the small script reads Cornell University.",
-        "背页写着 Ithaca, N.Y.。左下角那行小字里，Cornell 是校名的一部分。",
-        "Ithaca, N.Y. is on the back. In the line at the lower left, Cornell is part of the university’s name."],
+        "镇名底下有一枚淡蓝色的章。放大看，写的是「没写州名」。", "Just below Valley City, a faint blue stamp reads “NO STATE NAMED.”",
+        "纽约是寄信的地方。信封背面，镇名下多了一行 Dakota。", "It was mailed in New York. The hand on the back added Dakota under Valley City."],
+    [4, "阿什伯顿街 8 号", "8 Ashburton Place", "Washington, D.C.", "Boston",
+        "华盛顿那一行被划掉了。门牌和街名倒没动。", "Someone crossed out Washington, D.C. The street and number are untouched.",
+        "背面写着波士顿。街名和门牌都没改。", "The back says Boston, Mass. The street and number stayed the same."],
+    [6, "康奈尔", "Cornell", "Ithaca", "Cornell, Iowa",
+        "Cornell 写了两遍。左下角那一处，字很淡。", "There’s a second Cornell in the lower left, in much fainter ink.",
+        "左下角写的是康奈尔大学。信该往学校寄。", "The faded line reads Cornell University. The clerk wrote Ithaca, N.Y. on the back."],
 ]
-const WINDOW := Vector2(824, 496)
+const WINDOW := Vector2(554,334)
 const ORIGIN := "res://assets/authoring/blind_reading/"
 const INK := Color("513e32")
 const RUBRIC := Color("8b432f")
+var reduced:=false
+var message_back:=false
+var last_write:=-1000
 var has_message_form:=false
 var sample_message:=""
 var english := false
@@ -50,13 +48,22 @@ func open(en:bool,on_sound:Callable,first:int=0)->void:
     index = clampi(first,0,_count()-1)
     name = "ReadingAlbum"
     mouse_filter = MOUSE_FILTER_STOP
+    var backing:=TextureRect.new()
+    backing.texture=PAPER
+    backing.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    backing.mouse_filter=MOUSE_FILTER_IGNORE
+    backing.stretch_mode=TextureRect.STRETCH_SCALE
+    UI.place(backing,self,Rect2(47,22,1506,853))
+    cue.call("letter_lift")
     _show_sheet()
+    if reduced:return
     modulate.a = 0
     create_tween().tween_property(self,"modulate:a",1.0,.16)
 
 func _caption(sheet:Control,words:String,box:Rect2,pt:int,col:=INK)->Label:
     var line:=Label.new()
     line.clip_text=true
+    line.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
     line.mouse_filter=MOUSE_FILTER_IGNORE
     line.add_theme_color_override("font_color",col)
     UI.place(line,sheet,box)
@@ -83,52 +90,40 @@ func _show_sheet()->void:
         _message_form()
         return
     var page:Array = SHEETS[index]
-    var stock := UI.paper_leaf(spread,Rect2(959,114,516,653))
-    stock.name = "CatalogueSlip"
-    stock.rotation = .013
-    var lines:=Control.new()
-    lines.mouse_filter=MOUSE_FILTER_IGNORE
-    UI.place(lines,stock,Rect2(Vector2.ZERO,stock.size))
-    lines.draw.connect(func():
-        preload("res://scripts/ui/paper_fibre.gd").rect(lines,Rect2(12,12,492,629))
-        lines.draw_line(Vector2(41,109),Vector2(471,109),Color("97745688"),1.5)
-        lines.draw_line(Vector2(41,522),Vector2(471,522),Color("97745688"),1.5))
-    _caption(stock,_t("美国国家邮政博物馆","National Postal Museum"),Rect2(42,22,420,36),21,RUBRIC)
-    _caption(stock,"Blind Reading    ·    1883–84",Rect2(42,61,445,40),25)
+    var stock:=Control.new()
+    UI.place(stock,spread,Rect2(886,112,554,650))
+    stock.name="CatalogueSlip"
+    _caption(spread,_t("美国国家邮政博物馆","National Postal Museum"),Rect2(211,125,529,40),23,RUBRIC)
+    _caption(spread,"Blind Reading    ·    1883–84",Rect2(211,169,529,43),27)
     var idx := (7 if reverse else 5)+int(english)
-    _caption(stock,page[1+int(english)],Rect2(42,118,425,61),30,RUBRIC)
-    var note := _caption(stock,page[idx],Rect2(42,180,425,170),23)
-    note.name = "PostalObservation"
+    _caption(stock,page[1+int(english)],Rect2(8,45,460,70),36,RUBRIC)
+    var note:=_caption(stock,page[idx],Rect2(8,132,513,138),25)
+    note.name="PostalObservation"
     if reverse:
-        _caption(stock,_t("背页摘录","Clerk’s entry"),Rect2(42,371,424,42),21,RUBRIC)
-        _caption(stock,["Valley City, Dakota","Boston, Mass.","Ithaca, N.Y."][index],Rect2(42,412,430,62),29)
+        _caption(stock,_t("邮局补写的地址","The clerk’s note"),Rect2(8,302,489,42),22,RUBRIC)
+        _caption(stock,["Valley City, Dakota","Boston, Mass.","Ithaca, N.Y."][index],Rect2(8,352,516,71),32)
+        var choice:int=guesses[index]
+        if choice in [0,1]:
+            _caption(stock,_t("铅笔记下的　","Your pencil mark    ")+page[3+choice],Rect2(8,445,515,68),21)
     else:
-        _caption(stock,_t("你会往哪儿转寄？","Where would you send it on?"),Rect2(42,352,438,41),22,RUBRIC)
+        var questions:=[_t("往哪儿寄？","Where would you send it?"),_t("这条街在哪座城？","Which city has that street?"),_t("信要送去哪儿？","Where should it go?")]
+        _caption(stock,questions[index],Rect2(8,298,508,49),25,RUBRIC)
         for i in 3:
-            var word:String = page[3+i] if i<2 else _t("还看不出来","Can’t tell yet")
-            var pick := UI.ink_action(stock,word,Rect2(40,393+41*i,433,39),_mark.bind(i))
-            pick.name = "Pencil%d"%i
-            pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
+            var word:String = page[3+i] if i<2 else _t("先放一放","Leave it for now")
+            var pick:=UI.ink_action(stock,word,Rect2(6,353+56*i,508,54),_mark.bind(i))
+            pick.name="Pencil%d"%i
+            pick.alignment=HORIZONTAL_ALIGNMENT_LEFT
             pick.set_meta("caption",word)
             slips.append(pick)
         _refresh()
-    _caption(stock,_t("信封剪页影印","Album facsimile")+"    %d / %d"%[index+1,_count()],Rect2(42,532,431,39),21)
-    _caption(stock,"1984.1128.333.1–21    ·    CC0",Rect2(42,576,444,41),19)
-    var shade:=Panel.new()
-    shade.mouse_filter=MOUSE_FILTER_IGNORE
-    var backing:=UI.style(Color("ebd9b6"),Color("653326"),6)
-    backing.set_border_width_all(5)
-    backing.shadow_color=Color("32170f54")
-    backing.shadow_size=5
-    backing.shadow_offset=Vector2(2,6)
-    shade.add_theme_stylebox_override("panel",backing)
-    UI.place(shade,spread,Rect2(Vector2(97,182),WINDOW).grow(10))
+    _caption(stock,_t("信封剪页影印","Album facsimile")+"    %d / %d"%[index+1,_count()],Rect2(8,560,494,39),21)
+    _caption(stock,"1984.1128.333.1–21    ·    CC0",Rect2(8,601,498,41),19)
     var clip := Control.new()
     clip.name="Facsimile"
     clip.clip_contents = true
     clip.mouse_filter = MOUSE_FILTER_STOP
     clip.mouse_default_cursor_shape=CURSOR_CROSS
-    UI.place(clip,spread,Rect2(Vector2(97,182),WINDOW))
+    UI.place(clip,spread,Rect2(Vector2(201,234),WINDOW))
     var scan := AtlasTexture.new()
     scan.atlas = load(ORIGIN+str(page[0])+("b" if reverse else "a")+".jpg")
     # The scanner's white surround and the neighbouring folio are outside
@@ -142,19 +137,19 @@ func _show_sheet()->void:
     original.mouse_filter = MOUSE_FILTER_IGNORE
     UI.place(original,clip,Rect2(Vector2.ZERO,WINDOW))
     clip.gui_input.connect(_pan)
-    var prior:=UI.paper_action(spread,_t("上一封","Previous"),Rect2(99,704,182,55),_browse.bind(-1))
+    var prior:=UI.paper_action(spread,_t("上一封","Previous"),Rect2(187,656,126,59),_browse.bind(-1))
     prior.visible = index>0
-    var later:=UI.paper_action(spread,_t("下一封","Next"),Rect2(744,704,175,55),_browse.bind(1))
+    var later:=UI.paper_action(spread,_t("下一封","Next"),Rect2(603,656,152,59),_browse.bind(1))
     later.visible = index+1<_count()
     if has_message_form and index+1==SHEETS.size():
         later.text=_t("战时便笺","Wartime note")
         UI.fit_action(later,22)
     later.name="NextLetter"
-    flip_key = UI.paper_action(spread,_t("看信封","Envelope") if reverse else _t("翻到背页","Turn over"),Rect2(511,704,209,55),_flip)
+    flip_key = UI.paper_action(spread,_t("看信封","Envelope") if reverse else _t("翻到背页","Turn over"),Rect2(436,656,157,59),_flip)
     flip_key.name="TurnOriginal"
-    zoom_key = UI.paper_action(spread,_t("放大","Enlarge"),Rect2(302,704,184,55),_zoom)
+    zoom_key = UI.paper_action(spread,_t("放大","Enlarge"),Rect2(323,656,103,59),_zoom)
     zoom_key.name="ZoomOriginal"
-    var close:=UI.paper_close(spread,Rect2(1384,141,56,57),_close)
+    var close:=UI.paper_close(spread,Rect2(1322,125,56,57),_close)
     close.name="PutAlbumAway"
     close.accessibility_name=_t("收起旧邮册","Put away the album")
     flip_key.grab_focus()
@@ -175,17 +170,22 @@ func _browse(direction:int)->void:
     if target<0 or target>=_count():return
     index=target
     reverse=false
-    cue.call("flip")
+    cue.call("book_flip")
     _show_sheet()
+    if not reduced:
+        var motion:=spread.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+        motion.tween_property(spread,"position:x",0.,.18).from(14.*direction)
+        motion.tween_property(spread,"modulate:a",1.,.16).from(.5)
 
 func _flip()->void:
     reverse=not reverse
     cue.call("flip")
     _show_sheet()
+    if reduced:return
     original.pivot_offset=WINDOW*.5
     original.scale.x=.88
     original.modulate.a=.48
-    var t:=create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+    var t:=original.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
     t.tween_property(original,"scale:x",1.0,.16)
     t.tween_property(original,"modulate:a",1.0,.15)
 
@@ -193,6 +193,7 @@ func _move(pos:Vector2)->void:
     original.position = pos.clamp(WINDOW-original.size,Vector2.ZERO)
 
 func _zoom(point:=WINDOW*.5)->void:
+    cue.call("paper_touch")
     enlarged=not enlarged
     moving=false
     original.size=WINDOW*(2.0 if enlarged else 1.0)
@@ -219,7 +220,7 @@ func _close()->void:
 
 func _input(event:InputEvent)->void:
     if not is_visible_in_tree():return
-    if index==SHEETS.size() and event is InputEventKey and event.keycode!=KEY_ESCAPE:return
+    if index==SHEETS.size() and event is InputEventKey and event.keycode not in [KEY_ESCAPE,KEY_PAGEUP]:return
     if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
         _close()
     elif event is InputEventKey and event.pressed:
@@ -253,51 +254,103 @@ static func units(text:String)->int:
             inside=false
     return total
 
-func _grain(parent:Control,extent:Vector2)->void:
-    var fibres:=UI.texture(parent,"",Rect2(Vector2(12,12),extent-Vector2(24,24)))
-    fibres.texture=preload("res://scripts/ui/paper_fibre.gd").MASK
-    fibres.mouse_filter=MOUSE_FILTER_IGNORE
-    fibres.stretch_mode=TextureRect.STRETCH_SCALE
-
+# Archival extracts and translations stay separate from the player's own
+# unsent note. The wording is translated from the two typewritten sides.
 func _message_form()->void:
-    var card:=UI.paper_leaf(spread,Rect2(96,157,562,569))
-    card.rotation=-.014
-    _grain(card,Vector2(562,569))
-    _caption(card,_t("一张家书表格","A family message"),Rect2(49,43,466,62),32,RUBRIC)
-    _caption(card,_t("1944 年 5 月 11 日，托马斯给远在日本福岛的儿子马尔科姆写信。英国红十字会和圣约翰组织的那张表格上，留给家人的话只能写 25 个词。",
-        "On 11 May 1944, Thomas Scott wrote to his son Malcolm in Fukushima, Japan. The form issued by the British Red Cross and the Order of St John allowed just 25 words for the message."),Rect2(49,120,460,250),24)
-    _caption(card,_t("英国战时书信档案 · 史料摘记","UK wartime letters · Catalogue note"),Rect2(49,392,458,45),21,RUBRIC)
-    _caption(card,"Letters to Loved Ones  ·  Scott family\nLetter 1   /   11 May 1944",Rect2(49,435,462,92),20)
-    var pad:=UI.paper_leaf(spread,Rect2(683,118,785,651))
-    _grain(pad,Vector2(785,651))
-    _caption(pad,_t("给家里捎句话","A few words home"),Rect2(53,39,630,65),30,RUBRIC)
-    _caption(pad,_t("试写纸，中文按字算，合上邮册就清空。","Practice sheet. Closing the album clears this note."),Rect2(53,105,685,64),21)
+    var facsimile:=TextureRect.new()
+    facsimile.name="FamilyOriginal"
+    facsimile.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    facsimile.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    facsimile.mouse_filter=MOUSE_FILTER_IGNORE
+    UI.place(facsimile,spread,Rect2(202,221,551,300))
+    var header:=_caption(spread,"",Rect2(208,118,548,54),26 if english else 28,RUBRIC)
+    header.name="FamilyHeading"
+    var copy:=_caption(spread,"",Rect2(192,539,560,130),23)
+    copy.name="FamilyTranslation"
+    _caption(spread,_t("肯扬学院藏　2012.1.36　原件局部","Kenyon College   ·   2012.1.36   ·   Detail"),Rect2(208,172,541,42),19)
+    var turn:=UI.paper_action(spread,"",Rect2(433,683,320,62),_turn_message)
+    turn.name="TurnMessage"
+    _read_message(facsimile,header,copy,turn)
+    UI.paper_action(spread,_t("上一封","Previous"),Rect2(183,683,179,62),_browse.bind(-1)).name="BackToAlbum"
+    _caption(spread,_t("捎句话回家","A note home"),Rect2(879,126,410,60),34,RUBRIC)
+    _caption(spread,_t("这张表只许写 25 个词。换作你，最想让家里知道什么？",
+        "Walter had room for 25 words. What would you want your family to know?"),Rect2(882,196,495,100),24)
     var draft:=TextEdit.new()
     draft.name="PracticeMessage"
     draft.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
     draft.context_menu_enabled=false
     draft.accessibility_name=_t("试写家书","Practice message")
+    draft.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
     draft.add_theme_font_size_override("font_size",27)
     draft.add_theme_color_override("font_color",INK)
     draft.add_theme_color_override("caret_color",RUBRIC)
-    for key in ["normal","focus"]:
-        draft.add_theme_stylebox_override(key,UI.ink_focus(Color("85613e0f")))
+    draft.placeholder_text=_t("家里人，见字好。","Dear all,")
+    for state in ["normal","focus"]:
+        draft.add_theme_stylebox_override(state,UI.ink_focus(Color("85613e09")))
     draft.text=sample_message
-    UI.place(draft,pad,Rect2(55,189,672,309))
-    var count:=_caption(pad,"",Rect2(53,535,426,56),23)
+    UI.place(draft,spread,Rect2(881,317,508,268))
+    var count:=_caption(spread,"",Rect2(882,599,367,54),23)
     count.name="MessageLength"
+    _caption(spread,_t("这里按汉字计数。合上邮册，试写的字就擦掉了。",
+        "For practice only. Closing the album clears this page."),Rect2(882,674,528,83),20)
+    var erase:=UI.ink_action(spread,_t("擦去","Clear"),Rect2(1252,598,138,56),_clear_message.bind(draft))
+    erase.name="EraseMessage"
     var refresh:=func():
+        var now:=Time.get_ticks_msec()
+        if draft.text.length()>sample_message.length() and now-last_write>=185:
+            cue.call("note_write")
+            last_write=now
         sample_message=draft.text
+        erase.disabled=sample_message.is_empty()
         var n:=units(sample_message)
         count.text="%d / 25"%n
         if n>25:count.text+=_t("    多了 %d","    %d over")%(n-25)
         count.add_theme_color_override("font_color",RUBRIC if n>25 else INK)
     draft.text_changed.connect(refresh)
     refresh.call()
-    UI.ink_action(pad,_t("擦去","Clear"),Rect2(546,535,166,56),func():
-        draft.clear()
-        refresh.call()
-        draft.grab_focus()).name="EraseMessage"
-    UI.paper_action(spread,_t("上一封","Previous"),Rect2(110,748,202,55),_browse.bind(-1)).name="BackToAlbum"
-    UI.paper_close(spread,Rect2(1379,151,56,57),_close).name="PutAlbumAway"
+    UI.paper_close(spread,Rect2(1322,125,56,57),_close).name="PutAlbumAway"
     draft.grab_focus()
+
+func _clear_message(draft:TextEdit)->void:
+    cue.call("brush_pass")
+    draft.clear()
+    # Programmatic clears do not consistently emit text_changed.
+    if not sample_message.is_empty():draft.text_changed.emit()
+    draft.grab_focus()
+
+func _read_message(photo:TextureRect,title:Label,copy:Label,turn:Button)->void:
+    if message_back:
+        photo.texture=preload("res://assets/authoring/blind_reading/herz_reply.jpg")
+        title.text=_t("母亲写在背面的回话","His mother’s reply on the back")
+        copy.text=_t("亲爱的瓦尔特，你也别惦记我。我身体很好，别的也都好。妈妈送你一千个吻。",
+            "Dear Walter, don’t worry about me either. I’m quite well and everything else is fine too. A thousand kisses from Mama.")
+        turn.text=_t("翻回正面","Turn back")
+    else:
+        photo.texture=preload("res://assets/authoring/blind_reading/herz_front.jpg")
+        title.text=_t("瓦尔特给妈妈　1940 年 6 月 17 日","Walter to his mother    17 June 1940")
+        copy.text=_t("亲爱的妈妈，你放心。我很好，要用的东西都有。吻你，瓦尔特。",
+            "Dearest Mama, you needn’t worry. I’m very well. I have everything I need. Kisses, Walter.")
+        turn.text=_t("翻看妈妈的回信","Read her reply")
+    for line:Label in [title,copy]:
+        var pt:=line.get_theme_font_size("font_size")
+        var font:=line.get_theme_font("font")
+        while pt>18 and font.get_multiline_string_size(line.text,HORIZONTAL_ALIGNMENT_LEFT,line.size.x-6.,pt).y>line.size.y-4:
+            pt-=1
+        line.add_theme_font_size_override("font_size",pt)
+    turn.accessibility_name=turn.text
+    UI.fit_action(turn,22)
+
+func _turn_message()->void:
+    message_back=not message_back
+    var photo:=spread.get_node("FamilyOriginal") as TextureRect
+    _read_message(photo,spread.get_node("FamilyHeading"),spread.get_node("FamilyTranslation"),spread.get_node("TurnMessage"))
+    cue.call("flip")
+    if not reduced:
+        photo.pivot_offset=photo.size*.5
+        if photo.has_meta("turn"):
+            var running:Tween=photo.get_meta("turn")
+            if running.is_valid():running.kill()
+        var motion:=photo.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+        photo.set_meta("turn",motion)
+        motion.tween_property(photo,"scale:x",1.,.18).from(.84)
+        motion.tween_property(photo,"modulate:a",1.,.16).from(.4)

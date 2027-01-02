@@ -46,23 +46,17 @@ static func low_shelf(game:Control)->void:
 	for style in ["normal","hover","pressed","disabled"]:
 		shelf.add_theme_stylebox_override(style,StyleBoxEmpty.new())
 	shelf.add_theme_stylebox_override("focus",UI.ink_focus())
-	# A few coloured bindings in each opening. Keep the centre divider clear.
-	for item:Array in [[6,9,21,56,0.],[3,32,10,48,0.],[1,44,15,52,.12],
-			[2,89,14,51,.12],[4,112,22,58,0.],[10,136,14,45,0.]]:
-		var tint:=Print.Jacket.paper(item[0]).lightened(.08)
-		var width:float=item[2]
-		var height:float=item[3]
-		var book:=Print.card(shelf,Rect2(item[1],76-height,width,height),tint,2)
-		book.pivot_offset=Vector2(width*.5,height)
-		book.rotation=item[4]
-		Print.card(book,Rect2(0,0,3,height),Color("ffedbb38"),1)
-		Print.card(book,Rect2(width-3,0,3,height),Color("26190947"),1)
-		var band:=Color("d1b885") if item[0]!=3 else Color("4a645e")
-		for line:float in [6.,height-8.]:Print.card(book,Rect2(1,line,width-2,2),band,1)
-	var tag:=Print.card(shelf,Rect2(15,96,144,42),Color("e5c796"),3,2)
-	Print.card(tag,Rect2(5,4,134,1),Color("9a613c87"),1)
-	Print.card(tag,Rect2(5,37,134,1),Color("9a613c87"),1)
-	var title:=Print.print_on(tag,shelf.accessibility_name,Rect2(3,1,138,39),19,Color("4b3825"))
+	# Keep the two cubbies separate. Use the books already packed in town.
+	for i in 2:
+		var cover:=AtlasTexture.new()
+		cover.atlas=Desk.Binding.Jacket.COVERS[i]
+		cover.region=Desk.Binding.Jacket.BOARDS[i]
+		var volume:=UI.texture(shelf,"",Rect2(10+i*84,15,53,62))
+		volume.texture=cover
+		volume.stretch_mode=TextureRect.STRETCH_SCALE
+		volume.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var tag:=UI.paper_leaf(shelf,Rect2(9,93,156,45),Color("e8c897")/UI.LABEL_FACE)
+	var title:=Print.print_on(tag,shelf.accessibility_name,Rect2(8,3,140,38),18,Color("4b3825"))
 	title.name="ShelfTag"
 	title.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	title.autowrap_mode=TextServer.AUTOWRAP_OFF

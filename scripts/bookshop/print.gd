@@ -7,12 +7,25 @@ const STOCK=Color("fff2d5")
 const INK=Color("323c37")
 const RED=Color("a24f39")
 const GREEN=Color("356355")
+const PARCEL=preload("res://assets/authoring/sharing_0102/tray.png")
 const Jacket=preload("res://scripts/bookshop/press_jacket.gd")
-const PALETTE=Jacket.CLOTH
-const MOTIFS=["pig","paw","feather","bread","chess-knight","building-bank","lemon","mail-opened","map","coffee"]
 const MARKS=["building-lighthouse","bike","building-store","lemon","paw","feather","dog","pig","leaf","flower","plant","tree","geometry","wave-sine","droplet","scribble","ticket","mail","rubber-stamp","ticket"]
 const ROWS={"Desk0":"search","Desk1":"books","Desk2":"bookmarks","Desk3":"writing","Desk4":"mail","My0":"library","My1":"notes","My2":"bookmark","My3":"notebook","My4":"history","My5":"book-2","CatVolume":"volume","ReadingList":"heart","Resume":"book","Press":"books","Classic":"building-bank","Picks":"quote","Zine":"file-text","All":"search","Blind":"gift","Mood":"dice","Catalogue":"search","Search":"search","Reset":"refresh","OpenSolmere":"book","ToIndex":"search","ToPress":"books","NewWork":"writing","Make":"scissors","SaveMessage":"mail","Stamp":"rubber-stamp","Genre":"stack","Keep":"archive","Preview":"eye","Export":"file-export","Bind":"book","Add101":"plus","Revisions":"history","ViewNotes":"notes","Marknote":"writing","Markunderline":"underline","Markquote":"quote","Markhighlight":"highlight","Spacing":"line-dashed","Simple":"typography","Reduce":"settings","Sea":"beach","Timer":"clock","Wish":"heart","Recommend":"quote","Finish":"check","Place":"bookmark-plus","Copy":"copy"}
 const TOOLS={"paper":"stack","pen":"pencil","ink":"palette","stamp":"rubber-stamp","hole":"circle","thread":"link","cut":"scissors","eraser":"eraser"}
+
+static func stock_leaf(parent:Control,box:Rect2)->TextureRect:
+	var paper:=AtlasTexture.new()
+	paper.atlas=preload("res://assets/authoring/campaign_mail_20261204/cutouts/thanks_sheet.png")
+	paper.region=Rect2(215,46,650,824)
+	paper.filter_clip=true
+	var sheet:=UI.texture(parent,"",box)
+	sheet.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	sheet.texture=paper
+	sheet.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	sheet.stretch_mode=TextureRect.STRETCH_SCALE
+	sheet.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	grain(sheet,Rect2(Vector2.ZERO,box.size),.26)
+	return sheet
 
 static func card(parent:Control,r:Rect2,c:Color,radius:=3,depth:=0)->Panel:
 	var sheet:=Panel.new()
@@ -64,24 +77,15 @@ static func dress_row(b:Button,id:String)->void:
 		b.add_theme_stylebox_override("hover",hover)
 		b.add_theme_stylebox_override("pressed",hover)
 		icon(b,motif,Rect2(5,9,28,28),RED)
-		card(b,Rect2(2,46,445,1),Color("8e593c41"))
 		icon(b,"chevron-right",Rect2(417,13,20,20),Color("72503b9a"))
 		b.text=b.text.trim_prefix("•  ").strip_edges()
 		b.add_theme_font_size_override("font_size",20)
 
 static func tab(b:Button,color:=STOCK)->void:
-	var style:=StyleBoxFlat.new()
-	style.bg_color=color
-	style.set_corner_radius_all(5)
-	style.corner_radius_top_left=2
-	style.shadow_color=Color("26180942")
-	style.shadow_size=3
-	style.shadow_offset=Vector2(1,3)
-	style.border_width_bottom=3
-	style.border_color=color.darkened(.18)
+	var style:=UI.label_stock(color/UI.LABEL_FACE,Vector2.ZERO)
 	b.add_theme_stylebox_override("normal",style)
-	var active:=style.duplicate() as StyleBoxFlat
-	active.bg_color=color.lightened(.16)
+	var active:=style.duplicate() as StyleBoxTexture
+	active.modulate_color=style.modulate_color*Color(1.08,1.08,1.08)
 	b.add_theme_stylebox_override("hover",active)
 	b.add_theme_stylebox_override("pressed",active)
 	b.add_theme_stylebox_override("focus",UI.ink_focus())
@@ -90,11 +94,6 @@ static func tab(b:Button,color:=STOCK)->void:
 
 static func cover(parent:Control,n:int,title:String,author:String,back:String,en:bool)->void:
 	var front:=Jacket.frame(n)
-	var c:=Jacket.paper(n)
-	var thickness:=2 if n==3 else (9 if n in [4,6] else 5)
-	card(parent,front.grow(2),c.darkened(.32),5,thickness+4)
-	for j in range(thickness,0,-2):
-		card(parent,Rect2(front.position+Vector2(j,j),front.size-Vector2(2,2)),Color("f9dea7").darkened(.025*j),3)
 	var board:=Jacket.new()
 	board.imprint(n,title,author,en,back)
 	UI.place(board,parent,front)
@@ -107,75 +106,44 @@ static func sample(parent:Control,n:int,title:String,author:String,en:bool,scale
 	cover(mini,n,title,author,"",en)
 
 
-# The string sits above the loose reading slip. It can disappear independently
-# of both the folded wrapper and the strip that seals its top flap.
-static func crease(parent:Control,points:Array,c:Color)->void:
-	var fold:=Polygon2D.new()
-	fold.polygon=PackedVector2Array(points)
-	fold.color=c
-	fold.antialiased=true
-	parent.add_child(fold)
-
-static func strand(parent:Control,coords:Array,dye:Color,weight:float)->void:
-	for part in 3:
-		var line:=Line2D.new()
-		line.points=PackedVector2Array(coords)
-		line.position=[Vector2(1,3),Vector2.ZERO,Vector2(-.5,-1.15)][part]
-		line.width=[weight+1.0,weight,weight*.27][part]
-		line.antialiased=true
-		line.joint_mode=Line2D.LINE_JOINT_ROUND
-		line.begin_cap_mode=Line2D.LINE_CAP_ROUND
-		line.end_cap_mode=Line2D.LINE_CAP_ROUND
-		line.default_color=[Color("482c1840"),dye,dye.lightened(.36)][part]
-		parent.add_child(line)
-
-static func tie(parent:Control,x:int,y:int,tint:Color,variant:int)->void:
-	strand(parent,[Vector2(0,y+3),Vector2(x,y),Vector2(220,y-1),Vector2(366,y-5)],tint,6)
-	strand(parent,[Vector2(x-3,0),Vector2(x,y),Vector2(x+2,457)],tint,6)
-	var knot:=Control.new()
-	knot.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	UI.place(knot,parent,Rect2(x,y,0,0))
-	knot.rotation=[-.24,.18,-.1][variant]
-	knot.scale=Vector2([1.0,.86,1.08][variant],1)
-	strand(knot,[Vector2(-1,2),Vector2(-12,16),Vector2(-18,38),Vector2(-34,54)],tint,5)
-	strand(knot,[Vector2(1,1),Vector2(17,17),Vector2(20,41),Vector2(29,62)],tint,5)
-	strand(knot,[Vector2(0,0),Vector2(-12,-16),Vector2(-27,-29),Vector2(-38,-31),Vector2(-45,-29),Vector2(-48,-20),Vector2(-44,-12),Vector2(-31,-6),Vector2(-14,-5),Vector2(1,1)],tint,5)
-	strand(knot,[Vector2(0,0),Vector2(18,-15),Vector2(39,-24),Vector2(50,-23),Vector2(55,-16),Vector2(52,-8),Vector2(41,-2),Vector2(29,0),Vector2(9,0),Vector2(-2,-2)],tint,5)
-	strand(knot,[Vector2(-5,-6),Vector2(1,6)],tint.darkened(.12),11)
-
+# The same wrapped parcel as the town's outgoing box. Its note stays in
+# place when the twine and the paper tape come off.
 static func wrapper(parcel:Button,variant:int,step:int,credit:String,message:String,caption:String,en:bool,number:int)->void:
-	var paper:=Color(["dbad73","c99868","eac38a"][variant])
-	var tint:=Color(["994830","446458","885735"][variant])
-	var left:bool=variant!=1
-	card(parcel,Rect2(-3,-1,371,464),paper.darkened(.33),5,12)
-	card(parcel,Rect2(0,0,366,457),paper,3)
-	card(parcel,Rect2(3,4,6,448),Color("ffe6a645"))
-	card(parcel,Rect2(352,4,12,447),Color("74452228"))
-	crease(parcel,[Vector2(0,1),Vector2(71,68),Vector2(298,68),Vector2(366,1)],paper.darkened(.12))
-	crease(parcel,[Vector2(0,0),Vector2(70,63),Vector2(297,64),Vector2(366,0)],paper.lightened(.12))
-	crease(parcel,[Vector2(0,457),Vector2(62,403),Vector2(310,403),Vector2(366,457)],paper.darkened(.09))
-	crease(parcel,[Vector2(0,457),Vector2(65,406),Vector2(309,406),Vector2(366,457)],paper.lightened(.06))
-	grain(parcel,Rect2(0,0,366,457),.49)
+	var paper:=stock_leaf(parcel,Rect2(0,0,366,457))
+	paper.self_modulate=Color(["ddb683","ceaa7e","efd49e"][variant])
+	if step==0:
+		var tied:=AtlasTexture.new()
+		tied.atlas=PARCEL
+		tied.region=Rect2(895,607,472,145)
+		tied.filter_clip=true
+		var gift:=UI.texture(parcel,"",Rect2(0,-5,366,116))
+		gift.texture=tied
+		gift.stretch_mode=TextureRect.STRETCH_SCALE
+		gift.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	stock_leaf(parcel,Rect2(28,102,310,243))
 	if step<2:
-		var tape:=card(parcel,Rect2([156,182,147][variant],24,63,82),Color("ffefb990"),1)
-		tape.rotation=[.085,-.12,.035][variant]
-		card(tape,Rect2(2,0,2,82),Color("fff3d777"))
-	var tag:=card(parcel,Rect2(16,67,334,282),Color(["fff4d9","f3efda","fff0ce"][variant]),1,3)
-	tag.pivot_offset=Vector2(167,141)
-	tag.rotation=[-.052,.035,-.018][variant]
-	grain(tag,Rect2(0,0,334,282),.24)
-	var x:=41 if left else 12
-	var header:=print_on(tag,credit,Rect2(x,13,200,36),18,tint,false)
+		var tape:=UI.texture(parcel,"",Rect2(123,89,120,40))
+		var strip:=AtlasTexture.new()
+		strip.atlas=preload("res://modules/letter_office/desk_tape.png")
+		strip.region=Rect2(188,94,119,50)
+		tape.texture=strip
+		tape.self_modulate=Color(1,1,1,.7)
+		tape.stretch_mode=TextureRect.STRETCH_SCALE
+		tape.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var tint:=Color(["89412b","355449","643329"][variant])
+	var header:=print_on(parcel,credit,Rect2(45,134,187,36),18,tint,false)
 	header.name="ResidentCredit"
 	header.add_theme_constant_override("outline_size",0)
-	print_on(tag,("No. %d" if en else "第%d张")%number,Rect2(x+203,12,68,36),16,tint)
-	card(tag,Rect2(x,52,270,1),Color(tint,.55))
-	var quote:=print_on(tag,message,Rect2(x-2,57,282,158),16 if en else 21,INK,false)
+	print_on(parcel,("No. %d" if en else "第%d张")%number,Rect2(239,134,82,36),16,tint)
+	var quote:=print_on(parcel,message,Rect2(47,171,274,159),16 if en else 21,INK,false)
+	quote.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	quote.name="ShopNote"
 	quote.add_theme_constant_override("line_spacing",1)
-	if step==0:tie(parcel,41 if left else 325,328,tint,variant)
-	print_on(parcel,caption,Rect2(86 if left else 10,351,268,51),21,INK)
-
+	var pt:=quote.get_theme_font_size("font_size")
+	while quote.get_line_count()>quote.get_visible_line_count() and pt>14:
+		pt-=1
+		quote.add_theme_font_size_override("font_size",pt)
+	print_on(parcel,caption,Rect2(20,368,326,51),20,INK)
 
 static func edition_cover(host:Control,book:Dictionary,en:bool,year:int,language:String,sold:bool)->void:
 	var jacket:=preload("res://scripts/bookshop/jackets.gd").new()

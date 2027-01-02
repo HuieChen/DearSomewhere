@@ -54,7 +54,7 @@ func bind_copy(n:int,title:String,author:String,en:bool,y:float,row:int,is_botto
 	label.size=Vector2(size.x-margin*2,size.y)
 	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_color_override("font_color",INK if n==3 else PAPER)
+	label.add_theme_color_override("font_color",PAPER)
 	if n in [1,4,6,10]:
 		var face_variant:=FontVariation.new()
 		face_variant.base_font=TYPE
@@ -87,20 +87,10 @@ func _has_point(point:Vector2)->bool:
 func stroke(a:Vector2,b:Vector2,c:Color,weight:=1.)->void:
 	draw_line(a,b,c,weight,true)
 
-func band(x:float,w:float,c:Color)->void:
-	draw_rect(Rect2(x,1,w,size.y-2),c)
-
-func rib(x:float)->void:
-	band(x-5,11,Color("1b100a70"))
-	band(x-5,8,dye.lightened(.08))
-	band(x-5,2,Color("fffad85c"))
-	band(x+3,2,Color("1a0c0860"))
-
 func _draw()->void:
 	var w:=size.x
 	var h:=size.y
 	var right:=Vector2(w,0)
-	var foot:=Vector2(0,h)
 	var board:=2. if number==3 else 5.
 	if not face_only:
 		var rim:=outline()
@@ -108,9 +98,6 @@ func _draw()->void:
 		for i in 3:
 			draw_colored_polygon(rim,Color("36201315"))
 			for j in range(rim.size()):rim[j]-=Vector2(1,2)
-		if bottom:
-			for i in 5:
-				draw_rect(Rect2(-5+i*2,h-6, w+21-i*4,22-i*3),Color("45250d10"))
 		# Exposed boards, hinge, and tipped-in print on the top copy.
 		draw_colored_polygon([Vector2.ZERO,depth,right+depth,right],dye.lightened(.13))
 		stroke(depth,right+depth,dye.darkened(.24),2)
@@ -127,51 +114,9 @@ func _draw()->void:
 		for i in range(6,int(block.y),4):
 			var line:=a+Vector2(0,i)
 			stroke(line+edge*(.05*(i%7)),line+edge*(1.-.04*(i%5)),Color("79532b49"),1.3)
-		if number==6:
-			var tie:=size+depth*.57-Vector2(0,h*.44)
-			draw_colored_polygon([tie,tie+Vector2(13,-12),tie+Vector2(26,49),tie+Vector2(16,45),tie+Vector2(11,56)],Color("a14b36"))
-			stroke(tie+Vector2(10,-8),tie+Vector2(21,46),Color("eb9c66"),1.5)
-	# Curved shoulders and highlights on the cloth.
-	var bow:=2. if board<3 else 6.
-	var front:=PackedVector2Array([Vector2.ZERO,right,right+Vector2(bow*.65,5),right+Vector2(bow,h*.29),
-		right+Vector2(bow,h*.72),size+Vector2(bow*.65,-5),size,foot,Vector2(-bow*.65,h-5),
-		Vector2(-bow,h*.78),Vector2(-bow,h*.25),Vector2(-bow*.65,5)])
-	draw_colored_polygon(front,dye)
-	match number:
-		6:
-			for x:float in [15.,w-17,42.,w-44]:band(x,2,FOIL)
-			for x:float in [28.,w-29]:rib(x)
-			for y:float in [15.,h-16]:
-				stroke(Vector2(104,y),Vector2(w-104,y),FOIL)
-				draw_circle(Vector2(w*.5,y),3.5,FOIL)
-		3:
-			for i in 3:
-				var p:=Vector2(7+i*8,12+(i%2)*9)
-				stroke(p,p+Vector2(6,3),Color("425a60"),2)
-				stroke(p+Vector2(6,3),p+Vector2(11,-2),Color("425a60"),2)
-			for i in 3:band(w-12-i*6,3,Color("51666b"))
-		1:
-			for x:float in [0.,w-41]:
-				band(x,41,Jacket.LEATHER)
-				for i in [5,32,36]:band(x+i,1.6,FOIL)
-		2:
-			for i in 6:
-				var p:=Vector2(12+i*6,0)
-				stroke(p,p+Vector2(-12,13),FOIL,2)
-				stroke(size-p,size-p+Vector2(12,-13),FOIL,2)
-		4:
-			for x:float in [9.,47.,w-12,w-50]:band(x,3,FOIL)
-			for x:float in [28.,w-29]:
-				for i in 4:
-					var p:=Vector2(x,13+i*17)
-					draw_colored_polygon([p+Vector2.UP*7,p+Vector2.RIGHT*6,p+Vector2.DOWN*7,p+Vector2.LEFT*6],FOIL)
-		10:
-			for x:float in [10.,18.,w-18,w-10]:band(x,2,Color("dba773"))
-	draw_texture_rect(FIBRE,Rect2(Vector2.ZERO,size),false,Color(1,1,1,.85))
-	# Narrow diffuse reflection and a rolled underside, continuous across the tooling.
-	for i in 9:
-		draw_rect(Rect2(-1,4+i*h*.025,w+2,h*.025),Color(1,.94,.75,(9-i)*.011))
-		draw_rect(Rect2(-1,h-(i+1)*h*.027,w+2,h*.027),Color(.12,.06,.02,(9-i)*.022))
-	draw_rect(Rect2(0,0,w,3),Color("2d140c50"))
-	draw_rect(Rect2(-1,4,w+2,2),Color("fff5ca46"))
-	draw_rect(Rect2(0,h-4,w,4),Color("160e0b48"))
+	# A strip from the same town book wraps over the spine of each copy.
+	var id:int=Jacket.STOCK[number-1]
+	var cut:Rect2=Jacket.Binding.BOARDS[id]
+	cut.position+=cut.size*Vector2(.10,.18)
+	cut.size*=Vector2(.8,.17)
+	draw_texture_rect_region(Jacket.Binding.COVERS[id],Rect2(Vector2.ZERO,size),cut,Color(Jacket.Binding.TINT[id]))

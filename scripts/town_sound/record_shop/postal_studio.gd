@@ -49,7 +49,6 @@ var _last_saved:Dictionary={}
 var _pending_edit:Dictionary={}
 var _playing_mix:=false
 var room_art:TextureRect
-var beat_tab:Button
 
 func _ready() -> void:
 	name = "PostalRecordStudio"
@@ -134,10 +133,6 @@ func _ready() -> void:
 	redo_button.name="RedoRecordEdit"
 	redo_button.tooltip_text=t("重做 · Ctrl+Shift+Z","Redo · Ctrl+Shift+Z")
 	place(redo_button,Rect2(754,645,170,52))
-	beat_tab=button(t("用录音排节奏","Make a rhythm"),open_beats)
-	beat_tab.name="OpenBeatSlip"
-	beat_tab.tooltip_text=t("把两段录音剪成八拍，试听后再接到纸带上。","Arrange two recordings over eight beats, then listen before adding them.")
-	place(beat_tab,Rect2(1188,221,290,47))
 	press_button=button(t("去做唱片","Make a record"),begin_press)
 	press_button.name="BeginRecordPress"
 	place(press_button,Rect2(1090,645,340,52))
@@ -147,7 +142,7 @@ func _ready() -> void:
 	place(status,Rect2(110,727,1010,58))
 	if model.local_read_failed:status.text=""
 	elif not model.error.is_empty():status.text=word(model.error)
-	elif model.clips.is_empty():status.text=t("选一段录音放上纸带，或用两段录音排节奏。","Add a recording to the tape, or make a rhythm from two sounds.")
+	elif model.clips.is_empty():status.text=t("挑一段录音，点「放上纸带」。","Choose a recording, then select Add to tape.")
 	else:status.text=t("拖动纸带移动，拉两端裁短。","Move a strip to place it. Pull either end to trim.")
 	player.finished.connect(func():
 		_playing_mix=false
@@ -308,8 +303,6 @@ func redo_edit()->void:
 
 func _sync_actions()->void:
 	if not is_instance_valid(press_button):return
-	beat_tab.visible=not model.local_read_failed and sample_items.size()>=3
-	beat_tab.disabled=mixing
 	undo_button.visible=not undo_stack.is_empty()
 	redo_button.visible=not redo_stack.is_empty()
 	samples.disabled=mixing
@@ -708,20 +701,9 @@ func _listen_to_record(record:Dictionary)->void:
 	player.play()
 	_shelf_note(t("正在试听 · ","Playing · ")+str(record.title))
 
-func open_beats()->void:
-	if mixing or not mixer.visible or model.local_read_failed or samples.selected<0 or sample_items.size()<3 or not timeline.drag_mode.is_empty():return
-	close_drawer()
-	mixer.hide()
-	var slip:=preload("res://scripts/town_sound/studio/beat_slip.gd").new()
-	drawer=slip
-	add_child(slip)
-	slip.mount(self)
-
 func close_drawer() -> void:
 	if is_instance_valid(drawer):
-		if drawer.name in ["RecordShelf","BeatSlip"]:
-			mixer.show()
-			if drawer.name=="BeatSlip":beat_tab.grab_focus()
+		if drawer.name=="RecordShelf":mixer.show()
 		remove_child(drawer)
 		drawer.queue_free()
 	drawer=null
@@ -733,9 +715,6 @@ func close_drawer() -> void:
 	_sync_actions()
 
 func step_back() -> bool:
-	if is_instance_valid(drawer) and drawer.name=="BeatSlip" and get_viewport().gui_is_dragging():
-		get_viewport().gui_cancel_drag()
-		return true
 	if is_instance_valid(drawer):close_drawer();return true
 	if is_instance_valid(press):
 		if press.locked:return true

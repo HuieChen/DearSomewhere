@@ -465,6 +465,7 @@ func _open_album(desk:Desk)->void:
     if album_page<0:album_page=mini(2,int(controller.journey.state.day)-1)
     var book:=preload("res://scripts/campaign/reading_album.gd").new()
     reading_album=book
+    book.reduced=controller.host.preferences.values.get("reduced_motion",false)
     UI.place(book,self,Rect2(0,0,1600,900))
     surface.hide()
     book.has_message_form=expected_token=="war_letter:0"

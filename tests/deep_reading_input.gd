@@ -1,6 +1,35 @@
 extends "res://tests/five_day_playthrough.gd"
 ## Use a clean, isolated user:// only. All four interactions go through
 ## viewport input, starting each from its production object.
+var album_sounds:Array[String]=[]
+
+func album_cue(kind:String,sample:String)->void:
+    if not sample.is_empty():album_sounds.append(kind)
+
+func reading_text(id:String,en:bool)->String:
+    var line:=node(id) as Label
+    if not verify(is_instance_valid(line) and line.is_visible_in_tree(),id+" present"):return ""
+    verify(not line.text.strip_edges().is_empty() and line.get_line_count()==line.get_visible_line_count(),id+" fits on the page")
+    var has_hanzi:=false
+    for i in line.text.length():
+        var point:=line.text.unicode_at(i)
+        if point>=0x3400 and point<=0x9fff:has_hanzi=true;break
+    verify(has_hanzi!=en,id+" follows the selected language")
+    return line.text
+
+func check_message_side(reply:bool,en:bool)->String:
+    var image:=node("FamilyOriginal") as TextureRect
+    var turn:=node("TurnMessage") as Button
+    var translation:=node("FamilyTranslation") as Label
+    if not verify(image!=null and image.texture!=null and turn!=null and translation!=null,"original, translation and page turn present"):return ""
+    var expected:="herz_reply.jpg" if reply else "herz_front.jpg"
+    verify(image.texture.resource_path.get_file()==expected and image.texture.get_width()>0,"correct side of the family message")
+    verify(image.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(image.modulate.a,1.),"original is fully visible after turning")
+    verify(not image.get_global_rect().intersects(translation.get_global_rect()) and not translation.get_global_rect().intersects(turn.get_global_rect()),"translation clears the scan and turn button")
+    verify(turn.accessibility_name==turn.text and not turn.text.is_empty(),"turn button has a spoken label")
+    reading_text("FamilyHeading",en)
+    return reading_text("FamilyTranslation",en)
+
 func run()->void:
     if not OS.get_user_data_dir().replace("\\","/").contains("/isolated/"):
         push_error("Use isolated APPDATA")
@@ -14,6 +43,8 @@ func run()->void:
     root.add_child(host)
     host.size=Vector2(1600,900)
     host.preferences.values.language="en" if en else "zh"
+    var was_reduced:bool=host.preferences.values.get("reduced_motion",false)
+    host.preferences.values.reduced_motion=false
     host.core.save_path="user://qa/deep-core.json"
     host.core.new_game()
     var j=host.campaign.journey
@@ -40,12 +71,23 @@ func run()->void:
     await settle(.42)
     await shot("desk")
     var before:=JSON.stringify(paper.answer)
+    host.sound.cue_played.connect(album_cue)
     if not await click("PostalAlbumTab"):quit(1);return
     var album=node("ReadingAlbum")
     if not verify(is_instance_valid(album),"album opens beside mail"):quit(1);return
+    verify(not paper.surface.visible and not album.has_message_form and not album.reduced,"the first day exposes only the three postal sheets")
+    verify("letter_lift" in album_sounds,"opening lifts the paper")
     for n in 3:
         verify(album.index==n and not album.reverse,"front before answer")
         verify(album.original.texture.atlas.get_width()==1400,"original file loaded")
+        var front:=reading_text("PostalObservation",en)
+        var recto:Texture2D=album.original.texture.atlas
+        if n==0:
+            await click("Pencil0")
+            verify(album.guesses[n]==0 and node("Pencil0").text.begins_with("✓"),"the pencil mark is visible")
+            await click("Pencil0")
+            verify(album.guesses[n]==-1 and not node("Pencil0").text.begins_with("✓"),"tap again erases just this mark")
+            verify("note_write" in album_sounds and "brush_pass" in album_sounds,"marking and rubbing out have separate sounds")
         await click("Pencil2")
         verify(album.guesses[n]==2,"allow missing evidence")
         var note:=node("PostalObservation") as Label
@@ -55,10 +97,28 @@ func run()->void:
         var left:float=album.original.position.x
         await key(KEY_RIGHT)
         verify(album.enlarged and album.original.position.x<left,"zoom + keyboard pan")
+        if n==0:
+            var clip:=node("Facsimile").get_global_rect()
+            var start:Vector2=album.original.position
+            await slide_on_desk(clip.get_center(),clip.get_center()+Vector2(90,-54))
+            verify(not album.moving and album.original.position.x>start.x and album.original.position.y<start.y,"drag the enlarged original and release")
+            await key(KEY_Z)
+            verify(not album.enlarged and album.original.position==Vector2.ZERO and album.original.size==clip.size,"fit resets pan and scale")
+            await click_at(clip.get_center())
+            verify(album.enlarged and not album.moving and "paper_touch" in album_sounds,"tap the scan to enlarge it again")
+            await shot("original-detail")
         await click("TurnOriginal")
         verify(album.reverse and not album.enlarged,"turn to clerk entry")
+        verify(album.original.texture.atlas!=recto and reading_text("PostalObservation",en)!=front,"back has its own scan and observation")
+        verify(node("Pencil0")==null and album.guesses[n]==2,"turning removes the choice buttons but keeps the pencil mark")
         await shot("back%d"%n)
         if n<2:await click("NextLetter")
+    verify("flip" in album_sounds and "book_flip" in album_sounds,"turning the scan and changing folios both sound")
+    await key(KEY_PAGEDOWN)
+    verify(album.index==2 and node("PracticeMessage")==null and not node("NextLetter").visible,"the third sheet ends day one")
+    await key(KEY_PAGEUP)
+    verify(album.index==1 and not album.reverse and album.guesses[1]==2,"page up restores previous front with pencil mark")
+    await key(KEY_PAGEDOWN)
     await key(KEY_ESCAPE)
     if not verify(is_instance_valid(paper) and paper.surface.visible and node("ReadingAlbum")==null,"cancel only closes the album"):quit(1);return
     verify(before==JSON.stringify(paper.answer),"browsing cannot inspect the player's mail")
@@ -78,18 +138,63 @@ func run()->void:
     paper.size=Vector2(1600,900)
     paper.configure(host.campaign,j.event("war_letter").steps[0])
     await settle(.35)
+    var wartime_before:=JSON.stringify(paper.answer)
     if not await click("PostalAlbumTab"):quit(1);return
+    album=node("ReadingAlbum")
+    verify(album.index==2 and album.has_message_form,"the third day opens at the final envelope")
     await click("NextLetter")
     var form:=node("PracticeMessage") as TextEdit
     if not verify(is_instance_valid(form),"wartime note is optional only here"):quit(1);return
-    form.insert_text_at_caret("One two. ".repeat(12)+"夏天")
+    var recto_copy:=check_message_side(false,en)
+    verify(node("EraseMessage").disabled and node("MessageLength").text=="0 / 25","a blank note starts with no erase action")
+    await shot("family-front")
+    album_sounds.clear()
+    var draft:="One two. ".repeat(12)+"夏"
+    form.insert_text_at_caret(draft)
     await process_frame
-    verify(node("MessageLength").text.begins_with("26 / 25"),"counting never truncates")
+    verify(node("MessageLength").text=="25 / 25" and "note_write" in album_sounds,"mixed words and characters at the exact limit with pencil sound")
+    draft+="天"
+    form.insert_text_at_caret("天")
+    await process_frame
+    verify(node("MessageLength").text.begins_with("26 / 25") and form.text==draft,"counting never truncates")
     await shot("short-message")
-    await click("EraseMessage")
-    verify(form.text.is_empty(),"clear local scratch message")
+    await click("TurnMessage")
+    verify(check_message_side(true,en)!=recto_copy and "flip" in album_sounds,"reply has distinct translated text and turn sound")
+    verify(form.text==draft and node("MessageLength").text.begins_with("26 / 25"),"reading the reply preserves the draft")
+    await shot("family-reply")
+    await click("TurnMessage")
+    verify(check_message_side(false,en)==recto_copy and form.text==draft,"turning back restores the original and keeps the draft")
     await click("BackToAlbum")
+    verify(album.index==2 and node("PracticeMessage")==null,"return to the envelope")
+    await click("NextLetter")
+    form=node("PracticeMessage") as TextEdit
+    if not verify(form!=null and form.text==draft and not node("EraseMessage").disabled,"return from the envelope with draft intact"):quit(1);return
+    await click("EraseMessage")
+    await process_frame
+    verify(form.text.is_empty() and album.sample_message.is_empty() and node("MessageLength").text=="0 / 25","clear local scratch message and reset counter")
+    verify(form.has_focus() and node("EraseMessage").disabled and "brush_pass" in album_sounds,"erase restores writing focus and makes a rubbing sound")
+    form.insert_text_at_caret("Private draft")
+    await process_frame
+    verify(album.sample_message==form.text and not form.text.is_empty(),"there is an unsent note to discard")
     await click("PutAlbumAway")
+    verify(paper.surface.visible and node("ReadingAlbum")==null and node("PostalAlbumTab").has_focus(),"closing returns control to the desk")
+    host.preferences.values.reduced_motion=true
+    await click("PostalAlbumTab")
+    album=node("ReadingAlbum")
+    form=node("PracticeMessage") as TextEdit
+    if not verify(album.reduced and form!=null and form.text.is_empty() and node("MessageLength").text=="0 / 25","reopening remembers the page but discards the private note"):quit(1);return
+    album_sounds.clear()
+    await click("TurnMessage")
+    verify(not node("FamilyOriginal").has_meta("turn") and check_message_side(true,en)!=recto_copy,"reduce motion keeps the reply legible without the turn tween")
+    verify("flip" in album_sounds,"reduced motion keeps the sound cue")
+    await key(KEY_PAGEUP)
+    verify(album.index==2 and not album.reverse and not album.enlarged,"leave the trial page by keyboard")
+    await click("TurnOriginal")
+    verify(album.reverse and album.original.scale==Vector2.ONE and album.original.modulate.a==1.0,"reduced motion still flips to the full-size back")
+    await click("PutAlbumAway")
+    host.sound.cue_played.disconnect(album_cue)
+    host.preferences.values.reduced_motion=was_reduced
+    verify(paper.surface.visible and wartime_before==JSON.stringify(paper.answer),"family reading and private notes cannot alter the wartime inspection")
     host._close()
     var shop=preload("res://scripts/bookshop/desk.gd").new()
     shop.en=en
@@ -138,102 +243,6 @@ func run()->void:
     verify(not tape.player.playing,"pause")
     await shot("voice")
     await tape.silence()
-    host._close()
-    var deck=preload("res://scripts/town_sound/record_shop/postal_studio.gd").new()
-    host.modal=deck
-    deck.locale="en" if en else "zh"
-    host.add_child(deck)
-    await settle(.4)
-    verify(deck.beat_tab.get_global_rect().end.y<deck.timeline.get_global_rect().position.y,"the rhythm tool clears the timeline")
-    await shot("cut")
-    await click("OpenBeatSlip")
-    var slip=deck.drawer
-    verify(slip.place.disabled and slip.listen.disabled and slip.undo.disabled,"empty draft offers sound sources, no phantom actions")
-    verify(slip.samples[0].id=="shop_wind" and slip.samples[1].id=="shop_fire","independent reels")
-    for sample in slip.samples:
-        var peaks:PackedFloat32Array=slip._cuts[sample.id].peaks
-        verify(peaks.size()==76 and peaks.has(1.) and peaks[0]!=peaks[35],"PCM peaks, not placeholders")
-    await shot("reels")
-    await click("HearReel1")
-    verify(slip.selected==2 and deck.player.stream==slip._cuts["shop_fire"].wav,"audition a real short fire cut")
-    await click("Beat0")
-    await slide_on_desk(node("HearReel0").get_global_rect().get_center(),node("Beat2").get_global_rect().get_center())
-    verify(slip.beats==[2,0,1,0,0,0,0,0],"one sound from a tap and another from dragging")
-    await slide_on_desk(node("Beat2").get_global_rect().get_center(),node("Beat0").get_global_rect().get_center())
-    verify(slip.beats==[1,0,2,0,0,0,0,0],"switch two paper cuts")
-    await slide_on_desk(node("Beat0").get_global_rect().get_center(),Vector2(78,621))
-    verify(slip.beats==[1,0,2,0,0,0,0,0],"a drop outside the tape leaves it unchanged")
-    var source:OptionButton=node("ReelSource0")
-    source.select(1)
-    source.item_selected.emit(1)
-    verify(slip.samples[0].id=="shop_water" and slip.samples[1].id=="shop_fire" and slip.beats[0]==1,"replace the first recording without moving either cut")
-    await click("UndoBeat")
-    verify(source.selected==0 and slip.samples[0].id=="shop_wind","undo restores both the selector and the sound")
-    await click("HearReel1")
-    await click("Beat0")
-    verify(slip.beats[0]==2,"the other reel replaces a piece")
-    await click("UndoBeat")
-    verify(slip.beats[0]==1 and slip.selected==2,"undo restores the overwritten piece and keeps the selected reel")
-    await click("Beat2")
-    verify(slip.beats[2]==0,"lifting a cut leaves a rest")
-    await click("UndoBeat")
-    node("Beat0").grab_focus()
-    await key(KEY_DELETE)
-    verify(slip.beats[0]==0,"keyboard removes a cut")
-    await click("UndoBeat")
-    await click("HearBeats")
-    await settle(.4)
-    verify(deck.player.playing and absf(deck.player.stream.get_length()-4.0)<.001 and slip.cursor.visible and slip.cursor.position.x>160,"preview includes rests, head is visible")
-    var audio:PackedByteArray=deck.player.stream.data
-    verify(audio.slice(0,slip._cuts["shop_wind"].wav.data.size())==slip._cuts["shop_wind"].wav.data,"same first cut")
-    verify(audio.slice(22050,44100).count(0)==22050,"literal silence between cuts")
-    verify(slip.note.get_line_count()==1 and slip.note.get_theme_font("font").get_string_size(slip.note.text,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x<slip.note.size.x,"caption fits")
-    await shot("beats")
-    await click("LeaveBeats")
-    verify(deck.model.clips.is_empty() and not deck.player.playing and deck.undo_stack.is_empty() and deck.timeline.playhead==0 and deck.samples.selected==0,"cancel silent, no changes")
-    await click("OpenBeatSlip")
-    slip=deck.drawer
-    await click("Beat1")
-    await click("Beat6")
-    await click("HearReel1")
-    await click("Beat3")
-    var target:OptionButton=node("BeatTrack")
-    target.select(2)
-    target.item_selected.emit(2)
-    verify(deck.track.selected==0 and "3" in slip.place.text,"destination is shown, but not yet applied")
-    await click("HearBeats")
-    var heard:PackedByteArray=deck.player.stream.data
-    await shot("pattern")
-    await click("HearBeats")
-    verify(not deck.player.playing and not slip.cursor.visible,"stopping retracts the head")
-    await click("AddBeats")
-    if not verify(deck.model.clips.size()==3 and deck.model.clips[0].start==.5 and deck.model.clips[1].start==1.5 and deck.model.clips[2].start==3,"clock and rests"):quit(1);return
-    verify(deck.track.selected==2 and deck.timeline.active_track==2 and deck.timeline.playhead==4 and deck.undo_stack.size()==1,"one insertion at the chosen tape")
-    for clip in deck.model.clips:
-        verify(clip.track==2 and clip.source_start>=0 and absf(clip.source_end-clip.source_start-.41)<.001,"actual clip bounds and selected tape")
-    verify(deck.model.clips[1].sample_id=="shop_fire" and deck.model.clips[0].sample_id=="shop_wind","both recordings survive placement")
-    var rendered=deck.model.mix()
-    if not verify(rendered!=null,"render committed tape"):quit(1);return
-    var written:PackedByteArray=rendered.data
-    if not verify(written.size()==heard.size(),"final half-beat of silence remains in the mix"):quit(1);return
-    var delta_pcm:=0
-    for pos in range(0,written.size(),2):
-        delta_pcm=maxi(delta_pcm,absi(heard.decode_s16(pos)-written.decode_s16(pos)))
-    verify(delta_pcm<=1,"same mix within one PCM quantization step")
-    await shot("placed")
-    var saved_bytes:=FileAccess.get_file_as_bytes(deck.model.project_path)
-    await click("OpenBeatSlip")
-    await click("Beat6")
-    await click("LeaveBeats")
-    verify(deck.model.clips.size()==3 and deck.timeline.playhead==4 and saved_bytes==FileAccess.get_file_as_bytes(deck.model.project_path),"a later cancelled edit leaves the previous take intact")
-    await click("UndoRecordEdit")
-    verify(deck.model.clips.is_empty(),"one undo removes one phrase")
-    await click("RedoRecordEdit")
-    verify(deck.model.clips.size()==3 and deck.save_game(),"redo and save")
-    var loaded=preload("res://scripts/town_sound/studio/Arrangement.gd").new()
-    loaded.project_path=deck.model.project_path
-    verify(loaded.load_project() and loaded.clips.size()==3 and loaded.length()==4.0,"edits and final rest survive reload")
-    verify(loaded.split(2,3.2) and is_equal_approx(loaded.length(),4.0) and not loaded.clips[2].has("beat_span"),"only the right piece carries the remaining rest")
     host._close()
     await retire_fixture()
     print("DEEP_READING ",checks," ",errors)

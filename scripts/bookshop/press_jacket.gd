@@ -3,9 +3,8 @@ extends Control
 const Plates=preload("res://scripts/bookshop/plates.gd")
 const SERIF=preload("res://modules/restaurant/assets/fonts/noto_serif_sc.ttf")
 const PEN=preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf")
-const FIBRE=preload("res://scripts/ui/paper_fibre.gd").MASK
-const CLOTH=["59624d","7d5747","51666b","79623f","615657",
-	"465953","676342","815952","505e66","675344"]
+const Binding=preload("res://scripts/bookshop/jackets.gd")
+const STOCK:=[3,1,5,4,5,3,0,4,1,5]
 const FORMATS:=[Vector2(482,588),Vector2(468,676),Vector2(510,635),Vector2(510,682),Vector2(464,614),
 	Vector2(510,710),Vector2(458,596),Vector2(478,566),Vector2(510,552),Vector2(396,700)]
 const GOLD=Color("efd194")
@@ -15,13 +14,11 @@ const LEATHER=Color("664337")
 var number:int
 var en:bool
 var back:bool
-var cloth:Color
 var art:Texture2D
 var stock:Color
 
 static func paper(n:int)->Color:
-	var c:=Color(CLOTH[n-1])
-	return Color("efe3c6").lerp(c,.16) if n==3 else c
+	return Color(Binding.DYES[STOCK[n-1]])
 
 static func frame(n:int)->Rect2:
 	var extent:Vector2=FORMATS[n-1]
@@ -33,7 +30,6 @@ func imprint(n:int,title:String,author:String,english:bool,blurb:="")->void:
 	name="PressJacket"
 	mouse_filter=MOUSE_FILTER_IGNORE
 	size=FORMATS[n-1]
-	cloth=Color(CLOTH[n-1])
 	stock=paper(n)
 	back=not blurb.is_empty()
 	texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -47,32 +43,31 @@ func imprint(n:int,title:String,author:String,english:bool,blurb:="")->void:
 				verse+=row+"\n"
 				row=word
 			else:row=trial
-		_type("BackCopy",verse+row,Rect2(72,112,size.x-144,size.y-224),30,SOOT if n==3 else IVORY,PEN)
+		_type("BackCopy",verse+row,Rect2(72,112,size.x-144,size.y-224),30,IVORY,PEN)
 		return
 	art=Plates.load_plate("S%02d"%n)
 	match n:
 		1:
 			var parts:=title.split(" with " if en else "：",true,1)
-			_type("CoverTitle",parts[0],Rect2(62,48,404,102),62,IVORY)
-			if parts.size()>1:_type("Subtitle",("with " if en else "")+parts[1],Rect2(65,153,398,62),32,GOLD,PEN)
+			_type("CoverTitle",parts[0],Rect2(62,48,386,99),62,IVORY)
+			if parts.size()>1:_type("Subtitle",("with " if en else "")+parts[1],Rect2(65,153,382,62),32,GOLD,PEN)
 			_type("Series","Small Business   ·   I" if en else "民 间 创 业 丛 书    ·    一",Rect2(63,514,405,50),21,IVORY)
 		2:
 			_type("CoverTitle",_wrap(title,"a Smug","自以为是"),Rect2(52,48,393,185),49,IVORY,PEN,HORIZONTAL_ALIGNMENT_LEFT)
-			_type("Credit","An anonymous seabird" if en else "匿名海鸟来稿",Rect2(36,584,389,56),24,GOLD,PEN,HORIZONTAL_ALIGNMENT_RIGHT)
+			_type("Credit","An anonymous seabird" if en else "匿名海鸟来稿",Rect2(48,561,377,44),24,GOLD,PEN,HORIZONTAL_ALIGNMENT_RIGHT)
 		3:
-			_type("Field","FIELD NOTES   /   03" if en else "海 岸 调 查 记 录    /    03",Rect2(57,28,406,45),22,cloth,SERIF,HORIZONTAL_ALIGNMENT_LEFT)
-			_type("CoverTitle",_wrap(title,"Gulls","的长期").replace("\n的","的\n"),Rect2(55,91,430,149),47,Color("243f45"),SERIF,HORIZONTAL_ALIGNMENT_LEFT)
+			_type("Field","FIELD NOTES   /   03" if en else "海 岸 调 查 记 录    /    03",Rect2(57,28,406,45),22,GOLD,SERIF,HORIZONTAL_ALIGNMENT_LEFT)
+			_type("CoverTitle",_wrap(title,"Gulls","的长期").replace("\n的","的\n"),Rect2(55,91,430,149),47,IVORY,SERIF,HORIZONTAL_ALIGNMENT_LEFT)
 		4:
 			var parts:=title.split("101")
-			if not en:_type("Prefix",parts[0],Rect2(40,31,439,75),43,IVORY)
-			_type("CoverTitle","101",Rect2(40,4 if en else 70,440,232),174,GOLD)
+			if not en:_type("Prefix",parts[0],Rect2(56,31,415,64),43,IVORY)
+			_type("CoverTitle","101",Rect2(40,24 if en else 103,440,182 if en else 151),147,GOLD)
 			_type("Subtitle",_wrap(parts[1].strip_edges(),"a Sandwich",""),Rect2(40,215 if en else 265,440,126 if en else 78),46,IVORY)
 		6:
-			_arch()
-			_type("CoverTitle",_wrap(title,"a Classic","读过"),Rect2(52,42,427,142),49,IVORY)
+			_type("CoverTitle",_wrap(title,"a Classic","读过"),Rect2(52,42,427,132),49,IVORY)
 			_type("CoverAuthor",author,Rect2(60,181,410,46),25,GOLD,PEN)
 			_type("Boast","An intellectual bestseller" if en else "知识界畅销读物",Rect2(55,609,292,48),19,IVORY)
-			_type("Sales","Copies sold: 3" if en else "销量：3",Rect2(340,609,138,48),19,GOLD)
+			_type("Sales","Copies sold: 3" if en else "销量：3",Rect2(351,609,126,48),19,GOLD)
 		10:
 			var lines:="\n".join(title.split("")) if not en else _wrap(title,"Doing","").replace("Doing ","Doing\n")
 			_type("CoverTitle",lines,Rect2(36,57,116,490),44 if not en else 34,IVORY)
@@ -105,112 +100,21 @@ func _type(tag:String,copy:String,r:Rect2,pt:int,ink:Color,font:Font=SERIF,align
 	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	add_child(label)
 
-func _arch()->void:
-	# A die-cut window over the Rodin photograph. Keep the original duotone ink.
-	var arch:=Polygon2D.new()
-	var points:=PackedVector2Array([Vector2(100,586)])
-	var uv:=PackedVector2Array()
-	for i in 49:
-		points.append(Vector2(265,409)+Vector2.from_angle(PI+i*PI/48.)*165)
-	points.append(Vector2(430,586))
-	for p in points:uv.append(Vector2(12,48)+(p-Vector2(100,244))*Vector2(576,597)/Vector2(330,342))
-	arch.polygon=points
-	arch.uv=uv
-	arch.texture=art
-	var bronze:=ShaderMaterial.new()
-	bronze.shader=preload("res://scripts/bookshop/plate.gdshader")
-	arch.material=bronze
-	add_child(arch)
-
 func _print(r:Rect2,focus:=Vector2(.5,.5),wash:=Color.WHITE)->void:
 	var source:=art.get_size()
 	var cut:=r.size*minf(source.x/r.size.x,source.y/r.size.y)
 	draw_texture_rect_region(art,r,Rect2((source-cut)*focus,cut),wash)
 
-func _line(a:Vector2,b:Vector2,c:Color,width:=2.)->void:
-	draw_line(a,b,c,width,true)
-
-func _diamond(p:Vector2,r:float,c:Color)->void:
-	draw_colored_polygon([p+Vector2.UP*r,p+Vector2.RIGHT*r,p+Vector2.DOWN*r,p+Vector2.LEFT*r],c)
-
 func _draw()->void:
-	var w:=size.x
-	var h:=size.y
-	draw_rect(Rect2(Vector2.ZERO,size),stock)
 	if back:
-		_reverse()
-	else:
-		match number:
-			1: # A folding agricultural screen mounted on half calf.
-				draw_rect(Rect2(62,243,400,251),GOLD,false,2)
-				_print(Rect2(68,249,388,239),Vector2(.5,.23))
-				_line(Vector2(147,153),Vector2(381,153),GOLD,1.5)
-			2: # Theatre poster with a low, dark stage.
-				draw_rect(Rect2(0,0,w,254),Color("55352c"))
-				_print(Rect2(0,250,w,316),Vector2(.5,.96))
-				for i in 5:
-					var p:=Vector2(17+i*12,261)
-					_line(p,p+Vector2(25,-27),GOLD,3)
-					_line(size-p+Vector2(0,148),size-p+Vector2(-25,175),GOLD,3)
-				_line(Vector2(93,565),Vector2(400,565),GOLD)
-			3: # Flecked field report, stitched at the fold.
-				_print(Rect2(0,256,w,379))
-				_line(Vector2(56,83),Vector2(471,83),cloth,2)
-				for i in 3:draw_rect(Rect2(439+i*12,35,6,32),cloth)
-			4:
-				_print(Rect2(0,371,w,311),Vector2(.5,.45))
-				for x:int in [70,445]:
-					for i in 3:_diamond(Vector2(x,149+i*22),7,GOLD)
-				_line(Vector2(0,367),Vector2(w,367),GOLD,5)
-			6:
-				draw_arc(Vector2(265,409),172,PI,TAU,48,GOLD,2,true)
-				for x:int in [93,437]:_line(Vector2(x,409),Vector2(x,593),GOLD)
-				_line(Vector2(92,593),Vector2(438,593),GOLD)
-				for x:int in [133,398]:_diamond(Vector2(x,204),6,GOLD)
-			10:
-				_print(Rect2(167,0,229,700),Vector2(.62,.56))
-				for x:int in [157,162]:_line(Vector2(x,0),Vector2(x,h),GOLD,1.5)
-				_diamond(Vector2(91,559),6,GOLD)
-	_binding()
-	draw_texture_rect(FIBRE,Rect2(Vector2.ZERO,size),false,Color(1,1,1,.78))
-
-func _reverse()->void:
-	var w:=size.x
-	var h:=size.y
+		draw_set_transform(Vector2(size.x,0),0,Vector2(-1,1))
+	var board:int=STOCK[number-1]
+	draw_texture_rect_region(Binding.COVERS[board],Rect2(Vector2.ZERO,size),Binding.BOARDS[board],Color(Binding.TINT[board]))
+	if back or not art:return
 	match number:
-		1:
-			for y:float in [71.,h-71]:
-				_line(Vector2(76,y),Vector2(w-89,y),GOLD)
-				_diamond(Vector2(w*.5,y),8,GOLD)
-		2:
-			for i in 6:
-				var p:=Vector2(28+i*12,h-45)
-				_line(p,p+Vector2(22,-26),GOLD,3)
-		3:
-			for i in 3:draw_rect(Rect2(50+i*12,55,6,39),cloth)
-			_line(Vector2(50,h-67),Vector2(w-64,h-67),cloth,2)
-		4:
-			for i in 3:_diamond(Vector2(w*.5+(i-1)*26,h-80),7,GOLD)
-		10:
-			for x:int in [41,46]:_line(Vector2(x,0),Vector2(x,h),GOLD,1.5)
-
-func _binding()->void:
-	var w:=size.x
-	var h:=size.y
-	var x:=w-30 if back else 30.
-	if number==1:
-		draw_rect(Rect2(w-49 if back else 0.,0,49,h),LEATHER)
-		for offset:int in [-19,8,13]:_line(Vector2(x+offset,0),Vector2(x+offset,h),GOLD,1.7)
-	elif number==6:
-		for pad:int in [22,29]:
-			draw_rect(Rect2(pad if back else 18+pad,pad,w-18-2*pad,h-2*pad),GOLD,false,1.6,true)
-		for xx:int in ([29,463] if back else [47,481]):
-			for yy:int in [29,681]:_diamond(Vector2(xx,yy),8,GOLD)
-		for y:int in [28,44,666,682]:_line(Vector2(w-29 if back else 0.,y),Vector2(w if back else 29.,y),GOLD,3)
-	elif number==3:
-		for y:int in [76,310,541]:
-			_line(Vector2(x-7,y),Vector2(x-7,y+37),Color("353d39"),4)
-			_line(Vector2(x-8,y),Vector2(x-8,y+35),IVORY,1.7)
-	_line(Vector2(x,0),Vector2(x,h),Color("24150b38"),6)
-	_line(Vector2(x+4,0),Vector2(x+4,h),Color("ffedca60"),2)
-	_line(Vector2(2,1),Vector2(w-2,1),Color("fff5cc5c"),2)
+		1:_print(Rect2(78,243,355,239),Vector2(.5,.23))
+		2:_print(Rect2(79,245,328,303),Vector2(.5,.96))
+		3:_print(Rect2(74,265,382,311))
+		4:_print(Rect2(79,361,365,229),Vector2(.5,.45))
+		6:_print(Rect2(116,248,314,329))
+		10:_print(Rect2(171,64,188,534),Vector2(.62,.56))
