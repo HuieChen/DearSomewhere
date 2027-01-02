@@ -1,5 +1,7 @@
 extends "res://tests/five_day_playthrough.gd"
 
+const ReceiptWeek = preload("res://scripts/sharing/week.gd")
+
 func put(id: String, cell: Vector2, rotated := false, regrab := false) -> void:
     var previous: Array = host.modal.answer.positions.get(id, [-1,-1,false])
     if bool(previous[2]) != rotated:
@@ -59,6 +61,17 @@ func put(id: String, cell: Vector2, rotated := false, regrab := false) -> void:
 
 func open_packing(day: int, id: String, index: int) -> bool:
     var j = host.campaign.journey
+    # This fixture jumps to the requested morning. The newer postal save
+    # also requires a sealed manifest from each earlier collection.
+    if j.state.has("sharing_week"):
+        var w:Dictionary=j.state.sharing_week
+        for prior in range(1,day):
+            if w.ledger.has(str(prior)):continue
+            for piece:String in ReceiptWeek.TASKS[prior]:
+                w.drafts[piece]=ReceiptWeek.Boxes.solution(piece) if piece in ReceiptWeek.Boxes.BOXES else ReceiptWeek.Papers.solution(piece)
+                w.done[piece]=true
+            if not verify(ReceiptWeek.seal(w,prior) and ReceiptWeek.receive(w,prior),"prior postal receipt "+str(prior)):return false
+        if not verify(ReceiptWeek.valid(w,day),"valid postal history for packing"):return false
     j.state.day = day
     j.state.intro_seen = true
     j.state.selected = id
