@@ -405,7 +405,7 @@ func _home()->void:
 	else:
 		var tag:Array=[[],
 			["书寄阅读室，画具寄活动室","Books for the reading room\nArt supplies for the hall"],
-			["面包和薯条今天送厨房\n密封点心另有一箱","Bread and fries for the kitchen today\nSealed snacks in a separate box"],
+			["给社区中心的共享柜\n南星的毛巾和牙刷，cici 的信","For the shared cupboard\nStar South’s towels and toothbrushes, and a letter from cici"],
 			["今天寄三张唱片去活动室\n暖灯那张等明天的护垫","Three records for the hall\nLamplight goes with the padding tomorrow"],
 			["昨天那张暖灯有护垫了\n徽章上的彩带怕压","Padding for Lamplight is here\nThe ribbons crease easily"]]
 		var instruction:String=tag[day][int(english)]

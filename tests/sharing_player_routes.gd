@@ -111,6 +111,11 @@ func _home_check(day: int, expected: String) -> void:
 			check(goal.get_slice("\n",1) in line,"same remaining object on both slips")
 		var routing:=desk.row.find_child("RoutingNote",true,false) as RichTextLabel
 		if routing:check(not routing.get_v_scroll_bar().visible,"whole routing slip fits")
+		if day==2:
+			var wording:=routing.get_parsed_text() if routing else ""
+			var sender:="Star South" if desk.english else "南星"
+			check(sender in wording and "cici" in wording,"both senders on the slip match the two parcels")
+			check("薯条" not in wording and "fries" not in wording,"no unrelated kitchen errand beside the supplies")
 	var close := desk.row.get_node("CloseSharing") as Button
 	var focus := root.gui_get_focus_owner()
 	var name_seen := str(focus.name) if focus else "-"
