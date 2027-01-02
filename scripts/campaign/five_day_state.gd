@@ -1473,6 +1473,8 @@ class LetterWrite:
                 saved=copy.remember("somewhere","answer",message)
             "unsigned":
                 saved=copy.sort_unsigned(message.index,message.destination)
+            "sharing_reply":
+                saved=copy.open_sharing_reply()
             "pickup":
                 saved=copy.collect_mail(event_id,message.batch,location)
             "unfold","handoff","seal","flyer","conversation","filing":
@@ -1517,6 +1519,9 @@ func _finish_letter(job:LetterWrite)->void:
                 if job.observed:
                     state.heirloom=job.snapshot.heirloom
                     slip_earned.emit("Observe")
+        "sharing_reply":
+            state.sharing_week=job.snapshot.sharing_week
+            _route_mail()
         "draft":
             if token()=="somewhere:0":
                 state.events.somewhere.work=job.snapshot.events.somewhere.work
@@ -1617,6 +1622,16 @@ func file_unsigned(tree:SceneTree,expected:String,index:int,destination:String)-
     job.operation="unsigned"
     job.step_key=expected
     job.message={"index":index,"destination":destination}
+    return await _file_step(tree,job,{})
+
+func file_sharing_reply(tree:SceneTree)->bool:
+    while _letter_write!=null:
+        await tree.process_frame
+    if token()!="solmere:0" or not Week.unlocked(state) or int(state.day)!=5:return false
+    if not state.sharing_week.reply.is_empty():return true
+    if sharing_waiting():return false
+    var job:=LetterWrite.new()
+    job.operation="sharing_reply"
     return await _file_step(tree,job,{})
 
 func file_pickup(tree:SceneTree,id:String,batch:Array,location:Dictionary)->bool:

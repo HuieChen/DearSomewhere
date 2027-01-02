@@ -1301,14 +1301,17 @@ const DESK_PAPERS := {
     5:["zhou_sheet","zhou_note","collage_empty","collage_closed"],
 }
 var _desk_day:=0
+var _desk_sharing:=false
 var _desk_papers:Dictionary={}
 var _desk_queue:Array[String]=[]
 var _desk_request:=""
 var _desk_request_wanted:=false
 
 func prepare_desk(day:int)->void:
-    if day==_desk_day:return
+    var shared:=day in range(1,6) and Sharing.active(journey.state)
+    if day==_desk_day and _desk_sharing==shared:return
     _desk_day=day
+    _desk_sharing=shared
     _desk_queue.clear()
     var next:Dictionary={}
     # Retain tomorrow's covers across the change of date, including a direct
@@ -1316,6 +1319,8 @@ func prepare_desk(day:int)->void:
     var paths:=DailyDesk.morning_art(day,journey)
     for role:String in DESK_PAPERS.get(day,[]):
         paths.append(AuthoredMail.stock_path(role))
+    if shared:
+        paths.append_array(SharingDesk.Art.desk_prints(day))
     _desk_request_wanted=_desk_request in paths
     for path in paths:
         var texture:=ResourceLoader.get_cached_ref(path)
@@ -2392,9 +2397,25 @@ func _open_paper(current:Dictionary)->void:
         if journey.sharing_waiting():
             SharingDesk.present(host,"recover")
             return
-        if not journey.open_sharing_reply():
-            host._show_save_problem(host._tr("请先核对分享周的寄件底单。","Check the Sharing Week receipts first."))
-            return
+        # Keep pickup and opening as two separate durable actions. The
+        # existing writer owns both; the page only appears after verification.
+        if journey.state.sharing_week.reply.is_empty():
+            if has_meta("opening_public_reply"):return
+            set_meta("opening_public_reply",true)
+            var was_busy:bool=host.busy
+            host.busy=true
+            var filed:bool=await journey.file_sharing_reply(get_tree())
+            remove_meta("opening_public_reply")
+            if not is_inside_tree():return
+            host.busy=was_busy
+            if not filed:
+                host._window_close_deferred=false
+                host._show_save_problem(host._tr("回信还没存好，请再打开一次。","Couldn’t save the reply. Open it again to retry."),journey.last_error)
+                return
+            if host._window_close_deferred and not was_busy:
+                host._close_window_after_save.call_deferred()
+                return
+            if journey.token()!="solmere:0":return
         current=journey.current_step()
     if journey.token()=="anonymous:0":
         host._map()

@@ -465,7 +465,14 @@ func _reply(s: State, extras: bool) -> bool:
 	var step := early.current_step()
 	check(not early.submit(early.token(), Smoke.solve(step), step.place).is_empty(), "cannot file a reply that was never opened")
 	_fail_write(s, s.open_sharing_reply, "opening the reply")
-	if not check(s.open_sharing_reply(), "compose only on day five"):
+	var primary := s.path
+	var intact := FileAccess.get_sha256(primary)
+	var before := s.state.duplicate(true)
+	s.path = primary.path_join("not-a-directory/reply.json")
+	var denied := not await s.file_sharing_reply(self)
+	s.path = primary
+	check(denied and before == s.state and not intact.is_empty() and FileAccess.get_sha256(primary) == intact, "failed reply stays sealed, with the pickup intact")
+	if not check(await s.file_sharing_reply(self), "compose only on day five"):
 		return false
 	var w: Dictionary = s.state.sharing_week.duplicate(true)
 	var snapshot: Dictionary = w.reply
@@ -498,6 +505,7 @@ func _reply(s: State, extras: bool) -> bool:
 		if not check(s.commit_sharing(late) and _reload(s, "waiting on the counter"), "late packet saved"):
 			return false
 		check(s.state.sharing_week.reply==snapshot and not s.state.sharing_week.bag.has("C02"), "late gift cannot rewrite the letter")
+	check(await s.file_sharing_reply(self) and s.state.sharing_week.reply == snapshot, "opening a saved reply cannot rewrite it")
 	if not _step(s, 0) or not check(s.token() == "solmere:6", "no four extra referrals"):
 		return false
 	if not _step(s, 0) or not check(s.token() == "dog_gift:0", "noticeboard unlocks dog gift"):
@@ -554,7 +562,7 @@ func _journey(tag: String, shared: bool, extras: bool) -> void:
 	for day in range(1, 6):
 		if not _morning(s, day, shared):
 			return
-		if day == 5 and shared and not _reply(s, extras):
+		if day == 5 and shared and not await _reply(s, extras):
 			return
 		while not s.day_complete() and visited.size() < 165:
 			if not _step(s, int(extras)):
@@ -591,11 +599,48 @@ func _journey(tag: String, shared: bool, extras: bool) -> void:
 	completed.append(tag)
 	print("SHARING_ROUTE ", tag, " steps=", visited.size(), " day=", s.state.day)
 
+# The detached controller has no window or resident nodes. Exercise its real
+# one-at-a-time loader, sharing between days, and release on returning to title.
+func _desk_prints() -> void:
+	var campaign = load("res://scripts/campaign/five_day_campaign.gd").new()
+	var art = preload("res://scripts/sharing/art.gd")
+	var sheets := ["tray","sent_tray"]
+	var retained := {}
+	for day in range(1, 6):
+		campaign.journey.state = {"day":day, "sharing_week":Week.fresh()}
+		var before: Dictionary = campaign.journey.state.duplicate(true)
+		campaign.prepare_desk(day)
+		var deadline := Time.get_ticks_msec() + 20000
+		while (not campaign._desk_queue.is_empty() or not campaign._desk_request.is_empty()) and Time.get_ticks_msec() < deadline:
+			campaign._warm_mail()
+			await process_frame
+		check(campaign._desk_queue.is_empty() and campaign._desk_request.is_empty(), "completed mail queue")
+		var today: Array[String] = art.desk_prints(day)
+		for key: String in sheets + art.DAILY_PRINTS[day]:
+			var picture := art.texture(key) as AtlasTexture
+			var path := picture.atlas.resource_path
+			check(campaign._desk_papers.get(path) == picture.atlas, "same texture for "+key)
+			if key in sheets:
+				check(retained.get(key,picture.atlas) == picture.atlas, "no reload at dawn "+key)
+				retained[key] = picture.atlas
+		for path: String in campaign._desk_papers:
+			if path.contains("/sharing_0102/"):
+				check(path in today, "yesterday's artwork released "+path)
+		check(campaign.journey.state == before, "no artwork queue writes to the player's inventory")
+	campaign.journey.state = {}
+	campaign.prepare_desk(5)
+	for path: String in campaign._desk_papers.keys() + campaign._desk_queue:
+		check(not path.contains("/sharing_0102/"), "same-day old journey has no sharing stock")
+	campaign.prepare_desk(0)
+	check(campaign._desk_papers.is_empty() and campaign._desk_queue.is_empty(), "title releases the day's stock")
+	campaign.free()
+
 func _run() -> void:
 	_sources()
-	_journey("no-extras", true, false)
-	_journey("historic", false, false)
-	_journey("with-extras", true, true)
+	await _desk_prints()
+	await _journey("no-extras", true, false)
+	await _journey("historic", false, false)
+	await _journey("with-extras", true, true)
 	check(completed == ["no-extras", "historic", "with-extras"], "all three full five-day loops")
 	# The same live State object must switch the catalogue in both directions.
 	var s := _slot("historic")

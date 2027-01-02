@@ -14,6 +14,28 @@ const EXISTING={"cat":"res://assets/bookshop/black_cat.png",
 const CARTON:=Rect2(262,8,244,239)
 const SERVING:=Rect2(278,201,181,241)
 
+# The regular mail queue keeps each of today's shared textures alive while
+# the tray, its two puzzles and the receipt replace one another. Resolve
+# representative cutouts through the atlas, never preload the whole collection.
+const DAILY_PRINTS := {
+	1: ["reading_book", "bookmark", "sheathed", "tote"],
+	2: ["towel", "window_envelope", "food"],
+	3: ["sleeve_night", "folded_chart", "reading_cards"],
+	4: ["rosette_rae", "rosette_nao", "pouch", "sleeve_lamp", "novel", "board_game", "badge2", "pin_guard"],
+	5: ["castle", "gomoku_drawing", "ribbon"]
+}
+
+static func _path(sheet:String)->String:
+	return "res://assets/authoring/sharing_0102/%s.png"%sheet
+
+static func desk_prints(day:int)->Array[String]:
+	var result:Array[String]=[]
+	if not DAILY_PRINTS.has(day):return result
+	for item:String in ["tray","sent_tray"]+DAILY_PRINTS[day]:
+		var path:=_path(ATLAS.data[item][0])
+		if not result.has(path):result.append(path)
+	return result
+
 static func texture(item:String) -> Texture2D:
 	var id:String=ALIAS.get(item,item)
 	if id=="fries":return Comic._cut(Comic.STASH,CARTON)
@@ -23,7 +45,7 @@ static func texture(item:String) -> Texture2D:
 		push_error("Missing sharing art: "+item)
 		return null
 	var piece:=AtlasTexture.new()
-	piece.atlas=load("res://assets/authoring/sharing_0102/%s.png"%region[0])
+	piece.atlas=load(_path(region[0]))
 	piece.region=Rect2(region[1],region[2],region[3],region[4])
 	piece.filter_clip=true
 	return piece
