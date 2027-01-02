@@ -1,5 +1,7 @@
 extends SceneTree
 ## Isolated envelope, receipt and enclosure checks. No player profile is opened.
+# Match the production dependency order even though this test only mounts the letter.
+const Game=preload("res://scripts/rebuild/final_playable.gd")
 const Reply=preload("res://scripts/sharing/reply.gd")
 const Week=preload("res://scripts/sharing/week.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")

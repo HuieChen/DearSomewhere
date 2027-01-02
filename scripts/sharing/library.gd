@@ -189,7 +189,9 @@ func _spread(number: int) -> Control:
 	for side in 2:
 		var cx := 480 + 640 * side
 		Print.ink(spread, _local(data.title) if side == 0 else running, Rect2(cx - 197, 78, 394, 47), 22, accent, true, null, 15)
-		Print.ink(spread, str(number * 2 + side + 1), Rect2(cx - 34, 774, 68, 39), 21, accent, true)
+		# Keep folios outside the centre ornament on the existing book stock.
+		var folio_x := cx + (-207 if side == 0 else 207)
+		Print.ink(spread, str(number * 2 + side + 1), Rect2(folio_x - 34, 774, 68, 39), 21, accent, true)
 	if number == 0:
 		_contents(spread)
 	elif number == last:
