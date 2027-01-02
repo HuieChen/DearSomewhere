@@ -3194,6 +3194,38 @@ func _turn_ink(anchor:int)->void:
     _build()
     _write_ink_draft(before)
 
+# Undo, preview and page turns change the marks, not the manuscript.
+# Keep only this sheet's line breaks. Measure complete runs with the
+# author's font so kerning and the original punctuation stay together.
+var _manuscript_lines:Dictionary={}
+
+func _ink_lines(phrase:String,english:bool,font:Font,pt:int,width:float)->Array:
+    var key:=[phrase,english,font,pt,width]
+    if _manuscript_lines.has(key):return _manuscript_lines[key]
+    var space:=" " if english else ""
+    var words:=phrase.split(space,false)
+    var rows:Array=[]
+    var start:=0
+    while start<words.size():
+        var end:=words.size()
+        var row:=space.join(words.slice(start,end))
+        if font.get_string_size(row,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>width:
+            var low:=start+1
+            while end-low>1:
+                var pivot:=(low+end)>>1
+                var sample_text:=space.join(words.slice(start,pivot))
+                if font.get_string_size(sample_text,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>width:
+                    end=pivot
+                else:low=pivot
+            end=low
+            while end<words.size() and words[end] in ["。","，","？","！","、"]:end+=1
+            row=space.join(words.slice(start,end))
+        rows.append(row)
+        start=end
+    if rows.is_empty():rows.append("")
+    _manuscript_lines[key]=rows
+    return rows
+
 func _strikes()->void:
     if event_id=="cover_letter":
         _cover_draft(true)
@@ -3226,15 +3258,7 @@ func _strikes()->void:
         if i<0:phrase=_tr("Xanni：","Xanni,")
         elif i==sentences.size():phrase=_tr("闹闹","Naonao")
         else:phrase=sentences[i]
-        var lines:Array=[]
-        var line:=""
-        for word:String in phrase.split(" " if english else "",false):
-            var next:=line+(" " if english and not line.is_empty() else "")+word
-            if not line.is_empty() and font.get_string_size(next,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>width-24 and word not in ["。","，","？","！","、"]:
-                lines.append(line)
-                line=word
-            else:line=next
-        lines.append(line)
+        var lines:=_ink_lines(phrase,english,font,pt,width-24)
         if leaves.back().size()+lines.size()>limit:leaves.append([])
         if i<=anchor:page=leaves.size()-1
         for text:String in lines:leaves.back().append([i,text])
