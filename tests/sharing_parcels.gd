@@ -174,6 +174,10 @@ func _check_rotation_clearance() -> void:
 				check(rect.size.is_equal_approx(Vector2(Rules.size_of(id, desk._data.items[id])) * desk._unit), "unchanged scale " + tag)
 				for floor_rect: Rect2 in desk._boxes.values():
 					check(not rect.intersects(floor_rect.grow(8)), "clear of carton " + tag)
+					if kind=="P03":
+						check(floor_rect.position.x-rect.end.x>=20, "hand room beside the lip "+tag)
+						for side: Button in desk._tabs.values():
+							check(Table.COUNTER.encloses(side.get_rect()), "whole tab visible "+tag)
 				for tab: Button in desk._tabs.values():
 					check(not tab.get_rect().intersects(rect), "clear of bookmark " + tag)
 				for peer: Rect2 in occupied:
