@@ -121,21 +121,21 @@ static func counter_opened(w:Dictionary,day:int)->bool:
 # Source is the giver or the place that supplied the spare. Anne is the
 # sender once she accepts it. These are separate from the entrusted parcels.
 const ORIGINS := {
-	"C01":["在海边拾到的空贝壳，洗净后可以送给手工桌。","An empty shell from the shore, washed and ready for the craft table."],
-	"C02":["海边拾到的圆石，摸上去很光滑。可以拿去做装饰。","A smooth pebble from the shore. Someone could use it for decoration."],
-	"C03":["海边的彩色仿海玻璃，边角磨圆了。留给大孩子做手工。","Rounded acrylic sea glass from the shore, for older children’s crafts."],
-	"C04":["邮局托盘里供人领取的空白明信片。可以送人。","A blank postcard from the post office tray, free to take or pass on."],
-	"C05":["工作台上的备用信纸。寄一张副本，原纸还在。","Spare stationery from the workbench. The original stays here."],
-	"C06":["在书信事务所做的拼贴。只寄确认过的副本，原作留在桌上。","A collage from the Letter Office. Send the approved copy and keep the original."],
-	"C07":["在工作台做的书签，可以夹在送给阅读室的书里。","A handmade bookmark from the workbench, ready to slip inside a book."],
-	"C08":["Maya 说这本闲书可以送人，不用还到书店。","Maya set this book aside to give away. It doesn’t have to go back to the shop."],
-	"C09":["cici 允许转赠这张动物照片的副本。原照留在她那里。","cici said this animal photo could be shared. She keeps the original."],
-	"C10":["在书信事务所画的卡片。只寄确认过的副本，原画留下。","A card drawn at the Letter Office. Send the approved copy and keep the drawing."],
-	"C11":["冥冥在社区中心留下的贴纸小样。她说我可以拿去送人。","Mingming left this sticker sample for me at the community centre. She said I could pass it on."],
-	"C12":["Rae 多给我的一枚小徽章，可以送给活动室的大孩子。","An extra pin Rae gave me to share with the older children in the activity room."],
-	"C13":["工作台上分出来的备用纸胶带。桌上那卷照常用。","A spare roll of paper tape from the workbench. The working roll stays put."],
-	"C14":["社区中心供人领取的小玩偶，可以带回家，也可以转送。","A toy from the community centre’s free shelf. Keep it or give it away."],
-	"C15":["书信事务所做的纸卷，只寄确认过的副本，原稿留下。","A rolled note from the Letter Office. Send the approved copy and keep the original."]
+	"C01":["海边捡的空贝壳，洗干净了能做手工","An empty shell from the shore, washed and ready for the craft table."],
+	"C02":["海边捡的小圆石，摸着很滑","A smooth pebble from the shore. Someone could use it for decoration."],
+	"C03":["仿海玻璃，边角磨圆了，给大孩子做手工","Rounded acrylic sea glass from the shore, for older children’s crafts."],
+	"C04":["邮局托盘里的空白明信片，谁都能拿","A blank postcard from the post office tray, free to take or pass on."],
+	"C05":["工作台的备用信纸，寄复印件","Spare stationery from the workbench. The original stays here."],
+	"C06":["书信事务所的拼贴，原作留在桌上，只寄选好的副本","A collage from the Letter Office. Send the approved copy and keep the original."],
+	"C07":["手工书签，能夹进寄给阅读室的书里","A handmade bookmark from the workbench, ready to slip inside a book."],
+	"C08":["Maya 说这本可以送人，不用还","Maya set this book aside to give away. It doesn’t have to go back to the shop."],
+	"C09":["原照在 cici 那儿，她说这张翻印的可以送人","cici said this animal photo could be shared. She keeps the original."],
+	"C10":["在书信事务所画的卡片，只寄选好的副本","A card drawn at the Letter Office. Send the approved copy and keep the drawing."],
+	"C11":["冥冥留在社区中心的贴纸小样，她说可以送人","Mingming left this sticker sample for me at the community centre. She said I could pass it on."],
+	"C12":["Rae 多给的徽章，留给活动室的大孩子","An extra pin Rae gave me to share with the older children in the activity room."],
+	"C13":["备用纸胶带，桌上还留着一卷","A spare roll of paper tape from the workbench. The working roll stays put."],
+	"C14":["社区中心的小玩偶，自己留着或送人都行","A toy from the community centre’s free shelf. Keep it or give it away."],
+	"C15":["书信事务所的纸卷，只寄选好的副本，原稿留下","A rolled note from the Letter Office. Send the approved copy and keep the original."]
 }
 
 static func gift_origin(code:String,english:bool)->String:

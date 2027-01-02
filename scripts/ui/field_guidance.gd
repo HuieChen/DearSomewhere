@@ -88,63 +88,63 @@ static func resolve(state: Dictionary, catalog: Dictionary, context: Dictionary 
 		if not state.get("letters",{}).get(first,{}).get("status","") in HANDLED: all_four=false
 	var fifth_handled: bool=state.get("letters",{}).get("case05",{}).get("status","") in HANDLED
 	if all_four and not fifth_handled and id!="case05":
-		return _step("evening_letter","还有一封写给你的信","四封信已经登记。打开信袋，取出托盘最下面那封。","letter:case05" if view=="desk" else "bag","看看最下面那封")
+		return _step("evening_letter","还有一封写给你的信","四封都登记过了，给你的那封在信袋最底下","letter:case05" if view=="desk" else "bag","看看最下面那封")
 	if cs.get("status","") in HANDLED:
 		var next_id: String=""
 		for entry: Dictionary in catalog.get("letters",[]):
 			if entry.id!="case05" and not state.get("letters",{}).get(entry.id,{}).get("status","") in HANDLED:
 				next_id=str(entry.id)
 				break
-		return _step("choose_next","这封信已经登记","打开信袋，选一封还没处理的信。原有记录仍保留在档案里。","letter:"+next_id if view=="desk" and not next_id.is_empty() else "bag","换一封待办来信")
+		return _step("choose_next","已登记","这封已归档，信袋里还有别的信","letter:"+next_id if view=="desk" and not next_id.is_empty() else "bag","换封信")
 	# Front/back learning is recorded by actual UI actions, never by a timer.
 	if id=="case01" and not _case01_known(known) and not bool(progress.get("entered_desk",false)) and not cs.has("card_position") and not bool(cs.get("flipped",false)) and view=="location":
 		if loc=="post_office":
-			return _step("first_arrival","先取第一封信","点击邮局门口的标记，邮差会走过去。今天先从托盘里的旧地址来信开始。","entrance","点击门口 · 取信")
-		return _step("first_bag","先看手里的第一封信","点左下角的信袋，取出《旧名字的来信》。","bag","打开信袋")
+			return _step("first_arrival","先取第一封信","旧地址的来信在邮局托盘里，点门口的标记就能过去","entrance","点击门口 · 取信")
+		return _step("first_bag","先看手里的第一封信","《旧名字的来信》就在左下角的信袋里","bag","打开信袋")
 	if view=="desk" and id=="case01" and not _case01_known(known) and not id in progress.get("seen_backs",[]) and not bool(cs.get("flipped",false)):
-		return _step("first_flip","先看信封的正反面","正面写着 Old Civic Hall。点信封右边缘翻到背面，找能与现场核对的细节。","flip_edge","点右边缘 · 翻面")
+		return _step("first_flip","先看信封的正反面","正面写着 Old Civic Hall，点右边缘能翻看背面","flip_edge","点右边缘 · 翻面")
 	if id=="case03" and not bool(cs.get("repair_solved",false)):
-		return _step("repair_label","先把雨损标签拼起来","打开工具台，把六片纸按边纹和邮戳接回去；完整地址会留在信封外。","tools" if view=="desk" else "bag","打开修复工具")
+		return _step("repair_label","先把雨损标签拼起来","六片纸还留着边纹和邮戳，可以在工具台上拼回去","tools" if view=="desk" else "bag","打开修复工具")
 	if id in ["case03","case04"] and bool(cs.get("opened",false)) and not bool(cs.get("restored",false)):
-		return _step("opened_letter","这封信已经拆开","内页可以重看。若要把信交出去，先在工具台把纸边与封口修复。","tools" if view=="desk" else "bag","查看拆封与修复")
+		return _step("opened_letter","这封信已经拆开","信纸还可以拿出来看，寄之前得在工具台补好纸边和封口","tools" if view=="desk" else "bag","查看拆封与修复")
 	match id:
 		"case01":
 			if _case01_known(known):
 				if loc=="community_center":
-					return _step("first_handoff","把核对过的信交出去","点“交付”，在去处栏写下你的判断，再办理投递。","deliver","登记与交付")
-				return _step("first_return","回到你核对过的地点","旧地址已有现场记录。把信带到对应地点，再打开“交付”办理交接。","map","打开地图 · 前往现场")
-			return _investigate(state,catalog,view,["old_civic_hall_name","community_center_history","chess_names"],"first_investigate","核对 Old Civic Hall 的现址","打开地图，找能查旧地名的公共场所。到场后查看门牌、公告或旧登记。")
+					return _step("first_handoff","把核对过的信交出去","点「交付」，把地址填在去处栏","deliver","登记与交付")
+				return _step("first_return","带信去核对过的地址","手记里有旧地名的记录，到了地方再点「交付」","map","打开地图 · 前往现场")
+			return _investigate(state,catalog,view,["old_civic_hall_name","community_center_history","chess_names"],"first_investigate","核对 Old Civic Hall 的现址","地图上找找公共场所，门牌和旧登记里也许有这个名字")
 		"case02":
 			if "chenyuan_sighting" in known:
 				if loc=="lookout":
-					if not "mira_vale" in state.get("met_npcs",[]): return _step("urgent_confirm","先向现场的人核对收件人","走近交谈，确认你找的是谁，再打开“交付”。","npc:mira_vale","交谈 · 核对收件人")
-					return _step("urgent_handoff","急件已经带到现场","点“交付”登记收件人。18:00 是这封信的送达时间；阅读不会推动时钟。","deliver","登记急件")
-				return _step("urgent_route","按听到的行程继续找人","档案里已有今天的去向。打开地图选路线，出发前看预计到达时间。","map","查看路线与到达时间")
-			return _investigate(state,catalog,view,["chenyuan_sighting","mira_absent","bus_to_lookout"],"urgent_investigate","先查收件人今天去了哪里","问问见过她的人，或查看当日留下的便条。班次能说明路线，不能说明谁坐在车上。")
+					if not "mira_vale" in state.get("met_npcs",[]): return _step("urgent_confirm","问问身边的人","走近问清收件人是谁，再点「交付」","npc:mira_vale","交谈 · 核对收件人")
+					return _step("urgent_handoff","急件到了","18:00 前点「交付」登记收件人，读信时不计时","deliver","登记急件")
+				return _step("urgent_route","收件人今天的行程","今天的去向记下来了，地图上能看几点到","map","查看路线与到达时间")
+			return _investigate(state,catalog,view,["chenyuan_sighting","mira_absent","bus_to_lookout"],"urgent_investigate","先查收件人今天去了哪里","班次表上没写乘客姓名，今天的便条或许留了去向")
 		"case03":
 			if not "resident_moved" in known:
-				return _investigate(state,catalog,view,["resident_moved"],"check_old_address","核对 Rose Court 302 的现住户","旧地址已经拼出。到那处门牌前，看看现在的姓名贴和旁边的便条。")
+				return _investigate(state,catalog,view,["resident_moved"],"check_old_address","核对 Rose Court 302 的现住户","门牌上有张姓名贴，旁边还留了便条")
 			if not ("nora_registry" in known or "lookout_schedule" in known or "case03_body" in known):
-				return _investigate(state,catalog,view,["nora_registry","lookout_schedule"],"check_new_contact","找更新后的联系记录","原住户已经迁出。继续查公开转寄登记或志愿轮值公告。")
+				return _investigate(state,catalog,view,["nora_registry","lookout_schedule"],"check_new_contact","搬去哪儿了？","住户搬走了，转寄登记或值班表上也许还有名字")
 			if loc=="lookout":
-				return _step("invitation_handoff","在现场核对后办理交接","姓名与联系点已有记录。可先与本人交谈，再在“交付”登记收件人。","npc:nora_vale" if not "nora_vale" in state.get("met_npcs",[]) else "deliver","与本人核对" if not "nora_vale" in state.get("met_npcs",[]) else "登记与交付")
-			return _step("invitation_route","前往更新记录中的联系点","查看已经取得的记录，再用地图把信带到现场。","map","打开地图")
+				return _step("invitation_handoff","收件人就在这儿吗？","名字和地址都记下来了，可以当面问问，再点「交付」","npc:nora_vale" if not "nora_vale" in state.get("met_npcs",[]) else "deliver","与本人核对" if not "nora_vale" in state.get("met_npcs",[]) else "登记与交付")
+			return _step("invitation_route","新地址记下来了","照着记录在地图上找找","map","打开地图")
 		"case04":
 			var missing: Array=[]
 			if not "old_nameplate" in known: missing.append("old_nameplate")
 			if not ("event_archive" in known or "old_photo" in known): missing.append("event_archive")
 			if not "handwriting_sample" in known: missing.append("handwriting_sample")
 			if not missing.is_empty():
-				return _investigate(state,catalog,view,missing,"old_letter_investigate","为旧信找独立的原始记录","分别核对旧住户、同日活动与寄件笔迹。每一份材料都要有自己的来源。")
+				return _investigate(state,catalog,view,missing,"old_letter_investigate","旧信上的字是谁写的？","看看当年谁住在这里、那天办过什么活动，再找一份笔迹对照")
 			if cs.get("deduction_claims",{}).size()<3:
-				return _step("lay_out_evidence","把手里的三份记录摆出来","点“交付”进入比对桌，把物证放到地址、日期和寄件依据三处。","deliver","排列物证再登记")
-			return _step("old_letter_choice","核对判断，再决定旧信的去向","物证已经摆好。打开“交付”，写下收寄身份并选择这封信的处理方式。","deliver","查看处理方式")
+				return _step("lay_out_evidence","把手里的三份记录摆出来","点「交付」，桌上能对照地址、日期和笔迹","deliver","排列物证再登记")
+			return _step("old_letter_choice","这封旧信该给谁？","点「交付」，填上寄信人和收信人，再决定这封信的去向","deliver","查看处理方式")
 		"case05":
-			if not all_four: return _step("finish_first_four","先登记今天的四封来信","托盘最下面那封会留到收工前。先选一封还没有处理的邮件。","bag" if view!="desk" else "letter:case01","回到待办来信")
-			if not bool(cs.get("opened",false)): return _step("open_last","拆开写给你的那封信","四封来信已有去处。在工具台打开特殊件，取出里面的旧清单。","tools" if view=="desk" else "bag","打开特殊件")
-			if not bool(state.get("archive_matched",false)): return _step("match_archive","用实物核对旧清单","打开工具台的档案比对。把今日旧信的完整编号与日期，一起对照清单。","tools" if view=="desk" else "bag","逐项比对编号与日期")
-			return _step("last_choice","决定这份记录往哪里去","比对已经完成。打开“交付”，选择正式归档、私人保留或销毁。","deliver","登记最后的处理")
-	return _step("look_at_letter","从信封上找下一步","先读正反面，再带着具体的问题去现场调查。","bag" if view=="location" else "envelope","查看信封")
+			if not all_four: return _step("finish_first_four","先登记今天的四封来信","最下面那封留到收工时再看，信袋里还有别的信","bag" if view!="desk" else "letter:case01","回到待办来信")
+			if not bool(cs.get("opened",false)): return _step("open_last","拆开写给你的那封信","其余四封都有去处了，剩下的那封能在工具台拆开","tools" if view=="desk" else "bag","打开特殊件")
+			if not bool(state.get("archive_matched",false)): return _step("match_archive","用实物核对旧清单","旧信的编号和日期得跟清单对得上，工具台上能比对","tools" if view=="desk" else "bag","逐项比对编号与日期")
+			return _step("last_choice","这份记录怎么办？","点「交付」后，可以归档、自己留着或销毁","deliver","登记最后的处理")
+	return _step("look_at_letter","信封上的线索","正反两面都能翻，到了地方再对照实物","bag" if view=="location" else "envelope","查看信封")
 
 static func _case01_known(known: Array) -> bool:
 	return "old_civic_hall_name" in known or "community_center_history" in known
@@ -162,11 +162,11 @@ static func _investigate(state: Dictionary, catalog: Dictionary, view: String, c
 			if place.get("id","")!=location: continue
 			for spot: Dictionary in place.get("hotspots",[]):
 				if clue in spot.get("clues",[]) and _requires_known(spot.get("requires",[]),known):
-					return _step(stage,goal,"这里有一份可查的材料："+str(spot.get("label","现场记录"))+"。点它走近查看，记录后再核对手中的信。","hotspot:"+str(spot.id),"走近查看 · "+str(spot.get("label","现场记录")))
+					return _step(stage,goal,"走近看看"+str(spot.get("label","现场记录"))+"，跟手里的信对一对","hotspot:"+str(spot.id),"走近查看 · "+str(spot.get("label","现场记录")))
 		for npc: Dictionary in catalog.get("npcs",[]):
 			for dialogue: Dictionary in npc.get("dialogues",[]):
 				if dialogue.get("location","")==location and clue in dialogue.get("clues",[]) and _requires_known(dialogue.get("requires",[]),known):
-					return _step(stage,goal,"这里有人能回答相关问题。点居民走近交谈，再按已有记录继续核对。","npc:"+str(npc.id),"走近交谈 · 问一问")
+					return _step(stage,goal,"走近问问这里的居民，也许有人还记得","npc:"+str(npc.id),"走近交谈 · 问一问")
 	return _step(stage,goal,detail,"map","打开地图 · 换一处调查")
 
 static func _requires_known(required: Array, known: Array) -> bool:
@@ -196,7 +196,7 @@ func _layout() -> void:
 	var factor: float=_factor()
 	var origin: Vector2=_origin()
 	var in_world: bool=_context.get("view","location")=="location"
-	_caption.text="当前目标   ·   H 查看提示" if in_world else "当前要做"
+	_caption.text="邮务便笺   ·   H 提示" if in_world else "手边的信"
 	_caption.visible=true
 	_heading.text=str(descriptor.get("goal",""))
 	_detail.text=str(descriptor.get("detail","")) if _expanded else str(descriptor.get("marker",""))

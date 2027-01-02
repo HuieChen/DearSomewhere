@@ -289,7 +289,7 @@ func pick_desk_letter(id:String)->void:
     if is_instance_valid(desk):desk.process_mode=mode
     if not picked:
         host._window_close_deferred=false
-        var retry:String=host._tr("没能保存。信件还在桌上，请重新拿取。","Couldn’t save. Your mail is still on the desk. Pick it up again.")
+        var retry:String=host._tr("这次没存上，信还在桌上，再拿一次","Couldn’t save. Your mail is still on the desk. Pick it up again.")
         host._show_save_problem(retry,journey.last_error)
         return
     host._clear_save_problem()
@@ -2410,7 +2410,7 @@ func _open_paper(current:Dictionary)->void:
             host.busy=was_busy
             if not filed:
                 host._window_close_deferred=false
-                host._show_save_problem(host._tr("回信还没存好，请再打开一次。","Couldn’t save the reply. Open it again to retry."),journey.last_error)
+                host._show_save_problem(host._tr("回信没存上，再打开一次","Couldn’t save the reply. Open it again to retry."),journey.last_error)
                 return
             host._clear_save_problem()
             if host._window_close_deferred and not was_busy:
@@ -3340,7 +3340,7 @@ func map_letter_note()->String:
     # its marks to someone who hasn't collected it.
     if _awaiting_pickup():
         if not _morning_seen():return ""
-        if journey.token()=="offer:0":return host._tr("粉色公函签收了，邮局柜台还留着那张红纸。","The pink envelope’s signed for. The red flyer is still at the post office.")
+        if journey.token()=="offer:0":return host._tr("粉色公函已签收，红纸还在邮局柜台上","Pink envelope signed for, red flyer still at the post office")
         if not at("post_office"):return host._tr("回邮局柜台取信。","Collect the mail at the post office counter.")
         return ""
     # These directions are only known after finishing the preceding conversation.
@@ -3353,16 +3353,16 @@ func map_letter_note()->String:
             if reading.get("extracted",false):return host._tr("读完艾琳的信。","Finish Irene’s letter.")
             if reading.get("flap_open",false):return host._tr("抽出信纸。","Pull out the letter.")
             return host._tr("拆开艾琳的信。","Open Irene’s letter.")
-        "mayor:3":return host._tr("cici 说，可以到餐车窗口买块骨头。南星还在值班台等。","Cici said I could buy a bone at the food truck window. Star South is waiting at the duty desk.")
+        "mayor:3":return host._tr("cici 说餐车窗口有骨头卖，南星在值班台等我","cici said the food truck sells bones. Star South’s waiting at the desk.")
         "mayor:4":
-            if journey.bone_given():return host._tr("骨头已经给南星了，找 cici 或南星把签收办完吧。","Star South has the bone. Go back to cici or Star South for the signature.")
-            return host._tr("把骨头带回社区中心。公函还等着南星签收呢。","Take the bone back to the community centre. Star South still has a letter to sign for.")
-        "theo:1","theo:2":return host._tr("回邮局查签收单，找上周北岸寄来的信。","Check the post office log for last week’s North Shore mail.")
+            if journey.bone_given():return host._tr("骨头给南星了，公函还得找 cici 或南星签收","Star South has the bone. See cici or Star South for the signature.")
+            return host._tr("带骨头回社区中心，公函还等南星签收","Take the bone back to the community centre. Star South still has a letter to sign for.")
+        "theo:1","theo:2":return host._tr("上周北岸寄来的信，邮局的签收单上应该有记录","Check the post office log for last week’s North Shore mail.")
         "theo:3":return host._tr("把生日卡交给柜台前的 Theo。","Give Theo his card at the counter.")
         "theo:4":return host._tr("跟 Theo 去唱片店看看外婆的照片。","Meet Theo at the record shop for Grandma’s photo.")
         "theo:5":return host._tr("找唱片店的 Theo 聊聊怎么做唱片。","Ask Theo at the record shop how to make a record.")
         "recipe:3":return host._tr("回餐车找咸鱼拿照片。","Get the photo from Xianyu at the food truck.")
-        "radio:1","radio:2":return host._tr("回邮局柜台，查西区 B 架 17 号箱。","At the post office counter, check crate 17 on shelf B in the west section.")
+        "radio:1","radio:2":return host._tr("邮局西区 B 架，找 17 号箱","At the post office counter, check crate 17 on shelf B in the west section.")
         "radio:3":return host._tr("把收音机带给树下棋摊的 Arthur。","Take the radio to Arthur at the chess table.")
         "dog_gift:2":
             if not at("post_office"):return host._tr("回邮局帮南星装礼盒。","Pack Star South’s gift at the post office.")
@@ -3373,16 +3373,16 @@ func map_letter_note()->String:
                 if not actions.is_empty():return Paper.sequence_caption(journey.token(),journey.current_step(),actions.size(),host.preferences.values.language=="en")
                 return host._tr("把南星的回信装进粉色信封。","Put Star South’s reply in the pink envelope.")
             return host._tr("回邮局左边的柜台，帮南星寄回信。","Post Star South’s reply at the left counter in the post office.")
-        "cover_letter:3":return host._tr("晓六读过这份了。带回邮局，把她点头的那一稿寄走。","Saturday has read this draft. Take the copy she chose to the post office and send it.")
-        "performance:0":return host._tr("Rae 昨天答应带录音来。去观景台找她。","Rae said yesterday she’d bring the recording. Meet her at the lookout.")
+        "cover_letter:3":return host._tr("晓六选好了，带这份回邮局寄","This is the draft Saturday chose to send from the post office.")
+        "performance:0":return host._tr("Rae 昨天说会带录音来，去观景台找她","Rae’s bringing the recording to the lookout")
         "offer:0":return host._tr("在邮局柜台看看红色广告单。","Examine the red flyer at the post office counter.")
         "portfolio:1":return host._tr("回邮局，把晓六的求职材料装好。","Pack Saturday’s application at the post office.")
         "maya_truth:1":return host._tr("回书店，和 Maya 对照两份访谈。","Compare the two interviews with Maya at the bookshop.")
         "maya_truth:letter":
-            return host._tr("Maya 同意了。去邮局右边的工作间读 Jo 的信。","Maya said yes. Read Jo’s letter in the room on the right at the post office.")
+            return host._tr("Maya 同意我读 Jo 的信，信在邮局右边的工作间","Maya said I could read Jo’s letter in the right-hand room at the post office.")
         "somewhere:0":
             if at("post_office") and host.post_office_room_index==1:
-                return host._tr("点窗下分信格上的「写信」。","Choose “Write” on the sorting tray under the window.")
+                return host._tr("窗下的分信格上有张「写信」的纸签","Choose “Write” on the sorting tray under the window.")
             if at("post_office"):return host._tr("去邮局右间的书信事务所。","The Letter Office is in the room on the right.")
             return host._tr("回邮局右间的书信事务所写信。","Write at the Letter Office in the right room of the post office.")
         "music_home:1":
@@ -3391,9 +3391,9 @@ func map_letter_note()->String:
             return host._tr("回邮局柜台找 Mossner。","Catch up with Mossner at the post office counter.")
         "food_application:2":
             if _needs_food_stash():return host._tr("棋摊那边掉了什么？","What fell by the chess table?")
-            return host._tr("面包袋找到了。去问问 Arthur。","Found the bread bag. Ask Arthur about it.")
+            return host._tr("面包袋找到了，问问棋摊的 Arthur","Found the bread bag. Ask Arthur about it.")
         "food_application:3":
-            return host._tr("Arthur 让我把清单交给咸鱼。回餐车去。","Arthur asked me to take the list to Xianyu at the food truck.")
+            return host._tr("Arthur 托我把清单捎给餐车的咸鱼","Arthur asked me to take the list to Xianyu at the food truck.")
         "cat_letter:5":
             return host._tr("把年糕的意思告诉闹闹。","Tell Naonao what Niangao meant.") if at("residential") else host._tr("海阶居民楼，找闹闹说说年糕的信。","Talk to Naonao at the Sea Steps flats about Niangao’s letter.")
     # Unclaimed rounds can name a public stop without identifying the owner of a mystery letter.
@@ -3406,18 +3406,18 @@ func map_letter_note()->String:
         if current.kind=="inspect":return host._tr("回邮局柜台 · %s","Post office counter · %s") % host._tr(str(current.title),str(current.title_en))
         return host._tr("回邮局 · %s","Post office · %s") % host._tr(str(current.title),str(current.title_en))
     match journey.token():
-        "portfolio:0":return host._tr("晓六收下了红单。她的作品集还摊在海阶楼下那张桌上。","Saturday took the flyer. Her portfolio is still spread out on the table at Sea Steps.")
+        "portfolio:0":return host._tr("晓六收下了红单，作品集还摊在海阶楼下的桌上","Saturday took the flyer. Her portfolio is still spread out on the table at Sea Steps.")
         "xanni:0":return host._tr("去唱片店打听外婆的事。","Ask about Grandma at the record shop.")
         "music_found:0":
             if at("chess_stall"):return host._tr("捡起棋摊旁地上那张对折的卡片。","Pick up the folded card on the ground by the chess table.")
             return host._tr("回邮局前，先去树下的棋摊。","Stop by the chess table under the tree before heading back.")
-        "theo:0":return host._tr("Theo 来邮局取信了，去柜台问问他。","Theo is waiting at the post office counter.")
+        "theo:0":return host._tr("Theo 在邮局柜台等着取信","Theo is waiting at the post office counter.")
         "recipe:0":return host._tr("去餐车问问咸鱼。","Catch up with Xianyu at the food truck.")
         "tarot_damage:0":return host._tr("到塔罗店，当面看看包裹。","Stop by the tarot shop to check the parcel together.")
         "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("到书店找 Maya。","Call on Maya at the bookshop.")
         "radio:0":
             if journey.heard_mail_detail("radio"):
-                return host._tr("今天没听见收音机响。去棋摊问问 Arthur。","The radio’s quiet today. Ask Arthur at the chess table.")
+                return host._tr("棋摊今天怎么没开收音机？问问 Arthur","The radio’s quiet today. Ask Arthur at the chess table.")
             return host._tr("去树下的棋摊找 Arthur。","Meet Arthur at the chess table.")
         "dog_gift:0":return host._tr("早班先去社区中心，看看南星。","Check on Star South at the community center.")
         "cover_letter:0":
@@ -4532,7 +4532,7 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
         if index>=0:
             var selected:String=book.CELLS[id][index][0][0]
             if id=="theo" and index==0:
-                return host._tr("6138 已签收","6138 signed for") if brief else host._tr("6138 已经签收了。看看还有哪封信在等 Theo。","Theo already signed for 6138. Which letter is still here for him?")
+                return host._tr("6138 已签收","6138 signed for") if brief else host._tr("6138 已签收，Theo 等的另有一封","Theo already signed for 6138. Which letter is still here for him?")
             if brief:return host._tr("核对所选件号 %s","You marked %s") % selected
             if token=="theo:1":
                 return host._tr("你标了 %s。和信封上的件号对得上吗？","You marked %s. Does it match the number on the envelope?") % selected
@@ -4630,11 +4630,11 @@ func _tray_task(brief:bool)->String:
         if brief:
             if upstairs:return host._tr("下楼装箱","Downstairs\nto pack")
             return host._tr("邮局托盘\n装箱","Pack at the\npost office tray")
-        return host._tr("下楼看看托盘，还有东西没装好。","Finish packing at the tray downstairs.") if upstairs else host._tr("邮局的托盘上还有东西没装好。","Finish packing at the post office tray.")
+        return host._tr("楼下托盘里还有东西没装好","There’s still mail on the tray downstairs that needs packing") if upstairs else host._tr("邮局托盘里的寄件还没装好","The parcels on the post office tray still need packing")
     if brief:
         if upstairs:return host._tr("下楼寄箱子","Downstairs\nto post")
         return host._tr("邮局托盘\n寄出包裹","Send from the\npost office tray")
-    return host._tr("箱子装好了。下楼核对清单，交给邮车。","All packed. Check the list downstairs and send the parcel.") if upstairs else host._tr("箱子装好了。去邮局托盘核对清单，交给邮车。","All packed. Check the list at the post office tray and send the parcel.")
+    return host._tr("箱子装好了，清单在楼下的托盘上","The boxes are packed. The list is on the tray downstairs.") if upstairs else host._tr("箱子装好了，寄件清单在邮局的托盘上","The packing list is on the post office tray, ready for the mail van")
 
 func sharing_due()->bool:
     return Sharing.pending(journey.state) and journey.current_id().is_empty() and journey.day_complete()
@@ -4961,33 +4961,33 @@ func _task_summary()->String:
         if host.view=="postal_loft":
             return evening_lead(host.preferences.values.language=="en")
         if host.view=="post_office_room":
-            if host.post_office_room_index==0:return host._tr("去右边的工作间，从那里上阁楼。","Go right to the workroom for the attic stairs.")
+            if host.post_office_room_index==0:return host._tr("阁楼的楼梯在右边工作间","Go right to the workroom for the attic stairs.")
             return _upstairs_note(false)
-        if at("post_office_door"):return host._tr("进邮局，去右边的工作间上楼。","Go inside, then head right for the stairs.")
+        if at("post_office_door"):return host._tr("进邮局往右走就是楼梯","Go inside, then head right for the stairs.")
         return host._tr("回邮局，上阁楼休息。","Head back to the post office to rest upstairs.")
     if journey.token()=="maya_truth:letter":
         if at("post_office") and host.post_office_room_index==1:
-            return host._tr("读书桌上 Jo 的信。","Read Jo’s letter on the desk.")
-        return host._tr("去邮局右边的工作间读 Jo 的信。","Read Jo’s letter in the room on the right at the post office.")
+            return host._tr("Jo 的信在书桌上","Read Jo’s letter on the desk.")
+        return host._tr("Jo 的信在邮局右边的工作间","Read Jo’s letter in the room on the right at the post office.")
     if journey.token()=="blank:1" and has_mail_to_present() and 0 in journey.state.events.blank.choices.get("0",{}).get("seen",[]) and not at("bus_stop"):
-        return host._tr("环镇线 · 公交站。带上布面信封。","Town Loop · Bus stop. Bring the cloth envelope.")
+        return host._tr("环镇线公交站，带上布面信封","Town Loop bus stop · Cloth envelope")
     if field_mail() and not host.modal is Paper:
-        if journey.token()=="old_quarrel:2":return host._tr("闹闹还在这儿。这封旧信，还寄吗？","Naonao’s still here. Should the old letter go?")
+        if journey.token()=="old_quarrel:2":return host._tr("闹闹还在这儿，这封旧信还寄吗？","Naonao’s still here. Should the old letter go?")
         return _carried_note(false)
     var way_back:=_counter_direction()
     if not way_back.is_empty():return way_back
     if host.post_office_room_index==1 and carried_inspection() and not host.modal is Paper:
-        if journey.token()=="cat_letter:0":return host._tr("看看邮袋里那封有爪印的信。","Check the letter with the paw print in your bag.")
-        return host._tr("查看已经收进邮袋的信。","Check the mail in your bag.")
+        if journey.token()=="cat_letter:0":return host._tr("有爪印的信在邮袋里","Check the letter with the paw print in your bag.")
+        return host._tr("刚收的信在邮袋里","Check the mail in your bag.")
     if not _morning_seen():
         if host.view=="post_office_room" and host.post_office_room_index==0:
             return host._tr("找 Mossner 取今天的信。","Ask Mossner for today’s mail.")
         return host._tr("回邮局柜台，找 Mossner 接信。","Meet Mossner at the post office counter.")
     if at("post_office") and counter_conversation_pending():
-        if theo_at_counter():return host._tr("和柜台前的 Theo 聊聊。","Talk to Theo at the counter.")
-        return host._tr("和柜台后的 Mossner 聊聊。","Talk to Mossner at the counter.")
+        if theo_at_counter():return host._tr("Theo 在柜台前等我","Talk to Theo at the counter.")
+        return host._tr("Mossner 在柜台后面","Talk to Mossner at the counter.")
     if journey.token()=="mayor:3" and journey.knows_flyer() and not host.modal is Paper:
-        return host._tr("去餐车给南星买根骨头。红单还在邮袋里。","Food truck for Star South’s bone. Red flyer in my bag.")
+        return host._tr("餐车有骨头卖，红单还在邮袋里","Food truck for Star South’s bone. Red flyer in my bag.")
     if _flyer_reply_paused():return _flyer_return_note()
     if journey.token()=="offer:1" and at("residential") and has_mail_to_present():
         return _flyer_on_steps(false)
@@ -4997,7 +4997,7 @@ func _task_summary()->String:
         return host._tr("拿上柜台的信。","Pick up the mail at the counter.")
     var id:String=journey.current_id()
     if id.is_empty():
-        return host._tr("回邮局交班。","Head back to the post office to clock out.")
+        return host._tr("回邮局交班","Head back to the post office to clock out.")
     var item:Dictionary=journey.event(id)
     var current:Dictionary=journey.current_step()
     var place:=str(current.get("place",""))
@@ -5017,10 +5017,10 @@ func _task_summary()->String:
             return map_letter_note()
     if at("post_office") and not host.modal is Paper:
         match journey.token():
-            "portfolio:1":return host._tr("在柜台把晓六的求职材料装箱。","Pack Saturday’s papers at the counter.")
+            "portfolio:1":return host._tr("晓六的求职材料还在柜台上，得装箱寄走","Pack Saturday’s papers at the counter.")
             "music_found:1":
                 if journey.work(id).get("answer",{}).get("seen",[]).is_empty():
-                    return host._tr("在柜台用放大镜看看贺卡的里外两面。","At the counter, check both sides with the lens.")
+                    return host._tr("用柜台的放大镜看贺卡里外两面","At the counter, check both sides with the lens.")
     if current.get("kind")=="sequence" and at(place):
         var token:String=journey.token()
         var saved:Dictionary=journey.work(id).get("answer",{})
@@ -5045,7 +5045,7 @@ func _task_summary()->String:
         return host._tr("给小浣熊看贺卡","Show the raccoon the card")
     if has_mail_to_present():
         if _recognised_signature() and at("lookout"):
-            return host._tr("给 Rae 看看信封上的字。","Show Rae the writing on the envelope.")
+            return host._tr("给 Rae 看信封上的字","Show Rae the writing on the envelope.")
         var note:=_witness_task(journey.token(),journey.work(id),false)
         if not note.is_empty():return note
         # The name was read on the envelope. Passing the right door alone
@@ -5059,19 +5059,19 @@ func _task_summary()->String:
             # on the paper while Anne is still walking towards its door.
             var errand:=map_letter_note()
             if not errand.is_empty():return errand
-            return host._tr("到门口进店。","Go in through the shop door.")
+            return host._tr("走到门口就能进店","Go in through the shop door.")
         if _needs_food_stash():return _interaction_label(current)
         if journey.token()=="cat_letter:3":return host._tr("帮闹闹读信。","Read the letter with Naonao.")
         if host.view in host.SHOP_INTERIORS:
             match journey.token():
                 "maya_truth:2":return _interaction_label(current)
-                "xanni:1":return host._tr("看看柜台上的照片。","Look at the photo on the counter.")
+                "xanni:1":return host._tr("照片就在柜台上","Look at the photo on the counter.")
                 "tarot_damage:0","maya_fracture:0":
                     return _resume_inspection(journey.token(),journey.work(id).get("answer",{}),false)
         if journey.token()=="mayor:2":return _resume_inspection(journey.token(),journey.work(id).get("answer",{}),false)
-        if journey.token()=="mayor:3":return host._tr("在窗口买根骨头。","Buy a bone at the window.")
-        if journey.token()=="theo:2":return host._tr("对照取件条，把信交给 Theo。","Check the slip and give Theo his letter.")
-        if journey.token()=="radio:2":return host._tr("核对包裹件号。","Match the parcel number.")
+        if journey.token()=="mayor:3":return host._tr("窗口有骨头卖","Buy a bone at the window.")
+        if journey.token()=="theo:2":return host._tr("凭取件条把信交给 Theo","Check the slip and give Theo his letter.")
+        if journey.token()=="radio:2":return host._tr("核对包裹件号","Match the parcel number.")
         if journey.token()=="portfolio:1":return host._tr("装好晓六的求职材料。","Pack Saturday’s application.")
         if journey.token()=="dog_gift:2":return host._tr("帮南星装好礼盒。","Pack Star South’s gift.")
     if journey.token()=="maya_truth:1" and host.view=="bookstore":
@@ -5109,7 +5109,7 @@ func _task_summary()->String:
             "solmere:2","solmere:3","solmere:4","solmere:5":
                 var reader:String=current.speaker
                 return host._tr("把信给 %s 看" % reader,"Show %s the letter" % EN_SPEAKERS.get(reader,reader))
-            "portfolio:0":return host._tr("晓六收下了红单。桌上那叠画，她想寄出去。","Saturday took the flyer. She wants to post the drawings on the table.")
+            "portfolio:0":return host._tr("晓六收下了红单，她想把桌上那叠画寄出去","Saturday took the flyer. She wants to post the drawings on the table.")
             "dog_gift:0":return host._tr("问 cici 南星怎么样了","Ask cici about Star South")
             "cover_letter:0":return map_letter_note()
         if journey.token() in ["cat_letter:5","cici_forward:2"]:

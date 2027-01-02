@@ -157,6 +157,11 @@ func _play(day: int) -> bool:
 		check(desk.row.has_node("BackToMail") and not desk.row.has_node("SharingDispatch"),"notice before the first delivery")
 		check(not desk.w.seen.has("counter_1") and desk.w.offered.is_empty(),"reading is not receiving")
 		await _shot("notice")
+		var posting := desk.row.find_child("CollectionNotice",true,false) as RichTextLabel
+		var copy := posting.get_parsed_text()
+		check(("post office" in copy and "Thursday" in copy) if desk.english else ("邮局柜台" in copy and "周四" in copy),"a real place and weekday for drop-off")
+		check("food truck" not in copy.to_lower() and "餐车" not in copy and "Day 4" not in copy and "第四天" not in copy,"no food-truck errand or numbered day on the notice")
+		check(desk.message.text.is_empty() and not posting.get_v_scroll_bar().visible and posting.get_content_height()<=posting.size.y,"notice has no extra errand and fits at first sight")
 		game.remove_child(desk)
 		desk.queue_free()
 		letter.state.events.mayor.step=letter.event("mayor").steps.size()
@@ -180,6 +185,8 @@ func _play(day: int) -> bool:
 		check(root.gui_get_focus_owner()==desk.row.get_node("SharingDispatch"),"review after enclosing")
 		await _hit("SharingDispatch")
 		await _hit("SealSharingParcel")
+		await _shot("next-post")
+		check(("next" in desk.message.text if desk.english else "下一班" in desk.message.text),"the fifth-day note waits for the next post")
 		check(letter.state.sharing_week.reply==reply and Week.credited(desk.w)==credits,"no reply rewritten after fifth-day post")
 		return true
 	var jobs: Array=Week.TASKS[day].duplicate()
@@ -244,6 +251,9 @@ func _play(day: int) -> bool:
 	await _hit("SealSharingParcel")
 	check(game.recorded.count("stamp")==marks+1,"one stamp after send")
 	check(desk.w.ledger[str(day)].note==(note_text if day==2 and reader_route else ""),"only enclosed words leave")
+	check(("mail van" in desk.message.text if desk.english else "邮车" in desk.message.text) and desk.row.find_child("PostalManifest",true,false)!=null,"collection slip before recipient confirmation")
+	check(not desk.w.ledger[str(day)].get("delivered_at",0),"the van has it, the recipient has not signed")
+	if day==1 or day==3:await _shot("posted%d"%day)
 	check(Week.receive(letter.state.sharing_week,day) and letter.save(),"next morning receipt")
 	return true
 

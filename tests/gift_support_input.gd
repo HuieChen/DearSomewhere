@@ -75,7 +75,7 @@ func test_gap(layout:Dictionary)->void:
     verify(travel>3.0 and safe,"both ends move toward the break, staying clear of the photo and ball")
     verify(pad.position==a and rope.position==b and host.modal.answer.positions==layout,"no drift or edits from checking")
     var first:String=host.modal.notice.text
-    verify("漏" in first or "gap" in first,"first shake names the visible break")
+    verify("空隙" in first or "gap" in first,"first shake names the visible break")
     await click("CampaignFinish")
     verify(host.modal.notice.text!=first,"second unchanged shake gives a more specific clue")
     await shot("seam-retry")
@@ -117,6 +117,11 @@ func cases()->void:
             await click("CampaignFinish")
             verify(j.token()=="dog_gift:2" and paper.answer.positions==layout,"a corner without a continuous strip is loose")
             await shot(label+"-shake")
+            var initial:String=paper.notice.text
+            verify("绳结" not in initial and "knot" not in initial,"first shake only describes the moving ball")
+            await click("CampaignFinish")
+            verify("绳结" in paper.notice.text or "knot" in paper.notice.text,"repeat shake suggests the missing support")
+            await shot(label+"-retry")
         if label!="lined-up":continue
         await key(KEY_ESCAPE)
         await wait_ready()

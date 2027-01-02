@@ -202,3 +202,20 @@ Steam 英文「本周最有帮助」的页面会滚动。以下只记录读取�
 | 草稿、纸面与签收 | 正文、玩家编辑痕迹与当前可读词分开。签收回执可以指认寄出物，不引用已经退掉的物件。 | [修改后语义](../../tests/quarrel_visibility.gd)、[旧档](../../tests/quarrel_draft_compat.gd)、[寄送回信](../../tests/sharing_reply.gd)。另查合版后的 [逐日脚本](../../tests/five_day_playthrough.gd)。 |
 
 本研究实际完成的是原件阅读、正背比对、目录与许可查验、文件格式与校验值复读，以及代码接点核对。测试脚本链接是复核入口，运行结果以同提交下的实际日志为准。研究样本中的 Steam 用户没有试玩这款游戏，不能计入本作的真人成功率。
+
+## 分享周随邮路收件 · 2027-01-02
+
+本次只查作者发布说明、玩家公开问题、机构指南和本作的实际输入。没有把外部试玩、网页图片或他人的评论计作本作的玩家测试。对照 [五日记录](POSTAL_COHESION_0102.md) 与 [逐项登记](DEEP_RIGHTS_0102.csv)。
+
+| 观察 | 本作的取舍 | 可以发现错误的操作 |
+|---|---|---|
+| [Peggy’s Post](https://digitarium.itch.io/peggys-post) 把邮资和运输放在同一桌面上。[玩家问答](https://digitarium.itch.io/peggys-post/comments?after=91)里有人没找到路线与邮戳的对应关系。[开发记录](https://digitarium.itch.io/peggys-post/devlog/1358254/kan-post-caught-manufacturing-postage-scarcity-v158)还记录了寄件过程中收纳物件的冲突。 | 在交接前让人看清手上拿的是谁的东西。点开一个托盘只登记眼前这份。普通投递沿用原有手续，邮资计算与经营压力留在参考作品里。 | 打开首份再退出，另一位居民仍应能交件。点已接收的旧入口，不得从居民手中再拿一份。 |
+| [Genuine Article](https://skuchypets.itch.io/genuine-article)中，观察印记和做出鉴定是两次动作。作者在问答里解释了取消用蜡的代价。 | 保留观察与判断之间可以犹豫的时间。先看物件和寄语，决定接过或稍后再说。写盘失败要能原地再试。 | 接过前退出、接过后读档，再点同一份。第五日必须能从票据追溯到唯一来源。 |
+| [Pelican Post](https://pelican-post.github.io/)把拜访与送达串在一次出门里。[Cat Mail Co.](https://store.steampowered.com/app/4380490/Cat_Mail_Co/)把分类和出运放进一天的工作。 | 市集、值班台、棋摊各有自己的时机。玩家继续往下走，柜台也能接正常寄件。没有额外的倒计时。 | 在值班台选稍后，继续原来的投递，回局复核这份究竟从哪里寄出。 |
+| [A Little to the Left](https://store.steampowered.com/app/1629520/)容许不同的摆法。[Strange Horticulture](https://www.iceberg-games.com/games/strange-horticulture-2/)让玩家从图鉴与委托中核对特征。 | 保留原有装箱布局规则。验收按物件身份和去向核对，不能把清单顺序当成唯一解。现场收寄不会替玩家回答异常件谜题。 | 调换同一批的清单顺序，结果应当相同。调换去向须能查出。 |
+
+### 真实柜台和保管细节
+
+[再次投递](https://www.royalmail.com/receiving-mail/redelivery)、[改址转寄](https://www.royalmail.com/personal/receiving-mail/redirection)和[查找地址](https://www.royalmail.com/find-a-postcode)分别处理错过交接、搬家、地址辨识。小镇里，约好再来不会改变收件人，看到旧地址也不能替当事人决定转寄。查到的现实邮政操作仅供区分这几个动作。
+
+[量包裹的三个方向](https://www.royalmail.com/how-to-weigh-and-measure-a-parcel)与[纸件保护](https://www.archives.gov/preservation/holdings-maintenance/paper)提醒我们留意厚度和承托。回到游戏里，第三天的唱片有一张留到次日，随寄的小卡也需要实际空位。保持本作原有形状、套封和口袋判定。没有照搬现实邮资或档案保管标准，也没有新增图像、录音或文字摘录。

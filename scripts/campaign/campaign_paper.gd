@@ -1153,9 +1153,9 @@ func _card_match_actions()->void:
     _card_echo.retry.connect(func(reason:String):
         _play_card_again()
         if not last_save_notice.is_empty():return
-        if reason=="start":notice.text=_tr("第一声没对上。再找找左边声纹的起点。","Try again. Where does the left wave start?")
-        elif reason=="early":notice.text=_tr("第一声对了。第二声再往右找。","First note kept. Try farther right.")
-        else:notice.text=_tr("第一声对了。第二声再往左找。","First note kept. Try farther left."))
+        if reason=="start":notice.text=_tr("第一声没对上，起点在左边那段声纹里","Try again. Where does the left wave start?")
+        elif reason=="early":notice.text=_tr("第一声对了，第二声还要往右一点","First note kept. Try farther right.")
+        else:notice.text=_tr("第一声对了，第二声还要往左一点","First note kept. Try farther left."))
     # The glass over the wave covers the next three notes. Put it back
     # after recording the clue, so the next press actually plays a note.
     desk.examined.connect(func():
@@ -1201,11 +1201,11 @@ func _refresh_card_evidence()->void:
         notice.text=""
         if unfolded_music_card and listened:
             if not matched:
-                notice.text=_tr("点离每段声纹开头最近的小孔，先左后右。","Tap the hole nearest the start of each wave, left to right.")
+                notice.text=_tr("先左后右，点最靠近声纹起点的小孔","Tap the hole nearest the start of each wave, left to right.")
             elif examined:
                 notice.text=InspectionPages.data[expected_token].pages[0].note[int(controller.host.preferences.values.language=="en")]
             else:
-                notice.text=_tr("用放大镜看孔边的两道声纹。","Look at the two traces above the holes with the lens.")
+                notice.text=_tr("小孔旁的两道声纹，用放大镜看得清","Look at the two traces above the holes with the lens.")
     if not last_save_notice.is_empty():notice.text=last_save_notice
 
 func _inspection() -> void:
@@ -1391,7 +1391,7 @@ func _inspection() -> void:
             if not is_instance_valid(desk) or desk.get_parent()!=area:return
         if table_saving or page in seen:return
         if expected_token=="music_home:1" and not unfolded_music_card:
-            notice.text=_tr("先把贺卡打开听一听。","Open the card and listen first.")
+            notice.text=_tr("打开贺卡才有声音","Open the card and listen first.")
             return
         seen.append(page)
         var observe:bool=not waiting_mail and not kept_letter and page==0 and expected_token in ["tarot_damage:0","rae:0"]
@@ -1530,7 +1530,7 @@ func _inspection() -> void:
             notice.text=last_save_notice
             return
         if expected_token=="music_home:1" and not unfolded_music_card and desk.found and page not in seen:
-            notice.text=_tr("先把贺卡打开听一听。","Open the card and listen first.")
+            notice.text=_tr("打开贺卡才有声音","Open the card and listen first.")
             return
         notice.text=""
         if expected_token=="mayor:2" and page not in seen:
@@ -1642,10 +1642,10 @@ func _return_work() -> void:
 func _check_return_disposition() -> bool:
     var issue := Reconciliation.Rules.return_discrepancy(answer)
     match issue:
-        "compare":notice.text=_tr("在昨日签收簿里对号。","Match the number in yesterday’s register.")
+        "compare":notice.text=_tr("件号在昨天的签收簿上","Match the number in yesterday’s register.")
         "choose":notice.text=_tr("这封信怎么退回来的？挑张归档签。","Why did it come back? Pick a filing slip.")
-        "unclaimed":notice.text=_tr("07 号有爪印，已经签收过。","No. 07 has a paw signature.")
-        "mailroom":notice.text=_tr("代签的是 08 号。07 号留的是爪印。","The mailroom signed for No. 08. No. 07 has a paw print.")
+        "unclaimed":notice.text=_tr("07 号旁边有签收的爪印","No. 07 has a paw signature.")
+        "mailroom":notice.text=_tr("代签的是 08 号，07 号旁边才是爪印","The mailroom signed for No. 08. No. 07 has a paw print.")
     if page==0 and issue in ["unclaimed","mailroom"]:
         notice.text+=_tr("  翻到签收簿改签。","  Turn to the register to change the slip.")
     return issue.is_empty()
@@ -2519,7 +2519,7 @@ func _shake_gift_box() -> bool:
     var issue := State.gift_support(step,answer.positions)
     if issue.is_empty():
         if State.gift_test(step,answer.positions).is_empty():return true
-        notice.text=_tr("相框稳了。把剩下的也装上吧。","Frame’s snug. Pack the rest.")
+        notice.text=_tr("相框稳了，箱外还有东西","Frame’s snug. Pack the rest.")
         _packing_note()
         sound.play("snap",-5.0)
         return false
@@ -2527,17 +2527,17 @@ func _shake_gift_box() -> bool:
     last_gift_issue=issue
     match issue:
         "scrape":
-            notice.text=_tr("骨头碰到玻璃了。","The bone touches the glass.")
+            notice.text=_tr("骨头碰着玻璃了","The bone touches the glass.")
         "slide":
-            notice.text=_tr("相框在滑。","The frame slides.") if not repeat_trial else _tr("相框在滑，用球抵住。","The frame slides. Brace it with the ball.")
+            notice.text=_tr("相框滑了","The frame slides.") if not repeat_trial else _tr("相框又滑了，用球抵住试试","The frame slides. Brace it with the ball.")
         "roll":
-            notice.text=_tr("球会滚。","The ball rolls.") if not repeat_trial else _tr("球会滚，拿软的东西垫一垫。","The ball rolls. Try some padding.")
+            notice.text=_tr("球滚了","The ball rolls.") if not repeat_trial else _tr("球还在滚，绳结能挡一下","The ball is rolling loose. Try bracing it with the knot.")
         "pad":
-            notice.text=_tr("软垫没挨着球。","The cushion is too far from the ball.") if not repeat_trial else _tr("把软垫和绳结挨着放，垫住球。","Fit the cushion and rope together by the ball.")
+            notice.text=_tr("软垫没挨着球","The cushion is too far from the ball.") if not repeat_trial else _tr("软垫得挨着球，也得挨着绳结","Fit the cushion and rope together by the ball.")
         "gap":
-            notice.text=_tr("绳结和垫子之间漏了个口。","There’s a gap between the rope and cushion.") if not repeat_trial else _tr("让绳结和软垫接上，一起垫住球。","Join the rope and cushion to cradle the ball.")
+            notice.text=_tr("绳结和垫子中间还有空隙","There’s a gap between the rope and cushion.") if not repeat_trial else _tr("把绳结挪到软垫边上，别留缝","Join the rope and cushion to cradle the ball.")
         "pivot":
-            notice.text=_tr("相框还在转。","The frame turns.") if not repeat_trial else _tr("相框还在转，贴紧箱壁。","The frame turns. Rest it against the box.")
+            notice.text=_tr("相框歪了","The frame turns.") if not repeat_trial else _tr("相框又歪了，靠着箱壁试试","The frame turns. Rest it against the box.")
         _:
             return false
     _packing_note()
@@ -3380,7 +3380,7 @@ func _strikes()->void:
     if reviewing_ink:
         notice.text=_tr("这是 Xanni 会看到的信。","This is what Xanni will see.")
         if strikes.size()==sentences.size():
-            notice.text=_tr("只剩称呼和署名了。可以照寄，也可以撤销。","Only the greeting and signature remain. Send it this way or undo.")
+            notice.text=_tr("只剩称呼和署名，能照寄，也能撤销","Only the greeting and signature remain. Send it this way or undo.")
             finish_button.text=_tr("保留空白","Keep blank")
 
 func _recipient_label(data:Dictionary,index:int)->String:
@@ -3722,7 +3722,7 @@ func _refresh_draft_controls(saved:bool)->void:
     finish_button.show()
     if too_long or long_address:
         _stop_draft_fade()
-        notice.text=_tr("正文最多 2000 字。","Up to 2,000 characters.") if too_long else _tr("称呼最多 80 字。","Name up to 80 characters.")
+        notice.text=_tr("正文最多 2000 字","Up to 2,000 characters.") if too_long else _tr("称呼最多 80 字","Name up to 80 characters.")
         notice.add_theme_color_override("font_color",Color("a34c48"))
     else:
         _show_draft_status(saved)
