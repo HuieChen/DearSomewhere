@@ -1766,9 +1766,8 @@ func _shop_actor(place:String)->String:
 	if place=="record_store" and campaign.theo_in_shop():return "guitarist"
 	return {"bookstore":"bookseller","record_store":"record_clerk","tarot_shop":"TarotGuest"}[place]
 
-# These two paintings are full size in every window. Keep their original
-# uploads for return visits, including the anonymous deliveries. The
-# record shop still owns its size-dependent copy and restore path.
+# Keep the bookshop and tarot uploads for return visits. The record shop
+# owns its separate resize path because its foreground uses texel UVs.
 var _room_prints:Dictionary={}
 var _interior_id:=""
 var _interior_texture:Texture2D
@@ -1829,6 +1828,32 @@ static func _shop_print(pixels:Image)->Image:
 	if pixels.get_format()==Image.FORMAT_RGB8:pixels.convert(Image.FORMAT_RGBA8)
 	return null
 
+# The 2528 x 1685 wall fits vertically. In a small window the sampler
+# already starts at mip 1. Copy that chain on the image worker.
+static func _tarot_mip(pixels:Image)->Image:
+	_shop_print(pixels)
+	if pixels.get_size()!=Vector2i(2528,1685):return null
+	preload("res://scripts/rebuild/authored_bitmap.gd").prepare_mipmaps(pixels)
+	if not pixels.has_mipmaps():return null
+	var half:=pixels.duplicate() as Image
+	half.shrink_x2()
+	return half
+
+func _fits_tarot_mip()->bool:
+	var extent:=get_window().size
+	return extent.x>0 and extent.y>0 and extent.x<=1496 and extent.y<=842
+
+func _restore_tarot_wall()->void:
+	if _interior_id!="tarot_shop" or _fits_tarot_mip():return
+	var wall:=_interior_texture as ImageTexture
+	if wall==null or not wall.has_meta(&"full_wall"):return
+	var original:Image=wall.get_meta(&"full_wall")
+	wall.remove_meta(&"full_wall")
+	wall.set_image(original)
+	if view=="tarot_shop":
+		var front:=stage.get_node_or_null("CounterForeground") as Polygon2D
+		if front and front.texture==wall:front.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+
 static func _bookshop_print(pixels:Image)->Image:
 	var shadow:=Bookshop.Cat.clear_floor(pixels)
 	_shop_print(pixels)
@@ -1839,19 +1864,24 @@ func _queue_interior(place:String)->void:
 	if place!=_interior_id and not _room_prints.has(place):
 		var prepare:=Callable()
 		if place=="bookstore":prepare=_bookshop_print
-		elif place=="tarot_shop":prepare=_shop_print
+		elif place=="tarot_shop":prepare=_tarot_mip if _fits_tarot_mip() else _shop_print
 		elif place=="record_store" and _fits_record_mip():prepare=_record_mip
 		Bitmap.prepare_image(SHOP_ART+place+".webp",true,Rect2i(),prepare)
 	if place=="tarot_shop":
 		# Decode the two prints alongside the interior, before the shop mounts.
 		for art in TAROT_COUNTER_ART:
-			if not Bitmap.textures.has(art):Bitmap.prepare_image(art,true,Rect2i(),_shop_print)
+			# The jacket is drawn once with linear filtering on a 2D board.
+			# The deck still uses mipmaps during the card close-up.
+			if not Bitmap.textures.has(art):Bitmap.prepare_image(art,art!=TAROT_COUNTER_ART[0],Rect2i(),_shop_print)
 
 func _interior_for(place:String)->Texture2D:
-	if place==_interior_id:return _interior_texture
+	if place==_interior_id:
+		if place=="tarot_shop":_restore_tarot_wall()
+		return _interior_texture
 	if _room_prints.has(place):
 		_interior_id=place
 		_interior_texture=_room_prints[place]
+		if place=="tarot_shop":_restore_tarot_wall()
 		return _interior_texture
 	var path:=SHOP_ART+place+".webp"
 	var job:=preload("res://scripts/rebuild/authored_bitmap.gd").take_prepared(path,true,Rect2i(),Bookshop.Cat.clear_floor if place=="bookstore" else Callable())
@@ -1861,7 +1891,15 @@ func _interior_for(place:String)->Texture2D:
 	if place=="bookstore":
 		Bookshop.Cat.shade=ImageTexture.create_from_image(job.detail) if job.detail!=null else null
 	var small:=place=="record_store" and job.detail!=null and _fits_record_mip()
-	_interior_texture=ImageTexture.create_from_image(job.detail if small else job.pixels)
+	var small_wall:=place=="tarot_shop" and job.detail!=null and _fits_tarot_mip()
+	var print_art:=ImageTexture.create_from_image(job.detail if small or small_wall else job.pixels)
+	_interior_texture=print_art
+	if small_wall and print_art!=null:
+		# Preserve the odd source height for the painted window and hit areas.
+		print_art.set_size_override(job.pixels.get_size())
+		print_art.set_meta(&"full_wall",job.pixels)
+		if not get_window().size_changed.is_connected(_restore_tarot_wall):
+			get_window().size_changed.connect(_restore_tarot_wall)
 	if small and not get_window().size_changed.is_connected(_restore_record_room):
 		get_window().size_changed.connect(_restore_record_room)
 	if place in ["bookstore","tarot_shop"] and _interior_texture!=null:
@@ -2110,7 +2148,10 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> Text
 	if not cover.is_empty():
 		var front:=Foreground.foreground(stage,art.texture,painted_rect,cover)
 		front.name="CounterForeground"
-		if place=="record_store":front.texture_filter=art.texture_filter
+		# The small tarot wall and the piece in front of Xia sample the same
+		# level, including the antialiased edge of the counter.
+		if place=="record_store" or (place=="tarot_shop" and art.texture.has_meta(&"full_wall")):
+			front.texture_filter=art.texture_filter
 		front.material=art.material
 	return portrait
 
