@@ -222,7 +222,7 @@ static func _along_route(s: Dictionary, site: String, options: Array) -> String:
 			# Anonymous enquiries can be completed in either order.
 			var answers: Dictionary = events.get("anonymous",{}).get("choices",{})
 			if site=="lookout" and answers.has("1"):preferred=["G14"]
-			if site=="community_center" and answers.has("3"):preferred=["G13"]
+			if site=="community_center" and (events.get("cici_forward",{}).get("done",false) or answers.has("3")):preferred=["G13"]
 			if site=="record_store" and w.seen.has("N15"):preferred=["G06"]
 		4:
 			if site=="lookout" and events.get("rae",{}).get("done",false):preferred=["G04"]
@@ -231,6 +231,16 @@ static func _along_route(s: Dictionary, site: String, options: Array) -> String:
 		if w.seen.has("later_"+code) or Week.on_counter(w,code):return ""
 		if code in options:return code
 	return ""
+
+# A Label with text and autowrap can keep its initial one-glyph width's
+# minimum height. Lay out the blank label before assigning the actual line.
+static func _caption(parent:Control, text:String, area:Rect2, points:int, lines:int, ink:=Color("493c30"))->Label:
+	var label:=UI.label(parent,"",area,points,ink)
+	UI.contain_caption(label,lines)
+	label.text=text
+	label.size=area.size
+	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	return label
 
 static func _prompt(tab: Button, site: String, lang: int, code: String) -> void:
 	var previous:=tab.get_node_or_null("HandoffItem")
@@ -251,8 +261,8 @@ static func _prompt(tab: Button, site: String, lang: int, code: String) -> void:
 		icon.name="HandoffItem"
 		# Leave the surrounding HUD tools and the current delivery target alone.
 		tab.text=""
-		var caption:=UI.label(icon,["待寄件","Outgoing"][lang],Rect2(66,4,140,54),23,Color("305e53"))
-		caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		var caption:=_caption(icon,["待寄件","Outgoing"][lang],Rect2(66,4,140,54),23,1,Color("305e53"))
+		caption.name="OutgoingCaption"
 		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		tab.accessibility_name=["顺路收件","Collect mail"][lang]+" · "+g.name[lang]+" · "+g.label[lang]
 		tab.tooltip_text=tab.accessibility_name
@@ -426,12 +436,10 @@ static func _fill(c: Node, page: Control, site: String, options: Array) -> void:
 		take.name = "Visit_" + id
 		take.accessibility_name = "%s · %s" % [row[0],row[1]]
 		_picture(take,row[2])
-		var who := UI.label(take,row[0],Rect2(111,9,359,33),21,Color("8b523a"))
-		UI.contain_caption(who)
-		var what := UI.label(take,row[1],Rect2(111,39,359,68),21)
+		var who := _caption(take,row[0],Rect2(111,9,359,33),21,1,Color("8b523a"))
+		who.name="Sender"
+		var what := _caption(take,row[1],Rect2(111,39,359,68),21,2)
 		what.name = "Caption"
-		what.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		UI.contain_caption(what,2)
 		if not first:
 			first = take
 	if first:
@@ -541,10 +549,9 @@ static func _receipt_face(page: Control, key: String, entries: Array, heading: S
 	var sheet := UI.stationery(button,Rect2(Vector2.ZERO,span))
 	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ink := Color("305e53") if key == "BagReceipt" else Color("87532f")
-	var caption := UI.label(sheet,heading,Rect2(13,13,208,51),18,ink)
+	var caption := _caption(sheet,heading,Rect2(13,13,208,51),18,2,ink)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UI.contain_caption(caption,2)
+	caption.name="Heading"
 	var count := 1 if zoom else mini(icons.size(),3)
 	for i in count:
 		var area := Rect2(117 - 34 * count + i * 68,69,68,64)
@@ -555,12 +562,11 @@ static func _receipt_face(page: Control, key: String, entries: Array, heading: S
 		item.pivot_offset = item.size * 0.5
 		item.rotation = -0.07 if i % 2 == 0 else 0.09
 	var summary: String = titles[index if zoom else 0]
-	var body := UI.label(sheet,summary,Rect2(13,span.y-103,208,73),18,Color("493c30"))
+	var body := _caption(sheet,summary,Rect2(13,span.y-103,208,73),18,3)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UI.contain_caption(body,3)
+	body.name="Contents"
 	var number := "%d / %d" % [index+1,icons.size()] if zoom else "× %d" % quantity
-	var total := UI.label(sheet,number,Rect2(12,span.y-34,210,25),17,ink)
+	var total := _caption(sheet,number,Rect2(12,span.y-34,210,25),17,1,ink)
 	total.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.accessibility_name = "%s · %s · %s" % [heading,summary,number]
 	if zoom:

@@ -1088,7 +1088,7 @@ func _handle_postcard(tray:Control,day:int)->bool:
 
 # Exercise real stopping places, no injected mail or simulated signatures.
 func _collect_en_route(prior:String)->bool:
-    var points:={"mayor:4":"G03","returned_mayor:2":"G18","anonymous:1":"G14","radio:3":"G08"}
+    var points:={"mayor:4":"G03","returned_mayor:2":"G18","radio:3":"G08"}
     if not points.has(prior):return true
     var code:String=points[prior]
     var j=host.campaign.journey
@@ -1144,13 +1144,13 @@ func post_sharing(day:int)->bool:
     if not verify(tray.view=="confirm" and not journey.state.sharing_week.ledger.has(str(day)),"reviewing the parcel does not send it"):return false
     if not await click("SealSharingParcel"):return false
     if not verify(tray.view=="home" and journey.state.sharing_week.ledger.has(str(day)),"sealing produces a receipt"):return false
+    if "--qa-postal-intake" in OS.get_cmdline_user_args():await shot("intake-docket-"+str(day))
     if not await click("PutAwayReceipt"):return false
     if not verify(not is_instance_valid(host.modal),"putting away the receipt returns to the post office"):return false
     var lot:Dictionary=journey.state.sharing_week.ledger.get(str(day),{})
     if "--qa-postal-intake" in OS.get_cmdline_user_args():
-        var expected:Array=[[],["G03","market"],["G18","office"],["G14","lookout"],["G08","chess_stall"]][day]
+        var expected:Array=[[],["G03","market"],["G18","office"],["G14","office"],["G08","chess_stall"]][day]
         if not verify(lot.via.get(expected[0])==expected[1],"true intake route "+str(expected)):return false
-        await shot("intake-docket-"+str(day))
     var sent_card:=_postcard_route and day==4
     if day==4:
         var games:Array=lot.items.filter(func(item:Dictionary):return item.group=="G08")

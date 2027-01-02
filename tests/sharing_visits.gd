@@ -191,7 +191,7 @@ func _run() -> void:
 		var c := Controller.new()
 		root.add_child(c)
 		c.host.preferences.values.language = language
-		_on_round(language)
+		await _on_round(language)
 		_reach(c,language)
 		_customers(c)
 		_books(c)
@@ -534,8 +534,14 @@ func _on_round(language:String)->void:
 	h.busy=false
 	Visits.refresh(c)
 	check(tab.has_node("HandoffItem") and not h.modal,"offer stays in the street")
+	await process_frame
+	var badge:Label=tab.get_node("HandoffItem/OutgoingCaption")
+	check(tab.get_global_rect().encloses(badge.get_global_rect()),"caption on paper, not the sky")
 	tab.pressed.emit()
 	var sheet:=h.modal.get_node("VisitSlip")
+	await process_frame
+	var take:Button=sheet.get_node("Visit_G03")
+	check(take.get_global_rect().encloses(take.get_node("Caption").get_global_rect()),"parcel description stays on the slip")
 	var later:=sheet.get_node("LeaveForLater") as Button
 	j.reject=true
 	later.pressed.emit()
@@ -552,6 +558,10 @@ func _on_round(language:String)->void:
 	j.reject=false
 	pick.pressed.emit()
 	pick.pressed.emit()
+	await process_frame
+	var stub:Control=h.modal.get_node("TrayReceipt")
+	for part in ["Heading","Contents"]:
+		check(stub.get_global_rect().encloses(stub.find_child(part,true,false).get_global_rect()),"receipt ink stays within paper "+part)
 	var w:Dictionary=j.state.sharing_week
 	check(j.writes==2 and w.offered=={"G03":"market"} and not w.seen.has("later_G03"),"second tap does not duplicate mail")
 	check(Week.register_tray(w,1,["G01"]),"Mossner leaves his own parcel")
