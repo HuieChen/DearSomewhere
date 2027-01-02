@@ -4664,19 +4664,40 @@ func _counter_direction()->String:
 # Offer navigation in the existing tool slot. Never complete a step by
 # opening the task list or moving through the doorway.
 # Called during task refresh. Leave the full pose validation to dispatch.
+const PARCEL_TAGS:={
+    "P01":["书和画具","Books & art"], "P02":["模型","Model"],
+    "P03":["日用品","Toiletries"], "P04":["开窗信封","Envelope"],
+    "P05":["唱片","Records"], "P06":["散开的纸带","Loose bands"],
+    "P07":["徽章","Pins"], "P08":["暖灯唱片","Lamplight"]}
+
 func _tray_task(brief:bool)->String:
     var upstairs:bool=host.view=="postal_loft"
-    var completed:Dictionary=journey.state.sharing_week.done
-    for job:String in Sharing.TASKS[int(journey.state.day)]:
-        if job in completed:continue
-        if brief:
-            if upstairs:return host._tr("下楼装箱","Downstairs\nto pack")
-            return host._tr("邮局托盘\n装箱","Pack at the\npost office tray")
-        return host._tr("楼下托盘里还有东西没装好","There’s still mail on the tray downstairs that needs packing") if upstairs else host._tr("邮局托盘里的寄件还没装好","The parcels on the post office tray still need packing")
-    if brief:
-        if upstairs:return host._tr("下楼寄箱子","Downstairs\nto post")
-        return host._tr("邮局托盘\n寄出包裹","Send from the\npost office tray")
-    return host._tr("箱子装好了，清单在楼下的托盘上","The boxes are packed. The list is on the tray downstairs.") if upstairs else host._tr("箱子装好了，寄件清单在邮局的托盘上","The packing list is on the post office tray, ready for the mail van")
+    var day:=int(journey.state.day)
+    var w:Dictionary=journey.state.sharing_week
+    var place:String=host._tr("邮局托盘","Office tray")
+    if upstairs:place=host._tr("楼下托盘","Downstairs")
+    elif host.view=="post_office_room":place=host._tr("分享周托盘","Sharing tray")
+    var waiting:=""
+    for job:String in Sharing.TASKS[day]:
+        if job in w.done:continue
+        if not waiting.is_empty():
+            # Until Anne has handled a parcel, mention only the destination
+            # and (if present) the sender who actually entrusted it to her.
+            if brief:return place+host._tr("\n寄往邻镇","\nNext town")
+            for code:String in w.offered:
+                var g:Dictionary=Sharing.Gifts.data[code]
+                if int(g.day)!=day:continue
+                var sender:String=host._tr(g.name[0],g.name[1])
+                return host._tr("%s上有替 %s 捎的那份","%s · Parcel from %s")%[place,sender]
+            return host._tr("寄往邻镇的包裹在%s上","%s · Parcels for the next town")%place
+        waiting=job
+    if waiting.is_empty():
+        if brief:return place+host._tr("\n寄件清单","\nPacking list")
+        return host._tr("箱子封好了，寄件清单在%s上","%s · Packing list for the sealed boxes")%place
+    var pair:Array=PARCEL_TAGS[waiting]
+    var item:String=host._tr(pair[0],pair[1])
+    if brief:return place+"\n"+item
+    return host._tr("%s上还留着%s","%s · %s for the next town")%[place,item]
 
 func sharing_due()->bool:
     return Sharing.pending(journey.state) and journey.current_id().is_empty() and journey.day_complete()

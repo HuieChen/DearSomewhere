@@ -127,13 +127,11 @@ static func _beach(g:Dictionary) -> Array:
 		"The "+_join(en,true)+" are by the craft table. Someone picked one to draw in their picture."]
 
 static func _card(g:Dictionary) -> Array:
-	var count:=0
-	for key:String in ["C04","C05","C06","C10","Anne"]:
-		if g.has(key):count+=1
-	if count>=3:return Text.data.parts.R22
-	if count>=1:
-		return ["卡片也收到了。我们把一张小回卡放进了这封信。",
-			("The card arrived too." if count==1 else "The cards arrived too.")+" We’ve tucked a little card of our own into this letter."]
+	# A handwritten note and spare paper are not postcards. Use only
+	# stamped contributions, never the words or image on a personal gift.
+	if g.has("C04") and g.has("C06") and g.has("C10"):return Text.data.parts.R22
+	for key:String in ["C04","C10","C06","Anne","C05"]:
+		if g.has(key):return Text.data.card_replies[key]
 	if g.has("C07") or g.has("C15"):
 		return ["我们把一张小回卡放进了这封信。","We’ve tucked a little card of our own into this letter."]
 	return []
@@ -310,7 +308,13 @@ func configure(game:Control,modal:Control,pile:Control,snapshot:Dictionary) -> v
 	if _drawings.is_empty():
 		hide()
 		return
-	var caption:String=_game._tr("查看附件","View enclosure")
+	# A card sent back to Anne sits on top. Do not touch the signed bundle
+	# or mark a drawing as seen just because its corner is visible.
+	if _drawings.has("return_card"):
+		_drawings.erase("return_card")
+		_drawings.push_front("return_card")
+	var caption:String=_game._tr("翻看附页","Enclosures")
+	if _drawings[0]=="return_card":caption=_game._tr("翻看回卡","Open the card")
 	_open=UI.paper_action(self,caption,Rect2(0,211,size.x,50),_show_art)
 	_open.name="SharingEnclosures"
 	UI.fit_action(_open,24,18)

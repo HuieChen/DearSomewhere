@@ -15,6 +15,12 @@ const PLACES := {
 	"workshop":["stickers","memo","sketchbook","pencils","pencil_case","tape","planner"],
 	"music":["disc_wave","disc_orange","disc_night","disc_lamp"]
 }
+const ROOM_LABELS:={
+	"reading_room":["阅读室","Reading room"], "activity":["活动室","Activity hall"],
+	"music":["唱片箱","Records"], "pantry":["食品箱","Pantry"],
+	"workshop":["手工材料箱","Craft supplies"], "supply":["共享柜","Supplies"],
+	"kitchen":["厨房","Kitchen"]}
+
 const TRAY := {
 	"post_office_room":["G01","C04"],"bookstore":["G02","C08","G12"],
 	"market":["G03"],"community_center":["G09","G18","G16","C09","C14","C11"],
@@ -189,6 +195,16 @@ static func recipient(item:String) -> String:
 	for room:String in PLACES:
 		if item in PLACES[room]:return room
 	return "activity"
+
+# Do not assign a single address to a mixed deposit. The handover and
+# the tray need the same destination as the individual shipping labels.
+static func common_room(code:String)->String:
+	var room:=""
+	for item:String in Gifts.data[code].items:
+		var dest:=recipient(item)
+		if not room.is_empty() and room!=dest:return ""
+		room=dest
+	return room
 
 static func items(id:String,day:int) -> Array:
 	if not Gifts.data.has(id):return []

@@ -547,11 +547,26 @@ func _on_round(language:String)->void:
 	await process_frame
 	var badge:Label=tab.get_node("HandoffItem/OutgoingCaption")
 	check(tab.get_global_rect().encloses(badge.get_global_rect()),"caption on paper, not the sky")
+	check(badge.text==("Six tins" if language=="en" else "六罐罐头"),"recognisable object instead of a job prompt")
+	var ink:=badge.get_theme_font("font")
+	var size:=badge.get_theme_font_size("font_size")
+	for code:String in Visits.SHORT_LABELS:
+		var name_on_tag:String=Visits.SHORT_LABELS[code][int(language=="en")]
+		check(ink.get_string_size(name_on_tag,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x<=badge.size.x,"full tag "+name_on_tag)
 	tab.pressed.emit()
 	var sheet:=h.modal.get_node("VisitSlip")
 	await process_frame
 	var take:Button=sheet.get_node("Visit_G03")
 	check(take.get_global_rect().encloses(take.get_node("Caption").get_global_rect()),"parcel description stays on the slip")
+	var address:Label=sheet.get_node("ParcelAddress")
+	check(Week.common_room("G18").is_empty(),"the hat and clips go to different shelves")
+	check(Week.common_room("G03")=="pantry" and Week.common_room("G06")=="music","both shipments keep the same address")
+	check(address.text==("Pantry" if language=="en" else "邻镇 · 食品箱"),"where the tins go")
+	if sheet.has_node("OtherAtStop"):
+		check(not address.get_global_rect().intersects(sheet.get_node("OtherAtStop").get_global_rect()),"label and conversation don't overlap")
+	for code:String in Visits.SHORT_LABELS:
+		var target:=Visits._address(code,int(language=="en"))
+		check(address.get_theme_font("font").get_string_size(target,HORIZONTAL_ALIGNMENT_LEFT,-1,address.get_theme_font_size("font_size")).x<=address.size.x,"destination fits "+target)
 	var sender:=take.get_node("Sender") as Label
 	var caption_width:=sender.get_theme_font("font").get_string_size(sender.text,HORIZONTAL_ALIGNMENT_LEFT,-1,sender.get_theme_font_size("font_size")).x
 	check("BEETMAN" in sender.text and caption_width<=sender.size.x,"sender and handover fit the same line")

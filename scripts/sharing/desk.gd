@@ -11,15 +11,15 @@ const Library=preload("res://scripts/sharing/library.gd")
 const Cartons=preload("res://scripts/sharing/parcel_table.gd")
 const Paper=preload("res://scripts/sharing/paper_table.gd")
 const Titles={
-	"P01":["阅读角的两只箱子","Two boxes of books","reading_book"],
-	"P02":["窗前的陈列架","The window display","sheathed"],
-	"P03":["共享柜","The supply cupboard","towel"],
-	"P04":["露出地址的窗口","The address window","window_envelope"],
+	"P01":["阅读室和活动室","Books and art supplies","reading_book"],
+	"P02":["Mossner 的模型","Mossner’s model","sheathed"],
+	"P03":["共享柜的日用品","Toiletries","towel"],
+	"P04":["cici 的开窗信封","cici’s window envelope","window_envelope"],
 	"P05":["Xanni 的唱片","Xanni’s records","sleeve_wave"],
-	"P06":["纸带下的收件人","Under the paper bands","folded_chart"],
+	"P06":["散了纸带的邮件","Loose paper bands","folded_chart"],
 	"P06b":["谁帮忙带来的？","Who brought it in?","wrapped_book"],
 	"P07":["别针和彩带","Pins and ribbon","rosette_nao"],
-	"P08":["最后两只箱子","The last two boxes","pouch"]}
+	"P08":["唱片和桌游","Record and games","sleeve_lamp"]}
 const Books={"G04":"fashion","G06":"records","G07":"food","G13":"fables"}
 const Ink=Color("4a342d")
 const Teal=Color("20544f")
@@ -107,7 +107,7 @@ static func mount(controller,index:int)->void:
 	tab.set_meta("owns_interaction_feedback",true)
 	tab.z_index=3
 	tab.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-	tab.accessibility_name=game._tr("分享周","Sharing Week") if open else game._tr("寄件底单","Postal receipt")
+	tab.accessibility_name=game._tr("分享周托盘","Sharing tray") if open else game._tr("寄件底单","Postal receipt")
 	if not Week.accepting_parcels(s):tab.accessibility_name=game._tr("分享周告示","Sharing notice")
 	if int(s.day)==5 and open:tab.accessibility_name=game._tr("下次寄送","Next post")
 	UI.place(tab,game.stage,Rect2(232 if index==0 else 326,592,223,160))
@@ -287,6 +287,48 @@ class ParcelPick extends Button:
 		motion=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		motion.tween_property(face,"position:y",y,.095)
 
+# The counter only recognises a parcel once Anne herself has accepted it.
+# Previewing this slip never calls _handle_tray or takes anything from a resident.
+func _brought_today()->Array[String]:
+	var brought:Array[String]=[]
+	for id:String in Week.groups(day):
+		if w.offered.has(id) and int(Week.Gifts.data[id].day)==day:brought.append(id)
+	return brought
+
+func _on_the_round(stock:Control,code:String)->void:
+	var gift:Dictionary=Week.Gifts.data[code]
+	var object:String=DEPOSITS[code].keys().front()
+	var description:String=gift.label[int(english)]
+	var byline:String=gift.name[int(english)]
+	var room:=Week.common_room(code)
+	if not room.is_empty():byline+="  ·  "+Week.ROOM_LABELS[room][int(english)]
+	# Preserve the sender's wording. Never show an unposted draft.
+	var ink:Array=Week.Letters.data.notes.get(code,[])
+	if not ink.is_empty() and code not in ["G10","G11"]:
+		var sentence:String=ink[int(english)]
+		if sentence.length()>(47 if english else 26):
+			sentence=sentence.get_slice(". " if english else "。",0)
+			if english and not sentence.ends_with("."):sentence+="."
+		description=sentence
+	var sheet:=ParcelPick.new()
+	Wood.bare(sheet)
+	sheet.name="OnTheRound"
+	sheet.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+	sheet.accessibility_name=byline+" · "+gift.label[int(english)]
+	sheet.set_meta("parcel",code)
+	UI.place(sheet,stock,Rect2(34,307,424,280))
+	picture(sheet.face,Art.texture("sheathed" if object=="sword" else object),Rect2(122,4,177,133),-6)
+	var donor:=UI.label(sheet.face,byline,Rect2(0,142,424,40),25,Teal)
+	var goods:=UI.label(sheet.face,"",Rect2(0,182,424,98),22,Ink)
+	for label:Label in [donor,goods]:
+		label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		label.mouse_filter=MOUSE_FILTER_IGNORE
+	UI.contain_caption(goods,3)
+	goods.text=description
+	goods.size=Vector2(424,98)
+	sheet.pressed.connect(_cue.bind("paper"))
+	sheet.pressed.connect(_deposits.bind(0))
+
 func _home()->void:
 	if mode=="replay":
 		_shelf()
@@ -335,41 +377,50 @@ func _home()->void:
 		if not manifest.is_empty():
 			_btn("SharingDispatch",_tr("留给下一班邮车","Leave for next post"),Rect2(951,682,436,63),_confirm,true).grab_focus()
 		return
-	if day==1:
+	var accepting:=Week.accepting_parcels(journey.state)
+	var brought:=_brought_today()
+	var held:bool=accepting and not brought.is_empty()
+	if day==1 and not held:
 		var text:String=Week.Letters.data.notice[int(english)]
 		var notice:=UI.body(stock,text.get_slice(" / ",1) if " / " in text else text,Rect2(38,111,416,375 if english else 314),23)
 		notice.name="CollectionNotice"
 		if english:notice.add_theme_constant_override("line_separation",3)
 		picture(stock,Art.texture("reading_book"),Rect2(60,491 if english else 445,146,104 if english else 121),-6)
 		var marker:=picture(stock,Art.texture("bookmark"),Rect2(192,502 if english else 456,46,86),8)
+		# Slip the bookmark above the cover, not underneath the entire book.
 		if not w.seen.has("bookmark_demo"):
 			marker.create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD).tween_property(marker,"position",Vector2(135,484 if english else 435),.28)
 			w.seen.bookmark_demo=true
 			queued=true
 			_delay()
 		else:marker.position=Vector2(135,484 if english else 435)
-		stock.move_child(marker,2)
 	else:
-		var tag:Array=[[],[],["薯条和面包今天送厨房\n点心和日用品分箱","Fries and bread for the kitchen today\nPack snacks apart from toiletries"],["四张唱片今天寄三张\n暖灯那张留到明天","Three records go today\nThe lamplight one goes tomorrow"],["徽章上的彩带怕压，别折了","The ribbons crease easily"]]
-		UI.body(stock,tag[day][int(english)],Rect2(42,132,399,168),26)
-		picture(stock,Art.texture(["","","towel_folded","sleeve_night","rosette_rae"][day]),Rect2(123,296,212,255),-7)
+		var tag:Array=[[],
+			["书寄阅读室，画具寄活动室","Books for the reading room\nArt supplies for the hall"],
+			["面包和薯条今天送厨房\n密封点心另有一箱","Bread and fries for the kitchen today\nSealed snacks in a separate box"],
+			["今天寄三张唱片去活动室\n暖灯那张等明天的护垫","Three records for the hall\nLamplight goes with the padding tomorrow"],
+			["昨天那张暖灯有护垫了\n徽章上的彩带怕压","Padding for Lamplight is here\nThe ribbons crease easily"]]
+		var line:=UI.body(stock,tag[day][int(english)],Rect2(40,124,412,166),25)
+		line.name="RoutingNote"
+		if held:
+			_on_the_round(stock,brought[0])
+		else:
+			picture(stock,Art.texture(["","","towel_folded","sleeve_lamp","rosette_rae"][day]),Rect2(123,296,212,255),-7)
 	# A notice can be read from the start. Do not present a packing checklist
 	# before Anne has had a chance to deliver her first letter.
-	if day==1 and not Week.accepting_parcels(journey.state):
+	if day==1 and not accepting:
 		picture(row,Art.texture("tray"),Rect2(698,173,672,402))
 		_btn("BackToMail",_tr("收起告示","Put away"),Rect2(876,630,317,62),_exit).grab_focus()
 		return
 	var first:Button
 	var resume:=false
-	var pending:=""
 	for i in 2:
 		var p:String=Week.TASKS[day][i]
 		var x:=666+429*i
 		var label:String=Titles[p][int(english)]
-		var obj:=_btn("Pack"+p,("✓  " if p in w.done else "")+label,Rect2(x,469,399,66),_start.bind(p))
+		var obj:=_btn("Pack"+p,label,Rect2(x,469,399,66),_start.bind(p))
 		if p not in w.done and (first==null or (not resume and w.drafts.has(p))):
 			first=obj
-			pending=p
 			resume=w.drafts.has(p)
 		var lift:=ParcelPick.new()
 		Wood.bare(lift)
@@ -383,20 +434,16 @@ func _home()->void:
 			picture(lift.face,Art.texture(Titles[p][2]),Rect2(63,4,251,156),-6 if i==0 else 7)
 		lift.pressed.connect(_cue.bind("paper"))
 		lift.pressed.connect(_start.bind(p))
-	_btn("SharingDeposits",_tr("托盘与寄语","Items & notes"),Rect2(687,586,327,63),_deposits.bind(0))
-	_btn("SharingExtras",_tr("添一件东西","Add something"),Rect2(1052,586,335,63),_extras.bind(0))
-	_btn("SharingWrite",_note_title(),Rect2(687,682,327,63),_write_note.bind("Anne"))
-	# Keep the shortcut and keyboard focus on the same unfinished parcel.
-	var action:=_tr("核对寄件","Check parcel")
-	var next:Callable=_confirm
+	# Untied parcels already open at the touch of a hand. Keep one focus
+	# target for a keyboard player and show a manifest only when it exists.
+	_btn("SharingDeposits",_tr("随箱的便条","Parcel notes"),Rect2(667,593,258,63),_deposits.bind(0))
+	_btn("SharingExtras",_tr("捎点东西","Enclose a gift"),Rect2(949,593,258,63),_extras.bind(0))
+	_btn("SharingWrite",_note_title(),Rect2(1231,593,258,63),_write_note.bind("Anne"))
 	if first!=null:
-		var begun:bool=resume or Week.TASKS[day].any(func(id:String)->bool:return id in w.done)
-		action=_tr("接着装箱","Keep packing") if begun else _tr("开始装箱","Start packing")
-		next=_start.bind(pending)
-	var send:=_btn("SharingDispatch",action,Rect2(1052,682,335,63),next,true)
+		first.grab_focus()
+	else:
+		_btn("SharingDispatch",_tr("寄件清单","Packing list"),Rect2(1090,698,399,66),_confirm,true).grab_focus()
 	if day==4:_btn("PackP06b",_tr("旧底单","Old slips"),Rect2(116,761,258,58),_start.bind("P06b"))
-	if first==null:send.grab_focus()
-	else:first.grab_focus()
 	if day==1 and not w.seen.has("intro"):
 		_btn("SharingIntro","Mossner",Rect2(115,761,261,56),_talk.bind("intro"))
 	if day in [2,3,4]:
@@ -535,9 +582,7 @@ func _deposits(index:int)->void:
 	var groups:=Week.groups(day)
 	# Bring the parcels Anne took in on her round to the front. Browsing one
 	# person's note must never collect every remaining parcel in town.
-	var brought:Array[String]=[]
-	for id:String in groups:
-		if w.offered.has(id) and Week.Gifts.data[id].day==day:brought.append(id)
+	var brought:=_brought_today()
 	for id:String in brought:groups.erase(id)
 	groups=brought+groups
 	page=posmod(index,groups.size())
@@ -744,7 +789,7 @@ func _gift(code:String,count:=1)->void:
 		_btn("KeepOrSendGift",text,Rect2(822,667,350,67),_choose.bind(count),true).grab_focus()
 	_btn("KeepGift",_tr("返回","Back"),Rect2(420,667,342,67),_home)
 	if mine and g.copy:_tip("寄副本，原件留下","Only the copy will travel.")
-	if not mine:_tip("工作台备用","A spare from the workroom.")
+	if not mine and key!="C04":_tip("工作台备用","A spare from the workroom.")
 
 func _choose(count:int)->void:
 	if key in w.bag:

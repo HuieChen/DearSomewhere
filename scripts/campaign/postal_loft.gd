@@ -41,6 +41,8 @@ const ALBUM_EDGE := [
 ]
 
 var controller: Node
+var _tray_cue:Tween
+var _showing_tray:=false
 var lifting_photo := false
 var hinted_target: RoomTarget
 var hint_time := 0.0
@@ -461,9 +463,13 @@ func _process(delta: float) -> void:
             var index:int=controller.journey.next_evening_object()
             if index>=0:
                 candidate=evening_items.get(index)
-            else:
+            elif not _showing_tray:
                 candidate=get_node_or_null("CampaignSleep") as RoomTarget
-                if candidate!=hinted_target and not controller.journey.can_sleep():candidate=null
+                if candidate!=hinted_target:
+                    if _waiting_downstairs():
+                        _point_downstairs()
+                        candidate=null
+                    elif not controller.journey.can_sleep():candidate=null
     if candidate!=hinted_target:
         if is_instance_valid(hinted_target):hinted_target.hint=0.0
         hinted_target=candidate
@@ -616,7 +622,27 @@ func _after_put_back(index:int,night:int)->void:
     controller._refresh_task_caption()
     _focus_next_evening_item()
 
+func _waiting_downstairs()->bool:
+    return evening_complete and controller.journey.can_sleep() and controller.sharing_due()
+
+func _point_downstairs()->void:
+    var stair:Button=$LoftDownstairs
+    if not stair.is_visible_in_tree():return
+    _showing_tray=true
+    stair.text=controller.host._tr("一楼托盘","Mail tray")
+    stair.accessibility_name=controller._tray_task(false)
+    stair.focus_mode=Control.FOCUS_ALL
+    stair.grab_focus()
+    if _tray_cue and _tray_cue.is_running():return
+    # Keep the hit area still. A second click cannot stack the cue.
+    _tray_cue=stair.create_tween()
+    _tray_cue.tween_property(stair,"modulate",Color("ffe1ab"),.16)
+    _tray_cue.tween_property(stair,"modulate",Color.WHITE,.32)
+
 func _rest() -> void:
+    if _waiting_downstairs():
+        _point_downstairs()
+        return
     if controller.journey.can_sleep():
         controller._sleep()
     else:
@@ -637,6 +663,9 @@ func _apply_evening_focus()->void:
     if not is_inside_tree() or is_instance_valid(controller.host.modal):return
     if controller.journey.day_complete():
         var index:int=controller.journey.next_evening_object()
+        if index<0 and _waiting_downstairs():
+            _point_downstairs()
+            return
         var item:Button=evening_items.get(index) if index>=0 else get_node_or_null("CampaignSleep")
         if item!=null:
             item.focus_mode=Control.FOCUS_ALL
