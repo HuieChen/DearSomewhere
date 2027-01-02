@@ -23,6 +23,24 @@ const BOOKS := {
 	"fashion": ["穿搭画册", "Fashion zine", "fashion"],
 	"fables": ["预言与梦", "Prophecies & Dreams", "fables"]
 }
+# Use the parcel in front of Anne as the invitation. This is the only
+# visible caption on the street; keep the full inventory on the signed slip.
+const SHORT_LABELS:={
+	"G02":["书和书签","Books"], "G03":["六罐罐头","Six tins"],
+	"G04":["粉徽章","Pink pin"], "G05":["紫徽章","Purple pin"],
+	"G06":["四张唱片","Records"], "G07":["点心","Snacks"],
+	"G08":["盒装桌游","Game box"], "G09":["毛巾","Towels"],
+	"G10":["薯条","Fries"], "G11":["面包","Bread"],
+	"G12":["创作小册","Art book"], "G13":["寓言集","Fables"],
+	"G14":["星图","Star chart"], "G15":["素描本","Sketch pad"],
+	"G16":["手账","Planner"], "G17":["小说","Novel"],
+	"G18":["猫发卡","Cat clips"], "G19":["卫生巾","Pads"],
+	"G21":["空白谱本","Staff paper"]}
+static func _address(code:String,locale:int)->String:
+	var room:=Week.common_room(code)
+	if room.is_empty():return ["寄往邻镇","For the next town"][locale]
+	return ("" if locale==1 else "邻镇 · ")+Week.ROOM_LABELS[room][locale]
+
 const HANDOFF := {
 	"N04":"G02","N07":"G03","N12":"G04","N13":"G05","N18":"G12","N20":"G13",
 	"N22":"G14","N24":"G16","N26":"G15","N27":"G17","N28":"G18","N30":"G09",
@@ -261,10 +279,10 @@ static func _prompt(tab: Button, site: String, lang: int, code: String) -> void:
 		icon.name="HandoffItem"
 		# Leave the surrounding HUD tools and the current delivery target alone.
 		tab.text=""
-		var caption:=_caption(icon,["待寄件","Outgoing"][lang],Rect2(66,4,140,54),23,1,Color("305e53"))
+		var caption:=_caption(icon,SHORT_LABELS[code][lang],Rect2(66,4,140,54),23,1,Color("305e53"))
 		caption.name="OutgoingCaption"
 		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		tab.accessibility_name=["寄往邻镇","Collect mail"][lang]+" · "+g.name[lang]+" · "+g.label[lang]
+		tab.accessibility_name=_address(code,lang)+" · "+g.name[lang]+" · "+g.label[lang]
 		tab.tooltip_text=tab.accessibility_name
 	UI.fit_action(tab,23)
 
@@ -408,8 +426,10 @@ static func _fill(c: Node, page: Control, site: String, options: Array) -> void:
 	var span := Vector2(510 * cols + 48, 129 * rows + 149 + extra)
 	var sheet := UI.stationery(page, Rect2((Vector2(1600,900) - span) * 0.5, span))
 	sheet.name = "VisitSlip"
-	var heading: String=LABELS[site][locale] if priority.is_empty() else h._tr("寄往邻镇","Parcel slip")
-	var title := UI.paper_heading(sheet,heading,Rect2(41,20,span.x-144,53),30)
+	var heading: String=LABELS[site][locale] if priority.is_empty() else _address(priority,locale)
+	# Leave the right side of a handover for the ordinary shop tab.
+	var title := UI.paper_heading(sheet,heading,Rect2(41,20,238 if not priority.is_empty() else span.x-144,53),24 if not priority.is_empty() else 30)
+	title.name="ParcelAddress"
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var close := UI.paper_close(sheet,Rect2(span.x - 85,24,53,47),h._dismiss_modal.bind(true))
 	close.name = "CloseVisit"
@@ -425,7 +445,7 @@ static func _fill(c: Node, page: Control, site: String, options: Array) -> void:
 		UI.fit_action(later,22)
 		status.size=Vector2(290,60)
 		status.position.y=span.y-72
-		status.text=h._tr("对方也可以送到邮局","They can bring it to the post office")
+		status.text=h._tr("邮局柜台也收","The post office takes these too")
 		UI.contain_caption(status,2)
 	var first: Button
 	for i in options.size():

@@ -95,21 +95,30 @@ func _read_back() -> bool:
 func _home_check(day: int, expected: String) -> void:
 	var goal := post._tray_task(true)
 	var line := post._tray_task(false)
+	var primary:=desk.row.get_node_or_null("SharingDispatch") as Button
 	if expected=="SharingDispatch":
-		check("寄出" in goal or "Send" in goal,"send on task slip")
+		check("清单" in goal or "list" in goal,"list only after the last box closes")
 		check("清单" in line or "list" in line,"review before mailing")
+		check(primary!=null,"packing list is on the counter")
 	else:
-		check("装箱" in goal or "Pack" in goal,"pack on task slip")
-		check("装好" in line or "packing" in line,"packing on long slip")
-	var primary := desk.row.get_node("SharingDispatch") as Button
+		check(primary==null,"the open boxes do not need a third start button")
+		var place:="Sharing tray" if desk.english else "分享周托盘"
+		check(goal.begins_with(place+"\n"),"actual location on the slip")
+		var remaining:String=expected.trim_prefix("Pack")
+		var pending:Array=Week.TASKS[day].filter(func(p):return p not in desk.w.done)
+		check(remaining in pending and not line.is_empty(),"only unfinished mail on the slip")
+		if pending.size()==1:
+			check(goal.get_slice("\n",1) in line,"same remaining object on both slips")
+		var routing:=desk.row.find_child("RoutingNote",true,false) as RichTextLabel
+		if routing:check(not routing.get_v_scroll_bar().visible,"whole routing slip fits")
 	var close := desk.row.get_node("CloseSharing") as Button
 	var focus := root.gui_get_focus_owner()
 	var name_seen := str(focus.name) if focus else "-"
-	print("TRAY ",day," ",expected," actual=",name_seen," primary=",primary.text)
+	print("TRAY ",day," ",expected," actual=",name_seen," slip=",goal.replace("\n"," "))
 	check(name_seen==expected,"day %d, next control %s"%[day,expected])
 	check(not close.get_theme_stylebox("normal") is StyleBoxEmpty,"visible close tab")
-	if expected!="SharingDispatch":
-		check(not primary.text in ["交给邮车","Send with the post"],"packing does not promise dispatch")
+	for id:String in Week.TASKS[day]:
+		check("✓" not in desk.row.get_node("Pack"+id).text,"the tied box is the indicator")
 	for node in desk.row.get_children():
 		if node is Button and not node.text.is_empty():
 			var width: float=node.size.x-node.get_theme_stylebox("normal").get_minimum_size().x
@@ -148,6 +157,15 @@ func _fifth_morning() -> void:
 	check(letter.retry_sharing_delivery(),"recover the existing manifest")
 	check(post._morning_words(5)==withheld,"no retrospective rewrite after retry")
 	check(not letter.sharing_waiting(),"reply now available")
+
+func check_label(slip:Button,code:String)->bool:
+	check(slip!=null and slip.get_meta("parcel","")==code,"actual on-round item "+code)
+	if slip==null:return false
+	var room:=Week.common_room(code)
+	check(not room.is_empty() and Week.ROOM_LABELS[room][int(desk.english)] in slip.accessibility_name,"same destination at the counter "+code)
+	for tag in slip.find_children("*","Label",true,false):
+		check(tag.get_line_count()<=tag.max_lines_visible or tag.max_lines_visible<0,"desk label fits "+tag.text)
+	return true
 
 func _play(day: int) -> bool:
 	letter.state.day=day
@@ -189,6 +207,28 @@ func _play(day: int) -> bool:
 		check(("next" in desk.message.text if desk.english else "下一班" in desk.message.text),"the fifth-day note waits for the next post")
 		check(letter.state.sharing_week.reply==reply and Week.credited(desk.w)==credits,"no reply rewritten after fifth-day post")
 		return true
+	check(desk.row.find_child("OnTheRound",true,false)==null,"no false collection before accepting")
+	if reader_route:
+		# Try the two parcels a hurried player may leave behind. Previewing
+		# or reading the label never accepts somebody else's item.
+		if day==2:
+			desk.w.seen["later_G18"]=true
+			desk._home()
+			check(desk.row.find_child("OnTheRound",true,false)==null,"saying later is not a collection")
+		else:
+			var code:String=["","G03","","G06","G08"][day]
+			var site:String=["","market","","record_store","chess_stall"][day]
+			check(Week.pick(desk.w,code,site,day),"entrusted "+code)
+			var before:=desk.w.duplicate(true)
+			desk._home()
+			await _shot("kept%d"%day)
+			var slip:=desk.row.find_child("OnTheRound",true,false) as Button
+			if not check_label(slip,code):return false
+			check(before==desk.w and not desk.w.bag.has(code),"showing a parcel does not transfer ownership")
+			var middle:=slip.get_global_transform_with_canvas()*(slip.size*.5)
+			await Hands._gesture(self,middle,middle)
+			check(desk.view=="deposits" and desk.key==code,"the object opens the correct sender's note")
+			await _hit("BackToTray")
 	var jobs: Array=Week.TASKS[day].duplicate()
 	_home_check(day,"Pack"+jobs[0])
 	if day==1:
@@ -213,7 +253,7 @@ func _play(day: int) -> bool:
 		jobs.reverse()
 	var i:=0
 	for job: String in jobs:
-		if not await _hit(("Pick"+job) if reader_route else "SharingDispatch"):return false
+		if not await _hit(("Pick" if reader_route else "Pack")+job):return false
 		check(desk.key==job and desk.view=="packing","opened "+job)
 		if desk.view!="packing":return false
 		if day==1 and i==0:
@@ -240,6 +280,7 @@ func _play(day: int) -> bool:
 				if not await _read_back():return false
 				_home_check(day,"Pack"+jobs[1])
 	_home_check(day,"SharingDispatch")
+	await _shot("tied%d"%day)
 	await _hit("SharingDispatch")
 	check(desk.view=="confirm" and not desk.w.ledger.has(str(day)),"review before sending")
 	if day<=2:

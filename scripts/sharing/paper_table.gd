@@ -120,30 +120,39 @@ func _issue(key:String) -> void:
 	hint.emit(pair[0],pair[1])
 
 func _guide() -> void:
+	# Retire the handling hint once the object is secure.
+	if (_picked.is_empty() or _kind=="P07") and ready_to_seal():
+		match _kind:
+			"P04": hint.emit("窗口里只露着地址","Only the address shows through.")
+			"P05": hint.emit("三张唱片都在各自的封套里","All three records are in their own jackets.")
+			"P06","P06b": hint.emit("三件邮件都找到了原来的存根","Each parcel is back with its slip.")
+			"P07": hint.emit("针扣合上了，彩带也没压皱","The pins are fastened and the ribbons lie flat.")
+		return
 	match _kind:
 		"P04":
 			if _data.window:
 				if _data.fold in ["LR","RL"]:
-					hint.emit("从窗口能看清地址吗？","Look through the window. Can you read the address?")
+					hint.emit("窗口里露出来的是哪一面？","Which side shows through the window?")
 				else: _issue("wide")
 			elif _data.back: hint.emit("寄语在另一面","You’re looking at the back of the note.")
 			elif _data.fold in ["LR","RL"]:
 				hint.emit("套上信封，看看地址露出来没有","Slip on the envelope to see what shows.")
-			else: hint.emit("两边往里折，窗口里只露出地址","Fold the sides in. Only the address should show.")
+			else: hint.emit("信封有扇小窗，寄语得藏在里面","The address goes in the window. The note stays private.")
 		"P05":
 			if _picked.begins_with("Disc"):
 				hint.emit("内袋大小得合适","Choose a sleeve that fits.")
 			elif _picked.begins_with("Inner"):
 				hint.emit("连袋装进封套，想取出唱片就再点内袋","Choose a jacket, or tap the sleeve again to take the record out.")
 			elif -1 not in _data.sleeve: hint.emit("对着目录查盘标、内袋和封套","Check each record, sleeve and jacket against the catalogue.")
-			else: hint.emit("唱片先进内袋，再套封套","Slip each record into a sleeve, then tuck it into a jacket.")
+			elif -1 not in _data.disc: hint.emit("内袋都套好了，还有封套空着","All three records have sleeves. Some jackets are still empty.")
+			else: hint.emit("少了内袋，路上容易刮花唱片","Without a sleeve, the record could get scratched in the post.")
 		"P06","P06b":
 			if _picked != "": hint.emit("放在存根上，再点一次取回","Lay it on a slip. Tap it again to take it back.")
 			elif _kind == "P06b": hint.emit("纸带上写的是代交人，纸套可能是旧的","The bands say who handed them in. A wrapper may have been reused.")
-			else: hint.emit("寄件放在各自的存根上","Place each parcel on its registration slip.")
+			else: hint.emit("纸带散了，三张存根还在","The bands came loose. All three slips are here.")
 		"P07":
 			if _picked == "Pin2": hint.emit("保护片盖上去，孔眼该对得上","Lay the clear guard over a badge to compare the openings.")
-			else: hint.emit("针扣在背面，两条彩带都得压在固定带下","Check the clasps. Both tails should reach the tabs without folding.")
+			else: hint.emit("背卡上有针孔，下面能夹住彩带","The backing has pinholes and two tabs for the ribbon.")
 
 func _build(focus_key:="") -> void:
 	if is_instance_valid(_stage):
@@ -688,7 +697,7 @@ func _catalogue() -> void:
 		var item := "ABC".substr(i,1) + "    " + jacket + "   ·   " + _size_mark(entry)
 		_ink(list,item,Rect2(21,82+i*90,382,42),25)
 		_ink(list,_text("厂牌  ","Label   ") + _sticker(entry),Rect2(21,121+i*90,382,37),22,RUST)
-	_ink(list,_text("和平主题唱片已装好","Peace record already packed"),Rect2(16,356,393,45),22,TEAL)
+	_ink(list,_text("暖灯那张明天寄","Lamplight goes tomorrow"),Rect2(16,356,393,45),22,TEAL)
 	_ink(list,_text("四张都能放。\n有喜欢的可以多听几遍。\n封套别扔。","All four are playable.\nGive the ones you like another spin.\nKeep the sleeves."),Rect2(17,419,391,132),25,INK,"Xanni")
 	_ink(list,"Xanni",Rect2(250,548,127,49),31,INK,"Xanni")
 
@@ -833,7 +842,7 @@ func _register() -> void:
 	var slip := _note(_stage,Rect2(1094,29,382,619))
 	if _kind == "P06b":
 		_ink(slip,_text("交接存根","Handoff slips"),Rect2(17,21,348,60),30,TEAL)
-		_ink(slip,_text("代交人不一定是原主。\n三件都有各自的交接号。","The person who handed it in\nmay not be the donor.\nEach item has its own number."),Rect2(14,86,354,127),24)
+		_ink(slip,_text("代交人不一定是原主\n每件都有交接号","The person who handed it in\nmay not be the donor.\nEach item has its own number."),Rect2(14,86,354,127),24)
 		var name_copy := _text("放回底单","Put copy back") if _data.copy else _text("查看托盘底单","Read tray copy")
 		var receipt := _hot("Receipt",name_copy,Rect2(1113,262,344,134))
 		if _data.copy:
@@ -845,7 +854,7 @@ func _register() -> void:
 		_button("ReadCopy",name_copy,Rect2(1134,416,301,62),_change.bind("copy",-1,-1,Vector2.ZERO,"ReadCopy"))
 	else:
 		_ink(slip,_text("材料登记","Registration"),Rect2(19,29,344,58),30,TEAL)
-		_ink(slip,_text("三个房间各收一件。\n纸带上还留着花纹，\n有一件能展开。","One item for each room.\nSome bands still have\na pattern on them.\nOne parcel folds out."),Rect2(17,102,348,159),26)
+		_ink(slip,_text("三个房间各收一件\n纸带上还能看清些花纹\n有一件能展开","One item for each room.\nSome bands still have\na pattern on them.\nOne parcel folds out."),Rect2(17,102,348,159),26)
 		_ticket(slip,_text("阅读室的附条","Reading room slip"),Rect2(31,287,320,50),BLUE,"ribbon")
 		_ink(slip,_text("书签夹在哪本都行。\n我自己最喜欢第三本，\n封面其实不太好看。","Put the bookmarks in\nwhichever books you like.\nThe third one is my favourite,\nalthough the cover isn’t\nmuch to look at."),Rect2(12,343,358,170),24,INK,"Maya")
 	_button("CheckSlips",_text("核对已放好的材料","Check placed items"),Rect2(1134,563,301,60),_change.bind("check",-1,-1,Vector2.ZERO,"CheckSlips"))

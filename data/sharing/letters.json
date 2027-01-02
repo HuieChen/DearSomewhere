@@ -1,7 +1,7 @@
 {
   "notice": [
-    "分享周 / 阅读室和活动室收书、画具、唱片和桌游，没拆封的日用品送到共享柜。\n\n邮局柜台代收，周四下午封箱\n随箱的纸条可以不署名",
-    "Sharing Week / Books, art supplies, records and games for the reading room and activity hall. Unopened essentials go to the shared cupboard.\n\nDrop off at the post office by Thursday afternoon. No need to sign your note."
+    "分享周 / 阅读室收书，活动室收画具、唱片和桌游\n没拆封的日用品放共享柜\n\n邮局柜台每天收件，周四下午寄最后一箱\n随箱的纸条可以不署名",
+    "Sharing Week / Books for the reading room, art supplies, records and games for the hall. Unopened essentials for the shared cupboard.\n\nDaily pickup at the post office through Thursday afternoon. Notes can be unsigned."
   ],
   "intro": [
     {
@@ -718,6 +718,28 @@
     "R23": [
       "你们另寄的小东西也分好了。有人选了自己喜欢的那件，带着走了。",
       "We’ve sorted out the extra little things as well. Someone picked a favourite and took it with them."
+    ]
+  },
+  "card_replies": {
+    "C04": [
+      "你们寄来的那张空白明信片又寄回去了，上面多了一条鱼，画得比船还大。",
+      "We’re sending the blank postcard back to you. It’s got a fish on it now, bigger than the boat."
+    ],
+    "C05": [
+      "信纸收到了，随信夹了一张孩子们画的回卡。",
+      "Thank you for the writing paper. The children drew you a card and I’ve tucked it in here."
+    ],
+    "C06": [
+      "拼贴收到了，孩子们也画了一张，夹在信里了。",
+      "Your collage arrived. The children sent a drawing back. It’s in with this letter."
+    ],
+    "C10": [
+      "你们画的卡片收到了，我们也回一张，画的是鱼和小船。",
+      "We got your drawing. Here’s a card in return, with a fish and a little boat."
+    ],
+    "Anne": [
+      "箱子里的纸条收到了，画着小鱼的那张卡，留给写纸条的人。",
+      "The fish in this envelope is for whoever left us the note in the box."
     ]
   },
   "extras": {

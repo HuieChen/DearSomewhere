@@ -26,7 +26,7 @@ func run() -> void:
         host.preferences.values.language=language
         await _room("mayor",1,true)
         var before:Dictionary=j.state.duplicate(true)
-        var captions:Array=["分享周告示","分享周","寄件底单","下次寄送"] if language=="zh" else ["Sharing notice","Sharing Week","Postal receipt","Next post"]
+        var captions:Array=["分享周告示","分享周托盘","寄件底单","下次寄送"] if language=="zh" else ["Sharing notice","Sharing tray","Postal receipt","Next post"]
         for width in [960,1280]:
             root.size=Vector2i(width,width*9/16)
             for side in 2:

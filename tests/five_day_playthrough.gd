@@ -1062,13 +1062,17 @@ func _check_postcard_reply(receipt:Dictionary,stack:Control)->bool:
     if not _postcard_route:return true
     var leaf:int=stack.current
     if not await click("SharingEnclosures"):return false
-    for _turn in receipt.attachments.find("return_card"):
-        if not await click("SharingEnclosureNext"):return false
+    if not verify(receipt.attachments.back()=="return_card","the signed contents retain their original order"):return false
     var picture:=node("SharingDrawing") as TextureRect
     if not verify(is_instance_valid(picture) and picture.is_visible_in_tree(),"take the reply card out of the envelope"):return false
     var shown:=picture.texture as AtlasTexture
     var card:=preload("res://scripts/sharing/art.gd").texture("return_card") as AtlasTexture
     if not verify(shown!=null and card!=null and shown.atlas!=null and shown.atlas==card.atlas and shown.region==card.region,"the actual return card is in hand"):return false
+    # A reader can put the card back immediately. The regular long route
+    # still turns through every drawing and preserves the ribbon encounter.
+    if "--qa-card-only" not in OS.get_cmdline_user_args():
+        for _turn in receipt.attachments.size()-1:
+            if not await click("SharingEnclosureNext"):return false
     if not await click("SharingEnclosureBack"):return false
     if not verify(node("SharingGallery")==null and is_instance_valid(stack) and stack.current==leaf,"putting back the card keeps the same sheet"):return false
     _route_log("SHARING_CARD C04 acknowledged=R22 enclosure=return_card")

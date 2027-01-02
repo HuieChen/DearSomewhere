@@ -51,9 +51,9 @@ const LABELS := {
 }
 const NOTES := {
 	"P01": ["阅读室一箱，活动室一箱", "One box for the reading room, one for the activity hall"],
-	"P02": ["剑入鞘，底座另放", "Slide the sword into its scabbard. Pack the stand separately."],
-	"P03": ["点箱边的纸签换层", "Use the tabs on the box to pack in layers."],
-	"P08": ["护垫贴着唱片，其余的另装一箱", "Lay the pad against the record. The rest go in the other box."]
+	"P02": ["剑尖露着会扎破纸箱", "The tip could pierce the box."],
+	"P03": ["这箱有三层，纸签在箱边", "Three layers, with a tab for each one."],
+	"P08": ["暖灯这张怕磕，旁边留了块护垫", "Lamplight travels with its padding. The rest goes to the activity room."]
 }
 const OBSTACLES := {
 	"overhang": ["有一截伸出箱外了", "It sticks out over the edge."],
@@ -395,6 +395,11 @@ func _note() -> void:
 	var text: Array = NOTES[_kind]
 	if Rules.can_seal(_kind, _data):
 		hint.emit("能合盖了", "Ready to seal.")
+	elif _kind == "P02" and _data.items.sword.parent == "sheath":
+		if _data.items.sword_base.parent == "tray":
+			hint.emit("剑收进鞘了，底座还在外面", "The blade is safe. The stand is still on the tray.")
+		else:
+			hint.emit("剑尖已经收进鞘里了", "The scabbard covers the tip now.")
 	else:
 		hint.emit(text[0], text[1])
 

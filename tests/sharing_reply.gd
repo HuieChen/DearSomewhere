@@ -8,6 +8,7 @@ const UI=preload("res://scripts/ui/paper_ui.gd")
 const Loose=preload("res://scripts/campaign/loose_letter_pages.gd")
 const Paper=preload("res://scripts/campaign/campaign_paper.gd")
 const OUTSIDE=preload("res://data/campaign/inspection_pages.json")
+const IN_HAND:=["return_card","castle","sky_drawing","gomoku_drawing","ribbon","outfit"]
 const PRINTS:=["castle","sky_drawing","gomoku_drawing","ribbon","outfit","return_card"]
 const CANARY:="private-[b]not for publication[/b]"
 var passed:=0
@@ -158,7 +159,19 @@ func _check_contents() -> Dictionary:
 		check(id in only.parts and Reply.Text.data.extras[id][0] in "".join(only.zh),"single extra "+id)
 	var note:=_only([])
 	note.ledger["4"].note=CANARY
-	check(_compose(note).parts==["R22"] and _compose(note).attachments==["return_card"],"card only")
+	var note_reply:=_compose(note)
+	check(note_reply.parts==["R22"] and note_reply.attachments==["return_card"],"one answer to an enclosed note")
+	check("纸条" in "".join(note_reply.zh) and "whoever" in "".join(note_reply.en) and CANARY not in JSON.stringify(note_reply),"no assumed postcard, signature or personal words")
+	for id:String in ["C04","C05","C06","C10"]:
+		var single:=_only([id])
+		var answer:=_compose(single)
+		var pair:Array=Reply.Text.data.card_replies[id]
+		check(answer.attachments==["return_card"] and pair[0] in "".join(answer.zh) and pair[1] in "".join(answer.en),"the answer names only what arrived "+id)
+		single.ledger["4"].items[0].returned=true
+		check(_compose(single)==empty,"nothing for a returned "+id)
+	var stationery:=_only(["C05","C06"])
+	stationery.ledger["4"].note=CANARY
+	check("夹板" not in "".join(_compose(stationery).zh),"paper, print and note are not three postcards")
 	note.ledger["4"].delivered_at=5
 	check(_compose(note)==empty,"late note")
 	var earlier:=_only(["G02"],1)
@@ -186,8 +199,8 @@ func _view(w:Dictionary,english:bool) -> void:
 		var pocket:=Reply.new()
 		UI.place(pocket,office,Rect2(1080,270,214,260))
 		pocket.configure(office,office,stack,w.reply)
-		check(pocket._drawings==PRINTS,"authored thumbnails loaded")
-		if pocket._drawings!=PRINTS:
+		check(pocket._drawings==IN_HAND and w.reply.attachments==PRINTS,"return card on top without reordering the saved bundle")
+		if pocket._drawings!=IN_HAND:
 			pocket.free()
 			stack.free()
 			continue
@@ -195,8 +208,8 @@ func _view(w:Dictionary,english:bool) -> void:
 		check(pocket.expanded(),"open print")
 		for i in PRINTS.size():
 			if i>0:pocket._right.pressed.emit()
-			check(pocket._index==i and pocket._image.texture!=null,"inspect "+PRINTS[i])
-			if PRINTS[i]=="ribbon":
+			check(pocket._index==i and pocket._image.texture!=null,"inspect "+IN_HAND[i])
+			if IN_HAND[i]=="ribbon":
 				await pocket._motion.finished
 				check(office.writes==1 and office.state.sharing_week.seen.has("ribbon"),"ribbon recorded after viewing")
 		pocket._left.pressed.emit()
@@ -303,7 +316,7 @@ func _bookmark(posted:Dictionary,english:bool)->void:
 	letter=_reopen(office)
 	check(letter.finish_button.visible and not letter.finish_button.disabled,"ready to post after reopening")
 	letter.area.get_node("ReadEnclosedLetter").pressed.emit()
-	check(letter.reading_stack.current==0 and letter.reply_drawings._drawings==PRINTS,"reread the same reply and enclosures from the beginning")
+	check(letter.reading_stack.current==0 and letter.reply_drawings._drawings==IN_HAND,"reread the same reply and enclosures from the beginning")
 	office.free()
 	await process_frame
 
