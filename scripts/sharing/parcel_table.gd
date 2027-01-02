@@ -435,6 +435,7 @@ func _build_floor() -> void:
 	_unit = {"P01": 132.0, "P02": 152.0, "P03": 148.0, "P08": 124.0}[_kind]
 	var center := Vector2(1100, 448)
 	if _kind == "P01": center = Vector2(816, 450)
+	if _kind == "P03": center.x += 12.0
 	if _kind == "P08": center = Vector2(777, 450)
 	for box: String in Rules.BOXES[_kind]:
 		var extent := Rules.floor_size(_kind, box)
@@ -644,7 +645,7 @@ func _plan_tray() -> void:
 			for id: String in right:
 				_slots[id] = Rect2(Vector2(1123, 138) + right[id] * _unit, Vector2.ZERO)
 			return
-	var offset := Vector2(408, 449) - Vector2(2.65, 2) * _unit
+	var offset := Vector2(390 if _kind == "P03" else 408, 449) - Vector2(2.65, 2) * _unit
 	for key: String in centers:
 		_slots[key] = Rect2(offset + centers[key] * _unit, Vector2.ZERO)
 

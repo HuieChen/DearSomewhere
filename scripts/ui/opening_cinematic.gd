@@ -738,12 +738,28 @@ func _write_anne(remaining_hold:float=0.0)->void:
 			if _skip_requested:return
 			remaining_hold-=get_process_delta_time()
 	ink_label.self_modulate.a=0
+	# Keep text shaping, character bounds and atlas upload on separate
+	# draws of the existing opaque title. Skip/resume spends only its own
+	# shorter hold; no new wait is added to an already exhausted budget.
+	if remaining_hold>0:
+		await get_tree().process_frame
+		if _skip_requested:return
+		remaining_hold-=get_process_delta_time()
 	var boxes:Array[Rect2]=[]
 	for i in copy.length():boxes.append(ink_label.get_character_bounds(i))
+	if remaining_hold>0:
+		await get_tree().process_frame
+		if _skip_requested:return
+		remaining_hold-=get_process_delta_time()
 	_scripted_ink=Ink.new()
 	_scripted_ink.name="AnneStrokes"
 	P.quiet(_scripted_ink,stock,ink_label.get_rect())
-	var traced:=_scripted_ink.prepare(false) and _scripted_ink.layout(ink_label,boxes,en)
+	var prepared:=_scripted_ink.prepare(false)
+	if remaining_hold>0:
+		await get_tree().process_frame
+		if _skip_requested:return
+		remaining_hold-=get_process_delta_time()
+	var traced:=prepared and _scripted_ink.layout(ink_label,boxes,en)
 	if not traced:
 		# A missing asset or a later change to the manuscript must never
 		# make the passage unreadable.

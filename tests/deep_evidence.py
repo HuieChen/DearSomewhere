@@ -90,13 +90,14 @@ def protect():
         previous = baseline(rel)
         current = (ROOT / rel).read_bytes().replace(b"\r\n", b"\n")
         if rel == "data/sharing/letters.json":
-            # The public counter notice was revised at the author's request.
-            # No other text in this file may change, including the private mail.
+            # Only the notice and replies specific to a posted card were added
+            # or revised. Keep all original correspondence byte-locked.
             old = json.loads(previous)
             updated = json.loads(current)
             assert updated.pop("notice") != old.pop("notice")
+            assert set(updated.pop("card_replies")) == {"C04", "C05", "C06", "C10", "Anne"}
             assert updated == old, rel
-            assert digest(current) == "b0c8e315ec206811471b16f28e1f5d221d39716ab535976efbd2337a5b6d560a", rel
+            assert digest(current) == "0e9635d71edcbc7d45344206192d5926ca38f0fb3784be6bc4edb991a3dc1366", rel
         else:
             assert current == previous.replace(b"\r\n", b"\n"), rel
         locks[rel] = digest(current)
