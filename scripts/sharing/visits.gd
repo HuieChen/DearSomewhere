@@ -402,10 +402,12 @@ static func _fill(c: Node, page: Control, site: String, options: Array) -> void:
 	var locale := int(h.preferences.values.language == "en")
 	var cols := 1 if options.size() <= 4 else 2
 	var rows := ceili(options.size() / float(cols))
-	var span := Vector2(510 * cols + 48, 129 * rows + 149)
+	var priority: String=page.get_meta("offering","")
+	# A long inventory can use the full width of the single handover.
+	var extra:=36 if locale==1 and not priority.is_empty() and str(Week.Gifts.data[priority].label[1]).length()>48 else 0
+	var span := Vector2(510 * cols + 48, 129 * rows + 149 + extra)
 	var sheet := UI.stationery(page, Rect2((Vector2(1600,900) - span) * 0.5, span))
 	sheet.name = "VisitSlip"
-	var priority: String=page.get_meta("offering","")
 	var heading: String=LABELS[site][locale] if priority.is_empty() else h._tr("顺路收件","Outgoing mail")
 	var title := UI.paper_heading(sheet,heading,Rect2(41,20,span.x-144,53),30)
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -423,7 +425,7 @@ static func _fill(c: Node, page: Control, site: String, options: Array) -> void:
 		UI.fit_action(later,22)
 		status.size=Vector2(290,60)
 		status.position.y=span.y-72
-		status.text=h._tr("没空就让他们送到邮局。","They can bring it to the post office.")
+		status.text=h._tr("也可以请对方送到邮局。","They can drop it off.")
 		UI.contain_caption(status,2)
 	var first: Button
 	for i in options.size():
@@ -431,14 +433,14 @@ static func _fill(c: Node, page: Control, site: String, options: Array) -> void:
 		var row := _ticket(c,id)
 		if id==priority:
 			row[0]=h._tr("收下","Accept")+" · "+Week.Gifts.data[id].name[locale]
-		var bounds := Rect2(33 + 510 * (i % cols), 84 + 129 * floori(i / float(cols)), 492, 115)
+		var bounds := Rect2(33 + 510 * (i % cols), 84 + 129 * floori(i / float(cols)), 492, 115 + extra)
 		var take := UI.paper_action(sheet,"",bounds,_use.bind(c,page,site,id))
 		take.name = "Visit_" + id
 		take.accessibility_name = "%s · %s" % [row[0],row[1]]
 		_picture(take,row[2])
 		var who := _caption(take,row[0],Rect2(111,9,359,33),21,1,Color("8b523a"))
 		who.name="Sender"
-		var what := _caption(take,row[1],Rect2(111,39,359,68),21,2)
+		var what := _caption(take,row[1],Rect2(111,39,359,68+extra),21,3 if extra else 2)
 		what.name = "Caption"
 		if not first:
 			first = take
@@ -479,7 +481,7 @@ static func _use(c: Node, page: Control, site: String, id: String) -> void:
 	if not Week.pick(draft,id,source,int(state.day)):
 		return
 	if not c.journey.commit_sharing(draft):
-		status.text = h._tr("还没收好，点原件再试一次。","Not saved. Pick up the item to try again.")
+		status.text = h._tr("没存好，请再点一次。","Not saved. Try again.")
 		return
 	h._clear_save_problem()
 	if strip.has_node("LeaveForLater"):
@@ -533,7 +535,7 @@ static func _receipt_face(page: Control, key: String, entries: Array, heading: S
 		for item: String in gift.items:
 			quantity += int(gift.items[item])
 			icons.append(item)
-			titles.append(gift.label[lang])
+			titles.append(gift.name[lang] if key=="TrayReceipt" else gift.label[lang])
 	if icons.is_empty():
 		return
 	var zoom := index >= 0
@@ -549,7 +551,8 @@ static func _receipt_face(page: Control, key: String, entries: Array, heading: S
 	var sheet := UI.stationery(button,Rect2(Vector2.ZERO,span))
 	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ink := Color("305e53") if key == "BagReceipt" else Color("87532f")
-	var caption := _caption(sheet,heading,Rect2(13,13,208,51),18,2,ink)
+	var title:String=["已收件","Collected"][lang] if key=="TrayReceipt" else ["随身物品","In your bag"][lang]
+	var caption := _caption(sheet,title,Rect2(13,13,208,51),18,1,ink)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.name="Heading"
 	var count := 1 if zoom else mini(icons.size(),3)
@@ -562,6 +565,8 @@ static func _receipt_face(page: Control, key: String, entries: Array, heading: S
 		item.pivot_offset = item.size * 0.5
 		item.rotation = -0.07 if i % 2 == 0 else 0.09
 	var summary: String = titles[index if zoom else 0]
+	if not zoom and entries.size()>1:
+		summary=["%d 份寄件","%d parcels"][lang] % entries.size() if key=="TrayReceipt" else ["%d 件物品","%d items"][lang] % entries.size()
 	var body := _caption(sheet,summary,Rect2(13,span.y-103,208,73),18,3)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.name="Contents"
