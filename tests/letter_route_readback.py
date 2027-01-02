@@ -18,11 +18,6 @@ RESIDENT_QUESTIONS = {
     "cici_forward:2", "blank:2", "maya_fracture:1", "maya_private:0", "rae:2", "radio:3",
     "cover_letter:2", "performance:0",
 }
-# The single-card wording differs from the group acknowledgement in letters.json.
-POSTCARD_REPLY = [
-    "卡片也收到了。我们把一张小回卡放进了这封信。",
-    "The card arrived too. We’ve tucked a little card of our own into this letter.",
-]
 
 
 def load(path):
@@ -137,7 +132,8 @@ def public_letter(before, after, actions, check, *, inserts=True, ask_residents=
     enclosures = ["castle", "sky_drawing", "gomoku_drawing", "ribbon", "outfit"]
     if ask_residents:
         parts.append("R22")
-        paragraphs.append(POSTCARD_REPLY)
+        # Only Anne’s blank card travelled on this route, with a fish drawn on its return.
+        paragraphs.append(text["card_replies"]["C04"])
         enclosures.append("return_card")
     paragraphs.append(text["closing"])
     check(reply["parts"] == parts, "incorrect acknowledgements")
