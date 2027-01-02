@@ -48,7 +48,9 @@ func fits(board:Control,id:String)->void:
 		if not child is Label:continue
 		var l:=child as Label
 		var box:=l.get_rect()
-		var ink:=l.get_theme_font("font").get_multiline_string_size(l.text,HORIZONTAL_ALIGNMENT_LEFT,-1,l.get_theme_font_size("font_size"))
+		var width:=box.size.x if l.autowrap_mode!=TextServer.AUTOWRAP_OFF else -1.
+		var flags:=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
+		var ink:=l.get_theme_font("font").get_multiline_string_size(l.text,HORIZONTAL_ALIGNMENT_LEFT,width,l.get_theme_font_size("font_size"),-1,flags)
 		check(ink.x<=box.size.x+1,id+" "+l.name+" full width")
 		check(l.get_visible_line_count()==l.get_line_count() and Rect2(Vector2.ZERO,board.size).encloses(box),id+" "+l.name+" fits")
 		for area in occupied:check(not area.intersects(box),id+" "+l.name+" separate type")
