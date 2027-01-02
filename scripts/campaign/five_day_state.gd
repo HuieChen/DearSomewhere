@@ -874,7 +874,9 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
         state.flags.war_opened=true
     if expected_token=="old_quarrel:5":
         state.flags.quarrel_reply=quarrel_reply(step,answer.get("strikes",[]))
-    if step.has("flag"):state.flags[step.flag]=answer.get("choice",answer.get("strikes",true))
+        # The desk's mutable draft no longer owns the posted marks.
+        state.flags.quarrel_strikes=answer.get("strikes",[]).duplicate()
+    elif step.has("flag"):state.flags[step.flag]=answer.get("choice",answer.get("strikes",true))
     progress.step=int(progress.step)+1
     var item:=event(id)
     # Keep the photo at index 3 for existing saves and chapter snapshots.
@@ -1273,10 +1275,13 @@ func _restore_mayor_receipt()->void:
 # Restored chapter slots may have been written before the current route,
 # even when the top-level save has previously been migrated. The snapshot
 # is a private deep copy. Do not touch any other suspended day.
-# The original three short sentences have no equivalents in the full letter.
-# Keep their numbers off the live manuscript. A fourth line unambiguously
-# identifies an unversioned draft made after the full text was restored.
+# Both earlier drafts (three and four clauses) used different sentence IDs.
 const QUARREL_INK:="concert_v2"
+# In concert_v2, "what a joke" and "how could I be so stupid" alone give
+# no reason for the argument. The missed night can be recognised from the
+# wait, the lack of warning, the appointment or the hours spent waiting.
+const QUARREL_ASIDES:=[4,12]
+const QUARREL_MEETING:=[1,2,9,14]
 
 static func _distinct_ink(marks:Array)->Dictionary:
     var hidden:={}
@@ -1287,26 +1292,53 @@ static func _distinct_ink(marks:Array)->Dictionary:
 # A translation or a line wrap never changes the meaning of an edit.
 static func quarrel_reply(step:Dictionary,marks:Array)->String:
     var hidden:=_distinct_ink(marks)
-    var angry:=0
-    var warm:=0
+    var grievance:=false
+    var grievance_cut:=false
+    var meeting:=false
+    var affection:=false
     for i in step.tone.size():
-        if hidden.has(i):continue
-        if step.tone[i]=="anger":angry+=1
-        if step.tone[i]=="warm":warm+=1
-    if angry==0:return "warm" if warm>0 else "quiet"
-    if angry==step.tone.count("anger") and warm==step.tone.count("warm"):return "whole"
-    return "mixed"
+        if i in QUARREL_ASIDES:continue
+        if step.tone[i]=="anger":
+            if hidden.has(i):grievance_cut=true
+            else:
+                grievance=true
+                if i in QUARREL_MEETING:meeting=true
+        elif step.tone[i]=="warm" and not hidden.has(i):affection=true
+    if not grievance:return "warm" if affection else "quiet"
+    # Don't imply Xanni read a tender line or recognised the date if the
+    # only words left are an isolated insult.
+    if not affection:return "whole" if meeting else "quiet"
+    return "mixed" if grievance_cut else "whole"
 
 func _restore_quarrel_draft()->void:
     var mail:Dictionary=state.events.old_quarrel
     if mail.done or int(mail.step)!=5 or mail.choices.has("5"):return
     var draft:Dictionary=mail.work.get("5",{}).get("answer",{})
-    if draft.get("ink_text")==QUARREL_INK:return
-    # The four legacy phrases have no equivalents on the new sheet.
-    if draft.has("strikes"):
-        draft.previous_ink=draft.strikes
-        draft.strikes=[]
-        draft.extracted=true
+    if draft.is_empty():return
+    var sheet:Dictionary=event("old_quarrel").steps[5]
+    var current:bool=draft.get("ink_text")==QUARREL_INK
+    var valid:=validate(sheet,draft).is_empty()
+    if not draft.has("ink_text") and valid:
+        # No earlier short draft could mark the fifth or a later clause.
+        for index in draft.get("strikes",[]):
+            if index>=4:current=true
+    if not current or not valid:
+        if draft.has("strikes"):
+            draft.previous_ink=draft.strikes
+            draft.strikes=[]
+            draft.extracted=true
+    # Undo must never reapply old sentence numbers to a different letter.
+    if draft.has("ink_history"):
+        var history_ok:bool=current and valid and draft.ink_history is Array
+        if history_ok:
+            for marks in draft.ink_history:
+                if not validate(sheet,{"strikes":marks}).is_empty():
+                    history_ok=false
+                    break
+        if not history_ok:
+            draft.previous_ink_history=draft.ink_history
+            draft.erase("ink_history")
+    if not _index(draft.get("ink_anchor",0)):draft.erase("ink_anchor")
     draft.ink_text=QUARREL_INK
 
 func _restore_active_chapter()->void:

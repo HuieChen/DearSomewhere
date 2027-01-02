@@ -2463,6 +2463,7 @@ func _camera()->void:
 		if view=="world" and is_instance_valid(_street_road):
 			composition_target=_street_road.world
 			_street_road.photo_composition_active=true
+			camera.retake_road=_street_road
 		_photo_composition=preload("res://scripts/ui/photo_composition.gd").new(composition_target)
 		camera.pan_provider=_photo_composition.pan
 		camera.zoom_provider=_photo_composition.magnify

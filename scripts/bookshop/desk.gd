@@ -394,6 +394,7 @@ func build_canvas()->void:
 		"list":items()
 		"box":box()
 		"craft":craft()
+		"dedication":dedication()
 		"writing":writing()
 		"preview":preview()
 		"formats":formats()
@@ -767,6 +768,8 @@ func inspect_page()->void:
 		if local:tabs.append(["FlipCover",w("book.cover" if back else "book.backcover"),"refresh",flip_cover])
 		if SLIPS.has(id) and int(lib.data.blind.get(id,0))==3:
 			tabs.insert(1,["KeepSlip",w("rec.npc"),"mail-opened",open_slip.bind(id)])
+	if id=="090":
+		tabs.append(["AliceSlip",L("手稿题赠","Dedication slip"),"quote",go.bind("dedication")])
 	tabs.append(["Recommend",w("rec.new"),"quote",go.bind("rec",{"id":id})])
 	tabs.append(["PutBack",w("book.return"),"books",request_close])
 	for j in tabs.size():
@@ -1690,7 +1693,7 @@ func tools()->void:
 		request_close()
 		go("sections",{"id":id}))
 	if id=="S06":action("BackToContents",L("回目录","Contents"),Rect2(881,652,212,47),jump.bind(pages[0].anchor))
-	label("影印本可按页作笔记。" if facsimile else route.quote.left(52) if route.quote!="" else L("选中一段文字后，可以划线或摘录。","Select text on a page to underline or save it."),Rect2(883,223,439,142),21)
+	label(L("影印本可按页作笔记。","You can leave a note on each facsimile page.") if facsimile else route.quote.left(52) if route.quote!="" else L("选中一段文字后，可以划线或摘录。","Select text on a page to underline or save it."),Rect2(883,223,439,142),21)
 	for j in 4:
 		var kind:String=["underline","highlight","quote","note"][j]
 		if facsimile and kind!="note":continue
@@ -1703,6 +1706,54 @@ func mark(kind:String)->void:
 	if kind=="note":go("note",item)
 	elif ok(lib.store("marks",Library.uid(),item),"paper"):request_close()
 
+
+func dedication()->void:
+	head(L("手稿里的题赠","A dedication"),L("选一句做书签","Choose a line"))
+	var leaf:=Print.card(canvas,Rect2(258,238,452,412),Color("fff6dd"),1,6)
+	Print.grain(leaf,Rect2(0,0,452,412),.86)
+	caption("Alice's Adventures Under Ground",Rect2(276,260,417,61),24,RUST)
+	Print.card(canvas,Rect2(404,332,160,2),Color("bb9158"))
+	caption("A Christmas Gift to a Dear Child",Rect2(277,366,414,41),23,INK)
+	caption("in Memory of a Summer Day",Rect2(277,411,414,41),23,INK)
+	if not en:
+		caption("送给亲爱的孩子的圣诞礼物，纪念夏天的那一天。",Rect2(277,475,414,44),18,GREEN)
+	caption("Lewis Carroll   ·   1864",Rect2(278,547,411,38),20,RUST)
+	caption("British Library   ·   Add MS 46700",Rect2(278,586,411,42),17,INK)
+	for i in 2:
+		var part:String=[Craft.SUMMER,Craft.WINTER][i]
+		var sample:=Craft.new()
+		sample.design=Craft.make(9)
+		sample.design.imprint=part
+		sample.design.inscription=Craft.line_from(part,en)
+		sample.design.plate=Craft.ART[i]
+		sample.design.paper=[5,1][i]
+		sample.design.hole=[90,25]
+		sample.design.thread=true
+		sample.english=en
+		sample.mouse_filter=MOUSE_FILTER_IGNORE
+		var pick:=action(["Summer","Winter"][i],"",Rect2(897+244*i,196,197,585),start_extract.bind(part))
+		pick.accessibility_name=sample.design.inscription
+		UI.place(sample,pick,Rect2(10,6,177,531))
+		var word:=Print.print_on(pick,L("夏日","Summer") if i==0 else L("圣诞","Christmas"),Rect2(0,540,197,43),21,GREEN)
+		word.mouse_filter=MOUSE_FILTER_IGNORE
+		word.add_theme_font_override("font",Editions.FACE)
+		pick.mouse_entered.connect(_lift_mark.bind(sample,-8.0))
+		pick.mouse_exited.connect(_lift_mark.bind(sample,6.0))
+
+func _lift_mark(sample:Control,y:float)->void:
+	if lib.data.settings.get("reduce",false):return
+	sample.create_tween().set_trans(Tween.TRANS_SINE).tween_property(sample,"position:y",y,.14)
+
+func start_extract(part:String)->void:
+	var design:=Craft.make(9)
+	design.imprint=part
+	design.inscription=Craft.line_from(part,en)
+	design.plate=Craft.ART[0 if part==Craft.SUMMER else 1]
+	design.paper=5 if part==Craft.SUMMER else 1
+	design.hole=[90,25]
+	design.thread=true
+	go("craft",{"key":Library.uid(),"title":design.inscription,"initial_design":design,
+		"id":route.get("id",""),"anchor":route.get("anchor",{})})
 
 func box()->void:
 	head(w("craft.pick"),w("personal.bookmarks"))
@@ -1718,6 +1769,8 @@ func box()->void:
 		var item:Dictionary=lib.data.bookmarks[key]
 		row("Owned"+str(j),item.title,223+63*j,edit_craft.bind(key),true)
 	row("Make",w("craft.make"),628,start_craft.bind(20,""))
+	if route.get("id","")=="090":
+		row("AliceSlip",L("手稿里的题赠","Dedication slip"),634,go.bind("dedication",{"id":"090","anchor":route.anchor}),true)
 	row("AllMarks",w("personal.bookmarks")+"   ›",574,personal.bind("bookmarks"),true)
 
 func start_craft(style:int,title:String)->void:
@@ -1727,59 +1780,224 @@ func edit_craft(key:String)->void:
 	go("craft",{"key":key,"id":route.get("id",""),"anchor":route.get("anchor",{})})
 
 func craft()->void:
-	head(w("shop.workshop"),w("craft.preview"))
+	head(w("shop.workshop"))
+	caption(w("craft.front"),Rect2(878,canvas.get_node("ShopRegister").top+36,484,76),33,GREEN).name="CraftFace"
 	var key:String=route.key
-	draft=lib.data.bookmarks.get(key,{"title":route.get("title",""),"design":Craft.make(route.get("style",20)),"draft":true}).duplicate(true)
-	# Keep the player's design. A withdrawn volume no longer holds this bookmark.
+	draft=lib.data.bookmarks.get(key,{"title":route.get("title",""),"design":route.get("initial_design",Craft.make(route.get("style",20))),"draft":true}).duplicate(true)
 	if draft.has("book") and not BOOKS.has(draft.book):
 		draft.erase("book")
 		draft.erase("anchor")
-	var title:=input("BookmarkName",Rect2(263,230,439,53),draft.title,w("craft.untitled"))
-	title.max_length=32
-	title.text_changed.connect(func(s):draft.title=s;changed())
 	sketch=Craft.new()
 	sketch.english=en
 	sketch.name="BookmarkPaper"
 	sketch.design=draft.design
-	sketch.face=route.get("face",0)
+	sketch.tool="pen"
 	sketch.mouse_default_cursor_shape=CURSOR_CROSS
-	UI.place(sketch,canvas,Rect2(1015,222,149,447))
-	sketch.edited.connect(func():draft.design=sketch.design;changed();cue.emit("stamp" if sketch.tool=="stamp" else "paper"))
+	UI.place(sketch,canvas,Rect2(993,199,190,570))
+	sketch.pivot_offset=sketch.size*.5
 	sketch.invalid.connect(func(kind):notice(w(kind)))
-	var words:=input("BookmarkText",Rect2(263,297,439,52),sketch.design.words[sketch.face],w("craft.text"))
+	# The two rulings are independent. The catalogue title stays off the print.
+	caption(L("名称","Name"),Rect2(224,184,91,46),20,RUST)
+	caption(L("落字","Write"),Rect2(224,239,91,46),20,RUST)
+	var title:=input("BookmarkName",Rect2(326,184,409,46),draft.title,w("craft.untitled"))
+	title.max_length=32
+	title.text_changed.connect(func(s):draft.title=s;changed())
+	var words:=input("BookmarkText",Rect2(326,239,409,46),sketch.design.words[sketch.face],w("craft.text"))
 	words.max_length=28
-	words.text_changed.connect(func(s):
-		sketch.design.words[sketch.face]=s
-		sketch.queue_redraw()
-		changed())
-	var keys:=["paper","pen","ink","stamp","hole","thread","cut","eraser"]
-	for j in keys.size():
-		var kind:String=keys[j]
-		var tool:=action("Tool"+kind,w("craft."+kind),Rect2(263+222*(j%2),362+48*(j/2),209,41),choose_tool.bind(kind))
-		Print.tab(tool,Color("efdfbe"))
-		Print.icon(tool,Print.TOOLS[kind],Rect2(8,5,29,29),RUST)
-		tool.add_theme_font_size_override("font_size",17)
-	action("Undo",w("common.undo"),Rect2(267,550,179,50),sketch.undo)
-	action("Redo",w("common.redo"),Rect2(478,550,197,50),sketch.undo.bind(true))
-	action("Flip",w("craft.reverse" if sketch.face==0 else "craft.front"),Rect2(915,675,170,55),func():route.face=1-sketch.face;redraw())
-	action("ArtExport",w("export.title"),Rect2(1115,675,197,55),export_bookmark)
-	row("Finish",w("craft.finish"),613,finish_craft.bind(false))
-	if route.id!="":row("Place",w("read.bookmark"),675,finish_craft.bind(true))
-	else:row("Copy",w("common.copy"),675,copy_craft)
-	if draft.get("book","")!="":action("Detach",w("read.bookmark_remove"),Rect2(1202,287,156,116),detach)
+	words.text_changed.connect(func(s):sketch.write_words(s))
+	for box:LineEdit in [title,words]:
+		box.add_theme_font_override("font",Editions.FACE)
+		box.add_theme_font_size_override("font_size",21)
+		var ruled:=StyleBoxFlat.new()
+		ruled.bg_color=Color("fff9e834")
+		ruled.border_color=Color("8762448b")
+		ruled.border_width_bottom=2
+		ruled.content_margin_left=9
+		ruled.content_margin_right=9
+		box.add_theme_stylebox_override("normal",ruled)
+		box.add_theme_color_override("font_color",INK)
+		box.add_theme_color_override("font_placeholder_color",Color("85654d"))
+	var paper_names:=[L("牛皮纸","Kraft"),L("奶油","Cream"),L("亚麻","Linen"),L("薄荷","Mint"),L("桃粉","Peach"),L("海沫","Sea glass")]
+	var tones:=[L("朱红","Brick red"),L("松绿","Pine"),L("紫藤","Wisteria"),L("墨黑","Soot")]
+	for i in 2:
+		var kind:String=["paper","ink"][i]
+		var tab:=action("Tool"+kind,L("换纸","Paper") if i==0 else L("蘸墨","Ink"),Rect2(220,307+i*78,101,56),choose_tool.bind(kind))
+		tab.add_theme_font_override("font",Editions.FACE)
+	for i in 6:
+		var paper:=action("Paper%d"%i,"",Rect2(331+69*i,303,58,58),sketch.stock.bind(i))
+		paper.tooltip_text=paper_names[i]
+		paper.accessibility_name=paper.tooltip_text
+		paper.draw.connect(_paint_stock.bind(paper,i))
+	for i in 4:
+		var pad:=action("Ink%d"%i,"",Rect2(328+59*i,382,54,54),_dip.bind(i))
+		pad.tooltip_text=tones[i]
+		pad.accessibility_name=pad.tooltip_text
+		pad.draw.connect(_paint_pad.bind(pad,i))
+	caption(L("印章","Stamps"),Rect2(875,185,96,44),21,RUST)
+	var motifs:=[L("花","Flower"),L("羽毛","Feather"),L("灯塔","Lighthouse"),L("信封","Envelope")]
+	for i in 4:
+		var press:=action("Block%d"%i,"",Rect2(888,244+i*86,68,70),_select_block.bind(i))
+		press.accessibility_name=motifs[i]
+		press.tooltip_text=motifs[i]
+		press.draw.connect(_paint_block.bind(press,i))
+	caption(L("书店插图","Book plates"),Rect2(1203,184,196,44),21,RUST)
+	for i in Craft.ART.size():
+		var id:String=Craft.ART[i]
+		var plate:Texture2D=sketch.plate(id)
+		if plate==null:continue
+		var piece:=action("Plate"+id,"",Rect2(1216+97*(i%2),244+112*(i/2),85,98),_paste.bind(id))
+		piece.accessibility_name=Craft.Plates.info(id).artwork
+		piece.tooltip_text=Craft.Plates.caption(id)
+		piece.draw.connect(_paint_piece.bind(piece,plate,id))
+	# A short, tool-specific hint sits below the tools instead of over the paper.
+	var kinds:=["pen","eraser","hole","thread","cut","stamp"]
+	for j in kinds.size():
+		var kind:String=kinds[j]
+		var button:=action("Tool"+kind,"",Rect2(229+j*86,462,79,85),choose_tool.bind(kind))
+		button.accessibility_name=w("craft."+kind)
+		button.tooltip_text=button.accessibility_name
+		button.draw.connect(_tool_ink.bind(button,kind,j))
+	caption("",Rect2(220,562,526,52),20,GREEN).name="InHand"
+	action("Undo",w("common.undo"),Rect2(568,381,83,58),sketch.undo).add_theme_font_size_override("font_size",18)
+	action("Redo",w("common.redo"),Rect2(657,381,85,58),sketch.undo.bind(true)).add_theme_font_size_override("font_size",18)
+	action("Flip",L("翻面","Turn over"),Rect2(862,633,117,56),_turn_mark).add_theme_font_size_override("font_size",19)
+	action("ArtExport",w("export.title"),Rect2(862,697,117,56),export_bookmark).add_theme_font_size_override("font_size",19)
+	action("LiftSlip",L("取下题赠","Lift quote"),Rect2(1208,617,198,52),sketch.remove_imprint)
+	if draft.get("book","")!="":
+		action("Detach",L("从书中取出","Unclip"),Rect2(1208,683,198,52),detach)
+	row("Finish",w("craft.finish"),640,finish_craft.bind(false))
+	if route.id!="" and route.has("anchor") and not route.anchor.is_empty():
+		row("Place",w("read.bookmark"),706,finish_craft.bind(true))
+	else:row("Copy",w("common.copy"),706,copy_craft)
+	for id:String in ["LiftSlip","Detach","ArtExport","Flip","Undo","Redo"]:
+		var b:=canvas.get_node_or_null(id) as Button
+		if b:
+			b.add_theme_font_override("font",Editions.FACE)
+			b.add_theme_font_size_override("font_size",19)
+	sketch.edited.connect(func():
+		draft.design=sketch.design
+		_mark_sync()
+		changed()
+		if not sketch.typing:cue.emit("stamp" if sketch.tool=="stamp" else "paper"))
 	save_draft=func():return lib.store("bookmarks",key,draft.duplicate(true))
+	_mark_sync()
+
+func _paint_stock(b:Button,i:int)->void:
+	var sheet:=Rect2(3,4,52,49)
+	var c:=Color(Craft.STOCK[i])
+	b.draw_rect(Rect2(5,8,52,49),Color("482b1f43"))
+	b.draw_rect(sheet,c)
+	Craft.Fibre.rect(b,sheet)
+	b.draw_line(Vector2(4,49),Vector2(54,49),Color("fffbdb88"),2)
+	if i==int(sketch.design.paper):
+		b.draw_rect(sheet.grow(2),GREEN,false,2)
+		b.draw_texture_rect(Print.Cuts.icon("check"),Rect2(14,12,31,31),false,GREEN)
+	elif b.is_hovered():b.draw_rect(sheet,RUST,false,1.6)
+
+func _paint_pad(b:Button,i:int)->void:
+	var p:=Vector2(27,27)
+	b.draw_circle(p+Vector2(0,3),23,Color("48301f64"),true,-1,true)
+	b.draw_circle(p,24,GREEN if i==sketch.ink else Color("b88d61"),true,-1,true)
+	b.draw_circle(p,21,Color("ffebc2"),true,-1,true)
+	b.draw_circle(p,18,Color(Craft.INKS[i]),true,-1,true)
+	if i==sketch.ink:b.draw_texture_rect(Print.Cuts.icon("check"),Rect2(14,14,26,26),false,Color("fff7dc"))
+	elif b.is_hovered():b.draw_arc(p,24,0,TAU,36,RUST,2,true)
+
+func _paint_block(b:Button,i:int)->void:
+	var p:=Vector2(34,33)
+	b.draw_circle(p+Vector2(0,5),32,Color("916040"),true,-1,true)
+	b.draw_circle(p,32,Color("edce98"),true,-1,true)
+	b.draw_circle(p,27,Color("fff4d8"),true,-1,true)
+	var c:=Color(Craft.INKS[sketch.ink])
+	b.draw_texture_rect(Print.Cuts.icon(Craft.BLOCKS[i]),Rect2(15,14,38,38),false,c)
+	if b.is_hovered() or (sketch.tool=="stamp" and sketch.block==i):
+		b.draw_arc(p,32,0,TAU,48,c,3,true)
+
+func _paint_piece(b:Button,picture:Texture2D,id:String)->void:
+	var mount:=Rect2(1,1,83,96)
+	b.draw_rect(Rect2(3,5,83,96),Color("7046264a"))
+	b.draw_rect(mount,Color("fffaf0"))
+	var inset:=mount.grow(-5)
+	b.draw_texture_rect_region(picture,inset,Craft.Plates.crop(picture,inset.size,false,id))
+	if sketch.design.get("plate","")==id:
+		b.draw_rect(mount.grow(1),GREEN,false,2.5)
+	elif b.is_hovered():b.draw_rect(mount,RUST,false,2)
+
+func _tool_ink(b:Button,kind:String,index:int)->void:
+	var selected:bool=sketch.tool==kind
+	var ink:=RUST if b.is_hovered() else GREEN if selected else INK
+	var glyph:Texture2D=Print.Cuts.icon(Print.TOOLS[kind])
+	b.draw_texture_rect(glyph,Rect2(19,1,41,41),false,ink)
+	var name_en:String=["Pen","Eraser","Punch","Ribbon","Cut","Stamp"][index]
+	b.draw_string(Editions.FACE,Vector2(0,67),name_en if en else w("craft."+kind),HORIZONTAL_ALIGNMENT_CENTER,79,18,ink)
+	if selected:
+		b.draw_line(Vector2(9,78),Vector2(71,78),ink,2.7,true)
+		b.draw_circle(Vector2(40,78),4,ink,true,-1,true)
+
+func _turn_mark()->void:
+	sketch.cancel()
+	sketch.face=1-sketch.face
+	sketch.last_input=-1000
+	if not lib.data.settings.get("reduce",false):
+		if sketch.has_meta("turned"):
+			var prev:Tween=sketch.get_meta("turned")
+			if prev.is_valid():prev.kill()
+		var motion:=sketch.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		sketch.set_meta("turned",motion)
+		motion.tween_property(sketch,"scale:x",1.0,.19).from(.24)
+	_mark_sync()
+	cue.emit("journal_turn")
+
+func _paste(id:String)->void:
+	if sketch.face!=0:_turn_mark()
+	sketch.mount_print(id)
+	if not lib.data.settings.get("reduce",false):
+		sketch.create_tween().set_trans(Tween.TRANS_SINE).tween_property(sketch,"position:y",199.0,.18).from(191.0)
+
+func _dip(i:int)->void:
+	sketch.ink=i
+	if sketch.tool not in ["pen","stamp","thread"]:sketch.tool="pen"
+	_mark_sync()
+	cue.emit("paper")
+
+func _select_block(i:int)->void:
+	sketch.tool="stamp"
+	sketch.block=i
+	_mark_sync()
+	cue.emit("paper")
+
+func _mark_sync()->void:
+	canvas.get_node("LiftSlip").visible=sketch.design.has("imprint")
+	canvas.get_node("Undo").disabled=sketch.before.is_empty()
+	canvas.get_node("Redo").disabled=sketch.after.is_empty()
+	var words:=canvas.get_node("BookmarkText") as LineEdit
+	var content:String=sketch.design.words[sketch.face]
+	if words.text!=content:words.text=content
+	var face_name:=canvas.get_node_or_null("CraftFace") as Label
+	if face_name:face_name.text=w("craft.front" if sketch.face==0 else "craft.reverse")
+	var notes:={
+		"pen":L("在书签上画一笔，或从右边挑张画。","Draw on the bookmark, or pick a print on the right."),
+		"stamp":L("选一枚印章，按在纸面上。","Pick a stamp and press it onto the paper."),
+		"eraser":L("点一下要擦掉的笔画或印章。","Touch the stroke or stamp you want to erase."),
+		"hole":L("在纸上打孔，离边缘留一点距离。","Punch a hole a little way in from the edge."),
+		"thread":L("点一下孔眼，系上或解下丝带。","Touch the hole to tie or untie the ribbon."),
+		"cut":L("从一边横划到另一边，剪短下沿。","Draw across the foot to trim the paper.")}
+	var hint:=canvas.get_node("InHand") as Label
+	hint.text=notes[sketch.tool]
+	var pt:=20
+	while pt>15 and Editions.FACE.get_string_size(hint.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>516:pt-=1
+	hint.add_theme_font_size_override("font_size",pt)
+	for b in canvas.get_children():
+		if b is Button:b.queue_redraw()
+	sketch.queue_redraw()
 
 func choose_tool(kind:String)->void:
 	if kind=="paper":sketch.cycle_paper();return
-	if kind=="ink":
-		sketch.ink=(sketch.ink+1)%4
-		canvas.get_node("Toolink").add_theme_color_override("font_color",Color(Craft.INKS[sketch.ink]))
-		return
+	if kind=="ink":_dip((sketch.ink+1)%4);return
 	if kind=="thread" and sketch.design.hole.is_empty():notice(w("craft.no_hole"));return
-	if kind=="cut":notice(L("从左到右裁掉底部的一截。","Cut across the bottom edge from left to right."))
-	if sketch.tool!="":canvas.get_node("Tool"+sketch.tool).text=w("craft."+sketch.tool)
-	sketch.tool=kind if sketch.tool!=kind else ""
-	if sketch.tool!="":canvas.get_node("Tool"+kind).text="•  "+w("craft."+kind)
+	sketch.cancel()
+	sketch.tool=kind
+	_mark_sync()
 
 func finish_craft(place:bool)->void:
 	if place and draft.get("book","") not in ["",route.id]:
@@ -1795,7 +2013,7 @@ func finish_craft(place:bool)->void:
 	dirty=false
 	idle.stop()
 	if place:
-		while history.back().screen!="reader":history.pop_back()
+		while not history.is_empty() and history.back().screen!="reader":history.pop_back()
 	request_close()
 	notice(w("craft.saved"))
 

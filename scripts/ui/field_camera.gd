@@ -23,6 +23,8 @@ var gallery_only:=false
 var initial_photo_path:=""
 var capture_provider:Callable
 var capture_metadata_provider:Callable
+var retake_road:Control
+var _retake:Control
 var pan_provider:Callable
 var zoom_provider:Callable
 var show_zoom_buttons:=true
@@ -75,6 +77,9 @@ var instant_format:=false
 var _format_button:Button
 var lab:RefCounted
 var _favorite:Button
+var _pair_button:Button
+var _other_print:=""
+var _back_print:=""
 var _actor_button:Button
 var include_actor:=true
 func _init()->void:set_meta("owns_interaction_feedback",true)
@@ -237,6 +242,12 @@ func _ready()->void:
 	_favorite=_button(_t("收藏","Favorite"),Rect2(650,22,300,48),24)
 	_favorite.name="FavoritePhoto";_favorite.reparent(_review)
 	_favorite.pressed.connect(_toggle_favorite)
+	_pair_button=_button("",Rect2(385,22,225,48),23)
+	_pair_button.name="OtherExposure";_pair_button.reparent(_review);_pair_button.hide()
+	_pair_button.pressed.connect(_turn_pair)
+	if not gallery_only and is_instance_valid(retake_road):
+		_retake=preload("res://scripts/ui/photo_retake.gd").new()
+		_retake.attach(self,retake_road)
 	resized.connect(_layout);_layout()
 	if gallery_only:
 		for node:CanvasItem in _live_nodes:node.hide()
@@ -260,6 +271,7 @@ func _layout()->void:
 func _t(zh:String,en:String)->String:return en if locale=="en" else zh
 func _toggle_format()->void:
 	if capture_busy or _album_busy or _review.visible:return
+	if is_instance_valid(_retake):_retake.put_away()
 	instant_format=not instant_format
 	ToolUI.Paper.NavigationMark.caption(_format_button,_t("竖版拍立得 · R ▶","Instant print · R ▶") if instant_format else _t("横向照片 · R ▶","Landscape · R ▶"),20)
 	if _frame:
@@ -447,22 +459,50 @@ func _show_review(index:int)->void:
 	# Commit photo identity only after decoding succeeds. Otherwise later edits
 	# to the still-visible print would be saved beside the unreadable photo.
 	_review_index=next_index
-	_caption_original=caption_for(gallery_paths[_review_index]);_edit_start=_caption_original;_caption_editor.set_block_signals(true);_caption_editor.text=_caption_original;_caption_editor.set_block_signals(false);_caption_dirty=false;_caption_notice.text=""
+	var details:=photo_metadata(gallery_paths[_review_index])
+	_caption_original=str(details.get("caption",""));_edit_start=_caption_original;_caption_editor.set_block_signals(true);_caption_editor.text=_caption_original;_caption_editor.set_block_signals(false);_caption_dirty=false;_caption_notice.text=""
 	_caption_editor.show();_review_paper.show()
 	_review_paper.image=ImageTexture.create_from_image(pixels);_review_paper.reveal=1.0;_set_review_active(true)
 	_fit_review_print()
-	_update_review_controls();_album_open.hide();_refresh_favorite()
+	_update_review_controls();_album_open.hide();_refresh_favorite(details)
+	_show_pair(details)
+	if is_instance_valid(_retake):_retake.offer(gallery_paths[_review_index],_review_paper.image,details)
 	cue.emit("flip" if was_visible else "ui_select")
+
+func _show_pair(details:Dictionary)->void:
+	_pair_button.hide()
+	var path:=gallery_paths[_review_index]
+	var back:=not _back_print.is_empty() and _other_print==path
+	var file:Variant=details.get("retake_of","")
+	# Resolve only an existing member of this gallery, never a sidecar path.
+	if not back and (not file is String or file.is_empty() or file!=file.get_file()):return
+	_other_print=_back_print if back else save_directory.path_join(file)
+	if _other_print==path or _other_print not in gallery_paths or not FileAccess.file_exists(_other_print):return
+	_pair_button.text=_t("看重拍","Later view") if back else _t("看原照","First view")
+	_pair_button.show()
+
+func _turn_pair()->void:
+	if _album_busy or _closing or not _pair_button.visible:return
+	var index:=gallery_paths.find(_other_print)
+	if index<0 or not _save_caption():return
+	_back_print=gallery_paths[_review_index] if _back_print.is_empty() else ""
+	_show_review(index)
+	if _review_index!=index:_back_print="";_pair_button.hide()
+
 func _step_review(direction:int)->void:
 	if _closing or _album_busy or capture_busy or gallery_paths.size()<2:return
+	_back_print=""
 	_show_review(_review_cursor+direction)
 func _update_review_controls()->void:
 	for control_name:String in ["PreviousPhoto","NextPhoto"]:
 		_review.get_node(control_name).disabled=_album_busy or gallery_paths.size()<2
 	_review.get_node("BackToCamera").disabled=_album_busy
 	_album_button.disabled=_album_busy or _review_index<0 or _review_index>=gallery_paths.size()
+	if is_instance_valid(_pair_button):_pair_button.disabled=_album_busy
+	if is_instance_valid(_retake):_retake.start_button.disabled=_album_busy
 func _set_review_active(active:bool)->void:
 	_stop_pan()
+	if active and is_instance_valid(_retake):_retake.put_away()
 	if lab!=null:lab.set_review(active)
 	for button:Button in _composition_buttons:button.focus_mode=Control.FOCUS_NONE if active else Control.FOCUS_ALL
 	var was_active:=_review.visible
@@ -491,6 +531,7 @@ func _leave_review()->void:
 	if _album_busy:return
 	if gallery_only:_request_close();return
 	if not _save_caption():return
+	_back_print=""
 	_set_review_active(false);cue.emit("ui_select");shutter.grab_focus()
 
 func take_photo()->void:
@@ -524,6 +565,8 @@ func take_photo()->void:
 	# Freeze the recipe beside the material snapshot, before its render yields.
 	var settings:Dictionary=lab.metadata().duplicate(true) if lab!=null else {}
 	var attribution:Dictionary=capture_metadata_provider.call() if capture_metadata_provider.is_valid() else {}
+	if is_instance_valid(_retake) and not instant_format:
+		attribution.merge(_retake.exposure(original.get_size(),include_actor),false)
 	var captured_location:=location_caption
 	var captured_format:=instant_format
 	if lab!=null:pixels=await lab.render(pixels)
@@ -566,6 +609,8 @@ func _save_pending_photo()->void:
 	capture_busy=false;shutter.disabled=false
 	if not _close_after_capture:
 		var saved_text:=_t("已保存 · 外婆也来过这里","Saved · Grandma was here too") if same_place_print else _t("已保存","Saved")
+		if metadata.has("retake_of"):saved_text=_t("已保存 · 同一处重拍","Saved · Same view")
+		elif metadata.has("street_frame") and not same_place_print:saved_text=_t("已保存 · 在照片里对照重拍","Saved · Open the print to retake")
 		_status(_t("照片已保存；附加信息未保存","Photo saved; details not saved") if not metadata_saved else (saved_text if original_saved else _t("照片已保存；原片备份失败","Photo saved; original backup failed")))
 		_develop(preview)
 	_finish_capture_save()
@@ -603,9 +648,9 @@ func _develop(texture:Texture2D)->void:
 static func photo_metadata(path:String)->Dictionary:
 	return Metadata.read(path+".json")
 
-func _refresh_favorite()->void:
+func _refresh_favorite(details:Dictionary)->void:
 	if not is_instance_valid(_favorite) or _review_index<0:return
-	_favorite.text=_t("已收藏","Favorited") if photo_metadata(gallery_paths[_review_index]).get("favorite",false) else _t("收藏","Favorite")
+	_favorite.text=_t("已收藏","Favorited") if details.get("favorite",false) else _t("收藏","Favorite")
 
 func _toggle_favorite()->void:
 	if _album_busy or _review_index<0 or not _save_caption():return
@@ -614,7 +659,7 @@ func _toggle_favorite()->void:
 	data.favorite=not bool(data.get("favorite",false))
 	if not Metadata.write(path+".json",data):
 		_caption_notice.text=_t("未保存，请重试","Not saved. Retry.");return
-	_caption_notice.text="";_refresh_favorite();cue.emit("commit")
+	_caption_notice.text="";_refresh_favorite(data);cue.emit("commit")
 
 func _status(message:String,persistent:bool=false)->void:
 	status_label.text=message;status_label.visible=not message.is_empty()
@@ -631,6 +676,7 @@ func request_close()->void:
 	elif lab!=null and lab.panel.visible:
 		lab._toggle_panel()
 		lab.toggle.grab_focus()
+	elif is_instance_valid(_retake) and _retake.visible:_retake.put_away()
 	else:_request_close()
 func _request_close()->void:
 	_stop_pan()
@@ -652,6 +698,8 @@ func _input(event:InputEvent)->void:
 	if event is InputEventMouseButton and not event.pressed and event.button_index==MOUSE_BUTTON_LEFT:_dragging=false
 	if event is InputEventKey:
 		var code:int=event.physical_keycode if event.physical_keycode!=0 else event.keycode
+		if is_instance_valid(_retake) and _retake.visible and _can_pan() and not _editing_controls() and _retake.turn_key(event,code):
+			get_viewport().set_input_as_handled();return
 		if code in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_W,KEY_A,KEY_S,KEY_D]:
 			if not event.pressed:_held_pan.erase(code)
 			if _can_pan() and not _editing_controls() and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
