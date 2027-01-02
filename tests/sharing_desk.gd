@@ -85,7 +85,17 @@ func _run()->void:
 			if "--qa-sharing-help" in OS.get_cmdline_user_args():
 				await tap("SharingHelp")
 			else:
-				check(await preload("res://tests/sharing_gestures.gd").solve(desk.table,id),"real controls "+id)
+				var solved:=await preload("res://tests/sharing_gestures.gd").solve(desk.table,id)
+				check(solved,"real controls "+id)
+				check(not is_instance_valid(desk.error),"no save failure after "+id)
+				if not solved or is_instance_valid(desk.error):
+					print("DESK_STATE ",id," valid=",Week.valid(desk.w,day)," unlocked=",Week.unlocked(letter.state)," pose=",desk.table.snapshot())
+					await RenderingServer.frame_post_draw
+					root.get_texture().get_image().save_png(out.path_join("blocked-"+id+".png"))
+					game.queue_free()
+					await process_frame
+					quit(1)
+					return
 			await tap("SharingReset")
 			await tap("SharingUndo")
 			check(desk.table.ready_to_seal(),"undo "+id)

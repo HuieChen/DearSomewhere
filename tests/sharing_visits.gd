@@ -197,10 +197,31 @@ func _run() -> void:
 		_dialogue(c)
 		await _lookout(c)
 		await _maya(c)
+		await _check_south(c, language)
 		c.free()
 		await process_frame
 	print("SHARING_VISITS passed=",passed," failed=",failed.size())
 	quit(0 if failed.is_empty() else 1)
+
+func _check_south(c: Controller, language: String) -> void:
+	var scene := Control.new()
+	c.add_child(scene)
+	var leaf := Control.new()
+	leaf.name = "DialogueLeaf"
+	scene.add_child(leaf)
+	Visits._star_south(scene)
+	var south: TextureRect = scene.get_node("StarSouth")
+	var first := south.texture
+	check(first != null and south.get_index()<leaf.get_index(), "South stands behind the text")
+	if language == "zh":
+		await create_timer(1.46).timeout
+		check(south.texture != null and first != south.texture, "the expression changes with the visit")
+		check(absf(south.position.y - 304.0)<0.1, "South settles after the step")
+	scene.queue_free()
+	await process_frame
+	if language == "en":
+		await create_timer(1.07).timeout
+		check(not is_instance_valid(south), "leaving before the step releases the portrait")
 
 func _reach(c: Controller, language: String) -> void:
 	var h := c.host

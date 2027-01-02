@@ -296,7 +296,7 @@ static func _memories(w:Dictionary,day:int)->bool:
 			if not _whole(value.get("day"),1,mini(day,3)):return false
 		elif key=="reply_read":
 			if not value is bool or (value and w.reply.is_empty()):return false
-		elif value!=true:return false
+		elif not value is bool or not value:return false
 		elif key=="ribbon":
 			if not w.reply.get("attachments") is Array or "ribbon" not in w.reply.attachments:return false
 		elif key=="played3":
@@ -306,6 +306,13 @@ static func _memories(w:Dictionary,day:int)->bool:
 		elif key not in ["intro","bookmark_demo"]:
 			if not Letters.data.chat.has(key) or Letters.data.chat[key].day>day:return false
 	return true
+
+static func _same_field(value:Variant,expected:Variant)->bool:
+	# JSON decodes integral measurements as floats. Reject unrelated variants
+	# before comparing, so a corrupt receipt cannot interrupt slot recovery.
+	if expected is int or expected is float:
+		return (value is int or value is float) and value==expected
+	return typeof(value)==typeof(expected) and value==expected
 
 static func _matches(parcel:Dictionary,target:Dictionary,day:int)->bool:
 	# Keep receipt and item stamps independent. A returned parcel may still
@@ -318,12 +325,12 @@ static func _matches(parcel:Dictionary,target:Dictionary,day:int)->bool:
 		if field=="dimensions":
 			if not parcel.dimensions is Array or parcel.dimensions.size()!=2:return false
 			for axis in 2:
-				if parcel.dimensions[axis]!=target.dimensions[axis]:return false
+				if not _same_field(parcel.dimensions[axis],target.dimensions[axis]):return false
 		elif field=="slot":
 			if not parcel.slot is Dictionary or parcel.slot.size()!=target.slot.size():return false
 			for part:String in target.slot:
-				if parcel.slot.get(part)!=target.slot[part]:return false
-		elif parcel[field]!=target[field]:return false
+				if not _same_field(parcel.slot.get(part),target.slot[part]):return false
+		elif not _same_field(parcel[field],target[field]):return false
 	return true
 
 static func _manifest(w:Dictionary,lot:Dictionary,day:int,seen:Dictionary)->bool:
@@ -332,13 +339,13 @@ static func _manifest(w:Dictionary,lot:Dictionary,day:int,seen:Dictionary)->bool
 	if lot.via.size()!=assigned.size()+lot.extra.size():return false
 	var signed:={}
 	for code:String in assigned:
-		if lot.via.get(code)!=_via(w,code):return false
+		if not _same_field(lot.via.get(code),_via(w,code)):return false
 		if w.edits.has(code):signed[code]=w.edits[code]
 	if lot.edits!=signed:return false
 	var print_count:=0
 	for id in lot.extra:
 		if not id is String or id in seen or owner_item(id).is_empty():return false
-		if lot.via.get(id)!="Anne":return false
+		if not _same_field(lot.via.get(id),"Anne"):return false
 		seen[id]=true
 		if Gifts.data[id].source=="atelier":
 			if not lot.art.get(id) is String or not Prints.valid(id,lot.art[id]):return false
@@ -354,7 +361,7 @@ static func _manifest(w:Dictionary,lot:Dictionary,day:int,seen:Dictionary)->bool
 	return expected.is_empty()
 
 static func valid(value:Variant,day:int)->bool:
-	if not value is Dictionary or value.get("version")!=1 or day not in range(1,6):return false
+	if not value is Dictionary or not _same_field(value.get("version"),1) or day not in range(1,6):return false
 	var w:Dictionary=value
 	var fields:=fresh()
 	if w.size()!=fields.size()+int(w.has("joint_draft")):return false
@@ -362,7 +369,8 @@ static func valid(value:Variant,day:int)->bool:
 		if field!="version" and typeof(w.get(field))!=typeof(fields[field]):return false
 		if fields[field] is Dictionary:
 			for name in w[field]:
-				if not name is String:return false
+				# Dot assignment produces StringName keys in a live game. JSON returns String.
+				if not (name is String or name is StringName):return false
 	if not _memories(w,day):return false
 	if w.has("joint_draft"):
 		if day!=2 or w.ledger.has("2") or not permitted_edit(w,"G10"):return false
@@ -382,7 +390,7 @@ static func valid(value:Variant,day:int)->bool:
 		if not accessible(p,day):return false
 		if not w.drafts[p] is Dictionary or not valid_pose(p,w.drafts[p]):return false
 	for p:String in w.done:
-		if not w.drafts.has(p) or w.done[p]!=true or not valid_pose(p,w.drafts.get(p,{}),true):return false
+		if not w.drafts.has(p) or not _same_field(w.done[p],true) or not valid_pose(p,w.drafts.get(p,{}),true):return false
 	var seen:={}
 	for d in range(1,day):
 		if not w.ledger.has(str(d)):return false
@@ -390,7 +398,7 @@ static func valid(value:Variant,day:int)->bool:
 		var lot:Variant=w.ledger[k]
 		if k not in ["1","2","3","4","5"] or int(k)>day:return false
 		if k!="5" and not all_done(w,int(k)):return false
-		if not lot is Dictionary or lot.get("delivery_id")!="sharing/"+k or lot.get("sent_at")!=int(k):return false
+		if not lot is Dictionary or not _same_field(lot.get("delivery_id"),"sharing/"+k) or not _same_field(lot.get("sent_at"),int(k)):return false
 		if not _delivery_stamp(lot.get("delivered_at"),int(k)) or not lot.get("items") is Array or not lot.get("extra") is Array:return false
 		if not lot.get("via") is Dictionary or not lot.get("edits") is Dictionary or not lot.get("art") is Dictionary or not lot.get("note") is String:return false
 		if k=="5" and (lot.delivered_at!=0 or (lot.extra.is_empty() and lot.note.strip_edges().is_empty())):return false

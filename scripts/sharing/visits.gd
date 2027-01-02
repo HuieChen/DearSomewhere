@@ -1,5 +1,6 @@
 extends RefCounted
 ## Location-specific invitations never call open_current or advance the clock.
+const Portrait = preload("res://scripts/rebuild/authored_dialogue_art.gd")
 const Week = preload("res://scripts/sharing/week.gd")
 const Art = preload("res://scripts/sharing/art.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
@@ -579,7 +580,6 @@ static func _keepsake(h: Control, scene: Control, id: String) -> void:
 
 static func _star_south(scene: Control) -> void:
 	# Use the same dog, pose pair and crops as the bone handoff.
-	const Portrait = preload("res://scripts/rebuild/authored_dialogue_art.gd")
 	var dog := Portrait.portrait("supplied/nanxing_neutral")
 	dog.name = "StarSouth"
 	dog.material = null

@@ -129,6 +129,12 @@ func _bad_receipts(w: Dictionary, day: int) -> void:
 		var altered := w.duplicate(true)
 		altered.ledger[k].items[0][field] = SENTINEL
 		check(not Week.valid(altered, day), "wrong " + field + " on batch " + k)
+	var damaged:=w.duplicate(true)
+	damaged.ledger[k].items[0].dimensions[0]=SENTINEL
+	check(not Week.valid(damaged,day),"wrong measure on batch "+k)
+	damaged=w.duplicate(true)
+	damaged.ledger[k].sent_at=SENTINEL
+	check(not Week.valid(damaged,day),"invalid dispatch day "+k)
 	var missing := w.duplicate(true)
 	missing.ledger[k].via.erase(first)
 	check(not Week.valid(missing, day), "missing handoff " + k)
@@ -300,7 +306,7 @@ func _batch(s: State, day: int, extras: bool) -> bool:
 		unsent.joint_draft=SENTINEL
 		check(not Week.valid(unsent,day),"no editing the sealed joint note")
 		revised.joint_draft=SENTINEL
-		check(Week.valid(revised,day) and Week.seal(revised,day) and Week.valid(revised,day), "agreed text signed")
+		if not check(Week.valid(revised,day) and Week.seal(revised,day) and Week.valid(revised,day), "agreed text signed"):return false
 		check(not revised.has("joint_draft") and revised.ledger["2"].edits.G10=="May we send this?", "only the last approved wording is dispatched")
 		var unsigned := revised.duplicate(true)
 		unsigned.ledger["2"].edits.clear()

@@ -307,5 +307,7 @@ func _run() -> void:
 	await _view(posted,true)
 	await _bookmark(posted,false)
 	await _bookmark(posted,true)
+	await process_frame
+	await process_frame
 	print("SHARING_REPLY passed=%d failed=%d"%[passed,failed])
 	quit(int(failed>0))
