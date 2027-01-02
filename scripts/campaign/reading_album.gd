@@ -3,7 +3,7 @@ extends Control
 ## resident's file, the inspection record, or a delivery condition.
 signal put_away
 const UI = preload("res://scripts/ui/paper_ui.gd")
-const PAPER=preload("res://assets/faefever_v2/props/handbook_open.png")
+const PAPER=preload("res://assets/authoring/bindery_0102/spread.png")
 const SHEETS := [
     [8, "Valley City", "Valley City", "New York", "Dakota",
         "镇名底下有一枚淡蓝色的章。放大看，写的是「没写州名」。", "Just below Valley City, a faint blue stamp reads “NO STATE NAMED.”",
@@ -53,7 +53,7 @@ func open(en:bool,on_sound:Callable,first:int=0)->void:
     backing.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     backing.mouse_filter=MOUSE_FILTER_IGNORE
     backing.stretch_mode=TextureRect.STRETCH_SCALE
-    UI.place(backing,self,Rect2(47,22,1506,853))
+    UI.place(backing,self,Rect2(91,4,1418,881))
     cue.call("letter_lift")
     _show_sheet()
     if reduced:return
@@ -128,7 +128,10 @@ func _show_sheet()->void:
     scan.atlas = load(ORIGIN+str(page[0])+("b" if reverse else "a")+".jpg")
     # The scanner's white surround and the neighbouring folio are outside
     # the window. Keep all of the handwriting and the paper edges within.
-    scan.region = Rect2(145,195,1020,614) if reverse else Rect2(161,178,1032,621)
+    # A mounted letter on the page, without the second book's spine or
+    # scanner bed. These windows retain the faint endorsements on both sides.
+    const FACES := [Rect2(206,227,880,531),Rect2(253,222,890,536),Rect2(244,235,844,509)]
+    scan.region = Rect2(216,217,900,543) if reverse else FACES[index]
     scan.filter_clip = true
     original = TextureRect.new()
     original.name = "Original"

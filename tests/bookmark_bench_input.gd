@@ -136,6 +136,12 @@ func run()->void:
     var en:bool="--english" in OS.get_cmdline_user_args()
     root.unfocusable=true
     root.content_scale_size=Vector2i(1600,900)
+    var room:=TextureRect.new()
+    room.texture=preload("res://scripts/rebuild/authored_bitmap.gd").texture("res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp")
+    room.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    room.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    room.size=Vector2(1600,900)
+    root.add_child(room)
     var shop:=Bench.new()
     shop.cue.connect(func(kind:String):heard.append(kind))
     shop.en=en
@@ -144,17 +150,21 @@ func run()->void:
     shop.inspect("090")
     await settle(.3)
     if not await click("AliceSlip"):quit(1);return
+    await shot("dedication")
     await click("Winter")
     check_layout(shop.canvas)
     var paper=node("BookmarkPaper")
     verify(node("Place")==null and node("Copy")!=null,"no fake page on a book cover")
-    verify(paper.design.plate=="099" and paper.design.thread,"winter sample matches")
+    verify(paper.design.plate=="Lamplit" and paper.design.thread,"winter sample matches")
     await shot("winter")
-    await click("Plate099")
+    await click("PlateLamplit")
     verify(not paper.design.has("plate"),"mount and lift the same print")
-    for id:String in ["077","039","045","099","073","R50"]:
+    for id:String in ["Post","Fountain","Parasol","Lamplit","Laundry","Sunset"]:
         await click("Plate"+id)
         verify(paper.design.plate==id and paper.prints[id]!=null,"registered plate "+id)
+        var view:=paper.prints[id] as AtlasTexture
+        verify(view!=null and Rect2(Vector2.ZERO,view.atlas.get_size()).encloses(view.region),"view entirely within town art "+id)
+        verify(node("Plate"+id).tooltip_text==Bench.Craft.VIEWS[id][3 if en else 2],"local scene name "+id)
     var entry:=node("BookmarkText") as LineEdit
     entry.grab_focus()
     var line:="WWWWWWWWWWWWWWWWWWWWWWWWWWWW" if en else "从海岸到山脚，想把这个安静的早晨带给你。"
@@ -277,7 +287,7 @@ func run()->void:
     await click("Finish")
     var book=preload("res://scripts/bookshop/profile.gd").new()
     var item:Dictionary=book.data.bookmarks[key]
-    verify(not item.draft and item.design.plate=="R50" and item.design.thread and item.design.words[0]==line,"saved production design")
+    verify(not item.draft and item.design.plate=="Sunset" and item.design.thread and item.design.words[0]==line,"saved production design")
     verify(item.design.words[1]==reverse_word and item.design.cut==trimmed and item.design.faces[0].size()==2,"trim, strokes and reverse persisted")
     shop.queue_free()
     await process_frame
@@ -289,14 +299,37 @@ func run()->void:
     root.add_child(shop)
     shop.size=Vector2(1600,900)
     await click("Desk2")
+    var preview:=node("Owned0").get_node("SavedPrint") as Bench.Craft
+    verify(preview.design.plate=="Sunset" and preview.design.cut==trimmed and preview.design.thread,"saved row shows the same view, cord and hem")
+    verify(preview.mouse_filter==Control.MOUSE_FILTER_IGNORE,"the miniature cannot intercept a click")
+    await shot("shelf")
     if not await click("Owned0"):quit(1);return
     await settle(.3)
     verify(shop.route.key==key and shop.sketch.design.words[0]==line,"same shelf copy and front")
-    verify(shop.sketch.design.plate=="R50" and shop.sketch.design.cut>0,"return after storage")
+    verify(shop.sketch.design.plate=="Sunset" and shop.sketch.design.cut>0,"return after storage")
     await shot("reopened")
     tap_now("Flip")
     verify(shop.sketch.reduced and shop.sketch.face==1 and not shop.turn_pending and shop.sketch.scale==Vector2.ONE,"reduced motion turns immediately")
     verify(node("BookmarkText").text==reverse_word and shop.sketch.design.imprint==item.design.imprint,"saved reverse and credits after reopening")
+    # Legacy prints are still deliberately recoverable, including after a swap.
+    var legacy:Dictionary=item.duplicate(true)
+    legacy.design.plate="R50"
+    verify(shop.lib.store("bookmarks","older",legacy),"older shelf entry")
+    shop.edit_craft("older")
+    await settle(.2)
+    check_layout(shop.canvas)
+    var saved:Texture2D=shop.sketch.plate("R50")
+    verify(saved!=null and not saved is AtlasTexture and node("LiftLegacy").visible,"museum copy keeps its print and release action")
+    for old:String in ["077","039","045","099","073","R50"]:
+        verify(shop.sketch.plate(old)!=null,"original print available "+old)
+    await click("LiftLegacy")
+    verify(not shop.sketch.design.has("plate") and not node("LiftLegacy").visible,"release old print")
+    await click("Undo")
+    verify(shop.sketch.design.plate=="R50" and node("LiftLegacy").visible,"undo restores the original")
+    await click("PlateSunset")
+    verify(shop.sketch.design.plate=="Sunset" and not node("LiftLegacy").visible,"all six options for old copies")
+    await click("Undo")
+    verify(shop.sketch.plate(shop.sketch.design.plate)==saved and shop.sketch.design.words==item.design.words,"swap and undo keep artwork and text")
     shop.queue_free()
     await process_frame
     await process_frame

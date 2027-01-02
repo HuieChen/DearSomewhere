@@ -54,7 +54,7 @@ func _ready()->void:
 	set_meta("owns_interaction_feedback",true)
 	mouse_filter=MOUSE_FILTER_STOP
 	rng.randomize()
-	# Leave the actual shop visible behind a closed book.
+	# Leave the actual shop visible around both the cover and the open pages.
 	var shade:=ColorRect.new()
 	shade.color=Color("211917ad")
 	UI.place(shade,self,Rect2(0,0,1600,900))
@@ -328,7 +328,12 @@ func head(a:String,b:="")->void:
 		var copy:=a if j==0 else b
 		if copy.is_empty():continue
 		var x:=480+640*j
-		caption(copy,Rect2(x-242,maxi(94,book.top+36),484,76),33,book.accent)
+		var heading:=caption(copy,Rect2(x-242,maxi(94,book.top+36),484,76),33,book.accent)
+		if route.screen in ["craft","dedication","box","binding"]:
+			heading.add_theme_font_override("font",UI.ACTION_FONT)
+			var pt:=32
+			while pt>16 and UI.ACTION_FONT.get_string_size(copy,HORIZONTAL_ALIGNMENT_CENTER,-1,pt).x>476:pt-=1
+			heading.add_theme_font_size_override("font_size",pt)
 
 func input(id:String,r:Rect2,value:String,placeholder:String,multi:=false)->Control:
 	var box:Control=TextEdit.new() if multi else LineEdit.new()
@@ -388,7 +393,6 @@ func build_canvas()->void:
 	var screen:String=route.screen
 	if screen!="reader":sound_bed.stop()
 	if screen not in ["card","blind","slip","inspect"]:
-		art(preload("res://assets/authoring/town_paper_1229/table.png"),Rect2(0,0,1600,900)).mouse_filter=MOUSE_FILTER_IGNORE
 		var volume_art:=Binding.new()
 		if screen in ["reader","sections"]:
 			var id:String=route.id
@@ -1809,7 +1813,7 @@ func dedication()->void:
 		UI.place(sample,pick,Rect2(10,6,177,531))
 		var word:=Print.print_on(pick,L("夏日","Summer") if i==0 else L("圣诞","Christmas"),Rect2(0,540,197,43),21,GREEN)
 		word.mouse_filter=MOUSE_FILTER_IGNORE
-		word.add_theme_font_override("font",Editions.FACE)
+		word.add_theme_font_override("font",UI.ACTION_FONT)
 		pick.mouse_entered.connect(_lift_mark.bind(sample,-8.0))
 		pick.mouse_exited.connect(_lift_mark.bind(sample,6.0))
 
@@ -1845,11 +1849,31 @@ func box()->void:
 	for j in mini(5,keys.size()):
 		var key:String=keys[keys.size()-1-j]
 		var item:Dictionary=lib.data.bookmarks[key]
-		row("Owned"+str(j),item.title,223+63*j,edit_craft.bind(key),true)
+		var title:String=item.get("title","")
+		if title.strip_edges().is_empty():title=w("craft.untitled")
+		var saved:=row("Owned"+str(j),title,223+63*j,edit_craft.bind(key),true)
+		_shelf_mark(saved,item)
 	row("Make",w("craft.make"),628,start_craft.bind(20,""))
 	if route.get("id","")=="090":
 		row("AliceSlip",L("手稿里的题赠","Dedication slip"),634,go.bind("dedication",{"id":"090","anchor":route.anchor}),true)
 	row("AllMarks",w("personal.bookmarks")+"   ›",574,personal.bind("bookmarks"),true)
+
+func _shelf_mark(entry:Button,item:Dictionary)->void:
+	# The slip belongs to its row: it opens the same copy, never edits it.
+	var design:Dictionary=item.get("design",{})
+	if design.is_empty():return
+	for state in ["normal","hover","pressed","disabled","focus"]:
+		var style:=entry.get_theme_stylebox(state).duplicate() as StyleBox
+		style.content_margin_left=46
+		entry.add_theme_stylebox_override(state,style)
+	var proof:=Craft.new()
+	proof.name="SavedPrint"
+	proof.mouse_filter=MOUSE_FILTER_IGNORE
+	proof.english=en
+	proof.design=design.duplicate(true)
+	proof.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	UI.place(proof,entry,Rect2(10,-3,18,54))
+	entry.tooltip_text=entry.text
 
 func start_craft(style:int,title:String)->void:
 	go("craft",{"key":Library.uid(),"title":title,"style":style,"id":route.get("id",""),"anchor":route.get("anchor",{})})
@@ -1859,7 +1883,9 @@ func edit_craft(key:String)->void:
 
 func craft()->void:
 	head(w("shop.workshop"))
-	caption(w("craft.front"),Rect2(878,94,484,76),33,GREEN).name="CraftFace"
+	var side:=caption(w("craft.front"),Rect2(878,94,484,76),32,GREEN)
+	side.name="CraftFace"
+	side.add_theme_font_override("font",UI.ACTION_FONT)
 	var key:String=route.key
 	draft=lib.data.bookmarks.get(key,{"title":route.get("title",""),"design":route.get("initial_design",Craft.make(route.get("style",20))),"draft":true}).duplicate(true)
 	if draft.has("book") and not BOOKS.has(draft.book):
@@ -1892,14 +1918,14 @@ func craft()->void:
 	words.max_length=28
 	words.text_changed.connect(func(s):sketch.write_words(s))
 	for box:LineEdit in [title,words]:
-		box.add_theme_font_override("font",Editions.FACE)
-		box.add_theme_font_size_override("font_size",21)
+		box.add_theme_font_override("font",Craft.HAND)
+		box.add_theme_font_size_override("font_size",23)
 	var paper_names:=[L("牛皮纸","Kraft"),L("奶油","Cream"),L("亚麻","Linen"),L("薄荷","Mint"),L("桃粉","Peach"),L("海沫","Sea glass")]
 	var tones:=[L("朱红","Brick red"),L("松绿","Pine"),L("紫藤","Wisteria"),L("墨黑","Soot")]
 	for i in 2:
 		var kind:String=["paper","ink"][i]
 		var tab:=action("Tool"+kind,L("换纸","Paper") if i==0 else L("蘸墨","Ink"),Rect2(220,307+i*78,101,56),choose_tool.bind(kind))
-		tab.add_theme_font_override("font",Editions.FACE)
+		tab.add_theme_font_override("font",UI.ACTION_FONT)
 	for i in 6:
 		var paper:=action("Paper%d"%i,"",Rect2(331+69*i,303,58,58),sketch.stock.bind(i))
 		paper.tooltip_text=paper_names[i]
@@ -1909,6 +1935,7 @@ func craft()->void:
 		var pad:=action("Ink%d"%i,"",Rect2(328+59*i,382,54,54),_dip.bind(i))
 		pad.tooltip_text=tones[i]
 		pad.accessibility_name=pad.tooltip_text
+		pad.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		pad.draw.connect(_paint_pad.bind(pad,i))
 	caption(L("印章","Stamps"),Rect2(875,185,96,44),21,RUST)
 	var motifs:=[L("花","Flower"),L("羽毛","Feather"),L("灯塔","Lighthouse"),L("信封","Envelope")]
@@ -1917,15 +1944,16 @@ func craft()->void:
 		press.accessibility_name=motifs[i]
 		press.tooltip_text=motifs[i]
 		press.draw.connect(_paint_block.bind(press,i))
-	caption(L("书店插图","Book plates"),Rect2(1203,184,196,44),21,RUST)
+	caption(L("小镇风景","Town scenes"),Rect2(1203,184,196,44),22,RUST)
 	for i in Craft.ART.size():
 		var id:String=Craft.ART[i]
 		var plate:Texture2D=sketch.plate(id)
 		if plate==null:continue
 		var piece:=action("Plate"+id,"",Rect2(1216+97*(i%2),244+112*(i/2),85,98),_paste.bind(id))
-		piece.accessibility_name=Craft.Plates.info(id).artwork
-		piece.tooltip_text=Craft.Plates.caption(id)
+		piece.accessibility_name=Craft.VIEWS[id][3 if en else 2]
+		piece.tooltip_text=piece.accessibility_name
 		piece.draw.connect(_paint_piece.bind(piece,plate,id))
+		piece.texture_filter=TEXTURE_FILTER_LINEAR
 	# A short, tool-specific hint sits below the tools instead of over the paper.
 	var kinds:=["pen","eraser","hole","thread","cut","stamp"]
 	for j in kinds.size():
@@ -1933,12 +1961,18 @@ func craft()->void:
 		var button:=action("Tool"+kind,"",Rect2(229+j*86,462,79,85),choose_tool.bind(kind))
 		button.accessibility_name=w("craft."+kind)
 		button.tooltip_text=button.accessibility_name
+		button.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		button.draw.connect(_tool_ink.bind(button,kind,j))
-	caption("",Rect2(220,562,526,52),20,GREEN).name="InHand"
+	var guidance:=caption("",Rect2(220,562,526,52),22,GREEN)
+	guidance.name="InHand"
+	guidance.add_theme_font_override("font",Craft.HAND)
 	action("Undo",w("common.undo"),Rect2(568,381,83,58),sketch.undo).add_theme_font_size_override("font_size",18)
 	action("Redo",w("common.redo"),Rect2(657,381,85,58),sketch.undo.bind(true)).add_theme_font_size_override("font_size",18)
 	action("Flip",L("翻面","Turn over"),Rect2(862,633,117,56),_turn_mark).add_theme_font_size_override("font_size",19)
 	action("ArtExport",w("export.title"),Rect2(862,697,117,56),export_bookmark).add_theme_font_size_override("font_size",19)
+	# Only the old shelf copies lack a matching thumbnail to tap again.
+	if sketch.design.get("plate","") in Craft.LEGACY_ART:
+		action("LiftLegacy",L("取下旧画","Lift old print"),Rect2(1208,568,198,46),func():_paste(sketch.design.plate))
 	action("LiftSlip",L("取下题赠","Lift quote"),Rect2(1208,617,198,52),sketch.remove_imprint)
 	if draft.get("book","")!="":
 		action("Detach",L("从书中取出","Unclip"),Rect2(1208,683,198,52),detach)
@@ -1949,8 +1983,11 @@ func craft()->void:
 	for id:String in ["LiftSlip","Detach","ArtExport","Flip","Undo","Redo"]:
 		var b:=canvas.get_node_or_null(id) as Button
 		if b:
-			b.add_theme_font_override("font",Editions.FACE)
+			b.add_theme_font_override("font",UI.ACTION_FONT)
 			b.add_theme_font_size_override("font_size",19)
+	for tag in ["Finish","Copy","Place"]:
+		var entry:=canvas.get_node_or_null(tag) as Button
+		if entry:entry.add_theme_font_override("font",UI.ACTION_FONT)
 	sketch.edited.connect(func():
 		draft.design=sketch.design
 		_mark_sync()
@@ -1989,9 +2026,13 @@ func _paint_stock(b:Button,i:int)->void:
 
 func _paint_pad(b:Button,i:int)->void:
 	var active:bool=i==sketch.ink
-	var area:=Rect2(0,-3 if active or b.is_hovered() else 0,54,54)
-	b.draw_texture_rect(Print.Cuts.icon("droplet"),area,false,Color(Craft.INKS[i]))
-	if active:b.draw_texture_rect(Print.Cuts.icon("check"),Rect2(35,24,22,22),false,GREEN)
+	# Preserve the glass and paper highlights while changing the cap and ink.
+	var y:=0 if active or b.is_hovered() else 4
+	var dye:=Color(Craft.INKS[i])/Color("33565b")
+	b.draw_texture_rect_region(Craft.TOOLS,Rect2(6,y,42,13),Rect2(60,869,305,94),dye)
+	b.draw_texture_rect_region(Craft.TOOLS,Rect2(6,y+13,42,34),Rect2(60,963,305,247))
+	b.draw_texture_rect_region(Craft.TOOLS,Rect2(11,y+25,32,18),Rect2(94,1050,237,130),dye)
+	if active:b.draw_texture_rect(Print.Cuts.icon("check"),Rect2(16,23,22,22),false,Color("fff5da"))
 
 func _paint_block(b:Button,i:int)->void:
 	var active:bool=sketch.tool=="stamp" and sketch.block==i
@@ -2007,15 +2048,20 @@ func _paint_piece(b:Button,picture:Texture2D,id:String)->void:
 	b.draw_texture_rect_region(Craft.PAPERS,mount,stock)
 	var inset:=mount.grow(-5)
 	b.draw_texture_rect_region(picture,inset,Craft.Plates.crop(picture,inset.size,false,id))
-	if active:b.draw_texture_rect(Print.Cuts.icon("check"),Rect2(59,72,25,25),false,GREEN)
+	if active:
+		var tick:=Print.Cuts.icon("check")
+		b.draw_texture_rect(tick,Rect2(57,67,25,25),false,INK)
+		b.draw_texture_rect(tick,Rect2(57,65,25,25),false,Color("fff9de"))
 
 func _tool_ink(b:Button,kind:String,index:int)->void:
 	var selected:bool=sketch.tool==kind
 	var ink:=RUST if b.is_hovered() else GREEN if selected else INK
-	var glyph:=Print.Cuts.icon(Print.TOOLS[kind])
-	b.draw_texture_rect(glyph,Rect2(19,-3 if selected or b.is_hovered() else 2,42,42),false,ink)
+	var cut:Rect2=Craft.TOOL_CUTS[index]
+	var extent:=cut.size*(48./maxf(cut.size.x,cut.size.y))
+	var center:=Vector2(38,20 if selected or b.is_hovered() else 25)
+	b.draw_texture_rect_region(Craft.TOOLS,Rect2(center-extent*.5,extent),cut)
 	var name_en:String=["Pen","Eraser","Punch","Ribbon","Cut","Stamp"][index]
-	b.draw_string(Editions.FACE,Vector2(0,70),name_en if en else w("craft."+kind),HORIZONTAL_ALIGNMENT_CENTER,79,18,ink)
+	b.draw_string(UI.ACTION_FONT,Vector2(0,71),name_en if en else w("craft."+kind),HORIZONTAL_ALIGNMENT_CENTER,79,18,ink)
 	if selected:b.draw_texture_rect(Print.Cuts.icon("check"),Rect2(56,1,22,22),false,GREEN)
 
 func _swap_mark()->void:
@@ -2067,30 +2113,36 @@ func _select_block(i:int)->void:
 	cue.emit("letter_wood")
 
 func _mark_sync()->void:
+	if canvas.has_node("LiftLegacy"):
+		canvas.get_node("LiftLegacy").visible=sketch.design.get("plate","") in Craft.LEGACY_ART
 	canvas.get_node("LiftSlip").visible=sketch.design.has("imprint")
 	canvas.get_node("ArtExport").tooltip_text=L("正反两面存成一张图","Save both sides in one image") if sketch.design.has("imprint") else L("保存这一面","Save this side")
-	canvas.get_node("Undo").disabled=sketch.before.is_empty()
-	canvas.get_node("Redo").disabled=sketch.after.is_empty()
+	for tag in ["Undo","Redo"]:
+		var entry:=canvas.get_node(tag) as Button
+		entry.disabled=sketch.before.is_empty() if tag=="Undo" else sketch.after.is_empty()
+		entry.visible=not entry.disabled
 	var words:=canvas.get_node("BookmarkText") as LineEdit
 	var content:String=sketch.design.words[sketch.face]
 	if words.text!=content:words.text=content
 	var face_name:=canvas.get_node_or_null("CraftFace") as Label
 	if face_name:face_name.text=w("craft.front" if sketch.face==0 else "craft.reverse")
 	var notes:={
-		"pen":L("按住画一笔。右边的画，点一下就能贴上。","Drag to draw. Tap a print on the right to paste it."),
+		"pen":L("按住画一笔，或从右边选一张小画。","Drag to draw, or pick a scene on the right."),
 		"stamp":L("选一枚印章，按在纸面上。","Pick a stamp and press it onto the paper."),
 		"eraser":L("点一下擦一笔，拖动可以连着擦。","Tap one mark, or drag across several."),
 		"hole":L("在纸上打孔，离边缘留一点距离。","Punch a hole a little way in from the edge."),
 		"thread":L("点孔眼，解下丝带。","Tap the eyelet to untie the ribbon.") if sketch.design.thread else L("点孔眼，把丝带穿进去。","Tap the eyelet to thread the ribbon."),
 		"cut":L("在书签下沿，顺着虚线横着剪。","Cut across the dotted line near the foot.")}
+	if sketch.design.get("plate","") in Craft.ART:
+		notes.pen=L("按住画一笔。再点选中的小画就能揭下。","Drag to draw. Tap the chosen print again to lift it.")
 	var hint:=canvas.get_node("InHand") as Label
 	if not sketch.cut_allowed(390 if sketch.design.hole.is_empty() else maxi(390,int(sketch.design.hole[1])+20)):
 		notes.cut=L("剪到头了。撤销可以把纸接回来。","No room left to cut. Undo to restore the paper.")
 	if sketch.design.hole.is_empty():
 		notes.thread=L("先用打孔器在纸上打个孔。","Punch a hole before threading.")
 	hint.text=notes[sketch.tool]
-	var pt:=20
-	while pt>15 and Editions.FACE.get_string_size(hint.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>516:pt-=1
+	var pt:=22
+	while pt>15 and Craft.HAND.get_string_size(hint.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>516:pt-=1
 	hint.add_theme_font_size_override("font_size",pt)
 	for b in canvas.get_children():
 		if b is Button:b.queue_redraw()
@@ -2223,7 +2275,8 @@ func items()->void:
 		var subtitle:String=w("common.draft") if item.get("draft",false) else w("common.private")
 		if item.has("id") and BOOKS.has(item.id):subtitle=volume(item.id).title
 		if table=="outbox":subtitle=w("mail.local")
-		label(subtitle,Rect2(885,y+48,447,39),16,RUST)
+		if table=="bookmarks":_shelf_mark(entry,item)
+		label(subtitle,Rect2(931 if table=="bookmarks" else 885,y+48,401 if table=="bookmarks" else 447,39),16,RUST)
 
 func open_item(table:String,k:String)->void:
 	match table:
@@ -2420,8 +2473,8 @@ func bind_pages()->void:
 	else:
 		var face:=_print_sheet(step,Rect2(951,230,310,416))
 		face.name="StitchedCover"
-		_impress(face,route.title if route.title!="" else w("write.untitled"),Rect2(44,84,213,148),26)
-		_impress(face,route.author,Rect2(44,245,213,61),18)
+		_impress(face,route.title if route.title!="" else w("write.untitled"),Rect2(62,88,210,145),26)
+		_impress(face,route.author,Rect2(62,242,208,56),18)
 		if step==3:
 			# A second fastener, tied to this page so leaving it stops the sound.
 			var staple:=face.create_tween()
@@ -2432,8 +2485,8 @@ func bind_pages()->void:
 func _print_sheet(step:int,box:Rect2)->TextureRect:
 	var region:=AtlasTexture.new()
 	if step<2:
-		region.atlas=Binding.Jacket.STACK
-		region.region=Rect2(949,983,306,252)
+		region.atlas=Craft.TOOLS
+		region.region=Rect2(841,898,394,306)
 	else:
 		region.atlas=Binding.Jacket.TOWN
 		region.region=Binding.Jacket.BOARDS[0]

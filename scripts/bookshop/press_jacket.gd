@@ -43,35 +43,35 @@ func imprint(n:int,title:String,author:String,english:bool,blurb:="")->void:
 				verse+=row+"\n"
 				row=word
 			else:row=trial
-		_type("BackCopy",verse+row,Rect2(72,112,size.x-144,size.y-224),30,IVORY,PEN)
+		_type("BackCopy",verse+row,Rect2(size.x*.195,size.y*.20,size.x*.61,size.y*.55),30,IVORY,PEN)
 		return
 	art=Plates.load_plate("S%02d"%n)
 	match n:
 		1:
 			var parts:=title.split(" with " if en else "：",true,1)
-			_type("CoverTitle",parts[0],Rect2(62,48,386,99),62,IVORY)
-			if parts.size()>1:_type("Subtitle",("with " if en else "")+parts[1],Rect2(65,153,382,62),32,GOLD,PEN)
-			_type("Series","Small Business   ·   I" if en else "民 间 创 业 丛 书    ·    一",Rect2(63,514,405,50),21,IVORY)
+			_type("CoverTitle",parts[0],Rect2(96,91,325,87),62,IVORY)
+			if parts.size()>1:_type("Subtitle",("with " if en else "")+parts[1],Rect2(96,180,325,56),32,GOLD,PEN)
+			_type("Series","Small Business   ·   I" if en else "民 间 创 业 丛 书    ·    一",Rect2(90,462,202,49),21,IVORY)
 		2:
-			_type("CoverTitle",_wrap(title,"a Smug","自以为是"),Rect2(52,48,393,185),49,IVORY,PEN,HORIZONTAL_ALIGNMENT_LEFT)
-			_type("Credit","An anonymous seabird" if en else "匿名海鸟来稿",Rect2(48,561,377,44),24,GOLD,PEN,HORIZONTAL_ALIGNMENT_RIGHT)
+			_type("CoverTitle",_wrap(title,"a Smug","自以为是"),Rect2(94,137,318,99),49,IVORY,PEN,HORIZONTAL_ALIGNMENT_LEFT)
+			_type("Credit","An anonymous seabird" if en else "匿名海鸟来稿",Rect2(91,509,208,44),24,GOLD,PEN,HORIZONTAL_ALIGNMENT_RIGHT)
 		3:
-			_type("Field","FIELD NOTES   /   03" if en else "海 岸 调 查 记 录    /    03",Rect2(57,28,406,45),22,GOLD,SERIF,HORIZONTAL_ALIGNMENT_LEFT)
-			_type("CoverTitle",_wrap(title,"Gulls","的长期").replace("\n的","的\n"),Rect2(55,91,430,149),47,IVORY,SERIF,HORIZONTAL_ALIGNMENT_LEFT)
+			_type("Field","FIELD NOTES   /   03" if en else "海 岸 调 查 记 录    /    03",Rect2(105,39,226,45),22,GOLD,SERIF,HORIZONTAL_ALIGNMENT_LEFT)
+			_type("CoverTitle",_wrap(title,"Gulls","的长期").replace("\n的","的\n"),Rect2(105,112,351,116),47,IVORY,SERIF,HORIZONTAL_ALIGNMENT_LEFT)
 		4:
 			var parts:=title.split("101")
-			if not en:_type("Prefix",parts[0],Rect2(56,31,415,64),43,IVORY)
-			_type("CoverTitle","101",Rect2(40,24 if en else 103,440,182 if en else 151),147,GOLD)
-			_type("Subtitle",_wrap(parts[1].strip_edges(),"a Sandwich",""),Rect2(40,215 if en else 265,440,126 if en else 78),46,IVORY)
+			if not en:_type("Prefix",parts[0],Rect2(103,50,232,52),43,IVORY)
+			_type("CoverTitle","101",Rect2(103,85 if en else 104,308,127 if en else 133),147,GOLD)
+			_type("Subtitle",_wrap(parts[1].strip_edges(),"a Sandwich",""),Rect2(103,213 if en else 238,359,114 if en else 89),46,IVORY)
 		6:
-			_type("CoverTitle",_wrap(title,"a Classic","读过"),Rect2(52,42,427,132),49,IVORY)
-			_type("CoverAuthor",author,Rect2(60,181,410,46),25,GOLD,PEN)
-			_type("Boast","An intellectual bestseller" if en else "知识界畅销读物",Rect2(55,609,292,48),19,IVORY)
-			_type("Sales","Copies sold: 3" if en else "销量：3",Rect2(351,609,126,48),19,GOLD)
+			_type("CoverTitle",_wrap(title,"a Classic","读过"),Rect2(106,104,335,111),49,IVORY)
+			_type("CoverAuthor",author,Rect2(106,217,352,42),25,GOLD,PEN)
+			_type("Boast","An intellectual bestseller" if en else "知识界畅销读物",Rect2(96,545,200,43),19,IVORY)
+			_type("Sales","Copies sold: 3" if en else "销量：3",Rect2(96,591,200,40),19,GOLD)
 		10:
 			var lines:="\n".join(title.split("")) if not en else _wrap(title,"Doing","").replace("Doing ","Doing\n")
-			_type("CoverTitle",lines,Rect2(36,57,116,490),44 if not en else 34,IVORY)
-			_type("Imprint",author,Rect2(35,593,118,56),18,GOLD,PEN)
+			_type("CoverTitle",lines,Rect2(78,78,93,437),44 if not en else 34,IVORY)
+			_type("Imprint",author,Rect2(78,537,118,56),18,GOLD,PEN)
 
 func _wrap(text:String,latin:String,han:String)->String:
 	var start:=latin if en else han
@@ -109,12 +109,12 @@ func _draw()->void:
 	if back:
 		draw_set_transform(Vector2(size.x,0),0,Vector2(-1,1))
 	var board:int=STOCK[number-1]
-	draw_texture_rect_region(Binding.COVERS[board],Rect2(Vector2.ZERO,size),Binding.BOARDS[board],Color(Binding.TINT[board]))
+	draw_texture_rect_region(Binding.TOWN,Rect2(Vector2.ZERO,size),Binding.BOARDS[board])
 	if back or not art:return
 	match number:
-		1:_print(Rect2(78,243,355,239),Vector2(.5,.23))
-		2:_print(Rect2(79,245,328,303),Vector2(.5,.96))
-		3:_print(Rect2(74,265,382,311))
-		4:_print(Rect2(79,361,365,229),Vector2(.5,.45))
-		6:_print(Rect2(116,248,314,329))
-		10:_print(Rect2(171,64,188,534),Vector2(.62,.56))
+		1:_print(Rect2(95,242,333,204),Vector2(.5,.23))
+		2:_print(Rect2(94,245,305,224),Vector2(.5,.96))
+		3:_print(Rect2(105,241,303,219))
+		4:_print(Rect2(105,334,352,175),Vector2(.5,.45))
+		6:_print(Rect2(125,265,291,261))
+		10:_print(Rect2(177,120,143,382),Vector2(.62,.56))

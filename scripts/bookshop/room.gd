@@ -49,7 +49,8 @@ static func low_shelf(game:Control)->void:
 	# Keep the two cubbies separate. Use the books already packed in town.
 	for i in 2:
 		var cover:=AtlasTexture.new()
-		cover.atlas=Desk.Binding.Jacket.COVERS[i]
+		cover.atlas=Desk.Binding.Jacket.TOWN
+		cover.filter_clip=true
 		cover.region=Desk.Binding.Jacket.BOARDS[i]
 		var volume:=UI.texture(shelf,"",Rect2(10+i*84,15,53,62))
 		volume.texture=cover

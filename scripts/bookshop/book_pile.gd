@@ -117,6 +117,6 @@ func _draw()->void:
 	# A strip from the same town book wraps over the spine of each copy.
 	var id:int=Jacket.STOCK[number-1]
 	var cut:Rect2=Jacket.Binding.BOARDS[id]
-	cut.position+=cut.size*Vector2(.10,.18)
-	cut.size*=Vector2(.8,.17)
-	draw_texture_rect_region(Jacket.Binding.COVERS[id],Rect2(Vector2.ZERO,size),cut,Color(Jacket.Binding.TINT[id]))
+	cut.position+=cut.size*Vector2(.22,.41)
+	cut.size*=Vector2(.60,.17)
+	draw_texture_rect_region(Jacket.Binding.TOWN,Rect2(Vector2.ZERO,size),cut)

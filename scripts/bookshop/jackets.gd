@@ -1,15 +1,12 @@
 extends Control
-## Reuse the town's own volumes. Type and museum plates sit on the board
-## between the cloth hinge and the visible page block.
+## Hand-bound editions. Only the binding is shared; the original plate
+## and title remain attached to their catalogue id at every preview size.
 const TYPE=preload("res://modules/restaurant/assets/fonts/noto_serif_sc.ttf")
-const TOWN=preload("res://assets/authoring/sharing_0102/binding.png")
-const STACK=preload("res://assets/authoring/sharing_0102/bookstack.png")
-const BLUE=preload("res://assets/authoring/sharing_0102/parcel.png")
-const COVERS=[TOWN,TOWN,STACK,BLUE,TOWN,BLUE]
-const BOARDS:=[Rect2(40,26,258,290),Rect2(343,26,272,293),Rect2(37,345,231,303),
-	Rect2(694,30,173,281),Rect2(343,26,272,293),Rect2(694,30,173,281)]
-const TINT:=["f7f7ee","bca8ac","fffef3","97aaa9","aaab9e","779f83"]
-const DYES:=["3b4e3b","853c2b","3d4163","324e68","783d28","27494f"]
+const TOWN=preload("res://assets/authoring/bindery_0102/boards.png")
+# A little headroom around each spine prevents clipping of ink and ribbon.
+const BOARDS:=[Rect2(35,81,379,496),Rect2(437,81,380,532),Rect2(841,81,378,497),
+	Rect2(35,647,379,501),Rect2(436,647,381,501),Rect2(840,647,379,501)]
+const DYES:=["374b3a","873f31","3e4e73","323d5b","603341","24545b"]
 const Plates=preload("res://scripts/bookshop/plates.gd")
 const CREAM=Color("fff0ce")
 enum Art { ROOFS, GARDEN, THREAD, COLUMN, WATER, SHOUT, NOIR, PASTURE, ORBIT }
@@ -39,7 +36,16 @@ static func family_for(id:String)->int:
 
 static func binding_for(id:String)->int:
 	if id=="090":return 1
-	return (family_for(id)*3+id.hash())%BOARDS.size()
+	# The bookseller's subjects share a binding, not a random recolour.
+	match family_for(id):
+		Art.GARDEN:return 1 if id.hash()%3==0 else 0
+		Art.PASTURE:return 4
+		Art.WATER:return 5 if id.hash()%2 else 3
+		Art.NOIR:return 3
+		Art.THREAD:return 5
+		Art.SHOUT:return 1
+		Art.ORBIT:return 2
+	return [0,2,4][id.hash()%3]
 
 static func cloth_for(id:String,_title:String,wear:float)->Color:
 	return Color(DYES[binding_for(id)]).lightened(.045*wear)
@@ -67,14 +73,18 @@ func set_type(book:Dictionary,en:bool,year:int,language:String,sold:bool)->void:
 		Art.PASTURE:scale=Vector2(1.12,.89)
 		Art.ORBIT:scale=Vector2(.96,1.03)
 		Art.SHOUT:scale=Vector2(.92,.92)
-	var top:=42 if top_title else 359
-	image_rect=Rect2(92,266 if top_title else 52,355,284)
+	# Leave the two decorated corners and the entire spine free. The
+	# edition line sits at the open end of the cover opposite the plate.
+	var top:=109 if top_title else 355
+	var foot:=521 if top_title else 40
+	image_rect=Rect2(105,270 if top_title else 128,326,212)
 	if art in [Art.COLUMN,Art.GARDEN,Art.ORBIT,Art.NOIR]:
-		image_rect=Rect2(122,258 if top_title else 47,295,297)
+		image_rect=Rect2(130,242 if top_title else 94,267,267)
+		top=86 if top_title else 369
 	if art==Art.THREAD and not en and title.length()<=10 and author.length()<=12 and parts.size()==1:
-		image_rect=Rect2(83,82,178,456)
-		_vertical("CoverTitle",title,407,64,46,465,CREAM)
-		_vertical("CoverAuthor",author,317,86,23,425,foil)
+		image_rect=Rect2(104,61,181,454)
+		_vertical("CoverTitle",title,389,119,46,363,CREAM)
+		_vertical("CoverAuthor",author,320,119,23,400,foil)
 	else:
 		var ink:=CREAM
 		var lines:=parts[0]
@@ -90,13 +100,15 @@ func set_type(book:Dictionary,en:bool,year:int,language:String,sold:bool)->void:
 				pivot=best_break if best_break>0 else lines.length()
 			if pivot<lines.length():lines=lines.left(pivot)+"\n"+lines.substr(pivot).strip_edges()
 		var subtitle:=parts.size()>1
-		_type("CoverTitle",lines,Rect2(79,top,369,102 if subtitle else 137),52,ink)
-		if subtitle:_type("Subtitle","（"+parts[1],Rect2(79,top+103,369,37),22,ink)
-		_type("CoverAuthor",author,Rect2(79,top+145,369,47),25,foil)
+		_type("CoverTitle",lines,Rect2(100,top,318,71 if subtitle else 103),52,ink)
+		if subtitle:_type("Subtitle","（"+parts[1],Rect2(100,top+72,318,31),22,ink)
+		_type("CoverAuthor",author,Rect2(102,top+105,313,42),25,foil)
 	if sold:
-		_type("SoldOut","SOLD OUT" if en else "已售罄",Rect2(167,563,192,47),29,CREAM)
+		_type("SoldOut","SOLD OUT" if en else "已售罄",Rect2(103,foot+8,177,46),26,CREAM)
 	elif meta!="":
-		_type("Edition",meta,Rect2(97,561,326,41),20,foil)
+		if TYPE.get_string_size(meta,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x>189:
+			meta=meta.replace("    ·    ","\n")
+		_type("Edition",meta,Rect2(99,foot+2,205,51),19,foil)
 	queue_redraw()
 
 func _type(tag:String,copy:String,r:Rect2,pt:int,ink:Color)->Label:
@@ -126,11 +138,12 @@ func _type(tag:String,copy:String,r:Rect2,pt:int,ink:Color)->Label:
 
 func _vertical(tag:String,copy:String,x:int,y:int,pt:int,space:int,ink:Color)->void:
 	var text:="\n".join(copy.split(""))
-	_type(tag,text,Rect2(x-40,y,80,mini(space,ceili(TYPE.get_height(pt)*copy.length()+6))),pt,ink)
+	var column:=60 if tag=="CoverTitle" else 46
+	_type(tag,text,Rect2(x-column*.5,y,column,mini(space,ceili(TYPE.get_height(pt)*copy.length()+6))),pt,ink)
 
 func _draw()->void:
 	if key.is_empty():return
-	draw_texture_rect_region(COVERS[board],Rect2(0,0,510,710),BOARDS[board],Color(TINT[board]))
+	draw_texture_rect_region(TOWN,Rect2(0,0,510,710),BOARDS[board])
 	if plate:
 		var detail:=Plates.crop(plate,image_rect.size,plate.get_width()<plate.get_height(),key)
 		draw_texture_rect_region(plate,image_rect,detail)
