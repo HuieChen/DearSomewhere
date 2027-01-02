@@ -129,12 +129,11 @@
       "Arthur"
     ],
     "label": [
-      "盒装桌游和一副扑克",
-      "Board game and a pack of cards"
+      "盒装桌游",
+      "Boxed board game"
     ],
     "items": {
-      "board_game": 1,
-      "cards": 1
+      "board_game": 1
     }
   },
   "G09": {

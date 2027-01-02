@@ -57,6 +57,7 @@ def public_letter(before, after, actions, check, *, inserts=True, ask_residents=
     week = after["sharing_week"]
     check(week == before["sharing_week"] and week["version"] == 1, "changed Sharing Week after credits")
     gifts = load(DATA.parent / "sharing" / "gifts.json")
+    check(gifts["G08"]["items"] == {"board_game": 1}, "Arthur sends just the boxed board game")
     ledger = week["ledger"]
     check(set(ledger) == set("1234"), "expected four deliveries")
     history, tasks = {}, {}
@@ -93,6 +94,7 @@ def public_letter(before, after, actions, check, *, inserts=True, ask_residents=
             if personal:
                 check(obj["container_parent_id"] == "4/spare/activity", "postcard in wrong parcel")
         check(not expected, f"missing gifts: {list(expected)}")
+        check(len(lot["items"]) == (14, 22, 15, 19)[day - 1] + int(card), f"incorrect delivery size on day {day}")
         history[key] = lot
         expected_clicks.append("SharingTray")
         if day == 1 and ask_residents:

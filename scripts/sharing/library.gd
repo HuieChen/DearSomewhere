@@ -217,7 +217,10 @@ func _recipe(entry: Dictionary) -> Dictionary:
 	var zh := Kitchen.starter("zh")
 	var english := Kitchen.starter("en")
 	result.title = [zh.title, english.title]
-	result.method = [zh.notes, english.notes]
+	# The reading copy gives quantities and a fuller method for the same serving.
+	result.ingredients = []
+	for line: String in entry.ingredients:
+		result.ingredients.append(line.replace("{ml}", str(int(zh.dish.water_ml))))
 	return result
 
 func _contents(panel: Control) -> void:
@@ -226,7 +229,7 @@ func _contents(panel: Control) -> void:
 	_figure(panel, pic, Rect2(287, 157, 386, 305), title)
 	Print.ink(panel, title, Rect2(224, 467, 512, 119), 39 if large else 35, accent, true)
 	Print.ink(panel, _local(data.by), Rect2(240, 586, 480, 49), 28, Print.INK, true)
-	Print.ink(panel, _local(data.opening), Rect2(236, 639, 488, 92), 28 if large else 25, Print.INK, true)
+	Print.ink(panel, _local(data.opening), Rect2(224, 637, 512, 114), 28 if large else 25, Print.INK, true)
 	var spacing := 73 if last > 5 else 92
 	var start := 182 if last > 5 else 207
 	for i in range(1, last + 1):
@@ -290,9 +293,10 @@ func _looks(panel: Control, entry: Dictionary, n: int) -> void:
 			if i == 0 and n in [1, 6]: pair = str(entry.looks[1 - side][0])
 			elif id in ["rosette_rae", "rosette_nao"]: pair = id + "_back"
 			_figure(panel, item, layout[i], title_line, [-6.0, 7.0, 3.0][i], id, pair)
-	Print.ink(panel, _local(entry.title), Rect2(245, 587, 470, 97), 34 if large else 31, accent, true, name_ink)
+	Print.ink(panel, _local(entry.title), Rect2(223, 553, 514, 49), 32 if large else 28, accent, true)
+	Print.ink(panel, _local(entry.caption), Rect2(229, 607, 502, 141), 28 if large else 25, Print.INK, false, null, 19, 3)
 	var note_parent := panel
-	var note_at := Rect2(878, 568, 484, 149)
+	var note_at := Rect2(867, 567, 506, 178)
 	if n == 2:
 		# One physical insert in Rae's copy. It stays on this spread only.
 		note_parent = UI.paper_leaf(panel, Rect2(865, 569, 509, 146), Color("ffddda"))
@@ -310,16 +314,41 @@ func _looks(panel: Control, entry: Dictionary, n: int) -> void:
 		crease.points = PackedVector2Array([Vector2(469, 6), Vector2(467, 37), Vector2(502, 40)])
 		fold.add_child(crease)
 		note_at = Rect2(26, 12, 457, 122)
-	Print.ink(note_parent, _local(entry.note), note_at, 35 if large else 31, accent, true, name_ink)
+	Print.ink(note_parent, _local(entry.note), note_at, 30 if large else 27, accent, true, name_ink, 19, 3)
 
 func _dish(panel: Control, entry: Dictionary) -> void:
 	var chef := Print.hand("chef", en)
 	var title_line := _local(entry.title)
-	Print.ink(panel, title_line, Rect2(230, 163, 500, 112), 41 if large else 35, accent, true, chef)
+	Print.ink(panel, title_line, Rect2(222, 142, 516, 89), 41 if large else 35, accent, true, chef)
+	var count := int(entry.servings)
+	var timing := _t("%d 人份　·　约 %d 分钟", "Serves %d   ·   about %d min") % [count, int(entry.minutes)]
+	Print.ink(panel, timing, Rect2(238, 237, 484, 43), 27 if large else 24, accent, true)
 	for i in 2:
-		_figure(panel, FOOD[entry.drawings[i]], Rect2(245 + i * 208, 267 + i * 64, 255, 241), title_line, -7.0 if i == 0 else 8.0)
-	Print.ink(panel, _local(entry.ingredients), Rect2(230, 584, 500, 118), 33 if large else 29, Print.INK, true, chef)
-	Print.ink(panel, _local(entry.method), Rect2(871, 166, 500, 378 if entry.has("note") else 528), 38 if large else 33, Print.INK, false, chef, 26, 9)
+		_figure(panel, FOOD[entry.drawings[i]], Rect2(245 + i * 208, 291 + i * 51, 247, 210), title_line, -7.0 if i == 0 else 8.0)
+	Print.ink(panel, _local(entry.ingredients), Rect2(222, 558, 516, 174), 30 if large else 26, Print.INK, true, null, 20, 5)
+	var steps := _local(entry.method).split("\n", false)
+	var available := 390.0 if entry.has("note") else 578.0
+	var heights: Array[float] = []
+	var pt := 31 if large else 26
+	var pen := Print.Editions.FACE
+	var space := 16.0
+	# Share the type size across all three steps. A long middle step takes
+	# more lines without squeezing the last one into the margin note.
+	while true:
+		heights.clear()
+		for step in steps:
+			var extent := pen.get_multiline_string_size(step, HORIZONTAL_ALIGNMENT_LEFT, 458, pt, -1, Print.BREAKS)
+			heights.append(ceilf(extent.y) + 4 * ceili(extent.y / pen.get_height(pt)) + 5)
+		if pt <= 18 or heights.reduce(func(total, h): return total + h, 0.0) + space * (steps.size() - 1) <= available:
+			break
+		pt -= 1
+	var y := 141.0
+	for i in steps.size():
+		Print.ink(panel, str(i + 1), Rect2(856, y, 40, pen.get_height(pt) + 4), pt, accent, true, chef)
+		var body := Print.ink(panel, steps[i], Rect2(902, y, 465, heights[i]), pt, Print.INK, false, pen, pt)
+		body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		body.name = "RecipeStep%d" % (i + 1)
+		y += heights[i] + space
 	if entry.has("note"):
 		var slip := UI.paper_leaf(panel, Rect2(868, 547, 506, 165))
 		slip.name = "SaltInMargin"

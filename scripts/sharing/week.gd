@@ -333,6 +333,26 @@ static func _matches(parcel:Dictionary,target:Dictionary,day:int)->bool:
 		elif not _same_field(parcel[field],target[field]):return false
 	return true
 
+# Only old saves can contain this second piece from Arthur. Check the
+# original item, then validate the entire remaining shipment before accepting
+# the change. Never allow a new dispatch to include the retired piece.
+static func restore_receipt(saved:Variant)->void:
+	if not saved is Dictionary or not _whole(saved.get("day"),4,5):return
+	var w:Variant=saved.get("sharing_week")
+	if not w is Dictionary or not w.get("ledger") is Dictionary:return
+	var lot:Variant=w.ledger.get("4")
+	if not lot is Dictionary or not lot.get("items") is Array:return
+	for i in lot.items.size():
+		var parcel:Variant=lot.items[i]
+		if not parcel is Dictionary or not _same_field(parcel.get("instance_id"),"G08/cards/0"):continue
+		var retired:Dictionary=items("G08",4)[0]
+		retired.merge({"item_id":"cards","instance_id":"G08/cards/0","rights_id":"local/cards",
+			"dimensions":[1,1],"physical_height":1},true)
+		if not _matches(parcel,retired,4):return
+		lot.items.remove_at(i)
+		if not valid(w,int(saved.day)):lot.items.insert(i,parcel)
+		return
+
 static func _manifest(w:Dictionary,lot:Dictionary,day:int,seen:Dictionary)->bool:
 	if not lot.get("returned",false) is bool or lot.size()!=9+int(lot.has("returned")):return false
 	var assigned:=groups(day)

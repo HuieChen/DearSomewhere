@@ -5,6 +5,8 @@ const UI=preload("res://scripts/ui/paper_ui.gd")
 const Wood=preload("res://scripts/campaign/daily_mail_desk.gd")
 const Week=preload("res://scripts/sharing/week.gd")
 const Art=preload("res://scripts/sharing/art.gd")
+const Dispatch=preload("res://scripts/sharing/dispatch_plan.gd")
+const Carton=preload("res://scripts/campaign/gift_parcel.gd")
 const Library=preload("res://scripts/sharing/library.gd")
 const Cartons=preload("res://scripts/sharing/parcel_table.gd")
 const Paper=preload("res://scripts/sharing/paper_table.gd")
@@ -32,6 +34,7 @@ var view:=""
 var page:=0
 var key:=""
 var source:=""
+var inspected:=""
 var row:Control
 var message:Label
 var table
@@ -42,26 +45,50 @@ var queued:=false
 var error:Control
 var _after_save:Callable
 var typing:TextEdit
+var _dispatch_page:=Vector2i.ZERO
 # Only the open state of these objects is a second view. Inspection never
 # changes packing, the delivery manifest or the recipient’s copy of a note.
 const REVERSE={
-	"board_game":"open_game","cards":"card_fan","gomoku":"open_board",
+	"board_game":"open_game","gomoku":"open_board",
 	"pencils":"open_pencils","planner":"open_planner","rosette_rae":"rosette_rae_back",
 	"rosette_nao":"rosette_nao_back","hat":"folded_hat","towel":"towel_folded",
 	"sword":"sheathed","disc_wave":"sleeve_wave","disc_lamp":"sleeve_lamp",
 	"disc_orange":"sleeve_orange","disc_night":"sleeve_night"}
-const SETS={
-	"G02":["reading_book","mountain","fish_book","bookmark","tassel"],
-	"G07":["treat_a","treat_b","treat_c","treat_d","food"],
-	"G18":["clip","clip_blue","hat","socks","winter_socks"]}
+# Centre, longest edge and tilt in the 1600 × 900 desk. Each group shares
+# one scale. Different drawings of the same kind are laid out separately.
+const DEPOSITS={
+	"G01":{"sword":Vector4(504,239,448,-2),"sheath":Vector4(497,412,382,2),"sword_base":Vector4(520,564,365,0)},
+	"G02":{"reading_book":Vector4(291,333,166,-5),"mountain":Vector4(516,313,142,4),
+		"fish_book":Vector4(706,341,119,-3),"bookmark":Vector4(391,523,103,6),"tassel":Vector4(582,513,103,-5)},
+	"G03":{"corn":Vector4(295,404,169,0),"beans":Vector4(491,395,188,0),"tomatoes":Vector4(706,385,207,0)},
+	"G04":{"rosette_rae":Vector4(306,307,115,-5),"badge2":Vector4(465,323,90,5),
+		"phone":Vector4(318,492,41,6),"star":Vector4(463,482,41,-6),
+		"fashion":Vector4(681,310,164,-4),"tampons":Vector4(663,511,82,3)},
+	"G05":{"rosette_nao":Vector4(604,287,115,-5),"purple_star":Vector4(758,300,41,6),
+		"gomoku":Vector4(362,412,280,-3),"cups":Vector4(666,489,82,4)},
+	"G06":{"disc_wave":Vector4(274,391,191,-3),"disc_orange":Vector4(505,424,191,2),
+		"disc_night":Vector4(736,386,191,-3),"disc_lamp":Vector4(507,414,191,3)},
+	"G07":{"treat_a":Vector4(283,322,122,-4),"treat_b":Vector4(457,315,122,4),
+		"treat_c":Vector4(294,496,122,5),"treat_d":Vector4(467,491,122,-3),"food":Vector4(692,407,205,4)},
+	"G08":{"board_game":Vector4(507,412,280,-3)},
+	"G09":{"towel":Vector4(317,279,229,-4),"toothbrush":Vector4(553,267,175,4),
+		"memo":Vector4(728,285,132,-5),"pencil_case":Vector4(385,535,170,5),"portrait":Vector4(615,522,115,-5)},
+	"G10":{"fries":Vector4(507,411,184,-4)},
+	"G11":{"bread":Vector4(507,411,217,4)},
+	"G12":{"sketchbook":Vector4(359,410,227,-5),"stickers":Vector4(641,391,138,5)},
+	"G13":{"fables":Vector4(507,411,223,-4)},
+	"G14":{"folded_chart":Vector4(353,402,259,-3),"star_card":Vector4(665,389,139,5)},
+	"G15":{"sketchbook":Vector4(295,406,206,-4),"pencils":Vector4(537,397,177,4),"toy":Vector4(739,424,114,-6)},
+	"G16":{"planner":Vector4(321,407,190,-5),"stickers":Vector4(555,378,144,5),"tape":Vector4(732,445,63,-3)},
+	"G17":{"novel":Vector4(387,408,197,-5),"puzzle":Vector4(625,421,108,5)},
+	"G18":{"clip":Vector4(272,311,38,-6),"clip_blue":Vector4(409,300,38,5),
+		"hat":Vector4(638,298,161,-4),"socks":Vector4(355,510,142,-5),"winter_socks":Vector4(609,516,142,4)},
+	"G19":{"pads":Vector4(507,392,181,-3)},
+	"G21":{"memo":Vector4(507,408,196,-4)}}
+const SEPARATE_PIECES=["G02","G07","G18"]
 
 static func picture(parent:Node,art:Texture2D,box:Rect2,angle:=0.0)->TextureRect:
-	var pic:=TextureRect.new()
-	pic.texture=art
-	pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.mouse_filter=MOUSE_FILTER_IGNORE
-	UI.place(pic,parent,box)
+	var pic:=Art.picture(parent,art,box)
 	pic.pivot_offset=box.size*.5
 	pic.rotation_degrees=angle
 	return pic
@@ -343,7 +370,15 @@ func _start(id:String)->void:
 func _build_table()->void:
 	_surface("packing",Titles[key][int(english)])
 	table=Cartons.new() if key in Week.Boxes.BOXES else Paper.new()
-	UI.place(table,row,Rect2(50,100,1500,680))
+	if key in Week.Boxes.BOXES:
+		var title_strip:=row.find_child("PackingHeading",true,false).get_parent()
+		row.remove_child(title_strip)
+		title_strip.queue_free()
+		UI.place(table,row,Rect2(50,0,1500,780))
+		table.accessibility_description=Titles[key][int(english)]
+		row.move_child(row.get_node("CloseSharing"),-1)
+	else:
+		UI.place(table,row,Rect2(50,100,1500,680))
 	table.hint.connect(_tip)
 	table.cue.connect(_cue)
 	table.changed.connect(_placement)
@@ -454,23 +489,30 @@ func _deposits(index:int)->void:
 	var note_id:="G10" if key=="G11" else key
 	var note:String=w.edits.get(note_id,Week.Letters.data.notes.get(note_id,["",""])[int(english)])
 	UI.body(stock,note,Rect2(49,241,436,237),25)
-	var things:Array=SETS.get(key,g.items.keys())
+	var things:Array=DEPOSITS[key].keys()
 	if key=="G06":things=["disc_lamp"] if day==4 else ["disc_wave","disc_orange","disc_night"]
-	var width:=635.0/float(mini(3,things.size()))
 	for i in things.size():
 		var obj:String=things[i]
-		var x:=165+(i%3)*width
-		var h:=187 if things.size()>3 else 329
-		var y:float=(170.0 if things.size()>3 else 246.0)+int(i/3.0)*236.0
+		var pose:Vector4=DEPOSITS[key][obj]
+		var folded:=obj=="hat"
+		var art:=Art.texture(REVERSE[obj] if folded else obj)
+		var span:=Art.extent(art)
+		span*=pose.z/maxf(span.x,span.y)
+		# Enclose the tilted drawing and keep a generous target for small
+		# pins, clips and charms without enlarging the art itself.
+		var angle:=deg_to_rad(pose.w)
+		var bounds:=Vector2(span.x,0).rotated(angle).abs()+Vector2(0,span.y).rotated(angle).abs()
+		var target:=(bounds+Vector2(22,22)).max(Vector2(100,100)).ceil()
 		var hold:=Wood.bare(Button.new())
 		hold.name="Inspect_"+obj
 		hold.mouse_default_cursor_shape=CURSOR_POINTING_HAND
 		hold.accessibility_name=_tr("细看","Inspect")+"  "+g.label[int(english)]+"  "+str(i+1)
-		UI.place(hold,row,Rect2(x,y,width-22,h))
-		picture(hold,Art.texture(obj),Rect2(9,7,width-40,h-14),-5 if i%2==0 else 6)
-		hold.pressed.connect(_look.bind(obj,false))
-		if not key in SETS and g.items[obj]>1:
-			UI.label(row,"× %d"%int(g.items[obj]),Rect2(x+width*.5-31,y+h,78,37),22,Mist)
+		UI.place(hold,row,Rect2(Vector2(pose.x,pose.y)-target*.5,target))
+		picture(hold,art,Rect2((target-span)*.5,span),pose.w)
+		hold.pressed.connect(_look.bind(obj,folded))
+		if key not in SEPARATE_PIECES and g.items[obj]>1:
+			var count:=UI.label(row,"× %d"%int(g.items[obj]),Rect2(pose.x-39,pose.y+target.y*.5,78,37),22,Mist)
+			count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_btn("PreviousDonation","◀",Rect2(58,345,78,77),_deposits.bind(page-1))
 	_btn("NextDonation","▶",Rect2(1466,345,78,77),_deposits.bind(page+1)).grab_focus()
 	if key in Books and not (key=="G06" and day==4):_btn("ReadDonation",_tr("试听","Listen") if key=="G06" else _tr("翻开看看","Open book"),Rect2(902,706,265,59),_book.bind(Books[key]))
@@ -487,18 +529,27 @@ func _deposits(index:int)->void:
 
 func _look(obj:String,turned:bool)->void:
 	var g:Dictionary=Week.Gifts.data[key]
+	inspected=obj
 	_surface("inspect",g.name[int(english)])
 	_cue("pin_clasp" if obj.begins_with("rosette") else "paper_touch")
 	var shown:String=REVERSE[obj] if turned else obj
-	var box:=Rect2(420,130,760,551)
-	if shown=="open_board":
-		box=Rect2(276,174,685,500)
-		picture(row,Art.texture("stones"),Rect2(977,262,327,266),5)
+	# Inspect small keepsakes at five times their tabletop size. A large
+	# book or game is already readable before reaching that magnification.
+	var pose:Vector4=DEPOSITS[key][obj]
+	var art:=Art.texture(shown)
+	var extent:=Art.extent(art)
+	extent*=minf(pose.z*5.0/maxf(extent.x,extent.y),minf(760.0/extent.x,551.0/extent.y))
+	var target:=(extent+Vector2(20,20)).max(Vector2(200,200)).ceil()
 	var item:=Wood.bare(Button.new())
 	item.name="Closeup"
 	item.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-	UI.place(item,row,box)
-	picture(item,Art.texture(shown),Rect2(Vector2.ZERO,box.size))
+	if shown=="open_board":
+		UI.place(item,row,Rect2(276,174,1044,500))
+		picture(item,art,Rect2(0,0,685,500))
+		picture(item,Art.texture("stones"),Rect2(701,88,327,266),5)
+	else:
+		UI.place(item,row,Rect2(Vector2(800,405)-target*.5,target))
+		picture(item,art,Rect2((target-extent)*.5,extent))
 	var back:=_btn("ReturnToNote",_tr("放回去","Put it back"),Rect2(854 if obj in REVERSE else 643,715,314,67),_return_item.bind(obj))
 	if obj in REVERSE:
 		var caption:=_tr("翻过来","Turn over")
@@ -694,6 +745,132 @@ func _retry_delivery()->void:
 	_btn("PutBackSlips",_tr("收好底单","Put away receipts"),Rect2(634,697,332,68),request_close).grab_focus()
 	_tip("签收的底单齐了。","The signed receipts are back.")
 
+const BOX_LABELS={
+	"reading_room":["阅读室书箱","Reading room"],"workshop":["手工材料箱","Craft supplies"],
+	"activity":["活动室用箱","Activity room"],"pantry":["食品箱","Pantry"],
+	"supply":["生活用品箱","Shared supplies"],"music":["唱片箱","Records"],
+	"kitchen":["当日鲜食","Fresh food"]}
+
+# Only the packed objects on the receipt count as gifts. A sheathed model
+# and a filled pouch also carry the original tickets for their contents.
+static func _box_count(box:Dictionary)->int:
+	var count:=0
+	for layer:Array in box.layers:
+		for piece:Dictionary in layer:
+			count+=int(not piece.instance.is_empty())+piece.inside.size()
+	return count
+
+func _dispatch_preview(boxes:Array[Dictionary])->void:
+	if boxes.is_empty():
+		picture(row,Art.texture("sent_tray"),Rect2(86,180,740,470)).name="DispatchTray"
+		return
+	# One ruler for the whole day. The floor excludes the walls and front lip.
+	var largest:=Vector2.ZERO
+	for box:Dictionary in boxes:
+		largest=largest.max(Vector2(box.width,box.depth))
+	var cm:=minf(800.0/largest.x,544.0/largest.y)
+	_dispatch_page=Vector2i.ZERO
+	var many:=boxes.size()>1
+	UI.paper_leaf(row,Rect2(56 if many else 134,728,800 if many else 644,65))
+	var slip:=UI.paper_heading(row,"",Rect2(133,731,646,59),23)
+	slip.name="BoxLabel"
+	slip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	UI.contain_caption(slip)
+	if many:
+		for direction in [-1,1]:
+			var arrow:="◀" if direction<0 else "▶"
+			var bounds:=Rect2(60 if direction<0 else 780,730,72,61)
+			var move:=UI.ink_action(row,arrow,bounds,_show_box.bind(boxes,cm,direction))
+			move.name="PreviousBox" if direction<0 else "NextBox"
+			move.accessibility_name=_tr("上一箱","Previous box") if direction<0 else _tr("下一箱","Next box")
+	_show_box(boxes,cm,0)
+
+func _show_box(boxes:Array[Dictionary],cm:float,step:int)->void:
+	var old:=row.get_node_or_null("DispatchBox")
+	if old:
+		row.remove_child(old)
+		old.queue_free()
+		_cue("paper_touch")
+	_dispatch_page.x=posmod(_dispatch_page.x+step,boxes.size())
+	var box:Dictionary=boxes[_dispatch_page.x]
+	var layers:Array=box.layers
+	var count:=_box_count(box)
+	var purpose:String=BOX_LABELS[box.shelf][int(english)]
+	if box.get("kind")=="P01" and box.shelf=="activity":purpose=_tr("画具箱","Art supplies")
+	if box.get("kind")=="P02":purpose=_tr("模型展示箱","Display model")
+	var text:="%s   ·   %d × %d × %d cm"%[purpose,box.width,box.depth,box.height]
+	if boxes.size()>1:
+		text="%d / %d      "%[_dispatch_page.x+1,boxes.size()]+text
+		if count>0:text+="   ·   "+(_tr("1 件","1 item") if count==1 else _tr("%d 件","%d items")%count)
+	row.get_node("BoxLabel").text=text
+	var span:=Vector2(box.width,box.depth)*cm
+	var tray:=Control.new()
+	tray.name="DispatchBox"
+	tray.mouse_filter=MOUSE_FILTER_IGNORE
+	UI.place(tray,row,Rect2(Vector2(456,424)-span*.5,span).grow(8))
+	UI.paper_shadow(tray,tray.size,.7)
+	Carton.packing_tray(tray,true)
+	Carton.gift_lining(tray)
+	Carton.packing_front(tray)
+	# Only a stacked box needs a bookmark. Keep the tabs in place when
+	# changing layers so that both keyboard focus and the pointer stay put.
+	if layers.size()>1:
+		var top:=(tray.size.y-70*layers.size())*.5
+		for n in layers.size():
+			var number:String=str(n+1) if english else ["一","二","三"][n]
+			var bounds:=Rect2(tray.size.x-2,top+70*n+4,68,62)
+			var tab:=UI.ink_action(tray,number,bounds,_show_layer.bind(tray,layers,cm,n))
+			tab.name="LayerTab%d"%(n+1)
+			tab.accessibility_name=_tr("第 %s 层","Layer %s")%number
+			tab.toggle_mode=true
+			tab.add_theme_font_size_override("font_size",25)
+			for state:String in ["normal","hover","pressed","hover_pressed"]:
+				var tint:=Color("efd9b5") if state=="normal" else Color("fff0ce")
+				tab.add_theme_stylebox_override(state,UI.label_stock(tint,Vector2(2,2)))
+			var mark:=ColorRect.new()
+			mark.name="Mark"
+			mark.color=Teal
+			mark.mouse_filter=MOUSE_FILTER_IGNORE
+			UI.place(mark,tab,Rect2(9,20,4,22))
+	# A player can pack the upper tray first and leave the floor empty.
+	var first:=0
+	while first+1<layers.size() and layers[first].is_empty():first+=1
+	_show_layer(tray,layers,cm,first)
+
+func _show_layer(tray:Control,layers:Array,cm:float,index:int)->void:
+	if layers.size()>1:
+		for n in layers.size():
+			var tab:=tray.get_node("LayerTab%d"%(n+1)) as Button
+			tab.set_pressed_no_signal(index==n)
+			tab.get_node("Mark").visible=index==n
+	var old:=tray.get_node_or_null("Contents")
+	if old:
+		if index==_dispatch_page.y:return
+		tray.remove_child(old)
+		old.queue_free()
+		_cue("paper_touch")
+	_dispatch_page.y=index
+	var layer:Array=layers[index]
+	var span:=tray.size-Vector2(16,16)
+	var contents:=UI.place(Control.new(),tray,Rect2(Vector2(8,8),span))
+	contents.name="Contents"
+	contents.mouse_filter=MOUSE_FILTER_IGNORE
+	if layer.is_empty():
+		var empty:=UI.label(contents,_tr("这一层是空的","Empty layer"),Rect2(0,span.y*.5-23,span.x,46),22)
+		empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	for i in layer.size():
+		var piece:Dictionary=layer[i]
+		var area:Rect2=piece.rect
+		var size_px:=area.size*cm
+		# The plan stores the footprint AFTER turning. Give the texture its
+		# original axes, then rotate around the exact centre of that footprint.
+		if piece.turn==1:size_px=Vector2(size_px.y,size_px.x)
+		var bounds:=Rect2(area.get_center()*cm-size_px*.5,size_px)
+		var code:=str(piece.instance).get_slice("/",0)
+		var art:=entry_texture(w,code) if code in w.copies and piece.id!="scroll" else Art.texture(piece.id)
+		var printout:=picture(contents,art,bounds,piece.angle)
+		printout.name="Packed%d_%s"%[i,piece.id]
+
 func _confirm()->void:
 	if day!=5 and not Week.all_done(w,day):
 		for id:String in Week.TASKS[day]:
@@ -702,17 +879,27 @@ func _confirm()->void:
 				return
 		return
 	_surface("confirm",_tr("留给下一班邮车？","Leave these for the next post?") if day==5 else _tr("这些东西现在寄出？","Send these now?"))
-	var stock:=UI.paper_leaf(row,Rect2(814,133,615,555))
+	var boxes:=Dispatch.plan(w,day)
+	_dispatch_preview(boxes)
+	var stock:=UI.paper_leaf(row,Rect2(946,118,548,590))
+	stock.name="DispatchList"
+	var total:=0
+	for box:Dictionary in boxes:total+=_box_count(box)
+	var heading:=_tr("寄件清单  ·  %d 件","Packing list  ·  %d items")%total
+	if total==1:heading=_tr("寄件清单  ·  1 件","Packing list  ·  1 item")
+	if total==0:heading=_tr("随寄纸条","Your note")
+	UI.paper_heading(stock,heading,Rect2(44,31,320,56),25)
 	var content:PackedStringArray=[]
 	for id:String in Week.groups(day)+w.packed:
 		var g:Dictionary=Week.Gifts.data[id]
 		var place:=_tr("    ·    当日厨房","    ·    Kitchen today") if id in ["G10","G11"] else ""
 		content.append(g.name[int(english)]+"    "+_gift_line(id)+place)
 	if w.post_note:content.append("Anne    "+w.note)
-	UI.body(stock,"\n\n".join(content),Rect2(62,60,495,424),23)
-	picture(row,Art.texture("sent_tray"),Rect2(146,231,582,356))
-	_btn("ReviewDispatch",_tr("再看看","Keep packing"),Rect2(806,714,303,65),_home).grab_focus()
-	_btn("SealSharingParcel",_tr("留下","Leave here") if day==5 else _tr("寄出","Send"),Rect2(1139,714,284,65),_seal,true)
+	var manifest:=UI.body(stock,"\n\n".join(content),Rect2(44,102,460,442),23)
+	manifest.name="Manifest"
+	UI.page_edges(stock,manifest,Rect2(374,31,129,56),english)
+	_btn("ReviewDispatch",_tr("再看看","Keep packing"),Rect2(946,728,260,65),_home).grab_focus()
+	_btn("SealSharingParcel",_tr("留下","Leave here") if day==5 else _tr("寄出","Send"),Rect2(1226,728,268,65),_seal,true)
 	_tip("还在邮袋里的东西会留下。","Anything you haven’t added stays in your bag.")
 
 func _seal()->void:
@@ -734,7 +921,7 @@ func request_close()->void:
 		return
 	if is_instance_valid(table) and table.cancel_drag():return
 	if view=="inspect":
-		_deposits(page)
+		_return_item(inspected)
 		return
 	if view=="note" and key=="G10":
 		if typing.text.strip_edges()!=w.get("joint_draft",w.edits.get(key,Week.Letters.data.notes[key][int(english)])):_save_note(false)

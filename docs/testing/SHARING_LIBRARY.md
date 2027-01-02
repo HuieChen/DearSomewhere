@@ -14,7 +14,7 @@ fades before it closes. The reading copies do not change the parcel ledger.
 | --- | --- | --- |
 | fables | 12 pages, including four complete tales | Select a chapter, turn by edge or keys, inspect each plate and its credit |
 | fashion | 16 pages, including six pairs of flat lays | Compare two sleeve colours or pairs of shoes. Turn over the ribbon brooch and the violet brooch. Rae's folded pink insert is on the second spread |
-| food | 16 pages, including six recipes | Read three supplied recipe cards, the restaurant's bilingual starter and two dishes using its ingredients. The salt note stays with recipe four |
+| food | 16 pages, including six recipes | Six kitchen entries give amounts, yields, time, heat, steps and doneness cues. The fourth follows the restaurant starter and keeps the salt note |
 | records | One shop register | Select a track, play, pause, lift the needle, drag, stop, or choose another side |
 
 The three books use the bookshop's binding, textured stock, page-turn mesh,
@@ -87,12 +87,24 @@ catalogues [The Street](https://www.clevelandart.org/art/1936.547),
 [Spring and Autumn Farming](https://www.clevelandart.org/art/2012.72.1).
 No historical book illustrations were imported.
 
-**Fashion and food.** The fashion booklet uses only the project's Sharing Week
-atlas. [Commons](https://commons.wikimedia.org/wiki/File:Late_2000s_fashion.jpg)
-and [The Met](https://www.metmuseum.org/hubs/open-access) were research leads.
-No complete redistributable commercial magazine was established. The featured
-objects and the in-game ingredients require no photo of a real person or
-branded magazine. Kitchen page four reads `recipe_method.gd::starter` directly.
+**Rae’s booklet.** Six spreads explain cut, colour, layering and accessories
+with the clothes in the Sharing Week atlas. The period context follows
+[FIT’s 2000s timeline](https://fashionhistory.fitnyc.edu/2000-2009/),
+[Vogue’s Y2K overview](https://www.vogue.com/article/y2k-fashion) and the
+[interview with costume designer Cathryn Wagner](https://www.vogue.com/article/disney-channels-former-costume-designer-doesnt-get-the-y2k-resurgence-either-cathryn-wagner).
+The small clips and phone charms draw on [a 1999 account of hair clips](https://www.theguardian.com/lifeandstyle/1999/jun/25/fashion1)
+and [a look back at flip phones](https://www.vogue.com/article/from-razr-phones-to-ipods-retro-tech-is-the-new-fashion-statement).
+The combinations are Rae’s. No editorial photography appears in the game.
+
+**The kitchen book.** For the order of ingredients, heat levels and cues for
+turning or stopping, we consulted published recipes from Ken Hom’s
+[Complete Chinese Cookbook](https://thehappyfoodie.co.uk/recipes/chicken-fried-rice/),
+Samuel and Samantha Clark’s [The Moro Cookbook](https://thehappyfoodie.co.uk/recipes/tortilla/),
+Craig and Missing’s [The Little Book of Brunch](https://thehappyfoodie.co.uk/recipes/brioche-french-toast/),
+and [Ottolenghi’s soup](https://ottolenghi.co.uk/pages/recipes/chickpea-tomato-bread-soup).
+The six bilingual recipes use the game’s own dishes. Recipe four takes
+its water quantity from `recipe_method.gd::starter`. Checks cover text,
+servings, references and page fit. We have not kitchen-tested the recipes.
 
 **Recordings.** Local catalogue entries in `assets/record_library/records.json`
 supply titles, performers, durations, original URLs, label scans, item rights

@@ -7,7 +7,7 @@ const BOXES := {
 	"P01": {"a": [3, 3, 3, 9], "b": [4, 3, 3, 12]},
 	"P02": {"a": [4, 2, 3, 9]},
 	"P03": {"a": [4, 3, 4, 12]},
-	"P08": {"a": [4, 4, 4, 16], "b": [4, 3, 4, 16]}
+	"P08": {"a": [4, 4, 5, 16], "b": [4, 3, 5, 16]}
 }
 const MANIFEST := {
 	"P01": ["reading_book", "reading_cards", "memo", "sketchbook", "tote", "art_card"],
@@ -79,9 +79,55 @@ static func size_of(id: String, pose: Dictionary) -> Vector2i:
 static func footprint(id: String, pose: Dictionary) -> Rect2i:
 	return Rect2i(Vector2i(int(pose.x), int(pose.y)), size_of(id, pose))
 
+## The base floor keeps its original name in schema 1. Higher trays are
+## addressed in the same parent field. No independent layer flag is saved.
+static func layer_count(kind: String) -> int:
+	match kind:
+		"P01", "P08": return 2
+		"P02": return 1
+		"P03": return 3
+	return 0
+
+static func level(box: String) -> int:
+	match box:
+		"a", "b": return 1
+		"a2", "b2": return 2
+		"a3": return 3
+	return 0
+
+static func base_box(box: String) -> String:
+	return box.left(1) if level(box) > 1 else box
+
+static func parent_at(box: String, n: int) -> String:
+	var base := base_box(box)
+	if base not in ["a", "b"] or n < 1 or n > (3 if base == "a" else 2):
+		return ""
+	return base if n == 1 else base + str(n)
+
+static func _has_floor(kind: String, box: String) -> bool:
+	var n := level(box)
+	return n > 0 and n <= layer_count(kind) and BOXES[kind].has(base_box(box))
+
 static func floor_size(kind: String, box: String) -> Vector2i:
-	var spec: Array = BOXES[kind][box]
+	if not _has_floor(kind, box):
+		return Vector2i.ZERO
+	var spec: Array = BOXES[kind][base_box(box)]
 	return Vector2i(spec[0], spec[1])
+
+## Each occupied tray takes as much room as its tallest item. The player
+## can pack an upper tray first. Empty trays take no room under the lid.
+static func used_height(data: Dictionary, box: String) -> int:
+	if not _has_floor(data.get("kind", ""), box):
+		return 0
+	var base := base_box(box)
+	var highest := Vector3i.ZERO
+	for id: String in data.items:
+		var pose: Dictionary = data.items[id]
+		if base_box(pose.parent) != base:
+			continue
+		var i := level(pose.parent) - 1
+		highest[i] = maxi(highest[i], int(SHAPES[art_id(id, pose)][2]))
+	return highest.x + highest.y + highest.z
 
 static func fits_inside(id: String, holder: String) -> bool:
 	if not ((id == "sword" and holder == "sheath") or (id == "badge" and holder == "badge_case")):
@@ -109,7 +155,38 @@ static func _pose_valid(kind: String, id: String, pose: Variant) -> bool:
 		return false
 	if pose.get("parent") == "tray" or (id == "sword" and pose.get("parent") == "sheath"):
 		return pose.x == 0 and pose.y == 0
-	return BOXES[kind].has(pose.parent)
+	return _has_floor(kind, pose.parent)
+
+# Each floor has its own footprint but all floors share the label, load
+# allowance and lid. Validate the physical limits even during a partial move.
+static func _carton_issue(data: Dictionary, box: String, spec: Array, closing: bool) -> String:
+	var floor_rect := Rect2i(0, 0, spec[0], spec[1])
+	var occupied := {}
+	var route := ""
+	var mass := 0
+	for id: String in MANIFEST[data.kind]:
+		var pose: Dictionary = data.items[id]
+		var parent: String = pose.parent
+		if base_box(parent) != box:
+			continue
+		var rect := footprint(id, pose)
+		if not floor_rect.encloses(rect):
+			return "overhang"
+		if not occupied.has(parent):
+			occupied[parent] = []
+		for other: Rect2i in occupied[parent]:
+			if other.intersects(rect):
+				return "overlap"
+		occupied[parent].append(rect)
+		mass += int(SHAPES[art_id(id, pose)][3])
+		if id == "sheath" and data.items.sword.parent == "sheath":
+			mass += int(SHAPES.sword[3])
+		if closing and not route.is_empty() and route != group(data.kind, id):
+			return "mixed"
+		route = group(data.kind, id)
+	if used_height(data, box) > spec[2]:
+		return "lid"
+	return "weight" if mass > spec[3] else ""
 
 static func issue(kind: String, data: Dictionary, closing: bool = false) -> String:
 	if not MANIFEST.has(kind) or data.size() != 3 or data.get("kind") != kind:
@@ -134,33 +211,9 @@ static func issue(kind: String, data: Dictionary, closing: bool = false) -> Stri
 		if items[id].parent == "tray":
 			remaining = true
 	for box: String in BOXES[kind]:
-		var floor_rect := Rect2i(Vector2i.ZERO, floor_size(kind, box))
-		var occupied: Array[Rect2i] = []
-		var route := ""
-		var mass := 0
-		var box_spec: Array = BOXES[kind][box]
-		for id: String in MANIFEST[kind]:
-			var pose: Dictionary = items[id]
-			if pose.parent != box:
-				continue
-			var rect := footprint(id, pose)
-			if not floor_rect.encloses(rect):
-				return "overhang"
-			for other in occupied:
-				if other.intersects(rect):
-					return "overlap"
-			occupied.append(rect)
-			var spec: Array = SHAPES[art_id(id, pose)]
-			if spec[2] > box_spec[2]:
-				return "lid"
-			mass += int(spec[3])
-			if id == "sheath" and items.sword.parent == "sheath":
-				mass += int(SHAPES.sword[3])
-			if closing and not route.is_empty() and route != group(kind, id):
-				return "mixed"
-			route = group(kind, id)
-		if mass > box_spec[3]:
-			return "weight"
+		var obstacle := _carton_issue(data, box, BOXES[kind][box], closing)
+		if not obstacle.is_empty():
+			return obstacle
 	if not closing:
 		return ""
 	if kind == "P02" and items.sword.parent == "a" and items.sheath.parent == "a":
@@ -207,7 +260,7 @@ static func _apply(data: Dictionary, id: String, pose: Dictionary) -> String:
 # All commands are atomic. A rejected rotation, release or insertion leaves the
 # previous orientation, container and coordinates intact, even on the tray.
 static func place(data: Dictionary, id: String, box: String, cell: Vector2i, turn: int) -> String:
-	if not data.items.has(id) or not (box == "tray" or BOXES[data.kind].has(box)):
+	if not data.items.has(id) or not (box == "tray" or _has_floor(data.kind, box)):
 		return "manifest"
 	var pose: Dictionary = data.items[id].duplicate()
 	if pose.parent == "sheath":
@@ -300,7 +353,20 @@ static func solution(kind: String) -> Dictionary:
 static func gift_gap(data: Dictionary) -> Dictionary:
 	if not can_seal("P01", data):
 		return {}
-	var box: String = data.items.reading_book.parent
+	# Never add an unused tier to a signed parcel. The 1-high card fits
+	# within the headroom of any occupied tier. Prefer the book's own floor
+	# and keep the old scan order and receipt for every flat packing.
+	var book: String = data.items.reading_book.parent
+	var gap := _gap_on_floor(data, book)
+	if not gap.is_empty():
+		return gap
+	for id: String in MANIFEST.P01:
+		var parent: String = data.items[id].parent
+		if parent != book and base_box(parent) == base_box(book):
+			return _gap_on_floor(data, parent)
+	return {}
+
+static func _gap_on_floor(data: Dictionary, box: String) -> Dictionary:
 	var extent := floor_size("P01", box)
 	for turn in 2:
 		var dims := Vector2i(1, 2) if turn == 0 else Vector2i(2, 1)

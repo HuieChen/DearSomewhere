@@ -1102,7 +1102,7 @@ func post_sharing(day:int)->bool:
             if not await click("SharingHelp"):return false
             await settle(.42)
         else:
-            if not await preload("res://tests/sharing_gestures.gd").solve(tray.table,puzzle):
+            if not await preload("res://tests/sharing_gestures.gd").solve(tray.table,puzzle,_postcard_route):
                 return verify(false,"complete by hand "+puzzle)
         if not await click("SharingReady"):return false
         if not verify(tray.view=="home" and journey.state.sharing_week.done.has(puzzle),"packing checked "+puzzle):return false
@@ -1116,6 +1116,9 @@ func post_sharing(day:int)->bool:
     if not verify(not is_instance_valid(host.modal),"putting away the receipt returns to the post office"):return false
     var lot:Dictionary=journey.state.sharing_week.ledger.get(str(day),{})
     var sent_card:=_postcard_route and day==4
+    if day==4:
+        var games:Array=lot.items.filter(func(item:Dictionary):return item.group=="G08")
+        if not verify(lot.items.size()==19+int(sent_card) and games.size()==1 and games[0].instance_id=="G08/board_game/0","Arthur sends just the boxed board game"):return false
     if not verify(lot.get("extra")==(["C04"] if sent_card else []) and journey.state.sharing_week.bag.has("C04")==(_postcard_route and day<4),"postcard leaves the bag exactly once on day four"):return false
     if sent_card:
         var cards:Array=lot.items.filter(func(item:Dictionary):return item.group=="C04")
@@ -1325,9 +1328,21 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
         var lead:Dictionary=host.campaign.PASSING_WORDS.get(token,{})
         if not lead.is_empty():
             var heard:Dictionary=resumed.state.events[token.get_slice(":",0)].choices[token.get_slice(":",1)]
-            verify(heard.get("lead","")==lead.next,"resident clue survived reload "+token)
+            var expected_lead:String=lead.next
             if lead.has("recall"):
-                verify(resumed.heard_mail_detail(lead.recall),"the earlier witness is recorded "+token)
+                # Rae's photo conversation cannot supply Xianyu's account of the chess table.
+                var witnessed:bool=journey.heard_mail_detail(lead.recall)
+                verify(resumed.heard_mail_detail(lead.recall)==witnessed,"the earlier witness matches after reload "+token)
+                var live_reply:Dictionary=journey.state.events[token.get_slice(":",0)].choices[token.get_slice(":",1)]
+                var recalled:Dictionary=host.campaign._heard_round_line(lead.next)
+                if witnessed:
+                    verify(recalled==lead,"the earlier account is recalled "+token)
+                else:
+                    expected_lead=""
+                    verify(recalled.is_empty() and lead[language] not in host.campaign.map_letter_note(),"no unheard account on the map "+token)
+                verify(live_reply.get("heard",false) and heard.get("heard",false),"the conversation itself survives reload "+token)
+                verify(live_reply.get("lead","")==expected_lead,"resident clue matches the live account "+token)
+            verify(heard.get("lead","")==expected_lead,"resident clue survived reload "+token)
         if token=="offer:1":
             verify(not resumed.delivery_record(token).is_empty() and resumed.token()=="portfolio:0","Saturday received the flyer before asking for help")
             verify(host.campaign.at("residential") and host._tr("晓六","Saturday") in host.campaign._task_summary(),"continue with Saturday here")

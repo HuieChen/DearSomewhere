@@ -40,9 +40,9 @@ const SPACING := [96,64,64]
 const HEM := [280,231,280]
 const PIN_SPACE := [96,64]
 const TAIL := [280,231]
-# Crops in atlas.json have their clasp centres at 223/707 and 187/586 of
+# Crops in atlas.json have their clasp centres at 223/707 and 122/414 of
 # the way down. Align both with the holes on the 210 by 300 display card.
-const PRINT := [Rect2(2,0,206,280),Rect2(18,21,174,210)]
+const PRINT := [Rect2(2,0,206,280),Rect2(31,28,146,203)]
 const ANCHOR := Vector2(105,150)
 const MAGNET := 72.0
 

@@ -160,17 +160,18 @@ def run_badges():
 
 def art_alignment():
     entries = json.loads((ROOT / "data" / "sharing" / "atlas.json").read_text("utf8"))
+    assert table("MATERIAL_IDS", TABLE) == ["wrapped_book", "folded_chart", "reading_cards"]
     keys = (table("DISC_IDS", TABLE) + table("JACKET_IDS", TABLE) +
             ["backing_a","backing_b","backing_c","pin_guard","inner_sleeve",
-             "wrapped_book","folded_chart","cards","window_envelope"])
+             "wrapped_book","folded_chart","reading_cards","window_envelope"])
     assert all(key in entries for key in keys)
     # The points are the measured metal tips in the original, not texture
     # proportions from a mock. Project through both the crop and the pose.
     fasteners = []
     for i, (key, y, x1, x2) in enumerate([("rosette_rae_back",255,670,894),
-                                           ("rosette_nao_back",248,1713,1882)]):
+                                           ("rosette_nao_back",185,690,839)]):
         atlas, x, top, w, h = entries[key]
-        assert atlas == "rosettes"
+        assert atlas == ("rosettes", "nao_patch")[i]
         ox, oy, pw, ph = table("PRINT")[i]
         assert oy + ph == table("TAIL")[i]
         for end, target in zip((x1, x2), (-1,1)):

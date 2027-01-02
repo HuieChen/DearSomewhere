@@ -60,6 +60,7 @@ def audit(source: Path, brief: Path | None):
                 pair(entry["left"])
                 pair(entry["right"])
             if key == "fashion":
+                pair(entry["caption"])
                 pair(entry["note"])
                 require(len(entry["looks"]) == 2 and all(1 <= len(g) <= 3 for g in entry["looks"]),
                         "missing flat lay")
@@ -67,8 +68,11 @@ def audit(source: Path, brief: Path | None):
                     regions.update(look)
             if key == "food":
                 pair(entry["ingredients"])
-                if "source" not in entry:
-                    pair(entry["method"])
+                pair(entry["method"])
+                require(entry["minutes"] > 0 and entry["servings"] in (1, 2), "missing yield or time")
+                for ingredients, method in zip(entry["ingredients"], entry["method"]):
+                    require(re.search(r"[0-9]", ingredients) and len(method.splitlines()) == 3, "missing quantities or method")
+                    require(all(part.strip() for part in method.splitlines()), "empty step")
                 for item in entry["drawings"]:
                     rel = f"modules/restaurant/assets/prepared_food/{item}.png"
                     require((source / rel).is_file() and rel in texts[1], f"missing ingredient {rel}")
@@ -81,12 +85,15 @@ def audit(source: Path, brief: Path | None):
              "The Farmer and Fortune"}, "unreviewed fable")
     if brief:
         manuscript = brief.read_text("utf-8")
-        for row in book["fashion"]["entries"] + [recipe]:
-            for sentence in row["note"]:
-                require(sentence in manuscript, "note changed")
-        for row in book["food"]["entries"][:3]:
-            for sentence in row["method"]:
-                require(sentence in manuscript, "recipe changed")
+        # The new edition expands the original short captions and recipe cards.
+        for sentence in recipe["note"]:
+            require(sentence in manuscript, "salt note changed")
+        for volume in ("food", "fashion"):
+            require(book[volume]["title"][0] in manuscript, "wrong book")
+        for word, row in zip(["玉米", "番茄", "面包"], book["food"]["entries"]):
+            require(word in row["ingredients"][0] and word in manuscript, "wrong home recipe")
+    require(all("Y2K" in line for line in book["fashion"]["opening"]), "missing date context")
+    require(all("{ml}" in s for s in recipe["ingredients"]), "missing kitchen water measure")
     plate_root = source / "assets/bookshop/plates"
     gallery = json.loads((plate_root / "credits.json").read_text("utf-8"))
     plates = {}

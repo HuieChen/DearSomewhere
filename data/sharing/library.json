@@ -60,103 +60,116 @@
   },
   "fashion": {
     "title": ["今天怎么穿", "What to Wear Today"],
-    "by": ["Rae 的画册", "Rae’s copy"],
-    "opening": ["粉、青，还有一点紫。", "Pink, aqua and a little violet."],
+    "by": ["Rae 的 Y2K 穿搭册", "Rae’s Y2K lookbook"],
+    "opening": ["Y2K 是 2000 年的简写。千禧年前后，街上流行穿些什么？", "Y2K stands for the year 2000. Here’s what people wore around the turn of the millennium."],
     "entries": [
       {
-        "title": ["换一种颜色", "A change of colour"],
-        "left": ["奶油色和粉色", "Cream and pink"],
-        "right": ["奶油色和青色", "Cream and aqua"],
-        "note": ["试试把其中一种颜色换掉。", "Try swapping out one of the colours."],
-        "looks": [["pink_top", "shorts", "hair_stars"], ["aqua_top", "shorts", "hair_stars"]]
+        "title": ["撞色插肩袖", "The raglan tee"],
+        "left": ["莓红插肩袖", "Berry red sleeves"],
+        "right": ["湖蓝插肩袖", "Lagoon blue sleeves"],
+        "note": ["当时流行的短款印花 T 恤，衣摆刚好挨着牛仔短裤的裤腰。", "The little printed tees of the early 2000s barely skimmed the waistband of a pair of cutoffs."],
+        "looks": [["pink_top", "shorts", "hair_stars"], ["aqua_top", "shorts", "hair_stars"]],
+        "caption": ["看领口。袖子从这里斜着一直拼到腋下，棒球衫常用这种剪裁。", "Follow the slant from neck to underarm. That’s a raglan sleeve, like the ones on baseball shirts."]
       },
       {
-        "title": ["徽章和发卡", "Pins and clips"],
-        "left": ["别在包上", "On the bag"],
-        "right": ["夹在发梢", "In your hair"],
-        "note": ["彩带往外垂，别把它夹在拉链里。", "Let the ribbon hang loose. Keep it out of the zip."],
-        "looks": [["rosette_rae", "badge"], ["clip", "hair_stars", "clip_blue"]]
+        "title": ["一排小发卡", "Clips in a row"],
+        "left": ["圆章和彩带胸针", "Pins and rosettes"],
+        "right": ["星星一字夹和猫耳夹", "Stars and cat clips"],
+        "note": ["我把两颗星都夹在左边，下面那颗歪一点。", "I wear both stars on the left, the lower one at a tilt."],
+        "looks": [["rosette_rae", "badge"], ["clip", "hair_stars", "clip_blue"]],
+        "caption": ["九十年代末，连大人也戴起了小孩子的彩色发卡。两三只挨着夹在鬓边，正好把碎发别住。", "In the late ’90s, grown-ups took to wearing children’s clips. Two or three side by side hold back the wisps at your temple."]
       },
       {
-        "title": ["一只扣环", "One little ring"],
-        "left": ["翻盖手机吊饰", "Flip-phone charm"],
-        "right": ["星星和小包", "A star for the zip"],
-        "note": ["一个扣环就够挂好几个小东西。", "One ring can hold quite a few little charms."],
-        "looks": [["phone", "star", "cd_charm"], ["sling_bag", "bolt", "star"]]
+        "title": ["翻盖手机也算配饰", "The flip phone"],
+        "left": ["手机和迷你光碟", "A phone and a tiny CD"],
+        "right": ["挂在包扣上", "Clipped to the bag"],
+        "note": ["以前往手机上挂星星。现在手机倒成了包上的挂件。", "We hung stars on our phones. Now the phone is a charm on a bag."],
+        "looks": [["phone", "star", "cd_charm"], ["sling_bag", "bolt", "star"]],
+        "caption": ["用翻盖手机接电话，别人先看见的是机盖。那几年流行亮粉色，还有人自己往上贴水钻。", "Flip your phone open to take a call and everyone saw the lid. Hot pink and stick-on gems were hard to miss."]
       },
       {
-        "title": ["衣柜里翻一翻", "At the back of the wardrobe"],
-        "left": ["宽外套", "Loose jacket"],
-        "right": ["牛仔布和两层短袖", "Denim and layered tees"],
-        "note": ["这套不必每件都买新的。", "Not everything in this outfit has to be new."],
-        "looks": [["loose_jacket", "badge"], ["denim", "layered_tee"]]
+        "title": ["滑板风的两层袖子", "Skater layers"],
+        "left": ["高领运动外套", "Track jacket"],
+        "right": ["工装裤和叠穿 T 恤", "Cargo trousers and two tees"],
+        "note": ["里面穿条纹长袖，外面套黑色短袖。袖子上的条纹就从这里露出来。", "The striped sleeves belong to the shirt underneath. A short-sleeved tee goes on top, with its print in full view."],
+        "looks": [["loose_jacket", "badge"], ["denim", "layered_tee"]],
+        "caption": ["滑板装里常见宽裤腿、运动外套和印花 T 恤。外套的下摆收了口，拉上拉链，腰上就鼓出一圈。", "Loose trousers and graphic tees were skater staples. Zip up this track jacket and it blouses out above the elastic hem."]
       },
       {
-        "title": ["紫粉", "Lilac pink"],
-        "left": ["黑、银、紫", "Black, silver, violet"],
-        "right": ["留一点浅粉", "A little pale pink"],
-        "note": ["紫色和粉色也可以放在一起。", "Purple and pink can work together."],
-        "looks": [["rosette_nao", "purple_star"], ["rosette_nao", "badge2"]]
+        "title": ["缎带打褶", "Pleated ribbon"],
+        "left": ["方格星星扣", "Chequered star"],
+        "right": ["波点彩带", "Spotted ribbons"],
+        "note": ["两枚都带点黑色。小的别低一点，刚好露出粉色波点。", "Both pins have black in them. Pin the smaller one a little lower so its spotted tails peek out below the purple."],
+        "looks": [["rosette_nao", "purple_star"], ["rosette_nao", "badge2"]],
+        "caption": ["黑紫条纹缎带打了褶，沿着圆章缝一圈。收褶的地方，黑条看着就窄了。", "The striped ribbon is folded into pleats around the pin. See how the black stripes narrow at the folds?"]
       },
       {
-        "title": ["换双鞋", "A different pair"],
-        "left": ["厚底靴和格纹袜", "Boots and checked socks"],
-        "right": ["换双滑板鞋", "Try skate shoes"],
-        "note": ["鞋换一双，其他的也不用动。", "Change the shoes and leave the rest as it is."],
-        "looks": [["boots", "skirt", "sling_bag"], ["platforms", "skirt", "sling_bag"]]
+        "title": ["短裙配厚底鞋", "Platforms and pleats"],
+        "left": ["格纹袜和系带靴", "Checked socks and lace-up boots"],
+        "right": ["厚底运动鞋", "Platform trainers"],
+        "note": ["运动鞋也有厚底。看鞋头下那一截，前掌和后跟一起垫高了。", "Trainers got platforms too. Look under the toes. The sole lifts the front of the foot as well as the heel."],
+        "looks": [["boots", "skirt", "sling_bag"], ["platforms", "skirt", "sling_bag"]],
+        "caption": ["厚底鞋在九十年代末又流行起来。左边这双靴子的鞋底像锯齿，靴口上面露出两截格纹袜。", "Platforms came back in the late ’90s. These boots have deep treads and checked socks pulled up above the tops."]
       }
     ],
-    "credits": [
-      "画册编排与插图\n《Dear Somewhere》美术组\n\n衣物平铺、彩带徽章、手机吊饰、星形扣、发卡和小包均为分享周配图。\n\n仅供本游戏使用。未翻印商业杂志内页。",
-      "Art and layout\nDear Somewhere\n\nGarments, rosettes, phone charms, stars, clips and bags illustrated for Sharing Week.\n\nFor use in this game. No magazine scans are reproduced."
-    ]
+    "credits": ["《今天怎么穿》\n\n选搭　Rae\n插图与编排　Dear Somewhere\n\n服饰资料\n纽约时装技术学院《服装史时间线》2000—2009 年\nVogue 千禧穿搭专题与服装设计师 Cathryn Wagner 访谈", "What to Wear Today\n\nStyling   Rae\nIllustration and layout   Dear Somewhere\n\nFurther reading\nFIT, Fashion History Timeline, 2000–2009\nVogue, Y2K Fashion 101 and an interview with costume designer Cathryn Wagner"]
   },
   "food": {
     "title": ["美食大全", "The Big Cookbook"],
     "by": ["石泳琪（咸鱼）", "Xianyu"],
-    "opening": ["餐车里夹着的几张食谱。", "Recipe leaves from the food truck."],
+    "opening": ["1 大匙约 15 毫升，1 小匙约 5 毫升。米饭和玉米记的是煮熟以后的分量。", "1 tbsp = 15 ml. 1 tsp = 5 ml. Weigh the rice and corn after cooking."],
     "entries": [
       {
-        "title": ["玉米鸡蛋饭", "Corn and egg rice"],
-        "ingredients": ["熟米饭、熟玉米、鸡蛋、盐", "Cooked rice, cooked corn, egg, salt"],
+        "title": ["玉米鸡蛋炒饭", "Sweetcorn and egg fried rice"],
+        "ingredients": ["熟米饭 150 克　熟玉米粒 50 克\n鸡蛋 1 个　油 2 小匙　盐 1 小撮", "150 g cooked rice · 50 g cooked sweetcorn\n1 egg · 2 tsp oil · a pinch of salt"],
         "drawings": ["corn", "egg"],
-        "method": ["剩饭炒散，加入熟玉米和打散的鸡蛋，炒到蛋完全熟，少量盐。别一次倒太多水。", "Loosen the rice in a pan, add cooked corn and beaten egg, and cook until the egg is fully set. Season lightly. Don’t add too much water."]
+        "method": ["用筷子拨散米饭。鸡蛋加盐打匀。\n锅里下油，中火烧热。倒入蛋液，等边缘凝住，用锅铲往中间推成小块。\n倒入米饭和玉米，转大火翻炒约 3 分钟。饭粒散开、热气冒匀，蛋块全熟就盛出来。", "Break up the rice with a fork. Beat the egg with the salt.\nHeat the oil over medium heat. Pour in the egg. As the edges set, push them inwards to form soft curds.\nAdd the rice and corn. Stir-fry on high for about 3 min, until steaming throughout and the egg is fully cooked."],
+        "servings": 1,
+        "minutes": 8
       },
       {
         "title": ["番茄豆子汤", "Tomato and bean soup"],
-        "ingredients": ["番茄、熟豆罐头、盐", "Tomatoes, cooked canned beans, salt"],
+        "ingredients": ["番茄 2 个（约 300 克）\n罐装白豆 150 克（沥干后）\n水 400 毫升　油 1 大匙　盐少许", "300 g ripe tomatoes · 150 g canned white beans, drained\n400 ml water · 1 tbsp oil · salt"],
         "drawings": ["tomato", "salt"],
-        "method": ["把切好的番茄煮软，加入已熟的罐装豆子，小火加热，尝过再放盐。", "Soften chopped tomatoes, add cooked canned beans and heat gently. Taste before adding salt."]
+        "method": ["番茄切小块。汤锅下油，中火炒番茄约 4 分钟，边炒边用木勺压出汁。\n倒入水和白豆，煮开后转小火，半盖着锅盖煮 10 分钟。\n舀一勺豆子在锅边压碎，搅回汤里。尝一口，淡了再加盐。", "Dice the tomatoes. Cook in the oil over medium heat for 4 min, pressing with a wooden spoon to release the juices.\nAdd the water and beans. Bring to the boil. Partly cover and simmer for 10 min.\nMash a spoonful of beans against the side of the pan and stir them back in. Taste before adding salt."],
+        "servings": 2,
+        "minutes": 18
       },
       {
-        "title": ["烤面包", "Toast"],
-        "ingredients": ["面包、果酱或黄油", "Bread, jam or butter"],
+        "title": ["平底锅烤面包", "Toast in a frying pan"],
+        "ingredients": ["厚切面包 2 片（约 2 厘米厚）\n黄油 10 克，或果酱 1 大匙", "2 slices of bread, 2 cm thick\n10 g butter or 1 tbsp jam"],
         "drawings": ["bread", "butter"],
-        "method": ["面包烤到边缘金黄，抹一点果酱或黄油。切完剩下的边也可以吃，别扔。", "Toast the bread until the edges are golden, then add a little jam or butter. The crusts are good too."]
+        "method": ["平底锅用中小火预热 1 分钟。锅里不用放油。\n面包平铺在锅里，烘约 2 分钟。掀起一角，底面金黄了就翻面，再烘 1 分钟。\n趁热抹黄油。要是抹果酱，先把两片面包斜靠着晾半分钟，底下就不会回软。", "Warm a dry frying pan over medium-low heat for 1 min.\nLay the bread flat. Toast for 2 min, then lift a corner. When golden underneath, turn and toast for 1 min more.\nButter at once. For jam, stand the slices on edge against each other for 30 seconds first. This keeps the bottoms crisp."],
+        "servings": 1,
+        "minutes": 5
       },
       {
         "source": "kitchen_tomato_noodles",
-        "ingredients": ["番茄、面条、水，盐可不放", "Tomato, noodles, water, optional salt"],
+        "ingredients": ["熟番茄 1 个　细挂面 40 克\n水 {ml} 毫升　盐少许", "1 ripe tomato · 40 g thin dried noodles\n{ml} ml water · a pinch of salt"],
         "drawings": ["noodles", "tomato"],
-        "note": ["这道菜我有一次盐放多了，下一次记得少一点。", "I put too much salt in this once. Less next time."]
+        "note": ["这道菜我有一次盐放多了，下一次记得少一点。", "I put too much salt in this once. Less next time."],
+        "servings": 1,
+        "minutes": 10,
+        "method": ["番茄切小块，加水煮开。转中火煮 3 分钟，拿勺背把番茄压散。\n汤滚时撒入挂面，筷子拨散，按包装时间煮到面芯没有白点。\n尝汤，酌量加盐。先挑面入碗，再浇上番茄汤。", "Dice the tomato. Bring to the boil with the water. Simmer for 3 min and crush with a spoon.\nAdd the noodles. Stir to separate. Cook as directed on the packet until tender.\nTaste for salt. Lift the noodles into a bowl and pour the soup over them."]
       },
       {
         "title": ["蘑菇炒番茄", "Mushrooms with tomato"],
-        "ingredients": ["蘑菇、番茄、油", "Mushrooms, tomato, oil"],
+        "ingredients": ["口蘑 200 克　番茄 1 个\n油 1 大匙　盐 1 小撮", "200 g button mushrooms · 1 tomato\n1 tbsp oil · a pinch of salt"],
         "drawings": ["mushroom", "tomato"],
-        "method": ["蘑菇切片，锅里放一点油，先把蘑菇煎熟。\n\n番茄切块加进去。等番茄出了汁，用锅铲翻几下，趁热装盘。", "Slice the mushrooms. Heat a little oil in the pan and cook the mushrooms through.\n\nCut the tomato into chunks and add it. Once the juices run, turn everything over with the spatula and serve hot."]
+        "method": ["口蘑切成半厘米厚的片，番茄切成月牙块。\n宽一点的平底锅里烧热油。中大火把口蘑平铺煎 2 分钟，底面上色后翻面，再煎约 3 分钟。\n下番茄和盐，翻炒约 2 分钟。蘑菇熟透、番茄刚出汁还没散，就可以装盘了。", "Cut the mushrooms into 5 mm slices and the tomato into wedges.\nHeat the oil in a wide pan over medium-high heat. Fry the mushrooms in one layer for 2 min until golden underneath. Turn and cook for 3 min more.\nAdd tomato and salt. Toss for 2 min until the mushrooms are cooked and the wedges still hold their shape."],
+        "servings": 2,
+        "minutes": 12
       },
       {
-        "title": ["洋葱煎土豆", "Pan potatoes with onion"],
-        "ingredients": ["土豆、洋葱、油、盐", "Potato, onion, oil, salt"],
+        "title": ["洋葱煎土豆", "Pan-fried potatoes and onions"],
+        "ingredients": ["土豆 300 克　洋葱半个\n油 1 大匙　盐 1/4 小匙", "300 g potatoes · 1/2 onion\n1 tbsp oil · 1/4 tsp salt"],
         "drawings": ["potato", "onion"],
-        "method": ["土豆切薄片，洋葱切细。锅里放一点油，把土豆摊开。\n\n翻面时放洋葱。等土豆中间也软了，撒几粒盐，关火。", "Slice the potato thinly and chop the onion. Spread the potato slices in a little oil in the pan.\n\nAdd the onion when you turn the slices over. When the centres are tender, add a pinch of salt and turn off the heat."]
+        "method": ["土豆切成约 3 毫米厚的片，擦干表面的水。洋葱切细丝。\n平底锅放油，中火煎土豆 5 分钟。底面金黄后翻面，撒上洋葱和盐。\n盖上锅盖，转小火焖 8 分钟。筷子能轻松扎透土豆时，揭盖翻炒 2 分钟，收干水汽。", "Slice the potatoes 3 mm thick and pat dry. Thinly slice the onion.\nHeat the oil over medium heat. Fry the potatoes for 5 min, until golden underneath. Turn and add the onion and salt.\nCover and cook on low for 8 min, until easily pierced with a fork. Uncover and toss for 2 min to crisp the edges."],
+        "servings": 2,
+        "minutes": 22
       }
     ],
-    "credits": [
-      "《美食大全》\n\n前三张是夹在本子里的家常食谱。番茄清汤面沿用餐车的示范页，后两张记的是餐车里的搭配。\n\n食材插图来自《Dear Somewhere》餐车。",
-      "The Big Cookbook\n\nThree home recipes tucked into the book, then the food truck’s own tomato noodle soup and two more combinations from its kitchen.\n\nIngredient illustrations from the Dear Somewhere food truck."
-    ]
+    "credits": ["《美食大全》\n\n石泳琪的餐车食谱\n\n番茄清汤面按餐车里的一人份改写。食材插图出自《Dear Somewhere》餐车。", "The Big Cookbook\n\nRecipes from Xianyu’s food truck\n\nTomato noodle soup is adapted from the kitchen’s single serving. Ingredient drawings from the Dear Somewhere food truck."]
   },
   "records": {
     "title": ["试听架", "Listening shelf"],

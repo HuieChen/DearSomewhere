@@ -315,6 +315,9 @@ func _batch(s: State, day: int, extras: bool) -> bool:
 		check(not Week.valid(revised,day),"pencils are not consent to a rewrite")
 	if not check(Week.seal(w, day), stamp + " seals"):
 		return false
+	if day == 4:
+		var games: Array = w.ledger["4"].items.filter(func(piece: Dictionary): return piece.group == "G08")
+		check(w.ledger["4"].items.size() == 19 and games.size() == 1 and games[0].instance_id == "G08/board_game/0", "only Arthur's boxed game in the last shipment")
 	check(not Week.seal(w, day), "same batch cannot send twice")
 	check(Week.credited(w) == credits and w.ledger[str(day)].delivered_at == 0, "sending is not receiving")
 	if day in [3, 4]:
@@ -347,6 +350,39 @@ func _batch(s: State, day: int, extras: bool) -> bool:
 		return false
 	print("SEALED ", day, " ", w.ledger[str(day)].items.size(), " ", w.ledger[str(day)].extra)
 	return true
+
+# The first release included one extra line in Arthur's receipt. Exercise an
+# unsent-to-recipient parcel as well as a completed game with stored chapters.
+func _old_receipt(source: State, tag: String) -> void:
+	var old := _slot("old-receipt-" + tag)
+	old.state = source.state.duplicate(true)
+	var chapters: Array = [old.state]
+	for key: String in ["4", "5"]:
+		if old.state.chapter_saves.has(key):
+			chapters.append(old.state.chapter_saves[key])
+	for chapter: Dictionary in chapters:
+		var lot: Dictionary = chapter.sharing_week.ledger["4"]
+		var piece := {"item_id":"cards","group":"G08","instance_id":"G08/cards/0","donor_id":"resident",
+			"recipient_id":"activity","batch_id":"4","gift_policy":"in_trust","shape_state":"whole",
+			"container_parent_id":"4/activity","protection_state":"wrapped","dimensions":[1,1],
+			"physical_height":1,"rights_id":"local/cards","note_id":"G08","sent_at":4,"delivered_at":lot.delivered_at}
+		lot.items.append(piece)
+	check(not Week.valid(old.state.sharing_week, int(old.state.day)), "the old item cannot enter a new receipt")
+	var damaged := old.state.duplicate(true)
+	damaged.sharing_week.ledger["4"].items[-1].donor_id = "forged"
+	Week.restore_receipt(damaged)
+	check(not Week.valid(damaged.sharing_week, int(damaged.day)), "do not hide an invalid old donor")
+	if not check(old.save(), "old receipt fixture " + tag):
+		return
+	var original := FileAccess.get_sha256(old.path)
+	if not check(old.load_journey() and not old.recovered_backup, "load old receipt from the primary save " + tag):
+		return
+	check(FileAccess.get_sha256(old.path) == original, "reading an old receipt leaves the file intact")
+	check(old.state.sharing_week == source.state.sharing_week, "keep every other stamp, draft and reply " + tag)
+	for key: String in ["4", "5"]:
+		if source.state.chapter_saves.has(key):
+			check(old.chapter_available(int(key)) and old.state.chapter_saves[key].sharing_week == source.state.chapter_saves[key].sharing_week, "restored chapter " + key)
+	check(old.save() and _reload(old, tag + " migrated"), "saving the migrated receipt is stable")
 
 func _missing_deliveries(source: State, mode: String, extras: bool) -> void:
 	# Work on an isolated copy of the actual day-five checkpoint. Never forge
@@ -534,6 +570,8 @@ func _journey(tag: String, shared: bool, extras: bool) -> void:
 			check(not s.sleep() and s.state.day == day, "cannot sleep before shipment")
 			if not _batch(s, day, extras):
 				return
+			if day == 4 and not extras:
+				_old_receipt(s, "sent")
 			_fail_write(s, s.sleep, "night " + str(day))
 		if not check(s.sleep() and _reload(s, tag + " night " + str(day)), "overnight"):
 			return
@@ -548,6 +586,8 @@ func _journey(tag: String, shared: bool, extras: bool) -> void:
 	check(visited.count("solmere:0") == 1 and visited.count("solmere:6") == 1, "one letter, one notice")
 	if not _chapters(s, shared):
 		return
+	if shared:
+		_old_receipt(s, tag)
 	completed.append(tag)
 	print("SHARING_ROUTE ", tag, " steps=", visited.size(), " day=", s.state.day)
 

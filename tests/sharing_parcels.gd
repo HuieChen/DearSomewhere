@@ -39,12 +39,16 @@ func _run() -> void:
 	_obstacles()
 	viewport = SubViewport.new()
 	viewport.disable_3d = true
-	viewport.size = Vector2i(1500, 680)
+	viewport.size = Vector2i(1500, 780)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
 	for locale: bool in [false, true]:
 		english = locale
+		await _check_rotation_clearance()
 		await _reading()
+		await _regrip()
+		await _settle()
+		await _turn_in_hand()
 		await _scabbard_mouth()
 		await _sword()
 		await _essentials()
@@ -152,6 +156,31 @@ func _obstacles() -> void:
 	check(Rules.change_form(final, "pouch") == "fixed", "already occupied accessory pouch")
 	check(Rules.change_form(final, "badge").is_empty() and final.items.badge.form == "cased", "badge is protected, never folded")
 
+func _check_rotation_clearance() -> void:
+	# Two quarter-turn parities span every bounding box. Check them together
+	# so a turned piece can't intrude on a neighbour or the side bookmarks.
+	for kind: String in Rules.MANIFEST:
+		await _open(kind)
+		var ids: Array = Rules.MANIFEST[kind]
+		for mask in (1 << ids.size()):
+			for i in ids.size():
+				desk._data.items[ids[i]].turn = (mask >> i) & 1
+			desk._sync()
+			var occupied: Array[Rect2] = []
+			for id: String in ids:
+				var rect: Rect2 = desk._pieces[id].get_rect()
+				var tag := "%s %d %s" % [kind, mask, id]
+				check(Table.COUNTER.encloses(rect), "fits on counter " + tag)
+				check(rect.size.is_equal_approx(Vector2(Rules.size_of(id, desk._data.items[id])) * desk._unit), "unchanged scale " + tag)
+				for floor_rect: Rect2 in desk._boxes.values():
+					check(not rect.intersects(floor_rect.grow(8)), "clear of carton " + tag)
+				for tab: Button in desk._tabs.values():
+					check(not tab.get_rect().intersects(rect), "clear of bookmark " + tag)
+				for peer: Rect2 in occupied:
+					check(not rect.intersects(peer), "rotation clearance " + tag)
+				occupied.append(rect)
+		_remove_desk()
+
 func _remove_desk() -> void:
 	if is_instance_valid(desk):
 		viewport.remove_child(desk)
@@ -162,14 +191,14 @@ func _open(kind: String, saved: Dictionary = {}) -> void:
 	_remove_desk()
 	latest = ""
 	desk = Table.new()
-	desk.size = Vector2(1500, 680)
+	desk.size = Vector2(1500, 780)
 	viewport.add_child(desk)
 	desk.changed.connect(_record)
 	desk.hint.connect(_hint)
 	desk.setup(kind, english, saved)
 	await process_frame
 	check(latest != "", kind + " announces packing condition")
-	check(desk.size == Vector2(1500, 680), kind + " desk scoped")
+	check(desk.size == Vector2(1500, 780), kind + " desk scoped")
 	for box: String in desk._boxes:
 		var floor_rect: Rect2 = desk._boxes[box]
 		check(floor_rect.size == Vector2(Rules.floor_size(kind, box)) * desk._unit, kind + " packing pitch matches floor")
@@ -185,9 +214,8 @@ func _open(kind: String, saved: Dictionary = {}) -> void:
 	_check_slips()
 
 func _check_slips() -> void:
-	var legend: Label = desk.get_node("PackingKeys")
-	check(legend.text.count("\n") == 1, "recipient and controls have separate lines")
-	for slip: Label in [legend, desk.get_node("ParcelSelected")] + desk._tags.values():
+	check(not desk.has_node("PackingKeys") and not desk.has_node("DonationLabel"), "no duplicate tickets")
+	for slip: Label in [desk.get_node("ParcelSelected")] + desk._tags.values():
 		var font := slip.get_theme_font("font")
 		var point := slip.get_theme_font_size("font_size")
 		var margin := slip.get_theme_stylebox("normal").get_minimum_size()
@@ -216,7 +244,7 @@ func _scabbard_mouth() -> void:
 	var packed := Rules.fresh("P02")
 	Rules.place(packed, "sword", "a", Vector2i.ZERO, 0)
 	await _open("P02", packed)
-	_drag("sword", _center("Parcel_sheath") + Vector2.RIGHT * 145)
+	_drag("sword", _center("Parcel_sheath") + Vector2.RIGHT * desk._unit * 1.66)
 	check(desk.snapshot() == packed and history.is_empty(), "closed end does not remove model from its box")
 	check(latest == Table.OBSTACLES.mouth[int(english)], "closed end explains alignment")
 
@@ -259,6 +287,16 @@ func _drag(id: String, to: Vector2) -> void:
 	_move(to)
 	_click(to, false)
 
+func _wheel(at: Vector2, up: bool) -> void:
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = at
+		event.global_position = at
+		event.button_index = MOUSE_BUTTON_WHEEL_UP if up else MOUSE_BUTTON_WHEEL_DOWN
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT
+		event.pressed = down
+		viewport.push_input(event, true)
+
 func _key(code: Key) -> void:
 	for down in [true, false]:
 		var event := InputEventKey.new()
@@ -275,7 +313,7 @@ func _action(path: String) -> void:
 func _reading() -> void:
 	await _open("P01")
 	var start := desk.snapshot()
-	var blank := _center("Parcel_reading_cards") + Vector2.DOWN * 60
+	var blank := _center("Parcel_reading_cards") + Vector2.DOWN * desk._unit * .88
 	_click(blank, true)
 	_click(blank, false)
 	check(not desk._aiming and desk._active == "reading_book", "blank beside cards does not take a package")
@@ -314,6 +352,74 @@ func _reading() -> void:
 	await _open("P01", {})
 	check(desk.snapshot() == start, "outer reset restores loose set")
 
+func _regrip() -> void:
+	await _open("P01")
+	var book = desk._pieces.reading_book
+	var mark := Vector2(0.10, -0.11)
+	var start: Vector2 = book.on_table(book.base * mark)
+	var end := _point("a", 1.2, 0.78)
+	_click(start, true)
+	_move(end)
+	check(end.distance_to(book.on_table(book.base * mark)) < 0.1, "same spot stays under the hand while carrying a book")
+	var carried: Vector2 = book.size
+	_click(end, false, false, true)
+	# Re-grab on the very first frame of the return, before it settles.
+	var again := end + Vector2(7, 0)
+	_click(end, true)
+	_move(again)
+	check(desk._dragging and carried.distance_to(book.size) < 1.0, "rebound catch preserves visible scale")
+	check(again.distance_to(book.on_table(book.base * mark)) < 0.1, "rebound catch preserves the grip")
+	_click(again, false)
+	check(history.size() == 1 and desk.snapshot().items.reading_book.parent == "a", "only the second release packs")
+
+func _settle() -> void:
+	await _open("P01")
+	_click(desk._pieces.reading_book.on_table(Vector2.ZERO), true)
+	_move(_point("a", 1, 1))
+	var seam := _point("a", 1.5, 1)
+	_move(seam + Vector2(4, 0))
+	check(desk._cell == Vector2i.ZERO, "slight hand movement keeps the same preview")
+	_move(seam + Vector2(11, 0))
+	check(desk._cell == Vector2i.RIGHT, "a deliberate nudge reaches the next column")
+	_move(seam - Vector2(3, 0))
+	_click(seam - Vector2(3, 0), false)
+	check(history.size() == 1 and desk.snapshot().items.reading_book.x == 1, "release takes the visible preview")
+	await _open("P01", desk.snapshot())
+	_click(desk._pieces.art_card.on_table(Vector2.ZERO), true)
+	_move(_point("a", 1.5, 0.5))
+	var clear := _point("a", 1, 0.5) - Vector2(4, 0)
+	_move(clear)
+	_click(clear, false)
+	var placed := desk.snapshot()
+	check(history.size() == 1 and placed.items.art_card.parent == "a" and placed.items.art_card.x == 0 and placed.items.reading_book.x == 1, "an obstructed preview never sticks or displaces a neighbour")
+	await _open("P01", placed)
+	var card = desk._pieces.art_card
+	var edge: Vector2 = card.on_table(Vector2(card.print_rect().position.x - 5, 0))
+	check(desk._hit(edge) == "art_card", "packed print is reachable along its narrow edge")
+
+func _turn_in_hand() -> void:
+	await _open("P01")
+	var before := desk.snapshot()
+	var memo = desk._pieces.memo
+	var mark := Vector2(0.0, 0.12)
+	var grip: Vector2 = memo.on_table(memo.base * mark)
+	_click(grip, true)
+	_key(KEY_R)
+	check(desk._dragging and desk._turn == 1 and grip.distance_to(memo.on_table(memo.base * mark)) < 0.1, "turn about the held point before the first motion")
+	_wheel(grip, false)
+	check(desk._turn == 0 and desk.snapshot() == before and history.is_empty(), "reverse wheel undoes the held turn without a write")
+	_wheel(grip, true)
+	_key(KEY_ESCAPE)
+	_click(grip, false)
+	check(desk.snapshot() == before and history.is_empty(), "turn and withdraw before setting down")
+	await _open("P01")
+	_action("PackingBox_b")
+	_click(desk._pieces.memo.on_table(Vector2.ZERO), true)
+	_wheel(_center("Parcel_memo"), true)
+	_click(_point("b", 1, 2.5), false)
+	var pose: Dictionary = desk.snapshot().items.memo
+	check(history.size() == 1 and pose.turn == 1 and pose.parent == "b" and pose.x == 0 and pose.y == 2, "wheel then release without motion commits one horizontal placement")
+
 func _sword() -> void:
 	await _open("P02")
 	_drag("sword", _center("Parcel_sheath"))
@@ -336,17 +442,9 @@ func _sword() -> void:
 
 func _essentials() -> void:
 	await _open("P03")
-	check(desk._hit(_center("Parcel_towel") + Vector2.DOWN * 67).is_empty(), "blank below towel is not cloth")
-	var packets := {}
-	for wrapper: String in Table.FOOD_PRINTS:
-		var packet := desk.get_node("FoodAlreadyPacked/" + wrapper) as TextureRect
-		var texture := packet.texture as AtlasTexture
-		check(texture != null and packet.mouse_filter == Control.MOUSE_FILTER_IGNORE, "prepacked " + wrapper)
-		if texture:
-			packets[texture.atlas.resource_path + str(texture.region)] = true
-	check(packets.size() == 4, "four different sealed food wrappers")
-	_drag("pads", Table.FOOD.get_center())
-	check(history.is_empty() and desk.snapshot().items.pads.parent == "tray", "cannot mix food and toiletries")
+	check(desk._hit(_center("Parcel_towel") + Vector2.DOWN * desk._unit * .88).is_empty(), "blank below towel is not cloth")
+	check(not desk.has_node("FoodAlreadyPacked") and desk._boxes.size() == 1, "food is already sealed and cannot be mixed in")
+	check(not desk._pieces.has("treat_a") and Rules.MANIFEST.P03.size() == 5, "only unpacked supplies on desk")
 	var towel := _center("Parcel_towel")
 	_click(towel, true)
 	_click(towel, false)
@@ -380,6 +478,7 @@ func _last_boxes() -> void:
 	_key(KEY_ENTER)
 	check(desk.snapshot().items.record.parent == "b", "keyboard crosses cartons")
 	_drag("padding", _point("b", 3.5, 1.5))
+	_action("PackingBox_a")
 	_drag("reading_book", _point("a", 3, 3))
 	_drag("board_game", _point("a", 1, 3))
 	_drag("pouch", _point("a", 1.5, 1))
@@ -399,4 +498,4 @@ func _last_boxes() -> void:
 	await _open("P08", complete)
 	check(desk.ready_to_seal(), "last carton reload")
 	var horizontal := _center("Parcel_pouch")
-	check(desk._hit(horizontal + Vector2.RIGHT * 130) == "pouch", "long edge of rotated pouch")
+	check(desk._hit(horizontal + Vector2.RIGHT * desk._unit * 1.23) == "pouch", "long edge of rotated pouch")

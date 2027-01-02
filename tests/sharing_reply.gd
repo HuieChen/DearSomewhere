@@ -102,6 +102,10 @@ func _check_contents() -> Dictionary:
 	var standard:=_compose(w)
 	for n in range(1,21):check("R%02d"%n in standard.parts,"corresponding gift %d"%n)
 	check(standard.parts.size()==20,"base letter without extras")
+	var game:=_only(["G08"])
+	check(Week.credited(game)=={"G08/board_game":1} and _compose(game).parts==["R10"],"one game, one reply about the dice and rules")
+	game.ledger["4"].items[0].returned=true
+	check("R10" not in _compose(game).parts,"no acknowledgement of a returned game")
 	check(standard.attachments==PRINTS.slice(0,5),"only actual drawings")
 	for lang:String in ["zh","en"]:
 		var body: String="\n\n".join(standard[lang])

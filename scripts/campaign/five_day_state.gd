@@ -1398,6 +1398,10 @@ func load_journey()->bool:
         var reader:=JSON.new()
         if reader.parse(FileAccess.get_file_as_string(candidate))!=OK:continue
         var parsed:Variant=reader.data
+        if parsed is Dictionary and parsed.has("sharing_week"):
+            Week.restore_receipt(parsed)
+            if parsed.get("chapter_saves") is Dictionary:
+                for key:String in ["4","5"]:Week.restore_receipt(parsed.chapter_saves.get(key))
         if not _valid_save(parsed):continue
         state=parsed;state["selected"]=str(state.get("selected",""));state["finished"]=bool(state.get("finished",false))
         if not state.get("chapter_saves",{}) is Dictionary:state.erase("chapter_saves")

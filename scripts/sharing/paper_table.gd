@@ -715,7 +715,7 @@ func _spin(key:String) -> void:
 # Ordinary mail, addresses, the donor ledger and personal replies are untouched.
 const SLIP_ORDER := [1,2,0]
 const PARCEL_ORDER := [2,0,1]
-const MATERIAL_IDS := ["wrapped_book","folded_chart","wrapped_cards"]
+const MATERIAL_IDS := ["wrapped_book","folded_chart","reading_cards"]
 const BLUE := Color("badde6")
 const PURPLE := Color("d6c8de")
 
@@ -732,7 +732,7 @@ func _inside(i:int) -> String:
 	if _kind == "P06":
 		if i == 0: return _text("蓝带 · 细纹","Blue · Pinstripe")
 		if i == 1: return _text("折页 · 星空图","Fold-out chart")
-		return _text("卡盒 · 紫色花纹","Card box · Lilac")
+		return _text("阅读卡 · 紫纹","Reading cards · Lilac")
 	if i == 0: return _text("书店代交","Via bookshop")
 	if i == 1: return _text("折页","Fold-out")
 	return _text("原签  ","Label  ") + Rules.LABEL
@@ -752,7 +752,7 @@ func _materials() -> void:
 		var colour:Color
 		if _kind == "P06":
 			label = [_text("阅读室","Reading room"), _text("创作室","Art room"), _text("活动室","Activity room")][slot]
-			facts = [_text("蓝色细纹带\n硬封书册，夹有书签","Blue pinstripe band\nHardback with bookmark"),_text("蓝色细纹带\n可展开的星空图","Blue pinstripe band\nFold-out star chart"),_text("紫色花纹带\n盒装卡片","Lilac patterned band\nBoxed cards")][slot]
+			facts = [_text("蓝色细纹带\n硬封书册，夹有书签","Blue pinstripe band\nHardback with bookmark"),_text("蓝色细纹带\n可展开的星空图","Blue pinstripe band\nFold-out star chart"),_text("紫色花纹带\n盒装阅读卡","Lilac patterned band\nBoxed reading cards")][slot]
 			colour = BLUE if slot < 2 else PURPLE
 		else:
 			label = str(Rules.STUBS[slot].ref)

@@ -298,6 +298,8 @@ func _reach(c: Controller, language: String) -> void:
 func _customers(c: Controller) -> void:
 	var s: Dictionary = c.journey.state
 	var w: Dictionary = s.sharing_week
+	check(Visits._ticket(c,"N33")[2] == "board_game" and Visits._ticket(c,"G08")[2] == "board_game","Arthur hands over the boxed board game")
+	check(Visits._ticket(c,"N34")[2] == "fries" and Week.Gifts.data.G10.items.has("fries"),"Siri recalls the food donation")
 	c.stop = "food_truck"
 	s.day = 2
 	s.minute = 650

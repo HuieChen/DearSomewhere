@@ -34,7 +34,7 @@ const ART := {
 	"N10":"rosette_rae","N11":"purple_star","N14":"ribbon","N15":"disc_wave",
 	"N16":"disc_night","N17":"sleeve_wave","N19":"bread","N21":"fables",
 	"N23":"folded_chart","N25":"pencils","N29":"portrait","N31":"fries",
-	"N32":"bread","N34":"cards","N35":"reading_book","N36":"pads","N37":"cups"
+	"N32":"bread","N34":"fries","N35":"reading_book","N36":"pads","N37":"cups"
 }
 
 static func _site(c: Node) -> String:
@@ -301,12 +301,7 @@ static func _ticket(c: Node, id: String) -> Array:
 static func _picture(parent: Control, item: String) -> void:
 	if item.is_empty():
 		return
-	var picture := TextureRect.new()
-	picture.texture = Art.texture(item)
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UI.place(picture,parent,Rect2(18,13,78,86))
+	var picture := Art.picture(parent,Art.texture(item),Rect2(18,13,78,86))
 	picture.pivot_offset = picture.size * 0.5
 	picture.rotation = -0.055
 
@@ -438,16 +433,11 @@ static func _receipt_face(page: Control, key: String, entries: Array, heading: S
 	UI.contain_caption(caption,2)
 	var count := 1 if zoom else mini(icons.size(),3)
 	for i in count:
-		var item := TextureRect.new()
-		item.name = "Item%d" % i
-		item.texture = Art.texture(icons[index if zoom else i])
-		item.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		item.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var area := Rect2(117 - 34 * count + i * 68,69,68,64)
 		if zoom:
 			area = Rect2(23,68,188,138)
-		UI.place(item,sheet,area)
+		var item := Art.picture(sheet,Art.texture(icons[index if zoom else i]),area)
+		item.name = "Item%d" % i
 		item.pivot_offset = item.size * 0.5
 		item.rotation = -0.07 if i % 2 == 0 else 0.09
 	var summary: String = titles[index if zoom else 0]

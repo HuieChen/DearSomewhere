@@ -138,6 +138,22 @@ func _caption(panel: Control, words: String) -> bool:
 			return label.get_visible_line_count() >= label.get_line_count()
 	return false
 
+func _recipe_print(tag: String, number: int) -> void:
+	if number >= reader.last:
+		return
+	var entry: Dictionary = reader._recipe(reader.data.entries[number - 1])
+	var language_index := int(reader.en)
+	var line := str(entry.ingredients[language_index])
+	check(_caption(reader.sheet, line) and not line.contains("{ml}"), tag + " / quantities")
+	if number == 4:
+		check(line.contains("250") and _caption(reader.sheet, entry.title[language_index]), tag + " / kitchen serving")
+	var bottom := 139.0
+	for i in 3:
+		var label := reader.sheet.get_node("RecipeStep%d" % (i + 1)) as Label
+		check(label.text == str(entry.method[language_index]).get_slice("\n", i) and label.position.y >= bottom, tag + " / steps in order")
+		bottom = label.get_rect().end.y
+	check(bottom <= (537.0 if number == 4 else 735.0), tag + " / clear of note and folio")
+
 func _insert(tag: String, number: int) -> void:
 	var notes := reader.sheet.find_children("RaeInsert", "Control", true, false)
 	var corners := reader.sheet.find_children("FoldCorner", "", true, false)
@@ -240,6 +256,8 @@ func _fashion(tag: String, number: int) -> void:
 	if number == reader.last:
 		return
 	var entry: Dictionary = reader.data.entries[number - 1]
+	check(_caption(reader.sheet, entry.caption[int(reader.en)]), tag + " / style detail")
+	check(_caption(reader.sheet, entry.note[int(reader.en)]), tag + " / facing caption")
 	var buttons := reader.sheet.find_children("View*", "Button", false, false)
 	check(buttons.size() == entry.looks[0].size() + entry.looks[1].size(), tag + " / every plate has a hit target")
 	var index := 0
@@ -316,6 +334,7 @@ func _book(id: String, english: bool) -> void:
 		if id == "fashion":
 			await _fashion(tag, i)
 		if id == "food":
+			_recipe_print(tag, i)
 			check(reader.sheet.has_node("SaltInMargin") == (i == 4), "salt note attached to its recipe")
 			if i == 4 and reader.sheet.has_node("SaltInMargin"):
 				check(_caption(reader.sheet.get_node("SaltInMargin"), reader.data.entries[3].note[int(english)]), tag + " / salt note in the current language")
@@ -325,6 +344,8 @@ func _book(id: String, english: bool) -> void:
 		check(reader.large, tag + " larger")
 		if id == "fashion":
 			_insert(tag + "/large", i)
+		if id == "food":
+			_recipe_print(tag + "/large", i)
 		await _tap(reader.bar.get_node("LargerPrint"))
 		if i == 1 and id != "fashion":
 			var plate := reader.sheet.find_child("View*", true, false) as Button
