@@ -126,6 +126,30 @@ func _review(day:int)->void:
 	if scrolls:await tap("DispatchList/NotesUp")
 	check(desk.w==before and not desk.w.ledger.has(str(day)),"looking never seals or rearranges")
 
+# Show each insert in the actual desk, including its action bar. Switching
+# views must not repack, move other layers, or write a second draft.
+func _check_visible_layers()->void:
+	var board:Control=desk.table
+	var gestures=preload("res://tests/sharing_gestures.gd")
+	var pose:Dictionary=board.snapshot().duplicate(true)
+	var digest:=FileAccess.get_sha256(letter.path)
+	for slot:String in ["a","a2","a3"]:
+		var tab:=board.find_child("PackingLayer_"+slot,true,false) as Button
+		if not check_tab(tab,slot):return
+		var point:Vector2=tab.get_global_transform_with_canvas()*(tab.size*0.5)
+		await gestures._gesture(self,point,point)
+		check(tab.get_meta("selected",false) and board.ready_to_seal(),"current layer stays ready "+slot)
+		check(board.snapshot()==pose and FileAccess.get_sha256(letter.path)==digest,"no extra changes on layer "+slot)
+		for id:String in Week.Boxes.MANIFEST.P03:
+			var piece:=board.find_child("Parcel_"+id,true,false) as Control
+			check(is_instance_valid(piece) and piece.is_visible_in_tree()==(pose.items[id].parent==slot),"only the active layer "+slot+" "+id)
+		await snap("P03-"+slot)
+
+func check_tab(tab:Button,slot:String)->bool:
+	var present:=is_instance_valid(tab) and tab.is_visible_in_tree() and not tab.disabled
+	check(present,"usable side tab "+slot)
+	return present
+
 func _run()->void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
@@ -181,7 +205,7 @@ func _run()->void:
 			if "--qa-sharing-help" in OS.get_cmdline_user_args():
 				await tap("SharingHelp")
 			else:
-				var solved:=await preload("res://tests/sharing_gestures.gd").solve(desk.table,id,desk.english)
+				var solved:=await preload("res://tests/sharing_gestures.gd").solve(desk.table,id,desk.english or id=="P03")
 				check(solved,"real controls "+id)
 				check(not is_instance_valid(desk.error),"no save failure after "+id)
 				if not solved or is_instance_valid(desk.error):
@@ -192,6 +216,7 @@ func _run()->void:
 					await process_frame
 					quit(1)
 					return
+				if id=="P03":await _check_visible_layers()
 			await tap("SharingReset")
 			await tap("SharingUndo")
 			check(desk.table.ready_to_seal(),"undo "+id)
