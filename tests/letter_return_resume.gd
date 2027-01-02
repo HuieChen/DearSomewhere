@@ -1,6 +1,8 @@
 extends "res://tests/inspection_desk_input.gd"
 ## Load the JSON actually written by the journey. A retired gesture must never
 ## turn into an observation, a forwarding entry or a second conversation.
+const ReceiptWeek = preload("res://scripts/sharing/week.gd")
+
 func run()->void:
     var en:bool="--english" in OS.get_cmdline_user_args()
     root.unfocusable=true
@@ -42,6 +44,15 @@ func resume_letter(id:String,stage:String,old:Dictionary,prefix:String)->void:
     if not verify(j.new_journey(),stage+" isolated slot"):return
     var story:Dictionary=j.event(id)
     j.state.day=int(story.day)
+    # The fixture jumps days. Supply the same receipts a real new journey
+    # has already collected, otherwise validation restores the previous day.
+    if j.state.has("sharing_week"):
+        var w:Dictionary=j.state.sharing_week
+        for prior in range(1,int(story.day)):
+            for piece:String in ReceiptWeek.TASKS[prior]:
+                w.drafts[piece]=ReceiptWeek.Boxes.solution(piece) if piece in ReceiptWeek.Boxes.BOXES else ReceiptWeek.Papers.solution(piece)
+                w.done[piece]=true
+            if not verify(ReceiptWeek.seal(w,prior) and ReceiptWeek.receive(w,prior),stage+" postal receipt "+str(prior)):return
     j.state.intro_seen=true
     j.state.briefings={str(int(story.day)):true}
     j.state.selected=id
@@ -58,7 +69,7 @@ func resume_letter(id:String,stage:String,old:Dictionary,prefix:String)->void:
         j.state.evidence.arthur_thursday="chess"
     old.page=0
     old.seen=old.get("seen",[])
-    if not verify(j.token()==id+":0" and j.remember(id,"answer",old) and j.load_journey(),stage+" read disk"):return
+    if not verify(j.token()==id+":0" and j.remember(id,"answer",old) and j.load_journey() and not j.recovered_backup and j.token()==id+":0" and j.work(id).get("answer",{}).has("seen"),stage+" read primary slot"):return
     var paper:=await _mount_inspection()
     paper.open_pending_insert()
     await settle(.2)
@@ -77,7 +88,7 @@ func resume_letter(id:String,stage:String,old:Dictionary,prefix:String)->void:
             await settle(.4)
             verify(note.is_visible_in_tree() and note.text=="CICI" and 0 in paper.answer.seen,"glass reads the original lettering")
             verify(not paper.answer.get("case_verified",false),"no fabricated forwarding entry")
-            verify(j.load_journey() and not j.work(id).answer.has("exterior") and 0 in j.work(id).answer.seen,"only the observation persists")
+            verify(j.load_journey() and not j.recovered_backup and not j.work(id).answer.has("exterior") and 0 in j.work(id).answer.seen,"only the observation persists")
     elif id=="old_quarrel":
         if not verify(node("HistoricPostmark")!=null and node("LoupeDock")!=null,stage+" original complete postmark"):return
         await shot(stage)
@@ -96,7 +107,7 @@ func resume_letter(id:String,stage:String,old:Dictionary,prefix:String)->void:
             await settle(.3)
             await key(KEY_ESCAPE)
             await wait_ready()
-            if not verify(host.modal==null and j.load_journey(),"closing Anne's thought puts the letter away"):return
+            if not verify(host.modal==null and j.load_journey() and not j.recovered_backup,"closing Anne's thought puts the letter away"):return
             var paused:Dictionary=j.work(id).answer
             verify(int(paused.get("signature_page",0))==1 and not paused.get("signature_reflected",false) and paused.seen.is_empty(),"unfinished line is not a finding")
             paper=await _mount_inspection()

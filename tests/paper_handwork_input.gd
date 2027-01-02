@@ -187,7 +187,7 @@ func run()->void:
     await shot("right-before-chair")
     await click("WindowWritingChair")
     await settle(.4)
-    if not verify(is_instance_valid(host.modal) and node("WritingWorkbench")!=null,"desk opens from the chair, clear of the sharing tray"):quit(1);return
+    if not verify(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop" and host.modal.find_child("WritingWorkbench",true,false)!=null,"desk opens from the chair, clear of the sharing tray"):quit(1);return
     var desk=host.modal.desk
     var requests:=node("ResidentLetters")
     if not verify(is_instance_valid(requests),"resident letters in the current desk controls"):quit(1);return

@@ -197,6 +197,10 @@ func _ready() -> void:
 	ambience = _beds["sea_bed.ogg"]
 	set_volumes(_music_volume, _sfx_volume, _ambience_volume)
 	set_location(location_id, minute, indoors)
+	# The first letter can request any paper take on release. Warm the
+	# same three imported sounds, without a playback, random draw or bus edit.
+	for take: String in POOLS.paper:
+		_stream(take)
 	# Load each surface's takes before the first movement frame.
 	for samples: Array in FOOTSTEPS.values():
 		for file: String in samples:
