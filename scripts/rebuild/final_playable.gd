@@ -541,6 +541,12 @@ func _tool_shortcut(code:Key)->bool:
 	if is_instance_valid(_observation) and not _observation.persist():return true
 	if action=="tasks" and (not campaign.active() or campaign.in_town_visit()):return false
 	if action=="book" and campaign.active() and not campaign.journey.state.evidence.has("notebook"):return false
+	if action=="bag" and is_instance_valid(modal) and modal.name=="DailyMailDesk" and stage.has_meta("pocketed_mail"):
+		# The rest of the batch can stay on the wood. Keep B available
+		# once the envelope has landed, never during a drag or an inspection.
+		var reader:=modal.get_node_or_null("CounterReader")
+		if modal.lifting or not reader or reader.carrying or reader.pointer_down or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):return false
+		_close()
 	if is_instance_valid(modal):
 		# Only passive papers can be exchanged directly. Camera/recording saves,
 		# dialogue and editable documents keep their own close safeguards.
@@ -3143,6 +3149,14 @@ func _restore_notes(mark:Dictionary)->void:
 
 func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) -> void:
 	if busy:return
+	if campaign.active() and stage.has_meta("pocketed_mail"):
+		var latest:Dictionary=stage.get_meta("pocketed_mail")
+		stage.remove_meta("pocketed_mail")
+		if focus_letter.is_empty() and not is_instance_valid(modal) and latest.day==campaign.journey.state.day and latest.token==campaign.journey.token():
+			var letter:Dictionary=campaign.journey.state.events.get(latest.id,{})
+			if letter.get("collected",false) and not letter.get("done",false):
+				focus_letter=latest.id
+				_bag_photos_visible=false
 	if campaign.active() and not _bag_photos_visible and not campaign_mode:_bag(focus_letter,feedback,true);return
 	var rebuilding_bag:=is_instance_valid(modal) and modal.name in ["MailBag","CampaignSatchel"]
 	if is_instance_valid(modal) and modal.name=="CampaignTasks" and modal.has_meta("task_bookmark"):
