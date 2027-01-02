@@ -268,7 +268,9 @@ func _play(day: int) -> bool:
 		else:
 			await _hit("SharingHelp")
 		await _hit("SharingReady")
-		if desk.view!="home" or not desk.w.done.has(job):
+		var sealed_by:=Time.get_ticks_msec()+5000
+		while desk.sealing and Time.get_ticks_msec()<sealed_by:await process_frame
+		if desk.sealing or desk.view!="home" or not desk.w.done.has(job):
 			check(false,"unfinished "+job)
 			await _shot("unfinished-"+job)
 			return false

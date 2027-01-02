@@ -122,6 +122,12 @@ func click(id:String)->bool:
     if button.get_viewport()!=root and host.modal and host.modal.has_node("FinalLetterOffice"):
         target*=1600.0/1440.0
     await click_at(target)
+    if id=="SharingReady":
+        var tray:=host.modal as Control
+        var deadline:=Time.get_ticks_msec()+5000
+        while is_instance_valid(tray) and tray.get("sealing")==true and Time.get_ticks_msec()<deadline:
+            await process_frame
+        return verify(is_instance_valid(tray) and tray.get("sealing")==false,"parcel write finished")
     if id.begins_with("CardSlot_"):
         return await wait_for_table_write(id)
     elif id=="OfferToResident":
