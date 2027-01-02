@@ -30,6 +30,7 @@ class PostOffice extends Control:
 	var state:Dictionary
 	var english:=false
 	var writes:=0
+	var paper_writes:Array[Dictionary]=[]
 
 	func _tr(zh:String,en:String) -> String:
 		return en if english else zh
@@ -55,7 +56,9 @@ class PostOffice extends Control:
 	func remember_table(tree:SceneTree,id:String,expected:String,value:Dictionary,_exterior:bool,_examined:bool)->bool:
 		var pending:=value.duplicate(true)
 		await tree.process_frame
-		return expected==token(id) and remember(id,"answer",pending)
+		var ok:=expected==token(id) and remember(id,"answer",pending)
+		if ok:paper_writes.append(pending)
+		return ok
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -266,7 +269,18 @@ func _bookmark(posted:Dictionary,english:bool)->void:
 		return
 	pocket.unsealed.emit()
 	pocket.extracted.emit()
-	await process_frame
+	check(letter.table_saving and not is_instance_valid(letter.reading_stack),"a fast pull waits for the flap save")
+	var until:=Time.get_ticks_msec()+3000
+	while (letter.table_saving or not is_instance_valid(letter.reading_stack)) and Time.get_ticks_msec()<until:
+		await process_frame
+		if office.paper_writes.size()<2:
+			check(not is_instance_valid(letter.reading_stack),"no text before extraction is saved")
+	check(not letter.table_saving and office.paper_writes.size()==2,"one write for the flap and one for extraction")
+	if office.paper_writes.size()==2:
+		var flap:=office.paper_writes[0]
+		var drawn:=office.paper_writes[1]
+		check(flap.get("flap_open",false) and not flap.get("extracted",false),"flap checkpoint keeps the paper inside")
+		check(drawn.get("flap_open",false) and drawn.get("extracted",false),"both gestures stored before reading")
 	var pile:=letter.reading_stack
 	check(is_instance_valid(pile) and letter.answer.get("reply_seen",[])==[0],"only the first page has landed")
 	if not is_instance_valid(pile) or pile.leaves.size()<3:
